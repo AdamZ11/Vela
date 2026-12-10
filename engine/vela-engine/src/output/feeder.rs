@@ -1,87 +1,107 @@
-//! A forrás mintáinak előállítása a kimeneti eszköz bájtformátumában, pontosan annyi
-//! keretben, amennyit a kimenet kér. Platformfüggetlen, ezért végponttól végpontig tesztelhető:
-//! amit ez ad, az megy változatlanul a hangkártya pufferébe.
+//! Egy szám mintáinak előállítása a kimeneti eszköz bájtformátumában.
+//!
+//! Platformfüggetlen, ezért végponttól végpontig tesztelhető: amit ez ad, az megy változatlanul
+//! a hangkártya pufferébe. A szám végén **nem** tölt ki csenddel (azt a lejátszó dönti el), így
+//! a következő szám hézag nélkül folytathatja.
 
+use super::{OpenFormat, StreamSpec};
 use crate::bitperfect::Transport;
-use crate::dop::{self, DopEncoder};
-use crate::format::SampleKind;
+use crate::dop::DopEncoder;
 use crate::pack::{self, DeviceFormat};
 use crate::source::{AudioSource, Chunk};
-use crate::{Error, Result};
+use crate::{Error, Result, StreamInfo};
 
 enum Mode {
     Pcm,
     Dop(DopEncoder),
 }
 
-pub struct Feeder<'a> {
-    source: &'a mut dyn AudioSource,
+pub struct Feeder {
+    source: Box<dyn AudioSource>,
     format: DeviceFormat,
     mode: Mode,
-    /// A csomagolandó minták bitmélysége (DoP-nál 24).
-    bits: u32,
-    channels: usize,
-    rate: u32,
+    spec: StreamSpec,
     pending: Vec<u8>,
     pos: usize,
     scratch: Vec<i32>,
     eof: bool,
     frames_left: Option<u64>,
+    /// A szám elejétől kiadott keretek (a kimenet mintavételén).
+    position: u64,
 }
 
-impl<'a> Feeder<'a> {
+impl Feeder {
     /// `max_secs`: legfeljebb ennyi másodperc a forrásból (teszteléshez), `None` = mind.
-    pub fn new(source: &'a mut dyn AudioSource, format: DeviceFormat, max_secs: Option<f64>) -> Result<Self> {
-        let info = source.info().clone();
-        let channels = usize::from(info.channels);
-        let (mode, bits, rate) = match info.kind {
-            SampleKind::Pcm { bits } => (Mode::Pcm, bits, info.sample_rate),
-            SampleKind::Dsd { rate } => (Mode::Dop(DopEncoder::new(channels)), 24, dop::pcm_rate(rate)),
-        };
-        if u32::from(format.valid_bits) < bits {
+    pub fn new(source: Box<dyn AudioSource>, format: DeviceFormat, max_secs: Option<f64>) -> Result<Self> {
+        let spec = StreamSpec::of(source.info());
+        if u32::from(format.valid_bits) < spec.bits {
             return Err(Error::FormatNotSupported(format!(
-                "{bits} bites adat nem fér el {} formátumban",
+                "{} bites adat nem fér el {} formátumban",
+                spec.bits,
                 format.label()
             )));
         }
+        let mode = if spec.dop { Mode::Dop(DopEncoder::new(usize::from(spec.channels))) } else { Mode::Pcm };
         Ok(Self {
             source,
             format,
             mode,
-            bits,
-            channels,
-            rate,
+            spec,
             pending: Vec::new(),
             pos: 0,
             scratch: Vec::new(),
             eof: false,
-            frames_left: max_secs.map(|s| (s * f64::from(rate)).round() as u64),
+            frames_left: max_secs.map(|s| (s * f64::from(spec.rate)).round() as u64),
+            position: 0,
         })
+    }
+
+    /// Megnyitott kimenethez: ellenőrzi, hogy a szám hézag nélkül mehet-e rajta.
+    pub fn for_output(source: Box<dyn AudioSource>, out: &OpenFormat) -> Result<Self> {
+        let spec = StreamSpec::of(source.info());
+        if !out.accepts(&spec) {
+            return Err(Error::FormatNotSupported(format!("{spec} nem megy a megnyitott {out} kimeneten")));
+        }
+        Self::new(source, out.format, None)
+    }
+
+    pub fn info(&self) -> &StreamInfo {
+        self.source.info()
+    }
+
+    pub fn spec(&self) -> StreamSpec {
+        self.spec
     }
 
     /// A kimenethez szükséges mintavétel (DoP-nál a DSD ráta tizenhatoda).
     pub fn rate(&self) -> u32 {
-        self.rate
+        self.spec.rate
     }
 
     pub fn channels(&self) -> usize {
-        self.channels
-    }
-
-    /// A csomagolt minták bitmélysége (PCM: a forrásé, DoP: 24).
-    pub fn bits(&self) -> u32 {
-        self.bits
+        usize::from(self.spec.channels)
     }
 
     pub fn transport(&self) -> Transport {
         match self.mode {
-            Mode::Pcm => Transport::Pcm { rate: self.rate, valid_bits: u32::from(self.format.valid_bits) },
+            Mode::Pcm => Transport::Pcm { rate: self.spec.rate, valid_bits: u32::from(self.format.valid_bits) },
             Mode::Dop(_) => Transport::Dop,
         }
     }
 
     pub fn bytes_per_frame(&self) -> usize {
-        self.channels * self.format.bytes_per_sample()
+        self.channels() * self.format.bytes_per_sample()
+    }
+
+    /// A szám hossza kimeneti keretben, ha ismert.
+    pub fn total_frames(&self) -> Option<u64> {
+        let total = self.source.info().total_frames?;
+        Some(if self.spec.dop { total.div_ceil(16) } else { total })
+    }
+
+    /// A szám elejétől kiadott keretek.
+    pub fn position(&self) -> u64 {
+        self.position
     }
 
     /// Elfogyott-e a forrás és a puffer.
@@ -89,9 +109,9 @@ impl<'a> Feeder<'a> {
         self.eof && self.pos >= self.pending.len()
     }
 
-    /// Pontosan `frames` keretet fűz az `out` végéhez. A forrás vége után csenddel tölt ki.
-    /// Visszaadja, hány keret volt valódi hang.
-    pub fn fill(&mut self, frames: usize, out: &mut Vec<u8>) -> Result<usize> {
+    /// Legfeljebb `frames` keretet fűz az `out` végéhez; visszaadja, hányat. Kevesebbet csak a
+    /// szám végén ad, `0`-t pedig csak akkor, ha a szám véget ért.
+    pub fn read(&mut self, frames: usize, out: &mut Vec<u8>) -> Result<usize> {
         let bpf = self.bytes_per_frame();
         let want = frames * bpf;
         let mut written = 0;
@@ -108,30 +128,43 @@ impl<'a> Feeder<'a> {
             written += n;
         }
         debug_assert_eq!(written % bpf, 0);
-        let real = written / bpf;
+        let n = written / bpf;
+        self.position += n as u64;
+        Ok(n)
+    }
+
+    /// Pontosan `frames` keretet fűz az `out` végéhez, a szám vége után csenddel.
+    /// Visszaadja, hány keret volt valódi hang.
+    pub fn fill(&mut self, frames: usize, out: &mut Vec<u8>) -> Result<usize> {
+        let real = self.read(frames, out)?;
         if real < frames {
-            self.silence(frames - real, out)?;
+            silence(&self.format, self.spec.dop, self.channels(), frames - real, out)?;
         }
         Ok(real)
     }
 
-    /// `frames` keret csend: PCM-nél nulla, DoP-nál DSD csend (a DAC DSD módban marad).
-    pub fn silence(&mut self, frames: usize, out: &mut Vec<u8>) -> Result<()> {
-        match &mut self.mode {
-            Mode::Pcm => out.resize(out.len() + frames * self.bytes_per_frame(), 0),
+    /// Ugrás a szám `frame`-edik kimeneti keretére. Visszaadja a tényleges pozíciót
+    /// (DSD-nél legfeljebb egy kerettel korábbi).
+    pub fn seek(&mut self, frame: u64) -> Result<u64> {
+        let actual = match &mut self.mode {
+            Mode::Pcm => self.source.seek(frame)?,
             Mode::Dop(enc) => {
-                self.scratch.clear();
-                enc.silence(frames, &mut self.scratch);
-                pack::pack(&self.scratch, 24, self.format, out)?;
+                *enc = DopEncoder::new(usize::from(self.spec.channels));
+                self.source.seek(frame * 16)? / 16
             }
-        }
-        Ok(())
+        };
+        self.pending.clear();
+        self.pos = 0;
+        self.eof = false;
+        self.position = actual;
+        Ok(actual)
     }
 
     /// Új adat a forrásból a pufferbe. `false`, ha elfogyott.
     fn refill(&mut self) -> Result<bool> {
         self.pending.clear();
         self.pos = 0;
+        let channels = self.channels();
         if self.frames_left == Some(0) {
             self.finish_dop()?;
             self.eof = true;
@@ -156,15 +189,15 @@ impl<'a> Feeder<'a> {
             },
         }
         if let Some(left) = &mut self.frames_left {
-            let frames = (self.scratch.len() / self.channels) as u64;
+            let frames = (self.scratch.len() / channels) as u64;
             if frames >= *left {
-                self.scratch.truncate(*left as usize * self.channels);
+                self.scratch.truncate(*left as usize * channels);
                 *left = 0;
             } else {
                 *left -= frames;
             }
         }
-        pack::pack(&self.scratch, self.bits, self.format, &mut self.pending)?;
+        pack::pack(&self.scratch, self.spec.bits, self.format, &mut self.pending)?;
         Ok(true)
     }
 
@@ -178,23 +211,60 @@ impl<'a> Feeder<'a> {
     }
 }
 
+/// `frames` keret csend az eszköz formátumában: PCM-nél nulla, DoP-nál DSD csend.
+///
+/// A DoP-jelölőket itt 0x05-re állítjuk; a kimenet úgyis minden keretre újraírja őket a saját
+/// számlálója szerint (lásd [`stamp_dop_markers`]), így a váltakozás számok, tekerés és szünet
+/// között sem törik meg.
+pub fn silence(format: &DeviceFormat, dop: bool, channels: usize, frames: usize, out: &mut Vec<u8>) -> Result<()> {
+    if !dop {
+        out.resize(out.len() + frames * channels * format.bytes_per_sample(), 0);
+        return Ok(());
+    }
+    let mut sample = Vec::with_capacity(4);
+    let s = (0x05 << 16) | (i32::from(crate::dop::DSD_SILENCE) << 8) | i32::from(crate::dop::DSD_SILENCE);
+    pack::pack(&[s], 24, *format, &mut sample)?;
+    out.reserve(frames * channels * sample.len());
+    for _ in 0..frames * channels {
+        out.extend_from_slice(&sample);
+    }
+    Ok(())
+}
+
+/// A DoP-jelölők (0x05 / 0xFA) beírása keretenként váltakozva, a `phase` állapotból folytatva.
+/// Csak a jelölő bájtot írja; a DSD adathoz nem nyúl.
+pub fn stamp_dop_markers(format: &DeviceFormat, channels: usize, bytes: &mut [u8], phase: &mut usize) {
+    let w = format.bytes_per_sample();
+    // A 24 bites DoP minta felső bájtja; nagyobb tárolóban balra igazítva → a tároló felső bájtja.
+    let at = w - 1;
+    for frame in bytes.chunks_exact_mut(w * channels) {
+        let m = crate::dop::MARKERS[*phase];
+        *phase ^= 1;
+        for c in 0..channels {
+            frame[c * w + at] = m;
+        }
+    }
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::dsd::testfiles;
     use crate::source::open;
 
-    fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+    pub(crate) fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join("vela-engine-tests");
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join(format!("{}-feeder-{name}", std::process::id()));
+        let path = dir.join(format!("{}-{name}", std::process::id()));
         std::fs::write(&path, bytes).unwrap();
         path
     }
 
-    /// 24 bites, 2 csatornás WAV fájl bájtjai.
-    fn wav24(rate: u32, samples: &[i32]) -> Vec<u8> {
-        let data_len = samples.len() * 3;
+    /// `bits` bites (16 vagy 24), 2 csatornás WAV fájl bájtjai.
+    pub(crate) fn wav(rate: u32, bits: u16, samples: &[i32]) -> Vec<u8> {
+        let width = usize::from(bits / 8);
+        let data_len = samples.len() * width;
+        let block = 2 * bits / 8;
         let mut v = Vec::new();
         v.extend_from_slice(b"RIFF");
         v.extend_from_slice(&((36 + data_len) as u32).to_le_bytes());
@@ -203,18 +273,18 @@ mod tests {
         v.extend_from_slice(&1u16.to_le_bytes());
         v.extend_from_slice(&2u16.to_le_bytes());
         v.extend_from_slice(&rate.to_le_bytes());
-        v.extend_from_slice(&(rate * 6).to_le_bytes());
-        v.extend_from_slice(&6u16.to_le_bytes());
-        v.extend_from_slice(&24u16.to_le_bytes());
+        v.extend_from_slice(&(rate * u32::from(block)).to_le_bytes());
+        v.extend_from_slice(&block.to_le_bytes());
+        v.extend_from_slice(&bits.to_le_bytes());
         v.extend_from_slice(b"data");
         v.extend_from_slice(&(data_len as u32).to_le_bytes());
         for s in samples {
-            v.extend_from_slice(&s.to_le_bytes()[..3]);
+            v.extend_from_slice(&s.to_le_bytes()[..width]);
         }
         v
     }
 
-    fn noise(n: usize, bits: u32, seed: u64) -> Vec<i32> {
+    pub(crate) fn noise(n: usize, bits: u32, seed: u64) -> Vec<i32> {
         let mut x = seed;
         let range = 1i64 << bits;
         (0..n)
@@ -225,7 +295,7 @@ mod tests {
             .collect()
     }
 
-    fn drain(feeder: &mut Feeder<'_>, period: usize) -> Vec<u8> {
+    fn drain(feeder: &mut Feeder, period: usize) -> Vec<u8> {
         let mut out = Vec::new();
         while !feeder.finished() {
             feeder.fill(period, &mut out).unwrap();
@@ -236,10 +306,9 @@ mod tests {
     #[test]
     fn wav_through_feeder_is_bit_exact_in_every_device_format() {
         let samples = noise(2 * 9_999, 24, 42);
-        let path = temp_file("a.wav", &wav24(96_000, &samples));
+        let path = temp_file("feeder-a.wav", &wav(96_000, 24, &samples));
         for fmt in pack::candidates(24) {
-            let mut src = open(&path).unwrap();
-            let mut feeder = Feeder::new(src.as_mut(), fmt, None).unwrap();
+            let mut feeder = Feeder::new(open(&path).unwrap(), fmt, None).unwrap();
             assert_eq!(feeder.rate(), 96_000);
             let bytes = drain(&mut feeder, 441);
             let got = pack::unpack(&bytes, 24, fmt);
@@ -250,13 +319,50 @@ mod tests {
     }
 
     #[test]
+    fn read_does_not_pad_and_reports_end() {
+        let samples = noise(2 * 1000, 16, 3);
+        let path = temp_file("feeder-e.wav", &wav(44_100, 16, &samples));
+        let fmt = DeviceFormat::new(32, 24);
+        let mut feeder = Feeder::new(open(&path).unwrap(), fmt, None).unwrap();
+        let mut out = Vec::new();
+        assert_eq!(feeder.read(600, &mut out).unwrap(), 600);
+        assert_eq!(feeder.read(600, &mut out).unwrap(), 400);
+        assert_eq!(feeder.read(600, &mut out).unwrap(), 0);
+        assert!(feeder.finished());
+        assert_eq!(feeder.position(), 1000);
+        assert_eq!(pack::unpack(&out, 16, fmt), samples);
+    }
+
+    #[test]
+    fn pcm_seek_is_sample_exact() {
+        let samples = noise(2 * 50_000, 24, 9);
+        let path = temp_file("feeder-f.wav", &wav(48_000, 24, &samples));
+        let fmt = DeviceFormat::new(32, 24);
+        let mut feeder = Feeder::new(open(&path).unwrap(), fmt, None).unwrap();
+        let mut out = Vec::new();
+        feeder.read(100, &mut out).unwrap();
+        for target in [12_345u64, 0, 49_999, 31_000] {
+            assert_eq!(feeder.seek(target).unwrap(), target);
+            out.clear();
+            let n = feeder.read(500, &mut out).unwrap();
+            let t = target as usize;
+            let expect = &samples[t * 2..(t + n) * 2];
+            assert_eq!(pack::unpack(&out, 24, fmt), expect, "ugrás ide: {target}");
+            assert_eq!(feeder.position(), target + n as u64);
+        }
+        // a végén túl
+        assert_eq!(feeder.seek(60_000).unwrap(), 50_000);
+        out.clear();
+        assert_eq!(feeder.read(10, &mut out).unwrap(), 0);
+    }
+
+    #[test]
     fn dsf_through_feeder_gives_dop() {
         let left: Vec<u8> = (0..4096u32 * 2).map(|i| (i * 7) as u8).collect();
         let right: Vec<u8> = (0..4096u32 * 2).map(|i| (i * 13 + 5) as u8).collect();
-        let path = temp_file("b.dsf", &testfiles::dsf(2_822_400, &[left.clone(), right.clone()], 4096));
-        let mut src = open(&path).unwrap();
+        let path = temp_file("feeder-b.dsf", &testfiles::dsf(2_822_400, &[left.clone(), right.clone()], 4096));
         let fmt = DeviceFormat::new(32, 24);
-        let mut feeder = Feeder::new(src.as_mut(), fmt, None).unwrap();
+        let mut feeder = Feeder::new(open(&path).unwrap(), fmt, None).unwrap();
         assert_eq!(feeder.rate(), 176_400);
         assert_eq!(feeder.transport(), Transport::Dop);
         let bytes = drain(&mut feeder, 1000);
@@ -267,17 +373,55 @@ mod tests {
             assert_eq!(f[..4], [0, left[2 * i + 1], left[2 * i], marker], "bal, {i}. keret");
             assert_eq!(f[4..], [0, right[2 * i + 1], right[2 * i], marker], "jobb, {i}. keret");
         }
-        // A kitöltő csend is szabályos DoP (a jelölők tovább váltakoznak)
+        // A kitöltő csend is szabályos DoP
         let tail = frames[left.len() / 2];
         assert_eq!(tail[1..3], [0x69, 0x69]);
     }
 
     #[test]
+    fn dsd_seek_lands_on_the_right_bytes() {
+        let left: Vec<u8> = (0..4096u32 * 3).map(|i| (i * 7 + i / 256) as u8).collect();
+        let right: Vec<u8> = (0..4096u32 * 3).map(|i| (i * 13 + 5) as u8).collect();
+        for (name, bytes) in [
+            ("feeder-g.dsf", testfiles::dsf(2_822_400, &[left.clone(), right.clone()], 4096)),
+            ("feeder-g.dff", testfiles::dff(2_822_400, &[left.clone(), right.clone()])),
+        ] {
+            let path = temp_file(name, &bytes);
+            let fmt = DeviceFormat::new(32, 24);
+            let mut feeder = Feeder::new(open(&path).unwrap(), fmt, None).unwrap();
+            // DoP keret = 2 bájt csatornánként; a 3000. keret a 6000. bájtnál (a 2. blokkban)
+            for target in [3000u64, 10, 2047, 2048, 6143] {
+                assert_eq!(feeder.seek(target).unwrap(), target, "{name}");
+                let mut out = Vec::new();
+                feeder.read(4, &mut out).unwrap();
+                let (frames, _) = out.as_chunks::<8>();
+                for (k, f) in frames.iter().enumerate() {
+                    let b = 2 * (target as usize + k);
+                    assert_eq!([f[2], f[1]], [left[b], left[b + 1]], "{name}: bal, {target}+{k}");
+                    assert_eq!([f[6], f[5]], [right[b], right[b + 1]], "{name}: jobb, {target}+{k}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn markers_are_restamped_continuously() {
+        let fmt = DeviceFormat::new(24, 24);
+        let mut bytes = Vec::new();
+        silence(&fmt, true, 2, 3, &mut bytes).unwrap();
+        let mut phase = 1;
+        stamp_dop_markers(&fmt, 2, &mut bytes, &mut phase);
+        let markers: Vec<u8> = bytes.as_chunks::<3>().0.iter().map(|s| s[2]).collect();
+        assert_eq!(markers, [0xFA, 0xFA, 0x05, 0x05, 0xFA, 0xFA]);
+        assert_eq!(phase, 0);
+        assert!(bytes.as_chunks::<3>().0.iter().all(|s| s[..2] == [0x69, 0x69]));
+    }
+
+    #[test]
     fn max_secs_limits_output() {
         let samples = noise(2 * 96_000, 24, 7);
-        let path = temp_file("c.wav", &wav24(96_000, &samples));
-        let mut src = open(&path).unwrap();
-        let mut feeder = Feeder::new(src.as_mut(), DeviceFormat::new(24, 24), Some(0.25)).unwrap();
+        let path = temp_file("feeder-c.wav", &wav(96_000, 24, &samples));
+        let mut feeder = Feeder::new(open(&path).unwrap(), DeviceFormat::new(24, 24), Some(0.25)).unwrap();
         let mut out = Vec::new();
         let mut real = 0;
         while !feeder.finished() {
@@ -288,8 +432,7 @@ mod tests {
 
     #[test]
     fn lossy_format_is_refused() {
-        let path = temp_file("d.wav", &wav24(48_000, &noise(20, 24, 1)));
-        let mut src = open(&path).unwrap();
-        assert!(Feeder::new(src.as_mut(), DeviceFormat::new(16, 16), None).is_err());
+        let path = temp_file("feeder-d.wav", &wav(48_000, 24, &noise(20, 24, 1)));
+        assert!(Feeder::new(open(&path).unwrap(), DeviceFormat::new(16, 16), None).is_err());
     }
 }

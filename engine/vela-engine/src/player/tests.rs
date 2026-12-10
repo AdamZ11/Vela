@@ -1,0 +1,330 @@
+//! A lejátszó tesztjei memóriába író kimeneten: mindegyik pontosan ellenőrzi, milyen bájtok
+//! mentek volna a DAC-ra.
+
+use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use super::*;
+use crate::dsd::testfiles;
+use crate::output::feeder::tests::{noise, temp_file, wav};
+use crate::output::memory::{MemoryBackend, Recorded};
+use crate::pack::{self, DeviceFormat};
+
+const TIMEOUT: Duration = Duration::from_secs(20);
+/// A memória-kimenet a javasolt formátumot kapja: 24 bit 32 bites tárolóban.
+const F32: DeviceFormat = DeviceFormat::new(32, 24);
+
+struct Harness {
+    mem: MemoryBackend,
+    player: Player,
+    events: Receiver<Event>,
+    seen: Vec<Event>,
+}
+
+impl Harness {
+    fn new(pace: Option<f64>, hold: HoldPolicy) -> Self {
+        let mut mem = MemoryBackend::new();
+        mem.pace = pace;
+        let config = PlayerConfig { hold, position_interval: Duration::from_millis(10), ..Default::default() };
+        let (player, events) = Player::new(Arc::new(mem.clone()), config);
+        Self { mem, player, events, seen: Vec::new() }
+    }
+
+    /// Események gyűjtése, amíg a feltétel nem teljesül.
+    fn wait(&mut self, what: &str, pred: impl Fn(&Event) -> bool) {
+        let end = Instant::now() + TIMEOUT;
+        loop {
+            let left = end.saturating_duration_since(Instant::now());
+            match self.events.recv_timeout(left) {
+                Ok(e) => {
+                    let hit = pred(&e);
+                    self.seen.push(e);
+                    if hit {
+                        return;
+                    }
+                }
+                Err(_) => panic!("nem jött meg: {what}; eddigi események: {:#?}", self.seen),
+            }
+        }
+    }
+
+    fn wait_state(&mut self, s: PlayState) {
+        self.wait(&format!("{s:?}"), |e| *e == Event::State(s));
+    }
+
+    fn wait_track(&mut self, index: usize) {
+        self.wait(&format!("{index}. szám"), |e| matches!(e, Event::TrackStarted { track, .. } if track.index == index));
+    }
+
+    fn started(&self) -> Vec<usize> {
+        self.seen
+            .iter()
+            .filter_map(|e| if let Event::TrackStarted { track, .. } = e { Some(track.index) } else { None })
+            .collect()
+    }
+
+    /// A kimenet megnyitásonként: (formátum, kiírt bájtok).
+    fn segments(&self) -> Vec<(crate::output::OpenFormat, Vec<u8>)> {
+        let mut out: Vec<(crate::output::OpenFormat, Vec<u8>)> = Vec::new();
+        for r in self.mem.log() {
+            match r {
+                Recorded::Opened(f) => out.push((f, Vec::new())),
+                Recorded::Data(d) => out.last_mut().expect("megnyitás előtt nincs adat").1.extend_from_slice(&d),
+                Recorded::Closed => {}
+            }
+        }
+        out
+    }
+}
+
+fn wav_file(name: &str, rate: u32, bits: u16, samples: &[i32]) -> PathBuf {
+    temp_file(&format!("player-{name}.wav"), &wav(rate, bits, samples))
+}
+
+fn packed(parts: &[(&[i32], u32)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (samples, bits) in parts {
+        pack::pack(samples, *bits, F32, &mut out).unwrap();
+    }
+    out
+}
+
+#[test]
+fn same_format_tracks_are_gapless_and_bit_exact() {
+    // 16 és 24 bites számok, páratlan hosszakkal: mind ugyanazon a megnyitott kimeneten.
+    let a = noise(2 * 1001, 16, 1);
+    let b = noise(2 * 777, 16, 2);
+    let c = noise(2 * 5003, 24, 3);
+    let files = vec![
+        wav_file("g-a", 44_100, 16, &a),
+        wav_file("g-b", 44_100, 16, &b),
+        wav_file("g-c", 44_100, 24, &c),
+    ];
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.load(files, 0);
+    h.wait_state(PlayState::Ended);
+
+    assert_eq!(h.started(), [0, 1, 2]);
+    assert_eq!(h.mem.opens().len(), 1, "nincs újranyitás");
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&b, 16), (&c, 24)]), "hézag és veszteség nélkül");
+}
+
+#[test]
+fn format_change_reopens_output() {
+    let a = noise(2 * 3000, 16, 4);
+    let b = noise(2 * 2000, 24, 5);
+    let c = noise(2 * 1500, 24, 6);
+    let files = vec![
+        wav_file("f-a", 44_100, 16, &a),
+        wav_file("f-b", 96_000, 24, &b),
+        wav_file("f-c", 96_000, 24, &c),
+    ];
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.load(files, 0);
+    h.wait_state(PlayState::Ended);
+
+    let seg = h.segments();
+    assert_eq!(seg.len(), 2);
+    assert_eq!(seg[0].0.rate, 44_100);
+    assert_eq!(seg[0].1, packed(&[(&a, 16)]));
+    assert_eq!(seg[1].0.rate, 96_000);
+    assert_eq!(seg[1].1, packed(&[(&b, 24), (&c, 24)]), "a két 96 kHz-es szám hézag nélkül");
+}
+
+#[test]
+fn dsd_then_pcm_keeps_dop_markers_continuous() {
+    let left: Vec<u8> = (0..4096u32 * 2 + 100).map(|i| (i * 7) as u8).collect();
+    let right: Vec<u8> = (0..4096u32 * 2 + 100).map(|i| (i * 13 + 1) as u8).collect();
+    let dsd = temp_file("player-d.dsf", &testfiles::dsf(2_822_400, &[left.clone(), right.clone()], 4096));
+    let pcm = noise(2 * 999, 16, 7);
+    let files = vec![dsd, wav_file("d-b", 176_400, 16, &pcm)];
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.load(files, 0);
+    h.wait_state(PlayState::Ended);
+
+    let seg = h.segments();
+    assert_eq!(seg.len(), 2, "DoP után PCM: újranyitás");
+    assert!(seg[0].0.dop && !seg[1].0.dop);
+    let (frames, rest) = seg[0].1.as_chunks::<8>();
+    assert!(rest.is_empty());
+    assert_eq!(frames.len(), left.len() / 2);
+    for (i, f) in frames.iter().enumerate() {
+        let m = if i % 2 == 0 { 0x05 } else { 0xFA };
+        assert_eq!(f, &[0, left[2 * i + 1], left[2 * i], m, 0, right[2 * i + 1], right[2 * i], m], "{i}. keret");
+    }
+    assert_eq!(seg[1].1, packed(&[(&pcm, 16)]));
+}
+
+#[test]
+fn seek_jumps_exactly_and_discards_read_ahead() {
+    let rate = 48_000;
+    let s = noise(2 * 4 * rate, 24, 8);
+    let file = wav_file("s", rate as u32, 24, &s);
+    let mut h = Harness::new(Some(10.0), HoldPolicy::default());
+    h.player.load(vec![file], 0);
+    h.wait_track(0);
+    h.player.seek(2.0);
+    h.wait_state(PlayState::Ended);
+
+    let got = pack::unpack(&h.mem.bytes(), 24, F32);
+    let tail = &s[2 * 2 * rate..];
+    assert!(got.len() >= tail.len());
+    let k = got.len() - tail.len();
+    assert!(k < 2 * 2 * rate, "a tekerés előtt kevesebb ment ki, mint 2 mp");
+    assert_eq!(&got[..k], &s[..k], "tekerés előtt: az eleje");
+    assert_eq!(&got[k..], tail, "tekerés után: pontosan a 2. másodperctől");
+    // a tekerés utáni első pozíció 2,0 mp
+    let after: Vec<f64> = h
+        .seen
+        .iter()
+        .filter_map(|e| if let Event::Position { secs, .. } = e { Some(*secs) } else { None })
+        .collect();
+    assert!(after.iter().any(|&p| (p - 2.0).abs() < 1e-9), "{after:?}");
+}
+
+#[test]
+fn next_skips_to_following_track() {
+    let rate = 48_000;
+    let a = noise(2 * 2 * rate, 16, 9);
+    let b = noise(2 * rate / 2, 16, 10);
+    let c = noise(2 * rate / 3, 16, 11);
+    let files = vec![
+        wav_file("n-a", rate as u32, 16, &a),
+        wav_file("n-b", rate as u32, 16, &b),
+        wav_file("n-c", rate as u32, 16, &c),
+    ];
+    let mut h = Harness::new(Some(5.0), HoldPolicy::default());
+    h.player.load(files, 0);
+    h.wait_track(0);
+    h.player.next();
+    h.wait_state(PlayState::Ended);
+
+    assert_eq!(h.started(), [0, 1, 2]);
+    let got = pack::unpack(&h.mem.bytes(), 16, F32);
+    let k = got.len() - b.len() - c.len();
+    assert!(k < a.len());
+    assert_eq!(&got[..k], &a[..k]);
+    assert_eq!(&got[k..k + b.len()], &b[..]);
+    assert_eq!(&got[k + b.len()..], &c[..]);
+}
+
+#[test]
+fn previous_restarts_current_track_after_three_seconds() {
+    let rate = 8_000;
+    let a = noise(2 * 6 * rate, 16, 12);
+    let file = wav_file("p", rate as u32, 16, &a);
+    let mut h = Harness::new(Some(10.0), HoldPolicy::default());
+    h.player.load(vec![file], 0);
+    h.wait("3,5 mp", |e| matches!(e, Event::Position { secs, .. } if *secs > 3.5));
+    h.player.previous();
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.started(), [0, 0], "ugyanaz a szám újra az elejéről");
+    let got = pack::unpack(&h.mem.bytes(), 16, F32);
+    let k = got.len() - a.len();
+    assert_eq!(&got[..k], &a[..k]);
+    assert_eq!(&got[k..], &a[..]);
+}
+
+#[test]
+fn pause_release_and_resume_lose_nothing() {
+    let rate = 48_000;
+    let a = noise(2 * 3 * rate, 24, 13);
+    let file = wav_file("h", rate as u32, 24, &a);
+    let mut h = Harness::new(Some(10.0), HoldPolicy::For(Duration::from_millis(50)));
+    h.player.load(vec![file], 0);
+    h.wait_track(0);
+    h.player.pause();
+    h.wait_state(PlayState::Paused);
+    h.wait("elengedés", |e| *e == Event::DeviceReleased);
+    assert_eq!(h.player.status().state, PlayState::Paused);
+    h.player.play();
+    h.wait_state(PlayState::Ended);
+
+    assert_eq!(h.mem.opens().len(), 2, "folytatáskor újranyitotta");
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 24)]), "semmi nem veszett el és nem ismétlődött");
+}
+
+#[test]
+fn hold_forever_keeps_the_device() {
+    let a = noise(2 * 4000, 16, 14);
+    let mut h = Harness::new(None, HoldPolicy::Forever);
+    h.player.load(vec![wav_file("k", 44_100, 16, &a)], 0);
+    h.wait_state(PlayState::Ended);
+    std::thread::sleep(Duration::from_millis(100));
+    while let Ok(e) = h.events.try_recv() {
+        assert_ne!(e, Event::DeviceReleased);
+    }
+    assert!(!h.mem.log().contains(&Recorded::Closed));
+}
+
+#[test]
+fn broken_file_is_skipped_without_a_gap() {
+    let a = noise(2 * 1234, 16, 15);
+    let c = noise(2 * 4321, 16, 16);
+    let bad = temp_file("player-bad.flac", b"ez nem hangfajl, csak szoveg");
+    let files = vec![wav_file("e-a", 44_100, 16, &a), bad.clone(), wav_file("e-c", 44_100, 16, &c)];
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.load(files, 0);
+    h.wait_state(PlayState::Ended);
+
+    assert!(h.seen.iter().any(|e| matches!(e, Event::TrackError { index: 1, .. })));
+    assert_eq!(h.started(), [0, 2]);
+    assert_eq!(h.mem.opens().len(), 1);
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&c, 16)]));
+}
+
+#[test]
+fn stop_then_jump_plays_again() {
+    let rate = 48_000;
+    let a = noise(2 * 2 * rate, 16, 17);
+    let b = noise(2 * 1000, 16, 18);
+    let files = vec![wav_file("x-a", rate as u32, 16, &a), wav_file("x-b", rate as u32, 16, &b)];
+    let mut h = Harness::new(Some(5.0), HoldPolicy::default());
+    h.player.load(files, 0);
+    h.wait_track(0);
+    h.player.stop();
+    h.wait_state(PlayState::Stopped);
+    assert_eq!(h.player.status().index, None);
+    h.player.jump(1);
+    h.wait_track(1);
+    h.wait_state(PlayState::Ended);
+    let got = pack::unpack(&h.mem.bytes(), 16, F32);
+    assert_eq!(&got[got.len() - b.len()..], &b[..]);
+}
+
+#[test]
+fn append_after_end_continues() {
+    let a = noise(2 * 900, 16, 19);
+    let b = noise(2 * 700, 16, 20);
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.load(vec![wav_file("a-a", 44_100, 16, &a)], 0);
+    h.wait_state(PlayState::Ended);
+    h.player.append(vec![wav_file("a-b", 44_100, 16, &b)]);
+    h.wait_track(1);
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&b, 16)]));
+}
+
+#[test]
+fn unsupported_rate_reports_error_and_continues() {
+    let a = noise(2 * 500, 16, 21);
+    let b = noise(2 * 600, 16, 22);
+    let mut mem_refusing = MemoryBackend::new();
+    mem_refusing.refuse_rates = vec![22_050];
+    let (player, events) = Player::new(Arc::new(mem_refusing.clone()), PlayerConfig::default());
+    player.load(vec![wav_file("u-a", 22_050, 16, &a), wav_file("u-b", 44_100, 16, &b)], 0);
+    let mut errors = 0;
+    let end = Instant::now() + TIMEOUT;
+    loop {
+        match events.recv_timeout(end.saturating_duration_since(Instant::now())) {
+            Ok(Event::TrackError { index: 0, .. }) => errors += 1,
+            Ok(Event::State(PlayState::Ended)) => break,
+            Ok(_) => {}
+            Err(_) => panic!("nem ért véget"),
+        }
+    }
+    assert_eq!(errors, 1);
+    assert_eq!(mem_refusing.bytes(), packed(&[(&b, 16)]));
+}
