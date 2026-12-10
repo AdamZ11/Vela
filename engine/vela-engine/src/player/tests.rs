@@ -25,9 +25,18 @@ struct Harness {
 
 impl Harness {
     fn new(pace: Option<f64>, hold: HoldPolicy) -> Self {
+        Self::with_fade(pace, hold, Duration::ZERO)
+    }
+
+    fn with_fade(pace: Option<f64>, hold: HoldPolicy, fade: Duration) -> Self {
         let mut mem = MemoryBackend::new();
         mem.pace = pace;
-        let config = PlayerConfig { hold, position_interval: Duration::from_millis(10), ..Default::default() };
+        let config = PlayerConfig {
+            hold,
+            position_interval: Duration::from_millis(10),
+            transition_fade: fade,
+            ..Default::default()
+        };
         let (player, events) = Player::new(Arc::new(mem.clone()), config);
         Self { mem, player, events, seen: Vec::new() }
     }
@@ -327,4 +336,75 @@ fn unsupported_rate_reports_error_and_continues() {
     }
     assert_eq!(errors, 1);
     assert_eq!(mem_refusing.bytes(), packed(&[(&b, 16)]));
+}
+
+/// A `got` és a `want` csak egy legfeljebb `max` hosszú, csillapított szakaszban térhet el,
+/// ami a `from` indexnél kezdődik vagy ott ér véget. Visszaadja az eltérő tartományt.
+fn attenuated_run(got: &[i32], want: &[i32]) -> Option<(usize, usize)> {
+    let first = got.iter().zip(want).position(|(g, w)| g != w)?;
+    let last = got.iter().zip(want).rposition(|(g, w)| g != w).unwrap();
+    for i in first..=last {
+        assert!(got[i].abs() <= want[i].abs() + 256, "{i}: {} > {}", got[i], want[i]);
+    }
+    Some((first, last))
+}
+
+#[test]
+fn seek_fades_out_old_and_fades_in_new() {
+    let rate = 48_000;
+    let s = noise(2 * 4 * rate, 24, 30);
+    let file = wav_file("sf", rate as u32, 24, &s);
+    let mut h = Harness::with_fade(Some(10.0), HoldPolicy::default(), Duration::from_millis(10));
+    h.player.load(vec![file], 0);
+    h.wait_track(0);
+    std::thread::sleep(Duration::from_millis(30));
+    h.player.seek(2.0);
+    h.wait_state(PlayState::Ended);
+
+    let got = pack::unpack(&h.mem.bytes(), 24, F32);
+    let tail = &s[2 * 2 * rate..];
+    let fade = 2 * rate / 100; // 10 ms, sztereó minták
+    let k = got.len() - tail.len();
+    // A tekerés előtti rész: legfeljebb az utolsó 10 ms halkult le, a vége szinte csend.
+    let (a, b) = attenuated_run(&got[..k], &s[..k]).expect("volt lehalkítás");
+    assert_eq!(b, k - 1, "a lehalkítás a tekerés előtt ér véget");
+    assert!(k - a <= fade);
+    assert!(got[k - 2..k].iter().all(|v| v.abs() < 200_000), "a régi hang vége szinte csend");
+    // A tekerés utáni rész: az első 10 ms felhangosodik, utána bitre pontos.
+    let (c, d) = attenuated_run(&got[k..], tail).expect("volt felhangosítás");
+    assert_eq!(c, 0);
+    assert!(d < fade);
+    assert_eq!(&got[k + fade..], &tail[fade..], "a felhangosítás után bit-pontos");
+}
+
+#[test]
+fn pause_fades_and_resume_fades_in_without_losing_frames() {
+    let rate = 48_000;
+    let s = noise(2 * 3 * rate, 24, 31);
+    let file = wav_file("pf", rate as u32, 24, &s);
+    let mut h = Harness::with_fade(Some(10.0), HoldPolicy::Forever, Duration::from_millis(10));
+    h.player.load(vec![file], 0);
+    h.wait_track(0);
+    std::thread::sleep(Duration::from_millis(30));
+    h.player.pause();
+    h.wait_state(PlayState::Paused);
+    std::thread::sleep(Duration::from_millis(30));
+    h.player.play();
+    h.wait_state(PlayState::Ended);
+
+    let got = pack::unpack(&h.mem.bytes(), 24, F32);
+    assert_eq!(got.len(), s.len(), "a szünet nem hagy ki és nem ismétel keretet");
+    let fade = 2 * rate / 100;
+    let (a, b) = attenuated_run(&got, &s).expect("volt halkítás");
+    assert!(b - a < 2 * fade + 2, "csak a szünet körüli 2 × 10 ms változott ({a}..{b})");
+}
+
+#[test]
+fn natural_track_change_is_untouched_with_fades_enabled() {
+    let a = noise(2 * 1001, 16, 32);
+    let b = noise(2 * 999, 16, 33);
+    let mut h = Harness::with_fade(None, HoldPolicy::default(), Duration::from_millis(10));
+    h.player.load(vec![wav_file("nf-a", 44_100, 16, &a), wav_file("nf-b", 44_100, 16, &b)], 0);
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&b, 16)]), "hézagmentes váltásnál nincs halkítás");
 }

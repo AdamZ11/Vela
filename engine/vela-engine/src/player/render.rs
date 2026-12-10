@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use super::decode::Msg;
 use super::{Event, PlayState, PlayerConfig, Shared, TrackInfo};
 use crate::bitperfect::{self, PathFacts};
+use crate::output::fade::{self, Direction};
 use crate::output::feeder::{silence, stamp_dop_markers};
 use crate::output::{DeviceInfo, OpenFormat, OutputBackend, OutputStream};
 
@@ -65,6 +66,15 @@ struct Render {
     quiet_since: Option<Instant>,
     last_report: Instant,
     scratch: Vec<u8>,
+    /// Mikor kezdődött az új generáció (ugrás, tekerés): mérjük, mennyi idő múlva szól.
+    epoch_started: Option<Instant>,
+    /// Kézi átmenet előtti hang, lehalkítva; a következő adat előtt megy ki.
+    tail: Vec<u8>,
+    tail_pos: usize,
+    /// Felhangosítás folyamatban: ennyi keret ment ki belőle eddig.
+    fade_in: Option<usize>,
+    /// A szünet kezdetén már lehalkítottunk.
+    pause_faded: bool,
 }
 
 pub(super) fn run(
@@ -93,6 +103,11 @@ pub(super) fn run(
         quiet_since: None,
         last_report: Instant::now(),
         scratch: Vec::new(),
+        epoch_started: None,
+        tail: Vec::new(),
+        tail_pos: 0,
+        fade_in: None,
+        pause_faded: false,
     };
     while !r.shared.quit.load(Ordering::Acquire) {
         let alive = if r.out.is_some() { r.tick() } else { r.tick_closed() };
@@ -112,11 +127,40 @@ impl Render {
         self.shared.set_state(s, &self.events);
     }
 
+    /// A kézi átmenet hossza keretben a megnyitott kimeneten (DoP-nál 0).
+    fn fade_frames(&self) -> usize {
+        match &self.out {
+            Some(o) if !o.format.dop => o.format.frames_for(self.config.transition_fade),
+            _ => 0,
+        }
+    }
+
+    /// Legfeljebb `max` keret a még ki nem írt adatból, lehalkítva (a végén csend).
+    fn take_faded(&mut self, max: usize) -> Vec<u8> {
+        let Some(o) = &self.out else { return Vec::new() };
+        let (fmt, ch, bpf) = (o.format.format, usize::from(o.format.channels), o.format.bytes_per_frame());
+        let n = max.min((self.buf.len() - self.pos.min(self.buf.len())) / bpf);
+        let mut bytes = self.buf[self.pos..self.pos + n * bpf].to_vec();
+        self.pos += n * bpf;
+        fade::apply(&mut bytes, &fmt, ch, 0, n, Direction::Down);
+        bytes
+    }
+
     /// Ha a dekódoló új generációt kezdett (tekerés, ugrás), a régi adat érvénytelen.
     fn sync_generation(&mut self) {
         let g = self.shared.epoch.load(Ordering::Acquire);
         if g != self.epoch {
             self.epoch = g;
+            self.epoch_started = Some(Instant::now());
+            // Kézi átmenet: a régi hang rövid lehalkítással ér véget, az új felhangosodik.
+            let fade = self.fade_frames();
+            if fade > 0 {
+                if self.playing.is_some() && !self.paused() && self.tail_pos >= self.tail.len() {
+                    self.tail = self.take_faded(fade);
+                    self.tail_pos = 0;
+                }
+                self.fade_in = Some(0);
+            }
             self.buf.clear();
             self.pos = 0;
             self.playing = None;
@@ -203,6 +247,9 @@ impl Render {
 
     fn open(&mut self, format: OpenFormat) {
         self.close();
+        // A régi formátumú, lehalkított maradék nem mehet ki az új formátumú kimenetre.
+        self.tail.clear();
+        self.tail_pos = 0;
         match self.backend.open(&format) {
             Ok((stream, device)) => {
                 let preroll = if format.dop && stream.realtime() { format.frames_for(self.config.dop_preroll) } else { 0 };
@@ -272,6 +319,19 @@ impl Render {
         } else if self.paused() || self.idle {
             if self.paused() && self.playing.is_some() {
                 self.set_state(PlayState::Paused);
+                if !self.pause_faded {
+                    // Szünet: a hang rövid lehalkítással áll meg (ezek a keretek le is játszódnak).
+                    self.pause_faded = true;
+                    let fade = self.fade_frames().min(avail);
+                    if fade > 0 {
+                        let bytes = self.take_faded(fade);
+                        let n = bytes.len() / bpf;
+                        out.extend_from_slice(&bytes);
+                        if let Some(p) = &mut self.playing {
+                            p.frames += n as u64;
+                        }
+                    }
+                }
             }
             if !self.paused() && self.idle {
                 // A sor végén / leállítva: ha új szám jön (pl. hozzáadták a sorhoz), indul.
@@ -286,16 +346,38 @@ impl Render {
             }
             self.quiet_since.get_or_insert_with(Instant::now);
             if realtime {
-                let _ = silence(&format.format, format.dop, channels, avail, &mut out);
-            } else {
+                let missing = avail - out.len() / bpf;
+                let _ = silence(&format.format, format.dop, channels, missing, &mut out);
+            } else if out.is_empty() {
                 std::thread::sleep(Duration::from_millis(2));
             }
         } else {
-            // Lejátszás: adat a sorból, amíg a puffer meg nem telik.
+            if self.pause_faded {
+                // Folytatás szünet után: felhangosítás.
+                self.pause_faded = false;
+                if self.fade_frames() > 0 {
+                    self.fade_in = Some(0);
+                }
+            }
+            // Lejátszás: adat a sorból, amíg a puffer meg nem telik. Elöl a kézi átmenet előtti,
+            // lehalkított régi hang.
+            let fade = self.fade_frames();
             while out.len() < avail * bpf {
+                if self.tail_pos < self.tail.len() {
+                    let n = (avail * bpf - out.len()).min(self.tail.len() - self.tail_pos);
+                    out.extend_from_slice(&self.tail[self.tail_pos..self.tail_pos + n]);
+                    self.tail_pos += n;
+                    continue;
+                }
                 if self.pos < self.buf.len() {
                     let n = (avail * bpf - out.len()).min(self.buf.len() - self.pos);
+                    let start = out.len();
                     out.extend_from_slice(&self.buf[self.pos..self.pos + n]);
+                    if let Some(done) = self.fade_in {
+                        fade::apply(&mut out[start..], &format.format, channels, done, fade, Direction::Up);
+                        let done = done + n / bpf;
+                        self.fade_in = if done >= fade { None } else { Some(done) };
+                    }
                     self.pos += n;
                     real += n / bpf;
                     if let Some(p) = &mut self.playing {
@@ -334,11 +416,23 @@ impl Render {
             if real > 0 {
                 self.quiet_since = None;
                 self.set_state(PlayState::Playing);
+                if let Some(t) = self.epoch_started.take() {
+                    log::info!("ugrás után {:.1} ms múlva szól", t.elapsed().as_secs_f64() * 1000.0);
+                }
             }
             if out.len() < avail * bpf {
                 if realtime {
                     // Adathiány (tekerés után, lassú forrás): csend, hogy a folyam ne akadjon meg.
                     let missing = avail - out.len() / bpf;
+                    if self.epoch_started.is_none() && self.drain.is_none() {
+                        // Lejátszás közben nem szabadna előfordulnia: ez hallható akadás.
+                        let pos = self.playing.as_ref().map_or(0.0, |p| p.frames as f64 / f64::from(p.rate));
+                        log::warn!(
+                            "adathiány lejátszás közben: {missing} keret ({:.1} ms) a(z) {:.2} mp-nél",
+                            missing as f64 * 1000.0 / f64::from(format.rate),
+                            pos
+                        );
+                    }
                     let _ = silence(&format.format, format.dop, channels, missing, &mut out);
                 } else if out.is_empty() && self.drain.is_none() {
                     // Teszt-kimenet: várunk az adatra.

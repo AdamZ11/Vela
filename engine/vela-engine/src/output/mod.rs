@@ -14,6 +14,7 @@ use crate::bitperfect::Transport;
 use crate::pack::DeviceFormat;
 use crate::{Result, SampleKind, StreamInfo};
 
+pub mod fade;
 pub mod feeder;
 pub mod memory;
 #[cfg(windows)]

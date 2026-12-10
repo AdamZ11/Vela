@@ -73,6 +73,9 @@ pub struct PlayerConfig {
     pub dop_preroll: Duration,
     /// Ilyen gyakran küld pozíció-eseményt.
     pub position_interval: Duration,
+    /// Kézi átmeneteknél (tekerés, ugrás, szünet, leállítás) ennyi idő alatt halkít le és
+    /// fel, hogy ne kattanjon. 0: nyers vágás. A folyamatos lejátszást nem érinti.
+    pub transition_fade: Duration,
 }
 
 impl Default for PlayerConfig {
@@ -82,6 +85,7 @@ impl Default for PlayerConfig {
             read_ahead: Duration::from_secs(2),
             dop_preroll: Duration::from_millis(50),
             position_interval: Duration::from_millis(250),
+            transition_fade: Duration::from_millis(10),
         }
     }
 }

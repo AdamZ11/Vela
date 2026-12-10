@@ -79,7 +79,7 @@ fn main() -> Result<()> {
     } else {
         "warn"
     }))
-    .format_timestamp(None)
+    .format_timestamp_millis()
     .init();
 
     match cli.cmd {
