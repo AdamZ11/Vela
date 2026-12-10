@@ -1,0 +1,685 @@
+================================================================================
+  VELA – FUNKCIÓ- ÉS ANIMÁCIÓSPECIFIKÁCIÓ
+  Dalszöveg · Okos keverés · Automix · Automatikus folytatás · Ajánló ·
+  DAC felismerés · Előadószűrés · Lejátszási lista szerkesztő · Connect · EQ
+  Verzió: 1.0 · 2026. december 7.
+================================================================================
+
+TARTALOM
+  1.  Döntések összefoglalója
+  2.  Képernyők a tervvásznon
+  3.  Funkcióikonok
+  4.  Funkciók részletesen
+      4.1  Dalszöveg
+      4.2  Keverés: okos keverés és Automix
+      4.3  Automatikus folytatás (helyi AI)
+      4.4  Ajánló / Felfedezés
+      4.5  DAC felismerés és bit-perfect lejátszás
+      4.6  Szűrés előadókra
+      4.7  Lejátszási lista szerkesztő és okos listák
+      4.8  Connect (távvezérlés, lejátszás másik eszközön)
+      4.9  Hangszínszabályzó és hangerő-kiegyenlítés
+      4.10 Helyi zeneelemzés (a fentiek motorja)
+      4.11 Belépés és párosítás
+  5.  Animációs specifikáció
+  6.  Platformonkénti megvalósítási tippek
+  7.  További ötletek egyeztetésre
+  8.  Fájllista
+
+
+--------------------------------------------------------------------------------
+1. DÖNTÉSEK ÖSSZEFOGLALÓJA
+--------------------------------------------------------------------------------
+
+  - Keverés: MINDKETTŐ – okos véletlen sorrend ÉS DJ-szerű Automix átúsztatás.
+  - Zeneelemzés és AI: HELYBEN, a szerveren. Nincs felhő, nincs API-kulcs,
+    internet nélkül is működik. Az elemzés a szkennelés után / éjszaka fut.
+  - Plusz funkciók: Connect (távvezérlés) és hangszínszabályzó +
+    hangerő-kiegyenlítés.
+  - Animációk: a tervek statikusak; ez a dokumentum a fejlesztéshez szóló
+    részletes mozgásspecifikáció (időzítések, görbék, viselkedés), mellette
+    tokenfájlok (vela-motion-tokens.css / .json).
+  - Admin rész csak a weben van; a Windows és a mobil app csak lejátszás.
+  - Minden kiemelt funkció saját, a Vela formavilágából épülő jelet kapott
+    (3. fejezet). A dalszöveg jele a „D. Szövegvitorla” változat.
+
+
+--------------------------------------------------------------------------------
+2. KÉPERNYŐK A TERVVÁSZNON
+--------------------------------------------------------------------------------
+
+A tervvászon oldalai: „Windows app”, „Mobil app”, „Webes admin”,
+„Korábbi üveg irányok”. Minden oldalon az „Új funkciók és képernyők” cím
+alatt vannak a mostani képernyők.
+
+  WINDOWS APP
+    Kezdőlap · Album részletei · Most szól (jelút) · Videoklipek   (meglévő)
+    Belépés                      szerver-felderítés, QR-párosítás
+    Dalszöveg                    szinkronizált, karaoke-kiemelés
+    Sor, okos keverés, Automix   jobb oldali sorpanel, átmenetek jelölése
+    Felfedezés és ajánló         Napi mixek, végtelen rádió, hangulat
+    Előadók szűréssel            szűrők, aktív szűrő chipek, ABC ugrás
+    Lejátszási lista szerkesztő  húzás, javaslatok, okos lista szabályok
+    Beállítások – hang és DAC    DAC felismerés, kimeneti mód, EQ
+
+  MOBIL APP
+    Kezdőlap · Zenetár · Album · Most szól · Videoklip              (meglévő)
+    Belépés                      szerver a hálózaton, QR-párosítás
+    Dalszöveg                    teljes képernyős, karaoke-kiemelés
+    Connect eszközválasztó       alsó lap, hangerő, eszközállapot
+    Beállítások                  minőség, keverés, Automix, DAC, letöltés
+    Hangszínszabályzó            10 sávos EQ, profil DAC-onként
+
+  WEBES ADMIN
+    Áttekintés · Zenetár és szkennelés · Metaadatok · Felhasználók  (meglévő)
+    Belépés                      jelszó + kétlépcsős kód
+    Zeneelemzés és ajánló        helyi elemzés állapota, zenetár-térkép,
+                                 ajánló és Automix alapértékek,
+                                 dalszöveg-források, erőforrások
+    Szerver beállítások          általános, távoli elérés, átkódolás,
+                                 Connect, biztonsági mentés
+
+
+--------------------------------------------------------------------------------
+3. FUNKCIÓIKONOK  (funkcio-ikonok/)
+--------------------------------------------------------------------------------
+
+Közös szabályok: 64 × 64-es rács, 4,5–5 egység vastag lekerekített vonal,
+fehér (#F4F4F5) + a Vela spektrum színátmenete (#F0C46A → #F5906B →
+#EC6F9B → #A78BFA). Minden ikon „dark” (sötét alapra, színes) és
+„mono-white” (egyszínű) változatban, SVG és 64/256 px PNG.
+Kis méretben (16–20 px) is olvashatók; 14 px alatt ne használd.
+
+  automix               Két keresztező görbe: az egyik dal halkul (fehér),
+                        a másik erősödik (spektrum). → lejátszósáv pill,
+                        sorpanel, átmenetsorok, beállítások.
+  okos-keveres          Keverés nyilak + csillanás („okos”). → lejátszó,
+                        sor fejléce, listák.
+  automatikus-folytatas Lejátszás-háromszög, utána halványuló sávok:
+                        a zene magától folytatódik. → sorpanel, végtelen
+                        rádió, ajánló.
+  felfedezes            Négy vitorlából hajtogatott iránytűcsillag, egy
+                        borostyán csúccsal. → oldalsáv „Felfedezés”,
+                        ajánló fejléc.
+  dalszoveg             SZÖVEGVITORLA: a sorok bal széle vitorlaélt rajzol,
+                        az aktuális sor spektrumszínű. → lejátszósáv,
+                        dalszöveg nézet, admin forrásbeállítás.
+  connect               Kis vitorla, belőle három színes ív: a hang átszáll
+                        egy másik eszközre. → lejátszósáv eszközgomb,
+                        Connect lap, admin.
+  hangszinszabalyzo     Három csúszka, köztük a hangszíngörbe.
+  bit-perfect-dac       DAC chip spektrum-pipával. → DAC beállítás,
+                        bit-perfect jelzés, DAC felismerés értesítés.
+  okos-lista            Lista + csillag. → okos lista kapcsoló, szabályok.
+  offline               Le-nyíl spektrum tálcába. → letöltés gombok,
+                        offline tárhely.
+  helyi-elemzes         Hullámforma pásztázó gyűrűben. → admin elemzés,
+                        „Elemezve: … dal” jelzés, javaslat-panelek.
+
+Generált mixborítók (mix-boritok/): a Napi mixek és hangulat-mixek
+borítója. Egy nagy áttetsző vitorla + három hangszintsáv a hangulat
+színátmenetén (Nyugalom: türkiz→éjkék, Energia: borostyán→bordó,
+Fókusz: ibolya→indigó, Esti: rózsa→éjlila). A felirat (pl. „NAPI MIX /
+Esti”) a borító bal alsó sarkába kerül, a borító maga szöveg nélküli SVG.
+
+
+--------------------------------------------------------------------------------
+4. FUNKCIÓK RÉSZLETESEN
+--------------------------------------------------------------------------------
+
+4.1 DALSZÖVEG
+-------------
+Források (a szerver ebben a sorrendben keresi, admin felületen
+kapcsolhatók):
+  1) .lrc fájl a zenefájl mellett, azonos névvel (pl. 03 Fekete tenger.lrc)
+  2) beágyazott szinkronizált címke (ID3 SYLT, Vorbis/FLAC „LYRICS” LRC
+     tartalommal, MP4 ©lyr)
+  3) beágyazott sima szöveg (USLT, UNSYNCEDLYRICS)
+  4) helyi dalszöveg-könyvtár mappa (opcionális, pl. /zene/_dalszovegek)
+  5) ONLINE: LRCLIB (lrclib.net) – kapcsolható, alapból bekapcsolva
+       a) /api/get pontos egyezéssel: cím + előadó + album + IDŐTARTAM
+          (a szerver ismeri a fájl pontos hosszát, így nem keveredik
+          össze a stúdió-, élő- és remaster-verzió);
+       b) ha nincs találat: /api/search, és a legjobb egyezés kiválasztása
+          időtartam (±2 mp) és név-hasonlóság alapján;
+       c) a talált szöveg .lrc fájlként a dal mellé (vagy a szerver
+          adatbázisába) mentődik, így minden dalhoz csak egyszer kell
+          lekérni, utána internet nélkül is megy;
+       d) „nincs találat” eredmény is gyorsítótárazva (30 napig), hogy ne
+          kérdezze újra feleslegesen;
+       e) udvarias használat: saját User-Agent („Vela/1.0”), lassú
+          ütemezés (pl. 1 kérés/mp) a háttérben, szkennelés után.
+     Miért LRCLIB: ingyenes, nincs API-kulcs és fiók, szinkronizált
+     (időzített) szöveget ad, nyílt forrású és saját szerveren is
+     futtatható (Docker), és van feltöltési végpontja a saját
+     szinkronizálásokhoz. Gyengéje: a kevésbé ismert (pl. magyar)
+     dalokhoz gyakran nincs szinkronizált szöveg.
+     Alternatívák: Musixmatch – a legnagyobb, licencelt adatbázis,
+     de teljes és szinkronizált szöveg csak fizetős kereskedelmi
+     csomagban (az ingyenes csak a szöveg 30%-át adja); Genius – a
+     hivatalos API nem ad dalszöveget, csak oldalkaparással, ezért
+     nem javasolt.
+     Jogi megjegyzés: a dalszövegek szerzői jogvédettek; otthoni,
+     saját használatra ez a megoldás rendben van, nyilvános szolgáltatás
+     esetén licencelt forrás kell.
+  Admin: „Dalszöveg források” kártyán minden forrás külön kapcsolható,
+  az online forrásnál megadható saját LRCLIB szerver címe is.
+  Kiterjesztett LRC (szóidőzítés, <mm:ss.xx> szavanként) esetén
+  szavankénti karaoke-kiemelés; sima LRC esetén soronkénti kiemelés;
+  időzítés nélküli szövegnél görgethető, statikus szöveg „Nem
+  szinkronizált” címkével.
+
+Felület:
+  - Windows: külön nézet (lejátszósáv dalszöveg-gombja vagy a Most szól
+    nézet füle). Bal oldalt borító és adatok, jobb oldalt a sorok.
+  - Mobil: teljes képernyős nézet a borító színeiből számolt háttérrel,
+    lent kompakt vezérlőkkel.
+  - Az aktuális sor mindig a nézet felső harmadában van, nagyobb és
+    vastagabb; a már elhangzott sorok 35%, a következők 55→18% átlátszóak.
+  - Egy sorra kattintva / koppintva a lejátszás oda ugrik.
+  - Kézi görgetéskor az automatikus követés szünetel; 4 mp tétlenség után,
+    vagy a „Vissza az aktuális sorhoz” gombbal folytatódik.
+  - Késleltetés-korrekció: ±0,5 s lépésekben, dalonként elmentve
+    (a szerveren, minden eszközön érvényes).
+  - Betűméret: A− / A+ (3 fokozat).
+
+Adat: a szerver egységes JSON-t ad: [{t: ms, text, words?: [{t, d, w}]}].
+
+
+4.2 KEVERÉS: OKOS KEVERÉS ÉS AUTOMIX
+------------------------------------
+Keverési mód (sorpanel tetején, 3 állás): Ki · Véletlen · Okos keverés.
+
+  Véletlen: klasszikus Fisher–Yates keverés.
+
+  Okos keverés szabályai:
+    - ugyanaz az előadó legfeljebb minden 3. dalban szerepel;
+    - ugyanabból az albumból nem jön két dal egymás után;
+    - az utolsó 50 lejátszott dal a sor végére kerül;
+    - a kedvencek és a gyakran végighallgatott dalok kis súlytöbbletet
+      kapnak, a gyakran átugrottak kevesebbet;
+    - Automix bekapcsolásakor a sorrend tempó és hangnem szerint is
+      „simítva” van (nem ugrik 70-ről 140 BPM-re).
+
+  Automix – DJ-szerű átúsztatás:
+    - Az elemzésből ismert: BPM, ütemrács, intro/outro pontok, hangnem,
+      hangosság.
+    - Az átmenet az előző dal outro-jának egy frázishatárán (8 vagy 16
+      ütem) indul, ütemre igazítva. Alapértelmezett hossz: 8 mp
+      (2–16 mp között állítható).
+    - Tempóillesztés (kapcsolható): az átmenet idejére a beérkező dal
+      tempója legfeljebb ±6%-kal igazodik, majd visszaáll az eredetire.
+    - Hangnem-illesztés (kapcsolható): az okos sorrend csak harmonikusan
+      illeszkedő hangnemeket fűz egymás után a Camelot-kerék szerint
+      (azonos szám; ±1 szám; azonos szám A↔B).
+    - Hangosság: az átmenetben mindkét dal ReplayGain szerint
+      kiegyenlítve szól, ne legyen hangerőugrás.
+    - Albumon belül alapból kikapcsol (az album saját átmenetei
+      maradnak, hézagmentesen).
+    - FONTOS: az átúsztatás digitális keverés, ezért az átmenet alatt a
+      lejátszás nem bit-perfect. DSD forrásnál Automix módban a dal
+      PCM-ként szól (DSD128 → PCM 352,8 kHz), mert két jelet csak PCM-ben
+      lehet keverni. A felület ezt jelzi (a „Bit-perfect” jelzés helyett
+      „Automix · PCM”). Automix kikapcsolva minden marad bit-perfect.
+    - A sorpanelen az egymást követő dalok között „átmenetsor” mutatja:
+      Automix-ikon · hossz · BPM-váltás · hangnemváltás
+      (pl. „8 mp · 92 → 94 BPM · 8A → 8A”).
+
+
+4.3 AUTOMATIKUS FOLYTATÁS (HELYI AI)
+------------------------------------
+Ha elfogy a lejátszási sor (vagy „Végtelen rádió” indul), a Vela magától
+folytatja hasonló dalokkal.
+  - Kiindulás: az utolsó 3–5 dal (rádiónál a kiválasztott dal, előadó
+    vagy album).
+  - Jelöltek: a hasonlósági ujjlenyomat (4.10) alapján a 200
+    legközelebbi dal.
+  - Pontozás: hasonlóság + tempóközelség + hangnem-illeszkedés + hangulat
+    + változatosság (előadóismétlés büntetése) + „felfedezés mértéke”
+    (admin csúszka: ismerős kedvencek ↔ ritkán hallott dalok).
+  - Kizárás: az utolsó 6 órában lejátszott dalok, a „Ne javasold” jelölésű
+    dalok.
+  - Minden javasolt dal mellett indoklás-chip: „hasonló tempó”, „azonos
+    hangulat: nyugodt”, „92 BPM · 8A”, „gyakran hallgatod ezzel”.
+  - Visszajelzés: átugrás az első 30 mp-ben = enyhe negatív jel,
+    végighallgatás / kedvencnek jelölés = pozitív jel.
+
+
+4.4 AJÁNLÓ / FELFEDEZÉS
+-----------------------
+  - Napi mixek: 4–6 mix naponta, 04:00-kor frissül. A zenetár hangulat és
+    hasonlóság szerinti csoportjaiból, a hallgatási szokások súlyozásával,
+    mixenként 30–50 dal. Saját generált borító (3. fejezet).
+  - „Mert sokat hallgattad: …”: a legtöbbet hallgatott albumokhoz hasonló
+    albumok.
+  - „Ritkán hallgatott kincsek”: régóta nem hallgatott, de magasra
+    értékelt / hasonló ízlésű albumok.
+  - Hangulat és tempó mixkészítő: hangulat chip + BPM tartomány csúszka →
+    „Mix készítése” azonnal sort épít (Automixszel fűzve, ha be van
+    kapcsolva).
+  - Végtelen rádió: keresőmező, bármilyen dalból / előadóból / albumból.
+  - Minden javaslat a szerveren készül; a fejlécben „Elemezve: N dal”
+    jelzi, mennyi zenét ismer már az elemzés.
+
+
+4.5 DAC FELISMERÉS ÉS BIT-PERFECT LEJÁTSZÁS
+-------------------------------------------
+Windows:
+  - Eszközlista a WASAPI-n keresztül; csatlakoztatás/leválasztás
+    figyelése (IMMNotificationClient).
+  - Képességek feltérképezése kizárólagos módban (IsFormatSupported
+    végigpróbálva: 44,1–768 kHz, 16/24/32 bit).
+  - DSD: natív DSD ASIO driverrel (ha a gyártó ad), egyébként DoP próba.
+  - Kimeneti mód: WASAPI kizárólagos (ajánlott) · ASIO · megosztott.
+  - Automatikus mintavétel-váltás: a DAC mindig a fájl eredeti
+    mintavételére vált.
+  - Eszközönként elmentett profil (mód, DSD kezelés, EQ profil, hangerő),
+    csatlakoztatáskor automatikusan aktiválódik.
+Android:
+  - USB audio eszköz felismerése (AudioManager eszközlista, USB DAC
+    típus); Android 14+ bit-perfect USB lejátszás a rendszer erre szolgáló
+    keverő-beállításával; régebbi rendszeren saját USB audio útvonal
+    vagy a rendszer keverője (ekkor nem bit-perfect, a felület jelzi).
+iOS:
+  - Kimenet-változás figyelése, preferált mintavétel beállítása;
+    a rendszer korlátai miatt bit-perfect csak bizonyos esetekben
+    garantálható, a felület a ténylegesen használt formátumot mutatja.
+
+Bit-perfect jelzés (zöld „Bit-perfect” címke) csak akkor jelenik meg, ha
+egyszerre igaz: kizárólagos / bit-perfect kimenet, nincs EQ, nincs
+ReplayGain, nincs digitális hangerő (vagy 100%), nincs Automix-átmenet,
+és a kimeneti formátum megegyezik a fájléval (DSD natív vagy DoP is
+bit-perfectnek számít).
+
+Csatlakoztatáskor értesítés: „USB Audio DAC felismerve · PCM 768 kHz ·
+DSD512”, a bit-perfect ikon pipája kirajzolódik (5. fejezet).
+
+
+4.6 SZŰRÉS ELŐADÓKRA
+--------------------
+  - Kereső: ékezetfüggetlen (á = a, ő = o), részszavas, élőben szűr.
+  - Szűrők (lenyíló chipek): műfaj, minőség (Hi-Res, DSD, CD-minőség,
+    veszteséges), évtized, „Van videoklip”, „Kedvencek”.
+  - Rendezés: név, albumok száma, legutóbb hozzáadva, legtöbbet hallgatott.
+  - Aktív szűrők chipként látszanak (× = törlés), „Szűrők törlése” link.
+  - ABC ugrósáv a jobb szélen; csak a létező kezdőbetűk aktívak.
+  - Albumelőadó vs. közreműködő: kapcsoló „Csak albumelőadók”
+    (alapból be), hogy a „feat.” előadók ne árasszák el a listát.
+  - Az előadókártyán: kör alakú kép (vagy generált színes avatar),
+    albumszám, klipszám, a legjobb elérhető minőség címkéje.
+  - A szűrőállapot megmarad visszalépéskor és az app újraindításakor.
+
+
+4.7 LEJÁTSZÁSI LISTA SZERKESZTŐ ÉS OKOS LISTÁK
+----------------------------------------------
+  - Cím és leírás helyben szerkeszthető (szaggatott aláhúzás jelzi).
+  - Borító: automatikus 2×2 mozaik az első 4 különböző albumból, vagy
+    saját kép.
+  - Sorrend: húzással (fogantyú ikon), több dal kijelölése Ctrl / Shift
+    kattintással; a húzott sor kiemelkedik, borostyán vonal mutatja az
+    ejtési helyet.
+  - Hozzáadás: jobb oldali panel keresővel; dalok, albumok bárhonnan
+    ráhúzhatók a listára az oldalsávban.
+  - Javaslatok ehhez a listához: a lista „átlagához” leghasonlóbb dalok
+    (4.3 motor), indoklás-chippel és „+” gombbal.
+  - Törlés: azonnali, alul „Visszavonás” értesítéssel (6 mp).
+  - Duplikátum figyelmeztetés hozzáadáskor („Már szerepel a listában”).
+  - Okos lista: szabályok (mező · operátor · érték), pl.
+    Minőség legalább Hi-Res · Tempó 70–100 BPM · Hangulat nyugodt/esti.
+    Mezők: minőség, formátum, tempó, hangnem, hangulat, műfaj, év, előadó,
+    hozzáadás dátuma, lejátszásszám, kedvenc. Az okos lista a szerveren
+    magától frissül szkennelés és elemzés után.
+  - Gombok: Lejátszás, Okos keverés, Automixszel, Letöltés mobilra,
+    Exportálás M3U8-ba.
+  - A listák a szerveren tárolódnak, minden eszközön szinkronban.
+
+
+4.8 CONNECT (TÁVVEZÉRLÉS, LEJÁTSZÁS MÁSIK ESZKÖZÖN)
+---------------------------------------------------
+  - A Vela appok (Windows, mobil) felderítik egymást a helyi hálózaton
+    (mDNS, „_vela._tcp”), és a szerveren keresztül is látják egymást.
+  - A lejátszást mindig az a lejátszó eszköz végzi, amelyik szól (pl. a
+    Nappali PC a DAC-kal); a zene a szerverről közvetlenül oda áramlik.
+    A mobil csak távirányító, így a minőség nem romlik.
+  - Átadás: az eszközválasztóban egy másik eszközre koppintva a
+    lejátszás ugyanott folytatódik (pozíció, sor, keverési mód,
+    Automix állapota is átkerül).
+  - Hangerő: ha a lejátszó DAC-ja hardveres hangerőt ad, azt vezérli;
+    ellenkező esetben szoftveres hangerő (ekkor nem bit-perfect).
+  - A lejátszósávban mindig látszik, hol szól a zene („Nappali PC”).
+  - Admin beállítás: felderítés be/ki; más felhasználó lejátszásának
+    átvétele csak adminnak.
+  - Technika: WebSocket munkamenet a szerveren; a szerver a lejátszási
+    állapot „igazságforrása”, a vezérlők parancsokat küldenek.
+
+
+4.9 HANGSZÍNSZABÁLYZÓ ÉS HANGERŐ-KIEGYENLÍTÉS
+---------------------------------------------
+  Hangszínszabályzó:
+    - 10 sáv: 32, 64, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz; ±12 dB.
+    - Előerősítés: automatikusan a legnagyobb emelés mértékével csökken
+      (torzítás ellen), kézzel is állítható.
+    - Előbeállítások: Saját, Basszus+, Ének, Klasszikus; saját profilok
+      menthetők.
+    - Profil kimeneti eszközönként (pl. „USB DAC · fejhallgató”):
+      az eszköz csatlakoztatásakor automatikusan aktiválódik.
+    - 64 bites lebegőpontos DSP. Bekapcsolva figyelmeztet: „a lejátszás
+      már nem bit-perfect”.
+  Hangerő-kiegyenlítés (ReplayGain):
+    - Módok: Ki · Szám · Album (alapértelmezett: Album, hogy az albumon
+      belüli dinamika megmaradjon).
+    - Az értékeket a helyi elemzés számolja (4.10), meglévő címkéket is
+      elfogad.
+    - Túlvezérlés-védelem (csúcsérték alapján).
+  Hézagmentes lejátszás: élő és koncertalbumoknál nincs csend a számok
+  között (alapból be).
+
+
+4.10 HELYI ZENEELEMZÉS (A FENTIEK MOTORJA)
+------------------------------------------
+A szerver minden dalt egyszer kielemez, teljesen helyben:
+  - tempó (BPM) és ütemrács, intro/outro pontok      → Automix
+  - hangnem (Camelot)                                 → Automix, okos sorrend
+  - hangosság (ReplayGain szám/album, csúcs)          → kiegyenlítés
+  - energia, hangulat, táncolhatóság                  → Napi mixek, szűrők
+  - műfajbecslés (hiányzó címkékhez)                  → szűrés, ajánló
+  - hasonlósági ujjlenyomat (beágyazási vektor)       → ajánló, rádió,
+                                                        folytatás, duplikátum
+Megvalósítás: nyílt forrású, helyben futó zenei elemző könyvtárak és
+kisméretű modellek (CPU-n is futnak). Új dalok a szkennelés után kerülnek
+sorra; az admin beállíthatja: csak éjszaka (01–06), lejátszás közben
+szüneteljen, CPU magok száma, hardveres gyorsítás.
+Admin felület: állapot (pl. 72%, 12 180 / 16 902 dal), részfeladatok
+készültsége, „A zenetár térképe” (energia × hangulat pontfelhő
+műfajszínekkel, a most szóló dal kiemelve).
+
+
+4.11 BELÉPÉS ÉS PÁROSÍTÁS
+-------------------------
+  - Windows és mobil: a helyi hálózaton talált szerverek listája
+    (zöld pont = elérhető), vagy kézi cím. Felhasználónév + jelszó,
+    „Maradjak bejelentkezve”.
+  - QR-párosítás: a Windows appban vagy az admin felületen megjelenő
+    QR-kódot a mobil beolvassa → azonnali, jelszó nélküli belépés
+    (egyszer használatos, 2 percig érvényes kód).
+  - Admin: jelszó + kétlépcsős kód (hitelesítő alkalmazás), csak admin
+    szerepkörrel.
+
+
+--------------------------------------------------------------------------------
+5. ANIMÁCIÓS SPECIFIKÁCIÓ
+--------------------------------------------------------------------------------
+
+5.1 ALAPELVEK
+  - A mozgás jelentést hordoz: honnan jön, hová tűnik, mi változott.
+    Díszítő mozgás csak a márkaelemeken (logó, sávok, ikonok).
+  - Gyors és visszafogott: a legtöbb átmenet 140–320 ms.
+  - Csak transform és opacity animálódik (60 fps); szélesség/magasság
+    helyett scale vagy FLIP technika.
+  - Minden animáció kikapcsol „Csökkentett mozgás” rendszerbeállításnál
+    (azonnali állapotváltás vagy egyszerű áttűnés marad).
+  - Az időzítés zenei elemeknél a zenéhez kötött (ütem, szótag), nem fix.
+
+5.2 TOKENEK  (vela-motion-tokens.css / .json)
+  Időtartam:  instant 80 · fast 140 · base 220 · slow 320 · slower 480 ·
+              page 380 · ambient 1200 (ms)
+  Görbék:     standard  cubic-bezier(0.2, 0, 0, 1)      általános
+              enter     cubic-bezier(0.05, 0.7, 0.1, 1) belépő elemek
+              exit      cubic-bezier(0.3, 0, 0.8, 0.15) távozó elemek
+              spring    cubic-bezier(0.34, 1.56, 0.64, 1) kis túllövés
+              sine      cubic-bezier(0.37, 0, 0.63, 1)  ismétlődő mozgás
+  Távolság:   xs 4 · sm 8 · md 16 · lg 24 · xl 48 (px)
+  Lépcsőzés:  lista 30 ms, rács 40 ms, legfeljebb 12 elem (utána együtt)
+  Nyomás:     scale 0,97 · hover kártyán scale 1,02
+
+5.3 GLOBÁLIS MINTÁK
+  Oldalváltás         belépő: opacity 0→1 + translateY 8→0 px, 380 ms, enter;
+                      távozó: opacity 1→0, 140 ms, exit. Lista- és
+                      rácselemek lépcsőzve (30/40 ms).
+  Hover               háttér 140 ms standard; albumkártyán a borító
+                      scale 1→1,02 és egy kör alakú lejátszás gomb
+                      opacity 0→1 + translateY 4→0, 140 ms.
+  Nyomás              scale 0,97, 80 ms; elengedéskor spring 220 ms.
+  Fókuszgyűrű         2 px, opacity 0→1, 80 ms (billentyűzetes navigáció).
+  Váz (skeleton)      csillámló sáv balról jobbra, 1200 ms, sine, végtelen;
+                      a betöltött tartalom 220 ms-os áttűnéssel cseréli.
+  Képek               betöltéskor opacity 0→1, 220 ms; borítóknál előtte
+                      a domináns szín teli háttérként.
+  Értesítés (toast)   alulról: translateY 16→0 + opacity, 220 ms enter;
+                      4 mp után (visszavonásnál 6 mp) távozik 140 ms exit.
+  Alsó lap (mobil)    translateY 100%→0, 380 ms enter; háttér-sötétítés
+                      opacity 0→0,45, 220 ms; lehúzással követi az ujjat,
+                      elengedéskor spring.
+  Oldalpanel (sor)    jobbról: translateX 100%→0, 320 ms enter; a fő tartalom
+                      nem mozdul, a panel árnyékkal fölé csúszik
+                      (széles ablaknál mellé tolódik).
+  Kapcsoló (toggle)   gomb 140 ms standard; színváltás 140 ms.
+  Tooltip             500 ms késleltetés, 140 ms áttűnés.
+
+5.4 LEJÁTSZÓ
+  Lejátszás/szünet    ikon morf (háromszög ↔ két sáv), 180 ms standard.
+  Dalváltás           borító: régi opacity 1→0 + scale 1→0,96 (140 ms exit),
+                      új opacity 0→1 + scale 0,96→1 (320 ms enter);
+                      cím és előadó: translateY 6→0 + opacity, 30 ms
+                      lépcsőzéssel. Háttérszín (borító palettája)
+                      600 ms áttűnés.
+  Haladásjelző        lineáris; tekeréskor a fogantyú scale 1→1,3 (140 ms),
+                      az időkijelzés élőben követi.
+  Mini → teljes       mobil: közös elem (shared element) átmenet: a borító
+  képernyő            a mini lejátszó 40 px-es helyéről a teljes képernyős
+                      342 px-es helyére nő, 380 ms enter; közben a háttér
+                      és a vezérlők 60 ms késéssel úsznak be. Vissza:
+                      lehúzással, az ujjat követve.
+  „Most szól” jelző   a számlistában 3 sáv (borostyán, rózsa, ibolya)
+                      0,9 s-os ciklusban, eltolva pulzál; szünetnél
+                      a sávok 220 ms alatt megállnak középmagasságban.
+  Okos keverés be     az ikon csillanása egyszer felvillan (scale 0→1,2→1,
+                      400 ms spring), a sávok sorrend-váltása után a sor
+                      lépcsőzve újrarendeződik (FLIP, 320 ms).
+  Automix pill        átmenet közben a pill körül vékony haladásgyűrű
+                      telik az átmenet teljes hossza alatt (lineáris);
+                      az ikon két görbéje „cserél”: a fehér görbe
+                      opacity 1→0,4, a spektrum 0,4→1.
+  Bit-perfect címke   állapotváltáskor áttűnés 220 ms; elvesztéskor
+                      (pl. EQ be) borostyán színnel egyszer pulzál.
+
+5.5 DALSZÖVEG
+  Sorváltás           az egész sorlista translateY-nal lép úgy, hogy az új
+                      aktuális sor a nézet felső harmadába kerüljön,
+                      420 ms standard. Az aktuális sor betűmérete nem
+                      animálódik (layout-ugrás ellen): scale 0,92→1 a
+                      sor bal széléhez rögzítve, 320 ms.
+  Átlátszóság         elhangzott sorok 1→0,35, következők 0,55; 320 ms.
+  Karaoke kiemelés    szavanként (kiterjesztett LRC) vagy soronként:
+                      balról jobbra haladó színátmenet-maszk, lineáris,
+                      pontosan a szó/sor időtartama alatt.
+  Kézi görgetés       az automatikus követés azonnal szünetel; a „Vissza az
+                      aktuális sorhoz” gomb alulról beúszik (220 ms);
+                      4 mp tétlenség után a nézet 420 ms alatt visszaáll.
+  Megnyitás           sorok lépcsőzve: opacity 0→1 + translateY 12→0,
+                      30 ms lépcső, legfeljebb 8 sor.
+  Ugrás sorra         koppintáskor a sor rövid kiemelése (háttér 10%
+                      fehér, 0→1→0, 400 ms), a lejátszás azonnal ugrik.
+
+5.6 AUTOMIX A SORPANELEN
+  - Az átmenetsor (ikon + adatok) a két dal között. Amikor az átmenet
+    elkezdődik, a kimenő dal sora opacity 1→0,5, a bejövő sor háttere
+    kiemelődik; a két sor közti átmenet-ikon görbéi az átmenet hossza alatt
+    rajzolódnak ki (stroke-dashoffset, lineáris).
+  - A BPM-számok „számlálással” váltanak (pl. 92→94, 600 ms).
+  - Az Automix kapcsoló bekapcsolásakor az átmenetsorok lépcsőzve
+    jelennek meg a dalok között (magasság 0→auto FLIP-pel, 220 ms, 30 ms
+    lépcső).
+
+5.7 AUTOMATIKUS FOLYTATÁS ÉS AJÁNLÓ
+  - Amikor a sor végére ér és jönnek a javasolt dalok: a „folytatás” ikon
+    sávjai jobbra „folynak” (eltolt opacity-hullám, 1200 ms, sine), a
+    javasolt sorok lépcsőzve úsznak be az indoklás-chippel együtt.
+  - Napi mix borító hoverre: a vitorla 4 px-et elmozdul balra fel, a
+    három sáv lépcsőzve megnyúlik (scaleY 1→1,08, 40 ms lépcső, 220 ms).
+  - Mix készítése / rádió indítása: amíg a szerver összeállítja a sort,
+    a gombon a Vela loader (4 spektrumsáv) pulzál; kész állapotban a
+    gomb rövid zöld pipát mutat (400 ms), majd elindul a lejátszás.
+  - Hangulat chip választásakor a BPM-tartomány csúszkája az ajánlott
+    tartományra úszik (320 ms standard).
+
+5.8 CONNECT
+  - Az eszközválasztó alsó lapként (mobil) vagy lenyíló panelként
+    (Windows) nyílik (5.3).
+  - Eszköz kiválasztásakor az eszköz sora borostyán keretet kap
+    (140 ms), a Connect-ikon három íve egymás után felvillan (120 ms
+    lépcső, ismétlődik), amíg a kapcsolat létre nem jön (általában
+    <600 ms); utána a sávjelző („most szól”) megjelenik.
+  - Sikeres átadás után értesítés: „Most a Nappali PC-n szól”.
+  - A lejátszósáv eszközgombja is frissül (szöveg keresztáttűnés 220 ms).
+  - Hiba esetén a sor vízszintesen megrázkódik (±6 px, 3×, 300 ms),
+    és „Nem érhető el” felirat jelenik meg.
+
+5.9 HANGSZÍNSZABÁLYZÓ
+  - Csúszka húzása: 1:1 követés, easing nélkül; a görbe valós időben
+    rajzolódik újra.
+  - Előbeállítás váltásakor a csúszkák és a görbe az új értékekre úsznak
+    (220 ms standard), a csúszkák 20 ms lépcsőzéssel.
+  - Kikapcsoláskor a csúszkák és a görbe 220 ms alatt elszürkülnek
+    (opacity 1→0,55, telítettség 0); a „nem bit-perfect” figyelmeztetés
+    bekapcsoláskor felülről becsúszik (220 ms).
+
+5.10 DAC FELISMERÉS
+  - DAC csatlakoztatásakor értesítés: a bit-perfect ikon pipája
+    kirajzolódik (stroke-dashoffset, 400 ms enter), utána a képesség-chipek
+    (PCM 768 kHz · DSD512) lépcsőzve megjelennek (40 ms).
+  - A Beállítások – Hang és DAC kártyáján az új eszköz kártyája felülről
+    becsúszik, a régi kimenet listába húzódik (FLIP, 320 ms).
+  - Leválasztáskor borostyán értesítés („USB DAC leválasztva – a lejátszás
+    szünetel”), a lejátszás azonnal megáll (fülhallgató-védelem).
+
+5.11 SZŰRÉS ÉS LISTASZERKESZTÉS
+  - Szűrő chip kijelölése: háttér és szín 140 ms; az eredményrács
+    elemei FLIP-pel rendeződnek újra (320 ms standard), a kieső elemek
+    opacity 1→0 + scale 0,96 (140 ms), az újak lépcsőzve jönnek (40 ms).
+  - Találatszám „számlálással” vált (400 ms).
+  - ABC ugrás: a rács a betűhöz görget (480 ms standard), a betű rövid
+    kiemelést kap.
+  - Lista szerkesztő – húzás: a megfogott sor kiemelkedik (scale 1,02,
+    árnyék, borostyán keret, 140 ms), a többi sor 220 ms standard
+    görbével elcsúszik; elengedéskor a sor rugózva beáll (spring 320 ms).
+  - Törlés: a sor magassága összecsukódik (220 ms), alul visszavonás
+    értesítés.
+  - Hozzáadás: az új sor beúszik a helyére, háttere borostyán 10%-ról
+    0-ra halványul 1200 ms alatt („itt van”).
+  - Cím szerkesztése: fókuszban a szaggatott aláhúzás tömörré válik
+    (140 ms).
+
+5.12 BELÉPÉS
+  - Az app indításakor a töltő splash animáció (arculati csomag) fut.
+  - Talált szerver: a zöld pont 1200 ms-os ciklusban halványan pulzál.
+  - Hibás jelszó: a mező vízszintes rázása (±6 px, 3×, 300 ms) + piros
+    keret 140 ms.
+  - Sikeres belépés: a beléptető panel opacity 1→0 + scale 0,98 (220 ms),
+    a kezdőlap az oldalváltás mintájával jön (5.3).
+  - QR-párosítás: a kód körül a Vela spektrum-keret körbefut, amíg a
+    mobil be nem olvassa; sikerkor pipa (400 ms).
+
+5.13 ADMIN FELÜLET
+  - Statisztikai számok betöltéskor „felszámolnak” 0-ról (600 ms
+    standard), kártyánként 40 ms lépcsőzéssel.
+  - Haladásjelzők szélessége élőben frissül (480 ms standard),
+    a spektrum színátmenet lassan „áramlik” (background-position,
+    3 s, lineáris, végtelen), amíg fut a folyamat.
+  - Zenetár-térkép: a pontok betöltéskor lépcsőzve jelennek meg
+    (opacity, 8 ms lépcső), a „most szól” kör 1200 ms-os ciklusban
+    pulzál.
+  - Táblázatsor hover 140 ms; mentés gomb: rövid pipa + „Mentve” felirat
+    (1,5 s).
+  - Élő események (napló): új sor felülről becsúszik (220 ms), háttere
+    halványan kiemelt 1200 ms-ig.
+
+5.14 CSÖKKENTETT MOZGÁS ÉS TELJESÍTMÉNY
+  - prefers-reduced-motion / rendszerbeállítás esetén: minden
+    elmozdulás 0, az áttűnések max. 120 ms; a végtelen ismétlődő
+    animációk (sávok, gyűrűk, csillámlás) kikapcsolnak, statikus állapot.
+  - Háttérben (minimalizált ablak, lezárt telefon) a díszítő animációk
+    leállnak.
+  - Gyenge eszközön (pl. olcsó Android) a háttér-színátmenetek és
+    elmosások tömör színre cserélődnek.
+
+
+--------------------------------------------------------------------------------
+6. PLATFORMONKÉNTI MEGVALÓSÍTÁSI TIPPEK
+--------------------------------------------------------------------------------
+
+  Windows (WinUI 3 / WPF):
+    - Composition API implicit animációk (opacity, offset, scale) a
+      tokenértékekkel; CubicBezierEasingFunction a görbékhez.
+    - Hang: WASAPI kizárólagos mód, ASIO opcionálisan; a Windows média
+      vezérlők (SMTC) a billentyűzet médiagombjaihoz és a zárolt
+      képernyőhöz.
+    - Ha Electron / WebView2: a vela-motion-tokens.css közvetlenül
+      használható.
+  Android (Jetpack Compose):
+    - animate*AsState + tween(durationMillis, easing = CubicBezierEasing(…)),
+      shared element átmenet a mini → teljes lejátszóhoz.
+    - Médiaszolgáltatás MediaSession-nel (értesítés, zárolt képernyő,
+      fülhallgató gombok), az értesítési ikon az arculati csomagban.
+  iOS (SwiftUI):
+    - .animation(.timingCurve(…), value:), matchedGeometryEffect a
+      lejátszó átmenethez; Now Playing Info Center és távvezérlő
+      parancsok.
+  Webes admin:
+    - CSS változók a tokenfájlból; FLIP a rács-újrarendezéshez;
+      prefers-reduced-motion média lekérdezés.
+
+
+--------------------------------------------------------------------------------
+7. TOVÁBBI ÖTLETEK EGYEZTETÉSRE
+--------------------------------------------------------------------------------
+
+Ezek még nincsenek a tervekben; jelezd, melyik kell, és megtervezem.
+
+  1. Verzióválasztó és A/B összehasonlítás – ha ugyanaz az album több
+     minőségben megvan (pl. CD-rip és 24/96 remaster), egy gombbal
+     válthatsz köztük lejátszás közben, hangerőre illesztve. Audiofil
+     „vakteszt” mód is lehet.
+  2. Windows mini lejátszó – kicsi, mindig felül lévő ablak borítóval,
+     dalszöveg-sorral és vezérlőkkel; tálca-előnézet gombok.
+  3. Globális gyorsbillentyűk és médiagombok (Windows), testreszabható.
+  4. Alvásidőzítő – „a dal végén” vagy perc alapján, a hangerő lassan
+     lehalkul.
+  5. Hallgatási előzmények és ListenBrainz (önállóan is futtatható,
+     nyílt) scrobble – opcionálisan.
+  6. Telefonos widgetek (Android és iOS kezdőképernyő) és zárolt
+     képernyős vezérlés.
+  7. Android Auto / CarPlay felület, nagy gombokkal, egyszerűsített
+     böngészéssel.
+  8. Közös hallgatás – több felhasználó ugyanazt a sort szerkeszti
+     (pl. buli közben), szavazással.
+  9. Borító-alapú dinamikus téma – az egész app akcentusszíne a szóló dal
+     borítójából jön (jelenleg csak a háttér).
+  10. Koncertfilmek fejezetekkel – videóknál számonkénti ugrás, a
+      setlistből automatikusan.
+
+
+--------------------------------------------------------------------------------
+8. FÁJLLISTA
+--------------------------------------------------------------------------------
+
+Vela-funkciok-es-animaciok/
+  Vela-funkciok-es-animaciok-leiras.txt    ez a leírás
+  vela-motion-tokens.css                   animációs tokenek CSS változóként
+                                           (csökkentett mozgás kezelésével)
+  vela-motion-tokens.json                  ugyanez JSON-ban (natív appokhoz)
+  funkcio-ikonok/svg/                      11 funkcióikon × 2 változat
+    vela-automix-{dark,mono-white}.svg
+    vela-okos-keveres-…   vela-automatikus-folytatas-…   vela-felfedezes-…
+    vela-dalszoveg-…      vela-connect-…                 vela-hangszinszabalyzo-…
+    vela-bit-perfect-dac-…  vela-okos-lista-…  vela-offline-…  vela-helyi-elemzes-…
+  funkcio-ikonok/png/                      ugyanezek 64 és 256 px-es PNG-ként
+  mix-boritok/                             generált mixborítók (Nyugalom,
+                                           Energia, Fókusz, Esti) SVG-ben és
+                                           1000 px-es PNG-ben
+
+A képernyőtervek a közös tervvásznon vannak („Vela – arculat és
+felületek”), az arculati elemek (logók, appikonok, splash) a korábbi
+Vela-arculat.zip csomagban.
+
+================================================================================

@@ -1,0 +1,325 @@
+================================================================================
+  VELA – A LEJÁTSZÓ RÉSZLETES LEÍRÁSA
+  Windows: teljes nézet, lejátszósáv, mini lejátszó, tálca-előnézet
+  Mobil: lejátszó, lejátszási sor, zárolt képernyő és értesítés
+  Verzió: 1.0 · 2026. december 10.
+================================================================================
+
+TARTALOM
+  1.  Áttekintés
+  2.  A lejátszó építőelemei (mindkét platformon)
+  3.  Windows – teljes nézet
+  4.  Windows – lejátszósáv és állapotai
+  5.  Windows – mini lejátszó és tálca-előnézet
+  6.  Mobil – lejátszó
+  7.  Mobil – lejátszási sor (alsó lap)
+  8.  Mobil – zárolt képernyő és értesítés
+  9.  Vezérlés: billentyűk és gesztusok
+  10. Animációk a lejátszóban
+  11. Akadálymentesség
+  12. Fájlok
+
+
+--------------------------------------------------------------------------------
+1. ÁTTEKINTÉS
+--------------------------------------------------------------------------------
+
+A lejátszó a Vela szíve. Három szinten jelenik meg:
+  - mindig látható kompakt forma: Windowson az alsó lejátszósáv,
+    mobilon a mini lejátszó a tabsáv fölött;
+  - teljes nézet: nagy borító, hullámforma-tekerő, minden vezérlő,
+    jobb oldalt (mobilon lent) Következik / Dalszöveg / Infó;
+  - rendszerszintű vezérlők: Windows tálca-előnézet és médiagombok,
+    mobil zárolt képernyő és értesítés.
+
+A tervek a tervvászon „Lejátszó” oldalán vannak (Windows sor és
+„Lejátszó (mobil)” sor), PNG-ben a kepernyok/ mappában.
+A számok és dalnevek mintaadatok.
+
+
+--------------------------------------------------------------------------------
+2. A LEJÁTSZÓ ÉPÍTŐELEMEI (MINDKÉT PLATFORMON)
+--------------------------------------------------------------------------------
+
+2.1 HULLÁMFORMA-TEKERŐ (a sima haladásjelző helyett)
+  - A dal hangossági burkolója, amit a helyi zeneelemzés előre kiszámol
+    (dalonként kb. 140 érték), így azonnal megjelenik, nem kell
+    letölteni hozzá a hangot.
+  - Elhangzott rész: spektrum színátmenet (borostyán → korall → rózsa →
+    ibolya), a lejátszás helyéig nyújtva. Hátralévő rész: szürke
+    (#3F3F46). Lejátszófej: 2 px fehér függőleges vonal.
+  - Automix-szakasz: ha az Automix be van kapcsolva, a dal végén az
+    átúsztatás tartománya halvány borostyán (35%), fölötte kis
+    „átúsztatás” felirat az Automix-jellel. Így látszik előre, hol
+    kezdődik a következő dal.
+  - Kattintás / koppintás: ugrás. Húzás: tekerés, közben buborék mutatja
+    az időt. Windowson egérrel fölé állva előnézeti idő látszik.
+  - Idők: bal oldalt az eltelt idő, jobb oldalt a hátralévő (−4:06);
+    a jobb oldali időre kattintva teljes hosszra vált.
+
+2.2 MINŐSÉGI ÉS ZENEI CHIPEK
+  - Jelút-chip: „DSD128 natív · bit-perfect” zöld háttérrel és a
+    bit-perfect jellel, ha a lánc sértetlen. Ha nem az (pl. EQ be,
+    Automix-átmenet, szoftveres hangerő), a chip borostyánra vált és
+    megmondja miért („Automix · PCM”, „EQ aktív”). Kattintásra a teljes
+    jelút nyílik meg (forrás → szerver → átvitel → kimenet).
+  - Zenei chipek: tempó (92 BPM), hangnem (8A), hangulat (nyugodt) –
+    a helyi elemzésből. Kattintásra „Hasonló tempójú / hangulatú dalok”
+    rádió indítható.
+
+2.3 VEZÉRLŐK
+  Középen: okos keverés · előző · lejátszás/szünet · következő ·
+  Automix. A keverés gomb hosszú nyomásra / jobb kattintásra kínálja a
+  három módot (Ki · Véletlen · Okos). Az Automix pill aktív állapotban
+  borostyán keretet kap; jobb kattintásra gyorsbeállítás (átmenet hossza,
+  tempó- és hangnem-illesztés).
+  Ismétlés: a „További” menüben és a sor paneljén (ritkán használt,
+  ezért nem a fő sorban).
+
+2.4 KIMENET / CONNECT
+  - A lejátszás helye mindig látszik: „Nappali PC · USB Audio DAC”.
+  - Ha a zene egy másik eszközön szól, a gomb borostyán, és a teljes
+    sáv felett sáv jelzi: „A zene a Nappali PC-n szól. Ez a gép
+    távirányítóként működik.” + „Lejátszás ide” link.
+  - A hangerő ilyenkor a lejátszó eszközt (DAC-ot) állítja; a csúszka
+    mellett „DAC” felirat jelzi, ha hardveres hangerő van.
+
+2.5 KÖVETKEZIK / DALSZÖVEG / INFÓ
+  - Következik: legfelül az Automix-kártya („Automix 3:42-kor
+    átúsztat · 8 mp”) a következő dallal és annak tempójával,
+    hangnemével; alatta a sor; legalul jelzés, ha utána automatikus
+    folytatás jön.
+  - Dalszöveg: szinkronizált sorok (lásd a funkció-specifikációt).
+  - Infó és jelút: fájl (formátum, mintavétel, bitmélység, méret, útvonal),
+    a teljes jelút, ReplayGain értékek, elemzési adatok.
+
+
+--------------------------------------------------------------------------------
+3. WINDOWS – TELJES NÉZET  (vela-windows-01-lejatszo-teljes-nezet.png)
+--------------------------------------------------------------------------------
+
+Megnyitás: a lejátszósáv borítójára / címére kattintva, vagy F11 /
+Ctrl+Shift+F. Bezárás: bal felső lefelé nyíl, Esc.
+
+Felépítés (1440 px széles ablaknál):
+  - Felső sor: bezárás, „Lejátszás innen: Fekete tenger · album” (link a
+    forráshoz), jobb oldalt a kimeneti eszköz gombja.
+  - Bal: borító (max. 440 px), mély árnyékkal.
+  - Közép: „MOST SZÓL · 3 / 10”, cím (56 px), előadó · album · év
+    (linkek), jelút-chip és zenei chipek, gyorsgombok: kedvenc,
+    hozzáadás listához, rádió indítása ebből a dalból, további.
+  - Jobb: panel (380 px) fülekkel: Következik · Dalszöveg · Infó és jelút.
+  - Lent teljes szélességben: hullámforma-tekerő az Automix-szakasszal,
+    alatta az idők.
+  - Legalul: bal oldalt dalszöveg és EQ gyorsgomb, középen a vezérlők
+    (a lejátszás gomb 76 px), jobb oldalt hangerő („DAC” jelzéssel).
+  - Háttér: a borító színeiből számolt, nagyon elmosott foltok sötét
+    alapon; dalváltáskor 600 ms alatt áttűnik.
+Keskeny ablakban (< 1100 px) a jobb oldali panel a borító alá kerül,
+< 800 px-nél fülként, a borító helyén váltható.
+
+
+--------------------------------------------------------------------------------
+4. WINDOWS – LEJÁTSZÓSÁV ÉS ÁLLAPOTAI
+   (vela-windows-02-lejatszosav-allapotai-mini-lejatszo.png)
+--------------------------------------------------------------------------------
+
+Felépítés: bal oldalt borító + cím + előadó; középen vezérlők + haladás;
+jobb oldalt jelút-chip, dalszöveg, sor, kimeneti eszköz, hangerő.
+
+  01 Normál
+     Bit-perfect lejátszás, okos keverés és Automix bekapcsolva.
+  02 Automix átmenet közben
+     A két dal borítója egymásra csúszik (a kimenő halványul), a szöveg
+     „Fekete tenger → Éjszakai séta”. Középen „Átúsztatás 5 / 8 mp ·
+     92 → 94 BPM · 8A”, a sáv az átmenet haladását mutatja fehérből a
+     spektrumba. Jobb oldalt „Automix · PCM” chip és „Átmenet kihagyása”
+     gomb (azonnal a következő dal elejére ugrik).
+  03 Connect: máshol szól
+     Felső borostyán sáv: „A zene a Nappali PC-n szól…” + „Lejátszás
+     ide”. A kimeneti eszköz gomb borostyán. Minden vezérlő a távoli
+     lejátszót irányítja.
+  04 Pufferelés
+     Vázelemek a cím helyén, középen a Vela loader (4 pulzáló sáv) és
+     „Pufferelés · 24/192 FLAC a szerverről”.
+  05 DAC leválasztva
+     Fülhallgató- és hangszóróvédelem: a lejátszás azonnal megáll, nem
+     vált át automatikusan a beépített hangszóróra. Üzenet és „Folytatás
+     a hangszórón” gomb.
+  További állapotok (ugyanebben a stílusban): „Nincs kapcsolat a
+  szerverrel” (újracsatlakozás visszaszámlálóval), „A fájl nem
+  található” (ugrás a következőre, napló az adminba), „Szünet 30 perc
+  után alvásidőzítő miatt”.
+
+
+--------------------------------------------------------------------------------
+5. WINDOWS – MINI LEJÁTSZÓ ÉS TÁLCA-ELŐNÉZET
+--------------------------------------------------------------------------------
+
+Mini lejátszó: külön, mindig felül maradó kis ablak (Ctrl+M, vagy a
+teljes nézet „További” menüjéből). Két méret, a sarkát húzva vált:
+  - Kompakt (380 × 96): borító, cím, előadó + minőség, szünet, következő,
+    alatta vékony hullámforma.
+  - Kártya (300 × 470): nagy borító, rajta az aktuális dalszövegsor,
+    cím, hullámforma, öt vezérlő (keverés, előző, lejátszás, következő,
+    Automix).
+  Az ablak bárhol megfogható és mozgatható, a képernyő szélére tapad,
+  dupla kattintásra visszavált a fő ablakra.
+Tálca-előnézet: a Vela tálcaikonja fölé állva a borító és három gomb
+(előző, lejátszás/szünet, következő) – Windows miniatűr eszköztár.
+Médiagombok és a Windows médiavezérlő (zárolt képernyő, hangerő-
+felugró) a rendszer médiavezérlő felületén keresztül.
+
+
+--------------------------------------------------------------------------------
+6. MOBIL – LEJÁTSZÓ  (vela-mobil-01-lejatszo.png)
+--------------------------------------------------------------------------------
+
+Megnyitás: a mini lejátszóra koppintva vagy felfelé húzva.
+Felépítés felülről lefelé:
+  - Lefelé nyíl (bezárás), „ALBUM / Fekete tenger” (forrás), további menü.
+  - Borító (300 × 300). Balra / jobbra húzva: következő / előző dal.
+  - Cím, előadó, kedvenc szív.
+  - Jelút-chip („DSD128 · bit-perfect”) és zenei chip („92 BPM · 8A”).
+  - Hullámforma-tekerő, alatta az idők.
+  - Vezérlők: okos keverés · előző · lejátszás (72 px) · következő ·
+    Automix.
+  - Alsó sor: kimeneti eszköz pill („Nappali PC · USB DAC”, borostyán,
+    ha nem a telefon szól), dalszöveg gomb, sor gomb.
+  - Dalszöveg-kártya: az aktuális és a következő sor; koppintásra
+    teljes képernyős dalszöveg nyílik.
+Háttér: a borító színeiből, dalváltáskor 600 ms alatt áttűnik.
+
+
+--------------------------------------------------------------------------------
+7. MOBIL – LEJÁTSZÁSI SOR  (vela-mobil-02-lejatszasi-sor.png)
+--------------------------------------------------------------------------------
+
+Alsó lap a lejátszó fölött (a lejátszó elhalványítva, 45% sötétítés).
+  - Fogantyú, „Lejátszási sor”, összesítés (10 dal · 52 perc).
+  - Keverési mód: Ki · Véletlen · Okos.
+  - Automix kártya kapcsolóval (8 mp · tempó- és hangnem-illesztés).
+  - Most szól (kiemelt sor, „most szól” sávjelzővel).
+  - Átmenetsorok a dalok között: Automix-jel · hossz · BPM · hangnem.
+  - Következő dalok fogantyúval (húzással rendezhetők), minőségcímkével.
+  - „Utána: automatikus folytatás” kapcsoló és a javasolt dalok
+    halványítva, indoklás-chippel („hasonló tempó”).
+  - Balra húzás egy soron: eltávolítás (visszavonással); jobbra húzás:
+    „Következőként játszd”.
+
+
+--------------------------------------------------------------------------------
+8. MOBIL – ZÁROLT KÉPERNYŐ ÉS ÉRTESÍTÉS
+   (vela-mobil-03-zarolt-kepernyo-ertesites.png)
+--------------------------------------------------------------------------------
+
+A rendszer médiavezérlőjébe kerülő tartalom (Android MediaSession,
+iOS Now Playing):
+  - borító, cím, előadó, Vela kis jel (értesítési ikon),
+  - haladás (a rendszer saját sávjával; ahol a rendszer engedi
+    az egyedi nézetet, a Vela hullámforma),
+  - gombok: okos keverés, előző, lejátszás/szünet, következő, Automix
+    (Androidon egyedi műveletként),
+  - kimenet: „Nappali PC · USB DAC”, ha Connecttel máshol szól.
+Lehúzott értesítési sáv: kompakt forma (borító, „Vela · Nappali PC”,
+cím, előző / szünet / következő).
+Megjegyzés: a zárolt képernyő és az értesítés kinézetét végső soron a
+rendszer határozza meg; a terv azt mutatja, milyen adatot és gombokat ad
+át a Vela.
+
+
+--------------------------------------------------------------------------------
+9. VEZÉRLÉS: BILLENTYŰK ÉS GESZTUSOK
+--------------------------------------------------------------------------------
+
+Windows billentyűparancsok (testreszabhatók a Beállításokban):
+  Szóköz                   lejátszás / szünet
+  Ctrl + →  /  Ctrl + ←    következő / előző dal
+  Shift + →  /  Shift + ←  tekerés ±10 mp
+  Ctrl + ↑  /  Ctrl + ↓    hangerő ±5%
+  Ctrl + S                 keverési mód váltása (Ki → Véletlen → Okos)
+  Ctrl + A                 Automix be/ki
+  Ctrl + L                 dalszöveg
+  Ctrl + Q                 lejátszási sor
+  Ctrl + D                 kimeneti eszköz (Connect)
+  Ctrl + M                 mini lejátszó
+  F11 / Esc                teljes nézet be / ki
+  Billentyűzet médiagombjai mindig működnek, a Vela háttérben is.
+
+Mobil gesztusok:
+  Mini lejátszóra koppintás / felfelé húzás   teljes lejátszó
+  Lejátszón lefelé húzás                       bezárás
+  Borítón balra / jobbra húzás                 következő / előző
+  Borítón dupla koppintás                      kedvenc
+  Hullámformán húzás                           tekerés időbuborékkal
+  Sor elemén balra / jobbra húzás              törlés / következőként
+  Hosszú nyomás a keverés gombon               mód választása
+
+
+--------------------------------------------------------------------------------
+10. ANIMÁCIÓK A LEJÁTSZÓBAN
+    (tokenek: vela-motion-tokens; a teljes specifikáció 5.4–5.6 pontja)
+--------------------------------------------------------------------------------
+
+  Teljes nézet megnyitása   közös elem: a borító a lejátszósávból /
+                            mini lejátszóból a nagy helyére nő, 380 ms,
+                            enter görbe; a többi elem 60 ms késéssel,
+                            lépcsőzve (30 ms) úszik be.
+  Dalváltás                 borító áttűnés + scale 0,96 → 1 (320 ms),
+                            cím és chipek lépcsőzve (30 ms), háttér
+                            600 ms áttűnés; a hullámforma új dala
+                            balról jobbra „kirajzolódik” (sávonként
+                            2 ms lépcső, opacity + scaleY 0 → 1).
+  Hullámforma               a lejátszott rész színe folyamatosan
+                            „telik”; tekeréskor a lejátszófej és a
+                            buborék 1:1 követi az ujjat / egeret.
+  Automix-szakasz           az átúsztatás kezdetekor a borostyán szakasz
+                            megélénkül (35% → 70%), a két borító
+                            egymásra csúszik (lejátszósávon 8 mp alatt,
+                            lineáris), a cím keresztáttűnik.
+  Lejátszás / szünet        ikon morf, 180 ms; szünetnél a hullámforma
+                            színe 220 ms alatt 60%-ra halványul.
+  Jelút-chip váltás         zöld ↔ borostyán 220 ms; bit-perfect
+                            elvesztésekor egyszeri borostyán pulzus.
+  Connect átadás            az eszköz pill ívei egymás után felvillannak
+                            (120 ms lépcső) a kapcsolódásig; utána
+                            szövegcsere áttűnéssel.
+  Mini lejátszó             megnyitás: scale 0,9 → 1 + opacity, 220 ms;
+                            méretváltás rugós (spring 320 ms).
+  Sor alsó lap              felcsúszás 380 ms; átmenetsorok lépcsőzve
+                            jelennek meg; húzásnál a sor kiemelkedik
+                            (scale 1,02, árnyék).
+  Csökkentett mozgás        minden elmozdulás kikapcsol, csak rövid
+                            áttűnések maradnak; a hullámforma statikus.
+
+
+--------------------------------------------------------------------------------
+11. AKADÁLYMENTESSÉG
+--------------------------------------------------------------------------------
+
+  - Minden ikongombnak van felirata (pl. „Okos keverés bekapcsolva”,
+    „Automix bekapcsolva”, „Lejátszás eszközön: Nappali PC”).
+  - A hullámforma-tekerő csúszkaként érhető el: nyilakkal ±5 mp,
+    Page Up/Down ±30 mp, a képernyőolvasó az időt mondja („2 perc 1 mp
+    a 6 perc 7 mp-ből”).
+  - Az állapotváltások (Automix átmenet, Connect, DAC leválasztás)
+    élő régióban is megjelennek, hogy a képernyőolvasó felolvassa.
+  - A szín sosem az egyetlen jel: a bit-perfect/nem bit-perfect chip
+    szövege is változik, az Automix-szakaszon felirat is van.
+  - Kontraszt: a szövegek legalább 4,5:1 arányúak a sötét háttéren.
+
+
+--------------------------------------------------------------------------------
+12. FÁJLOK
+--------------------------------------------------------------------------------
+
+Vela-lejatszo/
+  Vela-lejatszo-leiras.txt                              ez a leírás
+  kepernyok/windows/vela-windows-01-lejatszo-teljes-nezet.png
+  kepernyok/windows/vela-windows-02-lejatszosav-allapotai-mini-lejatszo.png
+  kepernyok/mobil/vela-mobil-01-lejatszo.png                  (2×)
+  kepernyok/mobil/vela-mobil-02-lejatszasi-sor.png            (2×)
+  kepernyok/mobil/vela-mobil-03-zarolt-kepernyo-ertesites.png (2×)
+  forras/   a képernyők forrása a tervvászonról (.dc.html)
+
+================================================================================

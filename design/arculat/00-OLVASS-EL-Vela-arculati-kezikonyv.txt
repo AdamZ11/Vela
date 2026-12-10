@@ -1,0 +1,373 @@
+================================================================================
+  VELA – TELJES ARCULATI KÉZIKÖNYV
+  Logó · ikonok · splash · funkciójelek · design tokenek · képernyőtervek ·
+  funkció- és animációspecifikáció
+  Verzió: 1.0 · 2026. december 7.
+================================================================================
+
+Ez a fájl a csomag „belépője”: leírja, mi van a csomagban, hol találod,
+és összefoglalja a legfontosabb szabályokat. A részletek két további
+dokumentumban vannak (00-dokumentacio/):
+
+  - Vela-arculati-alapok-es-design-rendszer.txt   ← AZ IRÁNYADÓ ALAPDOKUMENTUM
+      név és írásmód, személyiség (precíz · audiofil · technikai),
+      hangnem (tegező), nyelvek (magyar + angol), szlogen, célközönség,
+      versenytársak, logószabályok, színek mért kontrasztértékekkel
+      (sötét és világos téma), tipográfia, formavilág, mozgás,
+      kulcsképernyők állapota és a hiányzó képernyők tartalma
+
+  - Vela-arculat-leiras.txt
+      logó felépítése és geometriája, színek, logótípusok, védőzóna,
+      minimális méretek, helyes/helytelen használat, platformikonok
+      beépítése (Windows, Android, iOS, web), splash animáció időzítése
+  - Vela-lejatszo-leiras.txt
+      a lejátszó részletesen: teljes nézet, lejátszósáv állapotai, mini
+      lejátszó, mobil lejátszó, sor, zárolt képernyő, billentyűk,
+      gesztusok, animációk
+  - Vela-funkciok-es-animaciok-leiras.txt
+      a funkciók részletes működése (dalszöveg + LRCLIB, okos keverés,
+      Automix, automatikus folytatás, ajánló, DAC felismerés, előadószűrés,
+      lejátszási lista szerkesztő, Connect, EQ, helyi zeneelemzés,
+      belépés) és a teljes animációs specifikáció
+
+A „vela-arculat-attekinto.html” fájlt böngészőben megnyitva mindent egy
+oldalon látsz: élő splash animáció, logók, ikonok, funkciójelek,
+mixborítók, színek és az összes képernyőterv.
+
+
+TARTALOM
+  1.  A Vela röviden
+  2.  A csomag szerkezete
+  3.  Gyors kezdés – kinek mi kell
+  4.  Az arculat lényege (összefoglaló)
+  5.  Design tokenek
+  6.  Funkciójelek
+  7.  Képernyőtervek
+  8.  Funkciók összefoglalója
+  9.  Animációk összefoglalója
+  10. Újragenerálás a forrásfájlokból
+  11. Döntések és nyitott kérdések
+  12. Teljes fájllista
+
+
+--------------------------------------------------------------------------------
+1. A VELA RÖVIDEN
+--------------------------------------------------------------------------------
+
+A Vela egy saját üzemeltetésű, Tidal-szintű zenelejátszó rendszer a saját,
+túlnyomórészt veszteségmentes zenetárhoz (FLAC, MKA, DSF, DFF, AIFF,
+M4A/ALAC) és videoklipekhez.
+
+  - Windows app:   lejátszás, zenetár, videoklipek (admin rész nincs)
+  - Mobil app:     lejátszás, zenetár, videoklipek, offline letöltés,
+                   távirányító (Connect) (admin rész nincs)
+  - Webes felület: csak admin (szerver, szkennelés, metaadatok,
+                   felhasználók és eszközök, zeneelemzés, beállítások)
+
+A név: latinul „vitorlák”, egyben a déli égbolt Vitorla csillagképe.
+Az arculat ezt a képet viszi végig: vitorla + hangszintsávok, „a szél
+hanggá válik”.
+
+
+--------------------------------------------------------------------------------
+2. A CSOMAG SZERKEZETE
+--------------------------------------------------------------------------------
+
+  00-OLVASS-EL-Vela-arculati-kezikonyv.txt   ez a fájl
+  vela-arculat-attekinto.html                vizuális áttekintő (böngésző)
+
+  00-dokumentacio/      a két részletes leírás (lásd fent)
+  01-logo/              logójel, betűkép, vízszintes / álló / admin logó,
+                        egyszínű és szürkeárnyalatos változatok,
+                        egyszerűsített kis jel – SVG mesterfájlok + PNG
+  02-ikonok/            platformikonok: Windows (ICO, tálca, MSIX csempék),
+                        Android (res/ mappa, adaptív, monokróm, értesítés,
+                        splash ikon, Play Store), iOS (AppIcon + dark +
+                        tinted, Contents.json, launch logó), webes admin
+                        (favicon, PWA ikonok, manifest), forrás-SVG-k
+  03-splash/            töltő splash animáció (HTML, SVG), előnézeti
+                        videó és GIF, statikus splash képek platformonként
+  04-ui-elemek/         betöltésjelző, „most szól” jelző, animált logójel
+  05-funkcio-ikonok/    11 funkciójel (Automix, okos keverés, …) színes és
+                        egyszínű változatban, SVG + 64/256 px PNG
+  06-mix-boritok/       generált mixborítók (Nyugalom, Energia, Fókusz,
+                        Esti) SVG + 1000 px PNG
+  07-design-tokenek/    színek, tipográfia, sarkok, térközök, elrendezés
+                        (vela-design-tokens.css / .json) és animációs
+                        tokenek (vela-motion-tokens.css / .json)
+  08-kepernyotervek/    az összes képernyőterv PNG-ben:
+                        windows-app/ (11), mobil-app/ (10, 2× felbontás),
+                        webes-admin/ (7), lejatszo/ (Windows 2, mobil 3)
+  09-forrasfajlok/      tervvaszon/: a képernyőtervek forrása (.dc.html)
+                        és a vászon elrendezése (canvas.json);
+                        generator/: Python szkriptek, amelyekkel a logók,
+                        ikonok és a splash újragenerálhatók
+
+
+--------------------------------------------------------------------------------
+3. GYORS KEZDÉS – KINEK MI KELL
+--------------------------------------------------------------------------------
+
+  Windows app fejlesztése
+    - 02-ikonok/windows/vela.ico (alkalmazásikon), tray/ (tálcaikon sötét
+      és világos témához), msix-assets/ ha MSIX csomag lesz
+    - 03-splash/ (vela-splash.html WebView2/Electron esetén, vagy a
+      statikus splash-windows-1280x720.png + natív animáció)
+    - 07-design-tokenek/ (színek, betűk, animációs időzítések)
+    - 08-kepernyotervek/windows-app/ (11 képernyő)
+
+  Android app fejlesztése
+    - 02-ikonok/android/res/ → bemásolható az app/src/main/res/ alá
+      (indítóikonok, adaptív ikon, monokróm ikon, értesítési ikon,
+      splash ikon, vela_colors.xml)
+    - 02-ikonok/android/play-store-icon-512.png
+    - 08-kepernyotervek/mobil-app/
+
+  iOS app fejlesztése
+    - 02-ikonok/ios/ → AppIcon.appiconset (Contents.json kész)
+    - 02-ikonok/ios/launch-screen/ (álló logó @1x/@2x/@3x)
+
+  Webes admin
+    - 02-ikonok/web-admin/ (favicon, manifest, admin logó)
+    - 07-design-tokenek/vela-design-tokens.css közvetlenül használható
+    - 08-kepernyotervek/webes-admin/
+
+  Bárki, aki a logót használja (pl. dokumentáció, prezentáció)
+    - 01-logo/svg/ – mindig az SVG-ből méretezz
+    - a 4. fejezet szabályai
+
+
+--------------------------------------------------------------------------------
+4. AZ ARCULAT LÉNYEGE (ÖSSZEFOGLALÓ)
+--------------------------------------------------------------------------------
+
+Logójel: bal oldalt tömör, fehér vitorla; jobb oldalt négy lefelé lógó,
+lekerekített hangszintsáv spektrumszínekben (borostyán, korall, rózsa,
+ibolya), amelyek alsó végpontjai a V jobb szárát rajzolják ki. A legkisebb
+sáv majdnem pont: csúcsérték és csillag egyszerre. A két fél közti rés
+az árboc.
+
+Betűkép: egyedi, egyvonalas (monoline) „vela”, kisbetűvel, lekerekített
+végekkel – nem betűtípus, mindenhol azonos. Az admin felületen
+„vela | admin”.
+
+Alapszínek:
+  Háttér      #0A0A0C     Vitorla / szöveg  #F4F4F5
+  Borostyán   #F0C46A     Korall            #F5906B
+  Rózsa       #EC6F9B     Ibolya            #A78BFA
+  Világos alapra mélyebb árnyalatok: #C7861A · #E0663D · #D04479 · #7353DB
+
+Színhasználat: a felület fekete-fehér; spektrumszín csak a logóban, a
+funkciójelekben, a minőségcímkékben és a lejátszásjelzőkben van, így a
+szín mindig jelent valamit. Minőségcímkék: Hi-Res = borostyán,
+DSD = világos ibolya (#C4B5FD), CD-minőség = szürke.
+
+Tipográfia: Inter (felület), JetBrains Mono (technikai adatok:
+FLAC 24/96, DSD128, időtartamok, fájlutak).
+
+Logótípusok: vízszintes logó = elsődleges; álló logó splash-re és
+négyzetes helyekre; önálló jel ikonokhoz; egyszerűsített kis jel
+16–32 px-hez (favicon, tálca, értesítés).
+
+Tilos: a sávok sorrendjét/színét cserélni, a vitorlát forgatni vagy
+torzítani, árnyékot/ragyogást adni a hivatalos jelhez, a sötét változatot
+világos háttéren használni, a betűképet betűtípussal újragépelni.
+
+Részletek, geometria, védőzóna, minimális méretek:
+00-dokumentacio/Vela-arculat-leiras.txt
+
+
+--------------------------------------------------------------------------------
+5. DESIGN TOKENEK  (07-design-tokenek/)
+--------------------------------------------------------------------------------
+
+  vela-design-tokens.css / .json
+    - color.background: base #0A0A0C, sidebar #0C0C0E, surface-1 #111114,
+      surface-2 #131316, surface-3 #1B1B1F, elevated #2A2A2F
+    - color.text: primary #F4F4F5, secondary #A1A1AA, muted #8A8A93,
+      disabled #52525B
+    - color.border: subtle / default / strong (fehér 6% / 8% / 16%)
+    - color.brand + brand-on-light + spektrum színátmenet
+    - color.quality (Hi-Res, DSD, CD címkeszínek), color.status
+      (siker, figyelmeztetés, hiba, info), color.mood (mixborítók)
+    - typography: betűcsaládok, méretskála (11–52 px), vastagságok,
+      betűközök
+    - radius: címke 4, vezérlő 8, kártya 12, alsó lap 24, pill 999
+    - space: 4-es lépték (4–40 px)
+    - layout: oldalsáv 240, sorpanel 400, lejátszósáv 80, mobil
+      tabsáv 82, tartalom max. 1360 px
+    - kész .vela-badge minőségcímke osztályok (CSS-ben)
+
+  vela-motion-tokens.css / .json
+    - időtartamok (80–1200 ms), easing-görbék (standard, enter, exit,
+      spring, sine), távolságok, lépcsőzés, nyomás/hover skála
+    - a CSS változat csökkentett mozgásnál automatikusan nullázza az
+      időket és elmozdulásokat
+
+
+--------------------------------------------------------------------------------
+6. FUNKCIÓJELEK  (05-funkcio-ikonok/)
+--------------------------------------------------------------------------------
+
+Ugyanabból a formavilágból, mint a logó (64-es rács, lekerekített vonal,
+fehér + spektrum). Mindegyik „dark” (színes) és „mono-white” változatban.
+
+  Automix                 két keresztező görbe: egy dal halkul, egy erősödik
+  Okos keverés            keverés nyilak + csillanás
+  Automatikus folytatás   lejátszás-háromszög + halványuló sávok
+  Felfedezés              vitorlákból hajtogatott iránytűcsillag
+  Dalszöveg               SZÖVEGVITORLA: a sorok bal széle vitorlaélt rajzol
+  Connect                 vitorla + három színes ív
+  Hangszínszabályzó       három csúszka a hangszíngörbével
+  Bit-perfect / DAC       DAC chip spektrum-pipával
+  Okos lista              lista + csillag
+  Offline                 le-nyíl spektrum tálcába
+  Helyi elemzés           hullámforma pásztázó gyűrűben
+
+Mixborítók (06-mix-boritok/): áttetsző vitorla + három sáv a hangulat
+színátmenetén; a feliratot az app teszi rá.
+
+
+--------------------------------------------------------------------------------
+7. KÉPERNYŐTERVEK  (08-kepernyotervek/)
+--------------------------------------------------------------------------------
+
+  windows-app/ (1440 px széles)
+    01 kezdőlap · 02 album · 03 most szól (jelút) · 04 videoklipek ·
+    05 belépés · 06 dalszöveg · 07 sor, okos keverés, Automix ·
+    08 felfedezés és ajánló · 09 előadók szűréssel ·
+    10 lejátszási lista szerkesztő · 11 beállítások – hang és DAC
+
+  mobil-app/ (390 × 844, 2× felbontásban)
+    01 kezdőlap · 02 zenetár · 03 album · 04 most szól · 05 videoklip ·
+    06 belépés · 07 dalszöveg · 08 Connect · 09 beállítások ·
+    10 hangszínszabályzó
+
+  lejatszo/
+    Windows: teljes nézet · lejátszósáv állapotai és mini lejátszó
+    Mobil: lejátszó · lejátszási sor · zárolt képernyő és értesítés
+    (részletek: 00-dokumentacio/Vela-lejatszo-leiras.txt)
+
+  webes-admin/ (1440 px széles)
+    01 áttekintés · 02 zenetár és szkennelés · 03 metaadatok ·
+    04 felhasználók és eszközök · 05 belépés · 06 zeneelemzés és ajánló ·
+    07 szerver beállítások
+
+Megjegyzések:
+  - A számok, dalcímek, előadók és felhasználónevek mintaadatok.
+  - A borítók helyén színátmenetes helyőrzők vannak; az appban a valódi
+    albumborítók jelennek meg.
+  - A tervek élő, szerkeszthető változata a közös tervvásznon van
+    („Vela – arculat és felületek”); a forrásuk a 09-forrasfajlok/
+    tervvaszon/ mappában.
+
+
+--------------------------------------------------------------------------------
+8. FUNKCIÓK ÖSSZEFOGLALÓJA
+--------------------------------------------------------------------------------
+
+  Dalszöveg          szinkronizált, karaoke-kiemeléssel; források:
+                     .lrc a dal mellett → beágyazott címke → helyi mappa →
+                     online LRCLIB (pontos egyezés időtartammal is),
+                     a talált szöveg helyben mentődik
+  Okos keverés       nem ismétel előadót/albumot, kedvencek súlyozva
+  Automix            DJ-szerű átúsztatás ütemre, tempó- és
+                     hangnem-illesztéssel (Camelot); az átmenet alatt nem
+                     bit-perfect, DSD Automix módban PCM-ként szól
+  Automatikus        ha elfogy a sor, hasonló dalokkal folytatja,
+  folytatás          indoklás-chipekkel („hasonló tempó”)
+  Ajánló             Napi mixek, „Mert sokat hallgattad…”, ritka kincsek,
+                     hangulat- és tempó-mixkészítő, végtelen rádió
+  DAC felismerés     képességek (PCM max., DSD), kizárólagos mód,
+                     automatikus mintavétel-váltás, bit-perfect jelzés,
+                     eszközönkénti profil
+  Előadószűrés       műfaj, minőség, évtized, videoklip, kedvencek,
+                     ékezetfüggetlen keresés, ABC ugrás
+  Lista szerkesztő   húzás, javaslatok, visszavonás, okos lista szabályok
+                     (minőség, tempó, hangulat…), M3U8 export
+  Connect            a mobil távirányító, a PC (DAC) szól; átadás
+                     pozícióval és sorral együtt
+  EQ + ReplayGain    10 sávos EQ DAC-profilokkal; hangerő-kiegyenlítés
+                     szám/album módban; hézagmentes lejátszás
+  Helyi elemzés      BPM, ütemek, hangnem, hangosság, hangulat, műfaj,
+                     hasonlósági ujjlenyomat – mind a szerveren, felhő
+                     nélkül
+
+Részletesen: 00-dokumentacio/Vela-funkciok-es-animaciok-leiras.txt
+
+
+--------------------------------------------------------------------------------
+9. ANIMÁCIÓK ÖSSZEFOGLALÓJA
+--------------------------------------------------------------------------------
+
+  - Alapidők: 140 ms (hover, kapcsolók), 220 ms (áttűnések), 320 ms
+    (panelek, átrendeződés), 380 ms (oldalváltás, alsó lap).
+  - Csak transform és opacity; csökkentett mozgásnál kikapcsol.
+  - Zenei elemek a zenéhez kötve: karaoke-kiemelés a szó/sor idejéhez,
+    Automix haladásgyűrű az átmenet hosszához, „most szól” sávok.
+  - Márkás betöltés: a Vela loader (4 pulzáló spektrumsáv) és a töltő
+    splash (vitorla beúszik, sávok egyenként „lenőnek”, felirat).
+
+Részletes időzítések, görbék, minden képernyőre: a funkció- és
+animációspecifikáció 5. fejezete; tokenek: 07-design-tokenek/.
+
+
+--------------------------------------------------------------------------------
+10. ÚJRAGENERÁLÁS A FORRÁSFÁJLOKBÓL  (09-forrasfajlok/generator/)
+--------------------------------------------------------------------------------
+
+  brand.py           a logók, platformikonok, splash és UI elemek teljes
+                     generálása SVG-ből. Futtatás:
+                       python3 brand.py <kimeneti-mappa>
+                     Szükséges: Python 3, rsvg-convert (librsvg),
+                     ImageMagick (convert) az ICO fájlokhoz.
+  render_splash.py   a splash előnézeti videó (MP4) és GIF elkészítése.
+                     Szükséges: Playwright + Chrome/Chromium, ffmpeg.
+                       python3 render_splash.py <vela-splash.html> <mappa>
+  vela_ui.py         a funkciójelek és közös UI elemek forrása
+                     (a képernyőtervek generálásához használt modul).
+
+  A logó geometriáját (pl. sávmagasságok, színek) a brand.py elején lévő
+  BARS, SAIL és SPEC_* változókban lehet módosítani; újrafuttatás után
+  minden fájl (ICO, Android mappák, iOS ikonok) frissül.
+
+
+--------------------------------------------------------------------------------
+11. DÖNTÉSEK ÉS NYITOTT KÉRDÉSEK
+--------------------------------------------------------------------------------
+
+Meghozott döntések:
+  - Név: Vela. Logó: „B – fél vitorla, fél hang”, spektrum kidolgozás.
+  - Profi, sötét (Tidal-szintű) felület; az üveges irányok nem kerültek be.
+  - Keverés: okos véletlen + Automix. AI: helyben a szerveren.
+  - Plusz funkciók: Connect, EQ + hangerő-kiegyenlítés.
+  - Dalszöveg jele: „D – Szövegvitorla”. Online forrás: LRCLIB.
+  - Animációk: specifikáció a fejlesztéshez, a tervek statikusak.
+
+Egyeztetésre váró ötletek (részletek a funkció-specifikáció 7. fejezetében):
+  A/B verzió-összehasonlítás (ugyanaz az album több minőségben),
+  Windows mini lejátszó, globális gyorsbillentyűk, alvásidőzítő,
+  ListenBrainz scrobble, telefonos widgetek, Android Auto / CarPlay,
+  közös hallgatás, borító-alapú dinamikus téma, koncertfilm-fejezetek.
+
+Még megtervezhető képernyők: Windows mini lejátszó, mobilos keresés és
+előadóoldal, admin átkódolás- és naplóoldal, értesítési és hibaállapotok
+(nincs kapcsolat, üres zenetár).
+
+
+--------------------------------------------------------------------------------
+12. TELJES FÁJLLISTA
+--------------------------------------------------------------------------------
+
+A mappák pontos tartalma:
+  - 01–04: lásd 00-dokumentacio/Vela-arculat-leiras.txt, 13. fejezet
+  - 05–07: lásd 00-dokumentacio/Vela-funkciok-es-animaciok-leiras.txt,
+    8. fejezet, valamint az 5. fejezet fent
+  - 08: lásd a 7. fejezet fent
+  - 09-forrasfajlok/tervvaszon/:
+      Pro*.dc.html (Windows: kezdőlap, album, most szól, videó),
+      Win*.dc.html (Windows: új képernyők), Mob*.dc.html (mobil),
+      Adm*.dc.html (admin), canvas.json (a vászon elrendezése)
+  - 09-forrasfajlok/generator/: brand.py, render_splash.py, vela_ui.py
+
+================================================================================

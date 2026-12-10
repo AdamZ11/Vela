@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Vela Windows – kezdőlap</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.nv{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;color:#A1A1AA;text-decoration:none;font-size:14px}
+.nv:hover{background:#1B1B1F;color:#F4F4F5}
+.sh{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#8A8A93;padding:20px 12px 6px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.q{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:4px;font:500 11px/1 'JetBrains Mono',monospace;border:1px solid;white-space:nowrap}
+.hr{color:#F0C46A;background:rgba(240,196,106,.10);border-color:rgba(240,196,106,.35)}
+.dsd{color:#C4B5FD;background:rgba(196,181,253,.10);border-color:rgba(196,181,253,.35)}
+.cd{color:#D4D4D8;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:#D4D4D8;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.chip{height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#D4D4D8;font:500 13px Inter,sans-serif;cursor:pointer}
+.ac{text-decoration:none;color:#F4F4F5;display:flex;flex-direction:column;gap:6px;min-width:0}
+a{color:#F0C46A}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-direction: column; background: #0A0A0C; font-family: 'Inter', sans-serif; color: #F4F4F5">
+<div style="flex: 1 1 100%; height: 36px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: #0A0A0C; border-bottom: 1px solid rgba(255,255,255,0.06); font: 12px Inter, sans-serif; color: #A1A1AA"><svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 7 L15 25 L15 10 Z" fill="#F4F4F5" stroke="#F4F4F5" stroke-width="1.2" stroke-linejoin="round"/><rect x="17.5" y="9.8" width="2.6" height="12.4" rx="1.3" fill="#F0C46A"/><rect x="21.3" y="8.6" width="2.6" height="7.6" rx="1.3" fill="#EC6F9B"/><rect x="25.1" y="7.4" width="2.6" height="3.2" rx="1.3" fill="#A78BFA"/></svg><span>Vela</span><div style="flex: 1"></div><button aria-label="Kis méret" style="width: 46px; height: 36px; border: 0; background: transparent; color: #A1A1AA; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5 H10" stroke="currentColor"/></svg></button><button aria-label="Teljes méret" style="width: 46px; height: 36px; border: 0; background: transparent; color: #A1A1AA; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor"/></svg></button><button aria-label="Bezárás" style="width: 46px; height: 36px; border: 0; background: transparent; color: #A1A1AA; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0 L10 10 M10 0 L0 10" stroke="currentColor"/></svg></button></div>
+<div style="flex: 1; display: flex; flex-wrap: wrap">
+
+<aside style="flex: 1 1 240px; max-width: 100%; padding: 22px 12px; border-right: 1px solid rgba(255,255,255,0.07); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px 18px">
+<svg width="94" height="34" viewBox="0 0 177 64" role="img" aria-label="Vela"><path d="M8.75 10 L29.75 54 L29.75 18 Z" fill="#F4F4F5" stroke="#F4F4F5" stroke-width="2" stroke-linejoin="round"/><rect x="35.75" y="17.2" width="4" height="32.6" rx="2" fill="#F0C46A"/><rect x="41.25" y="15.1" width="4" height="23.2" rx="2" fill="#F5906B"/><rect x="46.75" y="13.1" width="4" height="13.7" rx="2" fill="#EC6F9B"/><rect x="52.25" y="11" width="4" height="4.3" rx="2" fill="#A78BFA"/><g transform="translate(76 14.4) scale(0.82)"><g fill="none" stroke="#F4F4F5" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 L14 40 L25 12"/><path d="M35.5 26 H62.5 A13.5 13.5 0 1 0 58.5 35.5"/><path d="M74.5 3 V40"/><path d="M86.5 26 A13.5 13.5 0 1 0 113.5 26 A13.5 13.5 0 1 0 86.5 26"/><path d="M113.5 12.5 V40"/></g></g></svg>
+</div>
+<a class="nv" href="#" style="background: #1B1B1F; color: #F4F4F5"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Kezdőlap</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg>Keresés</a>
+<div class="sh">Zenetár</div>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>Albumok</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Előadók</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Dalok</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Műfajok</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Mappák</a>
+<div class="sh">Videó</div>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videoklipek</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM8 4l4 4 4-4"/></svg>Koncertfilmek</a>
+<div class="sh">Lejátszási listák</div>
+<a class="nv" href="#">Hi-Res esti válogatás</a>
+<a class="nv" href="#">DSD referencia</a>
+<a class="nv" href="#">Autóba</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="margin: 0 4px; padding: 12px 14px; border-radius: 10px; background: #131316; border: 1px solid rgba(255,255,255,0.07); font-size: 12px; color: #A1A1AA; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; align-items: center; gap: 8px; color: #F4F4F5; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80"></span>Szerver online</span>
+<span>Könyvtár szinkronban</span>
+</div>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 20px 40px 40px; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<button class="ib" aria-label="Vissza" style="background: #131316"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+<button class="ib" aria-label="Előre" style="background: #131316"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+<label style="flex: 1 1 280px; max-width: 480px; height: 42px; border-radius: 999px; background: #131316; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: #8A8A93"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><input placeholder="Előadó, album, dal vagy mappa" aria-label="Keresés a zenetárban" style="flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #F4F4F5; font: 14px Inter, sans-serif"></label>
+<div style="flex: 1"></div>
+<span style="width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #3F3F46, #71717A)"></span>
+</div>
+
+<section style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end; padding: 28px; border-radius: 16px; background: linear-gradient(120deg, #3A2A12 0%, #1A1610 45%, #131316 100%); border: 1px solid rgba(255,255,255,0.06)">
+<div style="width: 220px; height: 220px; border-radius: 10px; flex-shrink: 0; background: radial-gradient(circle at 70% 30%, #F6D58E 0 14%, transparent 15%), linear-gradient(160deg, #B9772F, #4A2C10 70%, #1E140A); box-shadow: 0 24px 50px rgba(0,0,0,0.5)"></div>
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<span style="font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #D4D4D8">Folytasd · 4. szám</span>
+<h1 style="margin: 0; font-size: 52px; line-height: 1.05; font-weight: 700; letter-spacing: -1.5px">Csendes órák</h1>
+<p style="margin: 0; font-size: 16px; color: #D4D4D8">Kovács Trió · 2019 · 9 szám</p>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="q hr">FLAC 24/96</span><span class="q cd">Sztereó</span></div>
+<div style="display: flex; gap: 12px; margin-top: 6px; flex-wrap: wrap">
+<button style="height: 46px; padding: 0 26px; border-radius: 999px; border: 0; background: #F4F4F5; color: #0A0A0C; font: 600 15px Inter, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill: #0A0A0C; stroke: none"><path d="M7 4l13 8-13 8z"/></svg>Folytatás</button>
+<button style="height: 46px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.25); background: transparent; color: #F4F4F5; font: 500 15px Inter, sans-serif; cursor: pointer">Album megnyitása</button>
+</div>
+</div>
+</section>
+
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button class="chip" style="background: #F4F4F5; color: #0A0A0C; border-color: #F4F4F5">Összes</button>
+<button class="chip">Hi-Res</button>
+<button class="chip">DSD</button>
+<button class="chip">CD-minőség</button>
+<button class="chip">Veszteséges</button>
+<button class="chip">Videoklippel</button>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">Nemrég hozzáadva</h2><a href="#" style="font-size: 13px">Összes</a></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 22px">
+<a class="ac" href="#"><div style="aspect-ratio: 1; border-radius: 8px; background: radial-gradient(circle at 30% 70%, #9AD1FF 0 10%, transparent 11%), linear-gradient(170deg, #12324F, #071624)"></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Fekete tenger</span><span style="font-size: 13px; color: #A1A1AA">Lidia Mare · 2021</span><span><span class="q dsd">DSF · DSD128</span></span></a>
+<a class="ac" href="#"><div style="aspect-ratio: 1; border-radius: 8px; background: repeating-linear-gradient(90deg, #1E3A8A 0 14px, #2563EB 14px 18px), #1E3A8A"></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Kék óra</span><span style="font-size: 13px; color: #A1A1AA">Szabó Quartet · 1998</span><span><span class="q cd">FLAC 16/44.1</span></span></a>
+<a class="ac" href="#"><div style="aspect-ratio: 1; border-radius: 8px; background: radial-gradient(circle at 50% 50%, #E7E5E4 0 22%, #1C1917 23% 26%, #E7E5E4 27% 30%, transparent 31%), #44403C"></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Kamaraművek II.</span><span style="font-size: 13px; color: #A1A1AA">Városi Kamarazenekar</span><span><span class="q dsd">DFF · DSD64</span></span></a>
+<a class="ac" href="#"><div style="aspect-ratio: 1; border-radius: 8px; background: linear-gradient(0deg, #7C2D12 0 30%, transparent 30%), linear-gradient(180deg, #FDBA74, #EA580C)"></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Porvihar</span><span style="font-size: 13px; color: #A1A1AA">The Drift Line · 2023</span><span><span class="q hr">ALAC 24/48</span></span></a>
+<a class="ac" href="#"><div style="aspect-ratio: 1; border-radius: 8px; background: conic-gradient(from 45deg, #F472B6, #A78BFA, #22D3EE, #F472B6)"></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Elektromos nyár</span><span style="font-size: 13px; color: #A1A1AA">Neon Kert · 2024</span><span><span class="q hr">AIFF 24/44.1</span></span></a>
+<a class="ac" href="#"><div style="aspect-ratio: 1; border-radius: 8px; background: radial-gradient(circle at 50% 40%, #FDE68A 0 18%, transparent 19%), linear-gradient(180deg, #14532D, #052E16)"></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Erdei felvételek</span><span style="font-size: 13px; color: #A1A1AA">Mohai Ádám · 2022</span><span><span class="q hr">MKA · FLAC 24/192</span></span></a>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">Videoklipek</h2><a href="#" style="font-size: 13px">Összes</a></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px">
+<a class="ac" href="#"><div style="position: relative; aspect-ratio: 16 / 9; border-radius: 10px; background: linear-gradient(0deg, #7C2D12 0 35%, transparent 35%), linear-gradient(180deg, #FDBA74, #C2410C)"><span class="q cd" style="position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,0.6)">4K · HDR</span><span style="position: absolute; right: 10px; bottom: 10px; font-size: 12px; background: rgba(0,0,0,0.7); padding: 3px 7px; border-radius: 4px">4:12</span><span style="position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(10,10,12,0.6); border: 1px solid rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill: #F4F4F5; stroke: none"><path d="M8 5l12 7-12 7z"/></svg></span></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Porvihar (élő)</span><span style="font-size: 13px; color: #A1A1AA">The Drift Line</span></a>
+<a class="ac" href="#"><div style="position: relative; aspect-ratio: 16 / 9; border-radius: 10px; background: repeating-linear-gradient(90deg, #1E3A8A 0 22px, #2563EB 22px 28px)"><span class="q cd" style="position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,0.6)">1080p</span><span style="position: absolute; right: 10px; bottom: 10px; font-size: 12px; background: rgba(0,0,0,0.7); padding: 3px 7px; border-radius: 4px">5:47</span></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Kék óra</span><span style="font-size: 13px; color: #A1A1AA">Szabó Quartet</span></a>
+<a class="ac" href="#"><div style="position: relative; aspect-ratio: 16 / 9; border-radius: 10px; background: conic-gradient(from 200deg at 30% 60%, #F472B6, #A78BFA, #22D3EE, #F472B6)"><span class="q cd" style="position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,0.6)">4K</span><span style="position: absolute; right: 10px; bottom: 10px; font-size: 12px; background: rgba(0,0,0,0.7); padding: 3px 7px; border-radius: 4px">3:39</span></div><span style="font-size: 14px; font-weight: 600; margin-top: 4px">Elektromos nyár</span><span style="font-size: 13px; color: #A1A1AA">Neon Kert</span></a>
+</div>
+</section>
+</main>
+</div>
+
+<footer style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; padding: 12px 24px; background: #111114; border-top: 1px solid rgba(255,255,255,0.08)">
+<div style="flex: 1 1 260px; display: flex; align-items: center; gap: 14px; min-width: 0">
+<span style="width: 56px; height: 56px; border-radius: 6px; flex-shrink: 0; background: radial-gradient(circle at 70% 30%, #F6D58E 0 14%, transparent 15%), linear-gradient(160deg, #B9772F, #4A2C10 70%, #1E140A)"></span>
+<div style="min-width: 0"><div style="font-size: 14px; font-weight: 600">Éjszakai séta</div><div style="font-size: 13px; color: #A1A1AA">Kovács Trió</div></div>
+<button class="ib" aria-label="Kedvencekhez ad"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg></button>
+</div>
+<div style="flex: 2 1 420px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px">
+<button class="ib" aria-label="Keverés"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+<button class="ib" aria-label="Előző"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg></button>
+<button aria-label="Szünet" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #F4F4F5; color: #0A0A0C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width: 2.6"><path d="M8 5v14M16 5v14"/></svg></button>
+<button class="ib" aria-label="Következő"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg></button>
+<button class="ib" aria-label="Ismétlés"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; width: 100%; max-width: 560px; font: 500 11px 'JetBrains Mono', monospace; color: #8A8A93">
+<span>2:31</span><div style="flex: 1; height: 4px; border-radius: 4px; background: #27272A"><div style="width: 42%; height: 4px; border-radius: 4px; background: #F4F4F5"></div></div><span>6:02</span>
+</div>
+</div>
+<div style="flex: 1 1 260px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap">
+<span class="q hr">FLAC 24/96</span>
+<span style="font-size: 12px; color: #A1A1AA; display: flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #4ADE80"></span>Bit-perfect · USB DAC</span>
+<div style="width: 90px; height: 4px; border-radius: 4px; background: #27272A"><div style="width: 65%; height: 4px; border-radius: 4px; background: #D4D4D8"></div></div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1246}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
