@@ -1,0 +1,29 @@
+name: Design tokenek
+
+on:
+  pull_request:
+    paths:
+      - "design/tokens/**"
+      - "tools/tokens/**"
+      - ".github/workflows/design-tokens.yml"
+  push:
+    branches: [main]
+    paths:
+      - "design/tokens/**"
+      - "tools/tokens/**"
+
+permissions:
+  contents: read
+
+jobs:
+  tokens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tesztek
+        run: python -m unittest discover -s tools/tokens -v
+      - name: Forrás érvényes, generált fájlok naprakészek
+        run: python tools/tokens/generate.py --check
