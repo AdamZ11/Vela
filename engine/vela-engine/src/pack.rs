@@ -37,14 +37,18 @@ impl DeviceFormat {
 }
 
 /// Az eszközformátumok, amelyekben a `source_bits` bites forrás bit-perfect módon
-/// lejátszható, a legjobb első: a legkisebb, ami még elég (kevesebb átalakítás a
-/// meghajtóban), majd a nagyobbak.
+/// lejátszható, a javasolt első.
+///
+/// A 24 bit 32 bites tárolóban az első: ebbe minden 24 bites vagy kisebb forrás belefér, így
+/// egy 16 és egy 24 bites szám ugyanazon a megnyitott kimeneten, hézag nélkül követheti
+/// egymást (a DAC-ot nem kell újranyitni). A kisebb tárolók csak tartalékok a régebbi
+/// eszközöknek.
 pub fn candidates(source_bits: u32) -> Vec<DeviceFormat> {
     const ALL: [DeviceFormat; 4] = [
-        DeviceFormat::new(16, 16),
-        DeviceFormat::new(24, 24),
         DeviceFormat::new(32, 24),
         DeviceFormat::new(32, 32),
+        DeviceFormat::new(24, 24),
+        DeviceFormat::new(16, 16),
     ];
     ALL.into_iter().filter(|f| u32::from(f.valid_bits) >= source_bits).collect()
 }
@@ -151,7 +155,8 @@ mod tests {
         assert!(pack(&[0], 24, DeviceFormat::new(16, 16), &mut out).is_err());
         assert!(pack(&[0], 32, DeviceFormat::new(32, 24), &mut out).is_err());
         assert!(out.is_empty());
-        assert_eq!(candidates(24), vec![DeviceFormat::new(24, 24), DeviceFormat::new(32, 24), DeviceFormat::new(32, 32)]);
+        assert_eq!(candidates(24), vec![DeviceFormat::new(32, 24), DeviceFormat::new(32, 32), DeviceFormat::new(24, 24)]);
+        assert_eq!(candidates(16)[0], DeviceFormat::new(32, 24));
         assert_eq!(candidates(32), vec![DeviceFormat::new(32, 32)]);
     }
 }

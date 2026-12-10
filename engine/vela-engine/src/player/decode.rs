@@ -1,0 +1,352 @@
+//! Dekódoló szál: parancsok, lejátszási sor, előre dekódolás az eszköz formátumában.
+
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError, TrySendError};
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::{Cmd, Event, Shared, TrackInfo};
+use crate::output::feeder::Feeder;
+use crate::output::{OpenFormat, OutputBackend, StreamSpec};
+use crate::Result;
+
+/// Egy adatcsomag hossza.
+pub(super) const BLOCK: Duration = Duration::from_millis(50);
+
+/// Az előző szám elejére ugrik az „előző” helyett, ha ennél tovább jár benne.
+const RESTART_THRESHOLD_SECS: f64 = 3.0;
+
+/// A dekódolótól a kimenetnek. Minden üzenet egy generációhoz tartozik; a kimenet a
+/// régebbieket eldobja.
+pub(super) enum Msg {
+    /// A következő adat ebben a formátumban megy (ha eltér a megnyitottól: újranyitás).
+    Format { epoch: u64, format: OpenFormat },
+    /// Itt kezdődik egy szám, a `start_frame`-edik keretétől.
+    Track { epoch: u64, track: TrackInfo, start_frame: u64 },
+    /// Hang az eszköz formátumában (egész keretek).
+    Data { epoch: u64, bytes: Vec<u8> },
+    /// Vége a sornak.
+    End { epoch: u64 },
+    /// Leállítás.
+    Stop { epoch: u64 },
+}
+
+impl Msg {
+    pub(super) fn epoch(&self) -> u64 {
+        match self {
+            Msg::Format { epoch, .. }
+            | Msg::Track { epoch, .. }
+            | Msg::Data { epoch, .. }
+            | Msg::End { epoch }
+            | Msg::Stop { epoch } => *epoch,
+        }
+    }
+}
+
+struct Decoder {
+    data: SyncSender<Msg>,
+    backend: Arc<dyn OutputBackend>,
+    shared: Arc<Shared>,
+    events: Sender<Event>,
+    queue: Vec<PathBuf>,
+    /// Az éppen dekódolt szám.
+    current: Option<(usize, Feeder)>,
+    /// A kimenetnek legutóbb jelzett formátum.
+    format: Option<OpenFormat>,
+    negotiated: HashMap<StreamSpec, OpenFormat>,
+    outbox: VecDeque<Msg>,
+    epoch: u64,
+    /// A sor végét jeleztük, újabb szám még nincs.
+    ended: bool,
+}
+
+pub(super) fn run(
+    cmds: Receiver<Cmd>,
+    data: SyncSender<Msg>,
+    backend: Arc<dyn OutputBackend>,
+    shared: Arc<Shared>,
+    events: Sender<Event>,
+) {
+    let mut d = Decoder {
+        data,
+        backend,
+        shared,
+        events,
+        queue: Vec::new(),
+        current: None,
+        format: None,
+        negotiated: HashMap::new(),
+        outbox: VecDeque::new(),
+        epoch: 0,
+        ended: false,
+    };
+    loop {
+        // Ha van mit csinálni, csak belesünk a parancsokba; ha nincs, várunk rájuk.
+        let busy = d.current.is_some() || !d.outbox.is_empty();
+        let cmd = if busy {
+            match cmds.try_recv() {
+                Ok(c) => Some(c),
+                Err(TryRecvError::Empty) => None,
+                Err(TryRecvError::Disconnected) => return,
+            }
+        } else {
+            match cmds.recv_timeout(Duration::from_millis(100)) {
+                Ok(c) => Some(c),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        };
+        if let Some(cmd) = cmd {
+            if matches!(cmd, Cmd::Quit) {
+                return;
+            }
+            d.handle(cmd);
+            continue;
+        }
+        if d.shared.quit.load(Ordering::Acquire) {
+            return;
+        }
+        if !d.flush_outbox() {
+            // Tele a kimenet sora: várunk egy kicsit (közben jöhet parancs).
+            match cmds.recv_timeout(Duration::from_millis(5)) {
+                Ok(Cmd::Quit) | Err(RecvTimeoutError::Disconnected) => return,
+                Ok(c) => d.handle(c),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            continue;
+        }
+        d.produce();
+    }
+}
+
+impl Decoder {
+    fn handle(&mut self, cmd: Cmd) {
+        match cmd {
+            Cmd::Load { paths, start } => {
+                self.queue = paths;
+                self.goto(start, 0.0);
+            }
+            Cmd::Append(paths) => {
+                let first_new = self.queue.len();
+                self.queue.extend(paths);
+                if self.ended && self.current.is_none() {
+                    // A sor végén álltunk: folytatás az új számokkal, hézag nélkül ha lehet.
+                    self.ended = false;
+                    self.start_track(first_new, StartAt::Beginning, false);
+                }
+            }
+            Cmd::Jump(index) => self.goto(index, 0.0),
+            Cmd::Next => {
+                if let Some(i) = self.playing_index() {
+                    self.goto(i + 1, 0.0);
+                }
+            }
+            Cmd::Previous => {
+                if let Some(i) = self.playing_index() {
+                    if self.shared.position_secs() > RESTART_THRESHOLD_SECS || i == 0 {
+                        self.goto(i, 0.0);
+                    } else {
+                        self.goto(i - 1, 0.0);
+                    }
+                }
+            }
+            Cmd::Seek(secs) => {
+                if let Some(i) = self.playing_index() {
+                    self.goto(i, secs);
+                }
+            }
+            Cmd::Stop => {
+                self.bump();
+                self.current = None;
+                self.ended = false;
+                self.shared.index.store(usize::MAX, Ordering::Release);
+                self.shared.pos_frames.store(0, Ordering::Release);
+                self.outbox.push_back(Msg::Stop { epoch: self.epoch });
+            }
+            Cmd::Quit => {}
+        }
+    }
+
+    /// A kimeneten szóló szám (ha még semmi nem szól, a dekódolt).
+    fn playing_index(&self) -> Option<usize> {
+        self.shared.index().or(self.current.as_ref().map(|(i, _)| *i))
+    }
+
+    /// Új generáció: minden eddig előre dekódolt adat érvénytelen.
+    fn bump(&mut self) {
+        self.epoch = self.shared.epoch.fetch_add(1, Ordering::AcqRel) + 1;
+        self.outbox.clear();
+        // A kimenet újra megkapja a formátumot (lehet, hogy a dekódoló már egy másik formátumú
+        // számnál tartott, amit a kimenet még nem látott).
+        self.format = None;
+    }
+
+    /// Ugrás a sor `index`-edik számának `secs` pozíciójára.
+    fn goto(&mut self, index: usize, secs: f64) {
+        self.bump();
+        self.ended = false;
+        if index >= self.queue.len() {
+            self.current = None;
+            self.finish_queue();
+            return;
+        }
+        // Ha épp ezt a számot dekódoljuk, elég benne tekerni; különben újranyitjuk.
+        if !matches!(&self.current, Some((i, _)) if *i == index) {
+            self.current = None;
+        }
+        self.start_track(index, StartAt::Secs(secs), true);
+    }
+
+    /// Egy szám indítása. Ha `current` már ez a szám, abban teker. `user`: a felhasználó
+    /// ugrott ide (a „most szóló” szám azonnal ez lesz); különben hézagmentes továbblépés,
+    /// és a kimenet jelzi, amikor ténylegesen megszólal.
+    fn start_track(&mut self, mut index: usize, at: StartAt, user: bool) {
+        let mut reuse = matches!(&self.current, Some((i, _)) if *i == index);
+        while index < self.queue.len() {
+            match self.prepare(index, reuse) {
+                Ok(()) => {
+                    let (_, feeder) = self.current.as_mut().expect("előkészítve");
+                    let target = match at {
+                        StartAt::Beginning => 0,
+                        StartAt::Secs(s) => (s * f64::from(feeder.rate())).round() as u64,
+                    };
+                    let start = if target > 0 || reuse {
+                        match feeder.seek(target) {
+                            Ok(p) => p,
+                            Err(e) => {
+                                self.track_error(index, &e.to_string());
+                                self.current = None;
+                                index += 1;
+                                reuse = false;
+                                continue;
+                            }
+                        }
+                    } else {
+                        0
+                    };
+                    let (_, feeder) = self.current.as_ref().expect("előkészítve");
+                    if user {
+                        self.shared.index.store(index, Ordering::Release);
+                        self.shared.rate.store(feeder.rate(), Ordering::Release);
+                        self.shared.pos_frames.store(start, Ordering::Release);
+                    }
+                    let track = TrackInfo { index, path: self.queue[index].clone(), info: feeder.info().clone() };
+                    self.outbox.push_back(Msg::Track { epoch: self.epoch, track, start_frame: start });
+                    return;
+                }
+                Err(e) => {
+                    self.track_error(index, &e.to_string());
+                    self.current = None;
+                    index += 1;
+                    reuse = false;
+                }
+            }
+        }
+        self.finish_queue();
+    }
+
+    /// A szám megnyitása, kimeneti formátum választása (lehetőleg a megnyitott marad).
+    fn prepare(&mut self, index: usize, reuse: bool) -> Result<()> {
+        if reuse && self.current.is_some() {
+            let fmt = self.format_for_current()?;
+            self.announce(fmt);
+            return Ok(());
+        }
+        let source = crate::open(&self.queue[index])?;
+        let spec = StreamSpec::of(source.info());
+        let fmt = self.choose_format(&spec)?;
+        let feeder = Feeder::for_output(source, &fmt)?;
+        self.current = Some((index, feeder));
+        self.announce(fmt);
+        Ok(())
+    }
+
+    fn format_for_current(&mut self) -> Result<OpenFormat> {
+        let spec = self.current.as_ref().expect("van szám").1.spec();
+        self.choose_format(&spec)
+    }
+
+    fn choose_format(&mut self, spec: &StreamSpec) -> Result<OpenFormat> {
+        if let Some(f) = self.format
+            && f.accepts(spec)
+        {
+            return Ok(f);
+        }
+        if let Some(f) = self.negotiated.get(spec) {
+            return Ok(*f);
+        }
+        let f = self.backend.negotiate(spec)?;
+        self.negotiated.insert(*spec, f);
+        Ok(f)
+    }
+
+    fn announce(&mut self, fmt: OpenFormat) {
+        if self.format != Some(fmt) {
+            self.format = Some(fmt);
+            self.outbox.push_back(Msg::Format { epoch: self.epoch, format: fmt });
+        }
+    }
+
+    fn track_error(&self, index: usize, message: &str) {
+        log::warn!("{}: {message}", self.queue[index].display());
+        let _ = self.events.send(Event::TrackError { index, path: self.queue[index].clone(), message: message.into() });
+    }
+
+    fn finish_queue(&mut self) {
+        self.ended = true;
+        self.current = None;
+        self.outbox.push_back(Msg::End { epoch: self.epoch });
+    }
+
+    /// A várakozó üzenetek átadása a kimenetnek. `false`, ha a kimenet sora tele van.
+    fn flush_outbox(&mut self) -> bool {
+        while let Some(msg) = self.outbox.pop_front() {
+            match self.data.try_send(msg) {
+                Ok(()) => {}
+                Err(TrySendError::Full(msg)) => {
+                    self.outbox.push_front(msg);
+                    return false;
+                }
+                Err(TrySendError::Disconnected(_)) => {
+                    self.outbox.clear();
+                    return true;
+                }
+            }
+        }
+        true
+    }
+
+    /// Egy adatcsomag a jelenlegi számból; a szám végén a következő előkészítése.
+    fn produce(&mut self) {
+        let Some((index, feeder)) = self.current.as_mut() else { return };
+        let index = *index;
+        let frames = ((BLOCK.as_secs_f64() * f64::from(feeder.rate())) as usize).max(256);
+        let mut bytes = Vec::with_capacity(frames * feeder.bytes_per_frame());
+        match feeder.read(frames, &mut bytes) {
+            Ok(0) => {
+                // Vége a számnak: a következő hézag nélkül folytatja, ha ugyanazon a
+                // kimeneten mehet (ezt a prepare dönti el).
+                self.current = None;
+                self.start_track(index + 1, StartAt::Beginning, false);
+            }
+            Ok(_) => self.outbox.push_back(Msg::Data { epoch: self.epoch, bytes }),
+            Err(e) => {
+                // Dekódolási hiba a szám közepén: ami eddig megvolt, elmegy; jön a következő.
+                if !bytes.is_empty() {
+                    self.outbox.push_back(Msg::Data { epoch: self.epoch, bytes });
+                }
+                self.track_error(index, &e.to_string());
+                self.current = None;
+                self.start_track(index + 1, StartAt::Beginning, false);
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum StartAt {
+    Beginning,
+    Secs(f64),
+}
