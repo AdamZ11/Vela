@@ -18,7 +18,6 @@
 mod decode;
 mod render;
 
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
@@ -26,6 +25,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::bitperfect::Verdict;
+use crate::http::HttpOptions;
+use crate::input::Location;
 use crate::output::{DeviceInfo, OpenFormat, OutputBackend};
 use crate::StreamInfo;
 
@@ -117,7 +118,7 @@ impl PlayState {
 pub struct TrackInfo {
     /// Helye a sorban.
     pub index: usize,
-    pub path: PathBuf,
+    pub location: Location,
     pub info: StreamInfo,
 }
 
@@ -143,7 +144,7 @@ pub enum Event {
     /// Elengedte a kimenetet (szünet / sor vége után a beállított idő elteltével).
     DeviceReleased,
     /// Egy számot nem tudott lejátszani; a következővel folytatja.
-    TrackError { index: usize, path: PathBuf, message: String },
+    TrackError { index: usize, location: Location, message: String },
     /// A kimenet hibája (pl. kihúzták a DAC-ot); a lejátszó szünetel.
     OutputError(String),
 }
@@ -157,8 +158,9 @@ pub struct Status {
 }
 
 enum Cmd {
-    Load { paths: Vec<PathBuf>, start: usize },
-    Append(Vec<PathBuf>),
+    Load { items: Vec<Location>, start: usize },
+    Append(Vec<Location>),
+    Http(HttpOptions),
     Jump(usize),
     Next,
     Previous,
@@ -246,15 +248,22 @@ impl Player {
         (Self { cmd: cmd_tx, shared, threads: vec![decoder, renderer] }, event_rx)
     }
 
-    /// Új lejátszási sor; a `start`-adik számtól kezdve azonnal játszik.
-    pub fn load(&self, paths: Vec<PathBuf>, start: usize) {
+    /// Új lejátszási sor (helyi fájlok vagy a szerver címei); a `start`-adik számtól kezdve
+    /// azonnal játszik.
+    pub fn load<L: Into<Location>>(&self, items: impl IntoIterator<Item = L>, start: usize) {
         self.shared.paused.store(false, Ordering::Release);
-        self.send(Cmd::Load { paths, start });
+        self.send(Cmd::Load { items: items.into_iter().map(Into::into).collect(), start });
     }
 
     /// Számok a sor végére.
-    pub fn append(&self, paths: Vec<PathBuf>) {
-        self.send(Cmd::Append(paths));
+    pub fn append<L: Into<Location>>(&self, items: impl IntoIterator<Item = L>) {
+        self.send(Cmd::Append(items.into_iter().map(Into::into).collect()));
+    }
+
+    /// A HTTP-n megnyitott számok beállításai (pl. a bejelentkezés tokenje). A következő
+    /// megnyitásoktól érvényes.
+    pub fn set_http(&self, options: HttpOptions) {
+        self.send(Cmd::Http(options));
     }
 
     pub fn play(&self) {

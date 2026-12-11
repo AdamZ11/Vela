@@ -6,7 +6,9 @@
 //! [`bitperfect`] modul mondja meg pontosan.
 //!
 //! Felépítés:
-//! - [`source`] – fájl megnyitása → [`source::AudioSource`] (PCM vagy DSD adatfolyam)
+//! - [`input`] – honnan jön a szám (helyi fájl vagy a szerver), bájtforrásként
+//! - [`http`] – hangfájl a szerverről, háttérletöltéssel és `Range` kérésekkel
+//! - [`source`] – szám megnyitása → [`source::AudioSource`] (PCM vagy DSD adatfolyam)
 //! - [`pcm`] – PCM dekódolás (FLAC, ALAC, WAV, AIFF, MKA) a Symphoniával, bit-pontosan
 //! - [`dsd`] – DSF és DFF (DSDIFF) olvasó
 //! - [`dop`] – DSD csomagolása PCM keretekbe (DoP 1.1)
@@ -22,6 +24,8 @@ pub mod dop;
 pub mod dsd;
 pub mod error;
 pub mod format;
+pub mod http;
+pub mod input;
 pub mod meta;
 pub mod output;
 pub mod pack;
@@ -32,4 +36,5 @@ pub mod verify;
 
 pub use error::{Error, Result};
 pub use format::{SampleKind, StreamInfo};
-pub use source::{AudioSource, Chunk, open};
+pub use input::Location;
+pub use source::{AudioSource, Chunk, open, open_location};

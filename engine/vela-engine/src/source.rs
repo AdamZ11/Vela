@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::http::HttpOptions;
+use crate::input::{ByteSource, Container, Location};
 use crate::{Error, Result, StreamInfo, dsd, pcm};
 
 /// A lejátszható fájlok kiterjesztései (kisbetűvel).
@@ -69,19 +71,34 @@ pub trait AudioSource: Send {
     fn seek(&mut self, frame: u64) -> Result<u64>;
 }
 
-/// Fájl megnyitása a kiterjesztés alapján: `.dsf` / `.dff` → DSD olvasó, minden más → PCM
-/// dekódoló (a tartalom alapján ismeri fel a formátumot).
+/// Helyi fájl megnyitása: DSF / DFF → DSD olvasó, minden más → PCM dekódoló. A formátumot a
+/// tartalom alapján ismeri fel (a kiterjesztés csak tipp).
 pub fn open(path: &Path) -> Result<Box<dyn AudioSource>> {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase)
-        .unwrap_or_default();
-    match ext.as_str() {
-        "dsf" => Ok(Box::new(dsd::DsdSource::open_dsf(path)?)),
-        "dff" => Ok(Box::new(dsd::DsdSource::open_dff(path)?)),
-        _ => Ok(Box::new(pcm::PcmSource::open(path)?)),
+    open_location(&Location::File(path.to_path_buf()), &HttpOptions::default())
+}
+
+/// Egy szám megnyitása a helye alapján (helyi fájl vagy a szerver címe).
+pub fn open_location(location: &Location, http: &HttpOptions) -> Result<Box<dyn AudioSource>> {
+    let bytes = crate::input::open_bytes(location, http)?;
+    open_bytes(bytes, location.extension().as_deref(), &location.to_string())
+}
+
+/// Megnyitás egy bájtforrásból; `ext`: kiterjesztés-tipp, `name`: a hibaüzenetekhez.
+pub fn open_bytes(mut bytes: Box<dyn ByteSource>, ext: Option<&str>, name: &str) -> Result<Box<dyn AudioSource>> {
+    let head = crate::input::read_head(bytes.as_mut(), 64).map_err(|e| read_error(name, e))?;
+    let container = match Container::sniff(&head) {
+        Container::Other => ext.map_or(Container::Other, Container::from_extension),
+        c => c,
+    };
+    match container {
+        Container::Dsf => Ok(Box::new(dsd::DsdSource::dsf(bytes)?)),
+        Container::Dff => Ok(Box::new(dsd::DsdSource::dff(bytes)?)),
+        _ => Ok(Box::new(pcm::PcmSource::open_bytes(bytes, container, ext, name)?)),
     }
+}
+
+fn read_error(name: &str, e: std::io::Error) -> Error {
+    if name.starts_with("http") { Error::Network(format!("{name}: {e}")) } else { Error::io(name, e) }
 }
 
 #[cfg(test)]
