@@ -51,6 +51,8 @@ pub struct OutputFormat {
     pub dop: bool,
     /// Natív DSD (ASIO DSD módban).
     pub native_dsd: bool,
+    /// A rendszer keverőjén át megy (Android, bit-perfect USB nélkül): nem bit-perfect.
+    pub shared: bool,
 }
 
 impl From<&OpenFormat> for OutputFormat {
@@ -62,6 +64,7 @@ impl From<&OpenFormat> for OutputFormat {
             valid_bits: f.format.valid_bits,
             dop: f.dop,
             native_dsd: f.native_dsd,
+            shared: f.shared,
         }
     }
 }
@@ -189,7 +192,9 @@ fn hold_policy(hold_ms: i64) -> HoldPolicy {
 
 impl VelaPlayer {
     /// Új lejátszó a megadott kimeneti eszközön (azonosító vagy névrészlet; `None`: a Windows
-    /// alapértelmezettje; `asio:<név>`: ASIO-meghajtó). `hold_ms`: meddig tartsa meg a DAC-ot
+    /// alapértelmezettje; `asio:<név>`: ASIO-meghajtó). Androidon: `None` → bit-perfect USB DAC,
+    /// ha lehet (Android 14-től), egyébként a rendszer keverője; `android:mixer` → mindig a
+    /// keverőn át. `hold_ms`: meddig tartsa meg a DAC-ot
     /// szünetben (negatív: örökre). `native_dsd`: ASIO-n a DSD natívan menjen, ha a meghajtó
     /// tudja (különben DoP).
     #[frb(sync)]
@@ -197,7 +202,12 @@ impl VelaPlayer {
         #[cfg(windows)]
         let backend: Arc<dyn vela_engine::output::OutputBackend> =
             vela_engine::output::backend_for(device, native_dsd);
-        #[cfg(not(windows))]
+        #[cfg(target_os = "android")]
+        let backend: Arc<dyn vela_engine::output::OutputBackend> = {
+            let _ = native_dsd;
+            vela_engine::output::aaudio::backend(device)
+        };
+        #[cfg(not(any(windows, target_os = "android")))]
         let backend: Arc<dyn vela_engine::output::OutputBackend> = {
             let _ = (device, native_dsd);
             anyhow::bail!("Ezen a platformon még nincs kimenet.");

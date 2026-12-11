@@ -18,6 +18,10 @@ log = "0.4.35"
 mdns-sd = { version = "0.22.1", default-features = false }
 vela-engine = { path = "../../../engine/vela-engine" }
 
+# Androidon a bit-perfect USB-lejátszás rendszeroldali része Java (AudioManager); JNI-n át hívjuk.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
