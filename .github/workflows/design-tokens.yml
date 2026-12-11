@@ -5,12 +5,14 @@ on:
     paths:
       - "design/tokens/**"
       - "tools/tokens/**"
+      - "packages/vela_ui/lib/src/vela_tokens.g.dart"
       - ".github/workflows/design-tokens.yml"
   push:
     branches: [main]
     paths:
       - "design/tokens/**"
       - "tools/tokens/**"
+      - "packages/vela_ui/lib/src/vela_tokens.g.dart"
 
 permissions:
   contents: read

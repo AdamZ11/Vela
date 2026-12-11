@@ -67,6 +67,13 @@ impl Harness {
         self.wait(&format!("{index}. szám"), |e| matches!(e, Event::TrackStarted { track, .. } if track.index == index));
     }
 
+    fn seeks(&self) -> Vec<(usize, f64)> {
+        self.seen
+            .iter()
+            .filter_map(|e| if let Event::Seeked { index, secs } = e { Some((*index, *secs)) } else { None })
+            .collect()
+    }
+
     fn started(&self) -> Vec<usize> {
         self.seen
             .iter()
@@ -180,6 +187,8 @@ fn seek_jumps_exactly_and_discards_read_ahead() {
     let got = pack::unpack(&h.mem.bytes(), 24, F32);
     let tail = &s[2 * 2 * rate..];
     assert!(got.len() >= tail.len());
+    assert_eq!(h.started(), [0], "a tekerés nem új szám");
+    assert_eq!(h.seeks(), [(0, 2.0)]);
     let k = got.len() - tail.len();
     assert!(k < 2 * 2 * rate, "a tekerés előtt kevesebb ment ki, mint 2 mp");
     assert_eq!(&got[..k], &s[..k], "tekerés előtt: az eleje");
@@ -229,7 +238,8 @@ fn previous_restarts_current_track_after_three_seconds() {
     h.wait("3,5 mp", |e| matches!(e, Event::Position { secs, .. } if *secs > 3.5));
     h.player.previous();
     h.wait_state(PlayState::Ended);
-    assert_eq!(h.started(), [0, 0], "ugyanaz a szám újra az elejéről");
+    assert_eq!(h.started(), [0], "ugyanaz a szám, nem új");
+    assert_eq!(h.seeks(), [(0, 0.0)], "újra az elejéről");
     let got = pack::unpack(&h.mem.bytes(), 16, F32);
     let k = got.len() - a.len();
     assert_eq!(&got[..k], &a[..k]);

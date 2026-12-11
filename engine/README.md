@@ -17,9 +17,12 @@ Kész:
   - hézagmentes váltás az azonos formátumú számok között
   - formátumváltáskor újranyitja a kimenetet
   - szünetben beállítható ideig tartja meg a DAC-ot
-  - eseményeket küld a felületnek
+  - eseményeket küld a felületnek (a tekerés külön esemény, nem új szám)
+  - kézi átmeneteknél (tekerés, ugrás, szünet) 10 ms-os halkítás, hogy ne kattanjon
+- címkék és borító a helyi fájlokból (FLAC, M4A, WAV, AIFF, DSF, DFF; ha nincs beágyazott borító, a mappa képe)
+- Dart-kötés a Flutter appoknak: [`packages/vela_engine`](../packages/vela_engine/)
 
-Még nincs: ASIO (natív DSD), EQ, ReplayGain, Automix, Android-kimenet, Flutter-híd.
+Még nincs: ASIO (natív DSD), EQ, ReplayGain, Automix, Android-kimenet.
 
 ```text
 engine/
@@ -35,6 +38,7 @@ engine/
 cargo run --release -p vela-engine-cli -- devices
 cargo run --release -p vela-engine-cli -- caps --device BTR17
 cargo run --release -p vela-engine-cli -- probe D:\Zene\album\01.flac
+cargo run --release -p vela-engine-cli -- tags D:\Zene\album
 cargo run --release -p vela-engine-cli -- verify D:\Zene
 cargo run --release -p vela-engine-cli -- play D:\Zene\album --device BTR17
 ```

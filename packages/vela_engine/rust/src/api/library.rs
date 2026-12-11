@@ -1,0 +1,121 @@
+//! Fájlok, címkék, kimeneti eszközök.
+
+use std::path::{Path, PathBuf};
+
+use flutter_rust_bridge::frb;
+use vela_engine::format::SampleKind;
+use vela_engine::meta;
+
+/// Egy forrás (fájl) hangformátuma.
+#[derive(Debug, Clone)]
+pub struct SourceFormat {
+    /// Kodek rövid neve: `flac`, `alac`, `wav`, `aiff`, `dsf`, `dff` …
+    pub codec: String,
+    /// Rövid címke: „FLAC 24/96”, „DSD128”.
+    pub label: String,
+    /// PCM: mintavétel (Hz); DSD: bitráta csatornánként (Hz).
+    pub sample_rate: u32,
+    /// PCM bitmélység; DSD-nél `None` (1 bit).
+    pub bits: Option<u32>,
+    pub dsd: bool,
+    pub channels: u16,
+    pub duration_secs: Option<f64>,
+}
+
+impl SourceFormat {
+    pub(crate) fn of(info: &vela_engine::StreamInfo) -> Self {
+        let (bits, dsd) = match info.kind {
+            SampleKind::Pcm { bits } => (Some(bits), false),
+            SampleKind::Dsd { .. } => (None, true),
+        };
+        Self {
+            codec: info.codec.clone(),
+            label: info.label(),
+            sample_rate: info.sample_rate,
+            bits,
+            dsd,
+            channels: info.channels,
+            duration_secs: info.duration_secs(),
+        }
+    }
+}
+
+/// Egy szám adatai a sorhoz: címkék, borító, formátum.
+#[derive(Debug, Clone)]
+pub struct TrackMeta {
+    pub path: String,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_artist: Option<String>,
+    pub track: Option<u32>,
+    pub disc: Option<u32>,
+    pub year: Option<u32>,
+    /// Borítókép (JPEG / PNG bájtok), ha van a fájlban vagy a mappájában.
+    pub cover: Option<Vec<u8>>,
+    /// `None`, ha a fájl nem nyitható meg (a lejátszó ezt átugorja).
+    pub format: Option<SourceFormat>,
+    pub file_size: i64,
+}
+
+/// A szám címkéi, borítója és formátuma. A borító miatt nem azonnali: háttérszálon fut.
+pub fn read_track(path: String) -> TrackMeta {
+    let p = Path::new(&path);
+    let tags = meta::read_tags(p).unwrap_or_else(|e| {
+        log::debug!("címkék: {e}");
+        meta::Tags { cover: p.parent().and_then(meta::folder_cover), ..Default::default() }
+    });
+    let format = vela_engine::open(p).ok().map(|s| SourceFormat::of(s.info()));
+    TrackMeta {
+        file_size: std::fs::metadata(p).map_or(0, |m| m.len() as i64),
+        path,
+        title: tags.title,
+        artist: tags.artist,
+        album: tags.album,
+        album_artist: tags.album_artist,
+        track: tags.track,
+        disc: tags.disc,
+        year: tags.year,
+        cover: tags.cover.map(|c| c.data),
+        format,
+    }
+}
+
+/// Fájlok és mappák → a bennük lévő hangfájlok (mappákban rekurzívan, név szerint).
+pub fn collect_audio_files(paths: Vec<String>) -> anyhow::Result<Vec<String>> {
+    let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    Ok(vela_engine::source::collect_audio_files(&paths)?
+        .into_iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect())
+}
+
+/// Lejátszható hangfájl-e (kiterjesztés alapján).
+#[frb(sync)]
+pub fn is_audio_file(path: String) -> bool {
+    vela_engine::source::is_audio_file(Path::new(&path))
+}
+
+/// Egy kimeneti eszköz.
+#[derive(Debug, Clone)]
+pub struct AudioDevice {
+    pub id: String,
+    pub name: String,
+    /// A Windows alapértelmezett kimenete.
+    pub is_default: bool,
+}
+
+/// Az aktív kimeneti eszközök.
+pub fn list_devices() -> anyhow::Result<Vec<AudioDevice>> {
+    #[cfg(windows)]
+    {
+        Ok(vela_engine::output::wasapi::list_devices()?
+            .into_iter()
+            .map(|d| AudioDevice { id: d.id, name: d.name, is_default: d.is_default })
+            .collect())
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(Vec::new())
+    }
+}
