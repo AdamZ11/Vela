@@ -6,6 +6,8 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use flutter_rust_bridge::frb;
+use vela_engine::Location;
+use vela_engine::http::HttpOptions;
 use vela_engine::output::OpenFormat;
 use vela_engine::player::{Event, HoldPolicy, PlayState, Player, PlayerConfig};
 
@@ -127,7 +129,7 @@ impl PlayerEvent {
         match e {
             Event::TrackStarted { track, output, verdict } => Self {
                 index: Some(track.index as u32),
-                path: Some(track.path.to_string_lossy().into_owned()),
+                path: Some(track.location.to_string()),
                 source: Some(SourceFormat::of(&track.info)),
                 output: Some((&output).into()),
                 verdict: Some(PathVerdict {
@@ -146,9 +148,9 @@ impl PlayerEvent {
                 Self { device: Some(device.name), output: Some((&format).into()), ..Self::new(K::DeviceOpened) }
             }
             Event::DeviceReleased => Self::new(K::DeviceReleased),
-            Event::TrackError { index, path, message } => Self {
+            Event::TrackError { index, location, message } => Self {
                 index: Some(index as u32),
-                path: Some(path.to_string_lossy().into_owned()),
+                path: Some(location.to_string()),
                 message: Some(message),
                 ..Self::new(K::TrackError)
             },
@@ -217,16 +219,32 @@ impl VelaPlayer {
         Ok(())
     }
 
-    /// Új lejátszási sor; a `start`-adik számtól azonnal játszik.
+    /// Új lejátszási sor; a `start`-adik számtól azonnal játszik. Egy elem helyi fájl útja
+    /// vagy a szerver stream címe (`http://…/api/tracks/{id}/stream`).
     #[frb(sync)]
     pub fn load(&self, paths: Vec<String>, start: u32) {
-        self.player.load(paths.into_iter().map(PathBuf::from).collect(), start as usize);
+        self.player.load(paths.iter().map(|p| Location::parse(p)), start as usize);
     }
 
     /// Számok a sor végére.
     #[frb(sync)]
     pub fn append(&self, paths: Vec<String>) {
-        self.player.append(paths.into_iter().map(PathBuf::from).collect());
+        self.player.append(paths.iter().map(|p| Location::parse(p)));
+    }
+
+    /// A szerverről játszott számok beállításai: a bejelentkezés tokenje (`Authorization:
+    /// Bearer …`) és az ideiglenes letöltések mappája (alapból a rendszer ideiglenes mappája).
+    /// A következő megnyitásoktól érvényes.
+    #[frb(sync)]
+    pub fn set_http_auth(&self, token: Option<String>, cache_dir: Option<String>) {
+        let mut opts = HttpOptions::default();
+        if let Some(t) = token.filter(|t| !t.is_empty()) {
+            opts.headers.push(("Authorization".into(), format!("Bearer {t}")));
+        }
+        if let Some(dir) = cache_dir.filter(|d| !d.is_empty()) {
+            opts.cache_dir = PathBuf::from(dir);
+        }
+        self.player.set_http(opts);
     }
 
     #[frb(sync)]

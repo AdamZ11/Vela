@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/discovery.dart';
 import 'api/library.dart';
 import 'api/player.dart';
 import 'dart:async';
@@ -67,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 449352730;
+  int get rustContentHash => 1948948011;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -127,6 +128,12 @@ abstract class RustLibApi extends BaseApi {
     required PlatformInt64 holdMs,
   });
 
+  void crateApiPlayerVelaPlayerSetHttpAuth({
+    required VelaPlayer that,
+    String? token,
+    String? cacheDir,
+  });
+
   PlayerStatus crateApiPlayerVelaPlayerStatus({required VelaPlayer that});
 
   void crateApiPlayerVelaPlayerStop({required VelaPlayer that});
@@ -135,6 +142,10 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<String>> crateApiLibraryCollectAudioFiles({
     required List<String> paths,
+  });
+
+  Future<List<FoundServer>> crateApiDiscoveryDiscoverServers({
+    required int timeoutMs,
   });
 
   Future<void> crateApiInitApp();
@@ -539,6 +550,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  void crateApiPlayerVelaPlayerSetHttpAuth({
+    required VelaPlayer that,
+    String? token,
+    String? cacheDir,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVelaPlayer(
+            that,
+            serializer,
+          );
+          sse_encode_opt_String(token, serializer);
+          sse_encode_opt_String(cacheDir, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerVelaPlayerSetHttpAuthConstMeta,
+        argValues: [that, token, cacheDir],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerVelaPlayerSetHttpAuthConstMeta =>
+      const TaskConstMeta(
+        debugName: "VelaPlayer_set_http_auth",
+        argNames: ["that", "token", "cacheDir"],
+      );
+
+  @override
   PlayerStatus crateApiPlayerVelaPlayerStatus({required VelaPlayer that}) {
     return handler.executeSync(
       SyncTask(
@@ -548,7 +594,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_player_status,
@@ -574,7 +620,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -600,7 +646,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -631,7 +677,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -653,6 +699,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<List<FoundServer>> crateApiDiscoveryDiscoverServers({
+    required int timeoutMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(timeoutMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_found_server,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiDiscoveryDiscoverServersConstMeta,
+        argValues: [timeoutMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiDiscoveryDiscoverServersConstMeta =>
+      const TaskConstMeta(
+        debugName: "discover_servers",
+        argNames: ["timeoutMs"],
+      );
+
+  @override
   Future<void> crateApiInitApp() {
     return handler.executeNormal(
       NormalTask(
@@ -661,7 +740,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 19,
             port: port_,
           );
         },
@@ -686,7 +765,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -711,7 +790,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 21,
             port: port_,
           );
         },
@@ -739,7 +818,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 22,
             port: port_,
           );
         },
@@ -874,6 +953,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FoundServer dco_decode_found_server(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return FoundServer(
+      name: dco_decode_String(arr[0]),
+      version: dco_decode_opt_String(arr[1]),
+      host: dco_decode_String(arr[2]),
+      port: dco_decode_u_16(arr[3]),
+    );
+  }
+
+  @protected
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -895,6 +988,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<AudioDevice> dco_decode_list_audio_device(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_audio_device).toList();
+  }
+
+  @protected
+  List<FoundServer> dco_decode_list_found_server(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_found_server).toList();
   }
 
   @protected
@@ -1216,6 +1315,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FoundServer sse_decode_found_server(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_version = sse_decode_opt_String(deserializer);
+    var var_host = sse_decode_String(deserializer);
+    var var_port = sse_decode_u_16(deserializer);
+    return FoundServer(
+      name: var_name,
+      version: var_version,
+      host: var_host,
+      port: var_port,
+    );
+  }
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
@@ -1247,6 +1361,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <AudioDevice>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_audio_device(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<FoundServer> sse_decode_list_found_server(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <FoundServer>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_found_server(deserializer));
     }
     return ans_;
   }
@@ -1657,6 +1783,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_found_server(FoundServer self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_opt_String(self.version, serializer);
+    sse_encode_String(self.host, serializer);
+    sse_encode_u_16(self.port, serializer);
+  }
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
@@ -1686,6 +1821,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_audio_device(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_found_server(
+    List<FoundServer> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_found_server(item, serializer);
     }
   }
 
@@ -1939,7 +2086,8 @@ class VelaPlayerImpl extends RustOpaque implements VelaPlayer {
   void jump({required int index}) => RustLib.instance.api
       .crateApiPlayerVelaPlayerJump(that: this, index: index);
 
-  /// Új lejátszási sor; a `start`-adik számtól azonnal játszik.
+  /// Új lejátszási sor; a `start`-adik számtól azonnal játszik. Egy elem helyi fájl útja
+  /// vagy a szerver stream címe (`http://…/api/tracks/{id}/stream`).
   void load({required List<String> paths, required int start}) => RustLib
       .instance
       .api
@@ -1966,6 +2114,16 @@ class VelaPlayerImpl extends RustOpaque implements VelaPlayer {
   /// Tartási idő szünetben (ezredmásodperc; negatív: örökre, 0: azonnal elenged).
   void setHoldMs({required PlatformInt64 holdMs}) => RustLib.instance.api
       .crateApiPlayerVelaPlayerSetHoldMs(that: this, holdMs: holdMs);
+
+  /// A szerverről játszott számok beállításai: a bejelentkezés tokenje (`Authorization:
+  /// Bearer …`) és az ideiglenes letöltések mappája (alapból a rendszer ideiglenes mappája).
+  /// A következő megnyitásoktól érvényes.
+  void setHttpAuth({String? token, String? cacheDir}) =>
+      RustLib.instance.api.crateApiPlayerVelaPlayerSetHttpAuth(
+        that: this,
+        token: token,
+        cacheDir: cacheDir,
+      );
 
   PlayerStatus status() =>
       RustLib.instance.api.crateApiPlayerVelaPlayerStatus(that: this);

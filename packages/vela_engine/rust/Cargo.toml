@@ -14,6 +14,8 @@ crate-type = ["cdylib", "staticlib"]
 anyhow = "1"
 flutter_rust_bridge = "=2.13.0"
 log = "0.4.35"
+# A helyi hálózaton hirdető Vela-szerverek keresése (a szerver is ezzel hirdet).
+mdns-sd = { version = "0.22.1", default-features = false }
 vela-engine = { path = "../../../engine/vela-engine" }
 
 [lints.rust]
