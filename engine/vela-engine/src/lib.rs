@@ -12,6 +12,7 @@
 //! - [`dop`] – DSD csomagolása PCM keretekbe (DoP 1.1)
 //! - [`pack`] – minták → a kimeneti eszköz bájtformátuma, veszteség nélkül
 //! - [`verify`] – dekódolás ellenőrzése (FLAC MD5)
+//! - [`meta`] – címkék és borító a helyi fájlokból
 //! - [`bitperfect`] – a jelút bit-perfect állapotának megállapítása
 //! - [`output`] – kimenetek (Windows: WASAPI kizárólagos mód)
 //! - [`player`] – lejátszó: sor, szünet, tekerés, hézagmentes váltás
@@ -21,6 +22,7 @@ pub mod dop;
 pub mod dsd;
 pub mod error;
 pub mod format;
+pub mod meta;
 pub mod output;
 pub mod pack;
 pub mod pcm;

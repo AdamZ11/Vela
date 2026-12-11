@@ -23,8 +23,9 @@ const RESTART_THRESHOLD_SECS: f64 = 3.0;
 pub(super) enum Msg {
     /// A következő adat ebben a formátumban megy (ha eltér a megnyitottól: újranyitás).
     Format { epoch: u64, format: OpenFormat },
-    /// Itt kezdődik egy szám, a `start_frame`-edik keretétől.
-    Track { epoch: u64, track: TrackInfo, start_frame: u64 },
+    /// Itt kezdődik egy szám, a `start_frame`-edik keretétől. `seek`: ugyanaz a szám szól
+    /// tovább, csak máshonnan (tekerés).
+    Track { epoch: u64, track: TrackInfo, start_frame: u64, seek: bool },
     /// Hang az eszköz formátumában (egész keretek).
     Data { epoch: u64, bytes: Vec<u8> },
     /// Vége a sornak.
@@ -126,6 +127,8 @@ impl Decoder {
         match cmd {
             Cmd::Load { paths, start } => {
                 self.queue = paths;
+                // Új sor: akkor is új szám, ha az indexe egyezik a régivel.
+                self.shared.index.store(usize::MAX, Ordering::Release);
                 self.goto(start, 0.0);
             }
             Cmd::Append(paths) => {
@@ -134,7 +137,7 @@ impl Decoder {
                 if self.ended && self.current.is_none() {
                     // A sor végén álltunk: folytatás az új számokkal, hézag nélkül ha lehet.
                     self.ended = false;
-                    self.start_track(first_new, StartAt::Beginning, false);
+                    self.start_track(first_new, StartAt::Beginning, false, false);
                 }
             }
             Cmd::Jump(index) => self.goto(index, 0.0),
@@ -196,13 +199,15 @@ impl Decoder {
         if !matches!(&self.current, Some((i, _)) if *i == index) {
             self.current = None;
         }
-        self.start_track(index, StartAt::Secs(secs), true);
+        let seek = self.shared.index() == Some(index);
+        self.start_track(index, StartAt::Secs(secs), true, seek);
     }
 
     /// Egy szám indítása. Ha `current` már ez a szám, abban teker. `user`: a felhasználó
     /// ugrott ide (a „most szóló” szám azonnal ez lesz); különben hézagmentes továbblépés,
-    /// és a kimenet jelzi, amikor ténylegesen megszólal.
-    fn start_track(&mut self, mut index: usize, at: StartAt, user: bool) {
+    /// és a kimenet jelzi, amikor ténylegesen megszólal. `seek`: a kimeneten már ez a szám
+    /// szól, csak máshonnan folytatódik.
+    fn start_track(&mut self, mut index: usize, at: StartAt, user: bool, mut seek: bool) {
         let mut reuse = matches!(&self.current, Some((i, _)) if *i == index);
         while index < self.queue.len() {
             match self.prepare(index, reuse) {
@@ -220,6 +225,7 @@ impl Decoder {
                                 self.current = None;
                                 index += 1;
                                 reuse = false;
+                                seek = false;
                                 continue;
                             }
                         }
@@ -233,7 +239,7 @@ impl Decoder {
                         self.shared.pos_frames.store(start, Ordering::Release);
                     }
                     let track = TrackInfo { index, path: self.queue[index].clone(), info: feeder.info().clone() };
-                    self.outbox.push_back(Msg::Track { epoch: self.epoch, track, start_frame: start });
+                    self.outbox.push_back(Msg::Track { epoch: self.epoch, track, start_frame: start, seek });
                     return;
                 }
                 Err(e) => {
@@ -241,6 +247,7 @@ impl Decoder {
                     self.current = None;
                     index += 1;
                     reuse = false;
+                    seek = false;
                 }
             }
         }
@@ -329,7 +336,7 @@ impl Decoder {
                 // Vége a számnak: a következő hézag nélkül folytatja, ha ugyanazon a
                 // kimeneten mehet (ezt a prepare dönti el).
                 self.current = None;
-                self.start_track(index + 1, StartAt::Beginning, false);
+                self.start_track(index + 1, StartAt::Beginning, false, false);
             }
             Ok(_) => self.outbox.push_back(Msg::Data { epoch: self.epoch, bytes }),
             Err(e) => {
@@ -339,7 +346,7 @@ impl Decoder {
                 }
                 self.track_error(index, &e.to_string());
                 self.current = None;
-                self.start_track(index + 1, StartAt::Beginning, false);
+                self.start_track(index + 1, StartAt::Beginning, false, false);
             }
         }
     }

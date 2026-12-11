@@ -3,7 +3,7 @@
 
 Forrás:  design/tokens/vela.tokens.json
 Kimenet: design/tokens/build/vela-tokens.css   (webes admin)
-         design/tokens/build/vela_tokens.g.dart (Flutter appok)
+         packages/vela_ui/lib/src/vela_tokens.g.dart (Flutter appok, a vela_ui csomagban)
 
 Használat:
     python tools/tokens/generate.py           # generálás
@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[2]
 SOURCE = REPO / "design" / "tokens" / "vela.tokens.json"
 BUILD = REPO / "design" / "tokens" / "build"
 CSS_OUT = BUILD / "vela-tokens.css"
-DART_OUT = BUILD / "vela_tokens.g.dart"
+DART_OUT = REPO / "packages" / "vela_ui" / "lib" / "src" / "vela_tokens.g.dart"
 
 HEADER_NOTE = "GENERÁLT FÁJL – ne szerkeszd kézzel. Forrás: design/tokens/vela.tokens.json, generátor: tools/tokens/generate.py"
 
