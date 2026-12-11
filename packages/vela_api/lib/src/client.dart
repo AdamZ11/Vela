@@ -201,6 +201,15 @@ class VelaClient {
 
   Future<Track> track(int id) async => Track.fromJson(await _json('GET', '/api/tracks/$id'));
 
+  Future<List<ArtistLetter>> artistLetters() async => [for (final l in await _jsonList('/api/artists/letters')) ArtistLetter.fromJson(l as Json)];
+
+  /// Egy mappa tartalma; [path] nélkül a figyelt mappák.
+  Future<BrowseResult> browse({String? path}) async => BrowseResult.fromJson(await _json('GET', '/api/browse', query: {'path': path}));
+
+  /// Egy mappa és az almappáinak összes száma (a mappa lejátszásához), fájlnév szerint.
+  Future<List<Track>> folderTracks(String path) async =>
+      [for (final t in await _jsonList('/api/browse/tracks', query: {'path': path})) Track.fromJson(t as Json)];
+
   Future<SearchResult> search(String q, {int? limit}) async => SearchResult.fromJson(await _json('GET', '/api/search', query: {'q': q, 'limit': limit}));
 
   // Kedvencek, előzmények, listák
@@ -211,5 +220,32 @@ class VelaClient {
 
   Future<void> reportPlay(int trackId, {int? playedMs}) => _empty('POST', '/api/plays', body: {'trackId': trackId, 'playedMs': playedMs});
 
-  Future<List<PlaylistSummary>> playlists() async => [for (final p in await _jsonList('/api/playlists')) PlaylistSummary.fromJson(p as Json)];
+  Future<Page<Track>> favoriteTracks({int limit = 500, int offset = 0}) async {
+    final j = await _json('GET', '/api/favorites/tracks', query: {'limit': limit, 'offset': offset});
+    return Page([for (final t in j['items'] as List) Track.fromJson(t as Json)], (j['total'] as num).toInt());
+  }
+
+  /// A saját listák; [containsTrack] megadva mindegyiknél jelzi, rajta van-e az a szám.
+  Future<List<PlaylistSummary>> playlists({int? containsTrack}) async =>
+      [for (final p in await _jsonList('/api/playlists', query: {'containsTrack': containsTrack})) PlaylistSummary.fromJson(p as Json)];
+
+  Future<PlaylistDetail> playlist(int id) async => PlaylistDetail.fromJson(await _json('GET', '/api/playlists/$id'));
+
+  /// Új lista. Foglalt névnél [ApiException] 409-cel.
+  Future<PlaylistSummary> createPlaylist(String name, {String? description, List<int> trackIds = const []}) async =>
+      PlaylistSummary.fromJson(await _json('POST', '/api/playlists', body: {'name': name, 'description': description, 'trackIds': trackIds}));
+
+  Future<PlaylistSummary> renamePlaylist(int id, String name) async =>
+      PlaylistSummary.fromJson(await _json('PATCH', '/api/playlists/$id', body: {'name': name}));
+
+  Future<void> deletePlaylist(int id) => _empty('DELETE', '/api/playlists/$id');
+
+  /// Számok a listára: a végére, vagy a [position]-adik helyre.
+  Future<PlaylistSummary> addToPlaylist(int id, List<int> trackIds, {int? position}) async =>
+      PlaylistSummary.fromJson(await _json('POST', '/api/playlists/$id/items', body: {'trackIds': trackIds, 'position': position}));
+
+  Future<void> removeFromPlaylist(int id, int itemId) => _empty('DELETE', '/api/playlists/$id/items/$itemId');
+
+  Future<void> movePlaylistItem(int id, int itemId, int position) =>
+      _empty('POST', '/api/playlists/$id/items/$itemId/move', body: {'position': position});
 }

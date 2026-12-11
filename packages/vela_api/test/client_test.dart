@@ -166,6 +166,55 @@ void main() {
     expect(fav.albums, {1, 2});
   });
 
+  test('listák, mappák, előadók betűi', () async {
+    final requests = <http.Request>[];
+    final summary = {'id': 4, 'name': 'Esti', 'trackCount': 1, 'durationMs': 61000, 'covers': ['abc'], 'createdAt': '2026-12-01T10:00:00Z', 'updatedAt': '2026-12-01T10:00:00Z'};
+    final c = VelaClient(_base, token: 'tok', httpClient: MockClient((r) async {
+      requests.add(r);
+      return switch ((r.method, r.url.path)) {
+        ('GET', '/api/playlists') => _json([{...summary, 'containsTrack': r.url.queryParameters['containsTrack'] == '5'}]),
+        ('POST', '/api/playlists') => jsonDecode(r.body)['name'] == 'Foglalt'
+            ? _json({'error': {'code': 'conflict', 'message': 'Ilyen nevű lista már van.'}}, 409)
+            : _json(summary, 201),
+        ('GET', '/api/playlists/4') => _json({'playlist': summary, 'items': [{'itemId': 9, 'addedAt': '2026-12-01T10:00:00Z', 'track': _track(5)}]}),
+        ('POST', '/api/playlists/4/items') => _json(summary),
+        ('POST', '/api/playlists/4/items/9/move') || ('DELETE', '/api/playlists/4/items/9') || ('DELETE', '/api/playlists/4') => http.Response('', 204),
+        ('PATCH', '/api/playlists/4') => _json({...summary, 'name': 'Éjjeli'}),
+        ('GET', '/api/browse') => _json({
+            'path': r'E:\Zenetár\Kovács Trió',
+            'parent': r'E:\Zenetár',
+            'root': r'E:\Zenetár',
+            'breadcrumbs': [{'name': 'Zenetár', 'path': r'E:\Zenetár'}],
+            'folders': [{'name': 'Csendes órák', 'path': r'E:\Zenetár\Kovács Trió\Csendes órák', 'trackCount': 9, 'totalBytes': 900, 'format': 'FLAC 24/96', 'quality': 'hires'}],
+            'tracks': [],
+          }),
+        ('GET', '/api/browse/tracks') => _json([_track(5)]),
+        ('GET', '/api/artists/letters') => _json([{'letter': 'K', 'count': 2, 'offset': 0}]),
+        ('GET', '/api/favorites/tracks') => _json({'items': [_track(5)], 'total': 1}),
+        _ => _json({}, 404),
+      };
+    }));
+    expect((await c.playlists(containsTrack: 5)).single.containsTrack, isTrue);
+    expect((await c.createPlaylist('Esti', trackIds: [5])).id, 4);
+    await expectLater(c.createPlaylist('Foglalt'), throwsA(isA<ApiException>().having((e) => e.status, 'status', 409)));
+    final list = await c.playlist(4);
+    expect((list.playlist.name, list.items.single.itemId, list.items.single.track.id), ('Esti', 9, 5));
+    await c.addToPlaylist(4, [5, 6], position: 0);
+    expect(jsonDecode(requests.last.body), {'trackIds': [5, 6], 'position': 0});
+    await c.movePlaylistItem(4, 9, 2);
+    expect(jsonDecode(requests.last.body), {'position': 2});
+    await c.removeFromPlaylist(4, 9);
+    expect((await c.renamePlaylist(4, 'Éjjeli')).name, 'Éjjeli');
+    await c.deletePlaylist(4);
+
+    final dir = await c.browse(path: r'E:\Zenetár\Kovács Trió');
+    expect(requests.last.url.queryParameters['path'], r'E:\Zenetár\Kovács Trió');
+    expect((dir.parent, dir.folders.single.quality, dir.breadcrumbs.single.name), (r'E:\Zenetár', Quality.hires, 'Zenetár'));
+    expect((await c.folderTracks(r'E:\Zenetár')).single.id, 5);
+    expect((await c.artistLetters()).single.letter, 'K');
+    expect((await c.favoriteTracks()).total, 1);
+  });
+
   test('stream és borító címe', () {
     final c = VelaClient(_base);
     expect(c.streamUri(12).toString(), 'http://vela.local:8080/api/tracks/12/stream');

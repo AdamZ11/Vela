@@ -21,6 +21,7 @@ class SignalPathPanel extends StatelessWidget {
     required this.statusText,
     this.title = 'Jelút',
     this.accent,
+    this.framed = true,
   });
 
   final List<SignalStep> steps;
@@ -31,6 +32,9 @@ class SignalPathPanel extends StatelessWidget {
   /// A pontok és a vonal színe (alapból a DSD-ibolya, ahogy a tervben).
   final Color? accent;
 
+  /// Saját keret és háttér (egy felugró panelben nem kell).
+  final bool framed;
+
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
@@ -38,11 +42,13 @@ class SignalPathPanel extends StatelessWidget {
     final (dot, text) = bitPerfect ? (c.statusSuccess, c.statusSuccessText) : (c.statusWarning, c.statusWarning);
     return Container(
       padding: const EdgeInsets.fromLTRB(22, VelaSpace.s5, 22, 6),
-      decoration: BoxDecoration(
-        color: c.playerOverlayPanel,
-        border: Border.all(color: c.borderDefault),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: framed
+          ? BoxDecoration(
+              color: c.playerOverlayPanel,
+              border: Border.all(color: c.borderDefault),
+              borderRadius: BorderRadius.circular(14),
+            )
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

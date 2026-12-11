@@ -160,6 +160,7 @@ pub struct Status {
 enum Cmd {
     Load { items: Vec<Location>, start: usize },
     Append(Vec<Location>),
+    SetUpcoming { after: usize, items: Vec<Location> },
     Http(HttpOptions),
     Jump(usize),
     Next,
@@ -258,6 +259,15 @@ impl Player {
     /// Számok a sor végére.
     pub fn append<L: Into<Location>>(&self, items: impl IntoIterator<Item = L>) {
         self.send(Cmd::Append(items.into_iter().map(Into::into).collect()));
+    }
+
+    /// A sor `after` utáni részének cseréje (a „Következik” szerkesztése: következőként,
+    /// eltávolítás, átrendezés, keverés, ürítés). Az `after`-edik és a korábbi számok maradnak,
+    /// az indexük nem változik. A szóló szám nem szakad meg; ha a változás olyan számot érint,
+    /// amit a lejátszó már előre dekódolt, a szóló szám jelenlegi helyétől újra dekódol. Ha a
+    /// szóló szám maga cserélődött ki, az új szám az elejéről indul a helyén.
+    pub fn set_upcoming<L: Into<Location>>(&self, after: usize, items: impl IntoIterator<Item = L>) {
+        self.send(Cmd::SetUpcoming { after, items: items.into_iter().map(Into::into).collect() });
     }
 
     /// A HTTP-n megnyitott számok beállításai (pl. a bejelentkezés tokenje). A következő

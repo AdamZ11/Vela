@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,11 +9,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:vela/src/library/album_page.dart';
+import 'package:vela/src/library/artists_page.dart';
+import 'package:vela/src/library/lists_page.dart';
 import 'package:vela/src/player_controller.dart';
 import 'package:vela/src/server/connection.dart';
 import 'package:vela/src/server/covers.dart';
 import 'package:vela/src/server/session.dart';
 import 'package:vela/src/settings.dart';
+import 'package:vela/src/shell/nav.dart';
 import 'package:vela/src/shell/shell.dart';
 import 'package:vela/src/shell/sidebar.dart';
 import 'package:vela/src/ui/widgets.dart';
@@ -27,6 +34,18 @@ FakeEngine get engine => engines.last;
 
 final tracks = [trackJson(11, title: 'Partvonal'), trackJson(12, title: 'Só és szél', no: 2)];
 
+/// A szerver listái (a tesztek módosítják).
+late List<Map<String, Object?>> lists;
+
+Map<String, Object?> listJson(int id, String name, {int count = 2}) =>
+    {'id': id, 'name': name, 'trackCount': count, 'durationMs': count * 298000, 'covers': ['c1']};
+
+Map<String, Object?> artistJson(int id, String name, {int albums = 3}) =>
+    {'id': id, 'name': name, 'albumCount': albums, 'trackCount': 2, 'cover': 'c1', 'bestQuality': 'dsd'};
+
+Map<String, Object?> folderJson(String name, String path) =>
+    {'name': name, 'path': path, 'trackCount': 2, 'totalBytes': 600000000, 'format': 'DSD128', 'quality': 'dsd'};
+
 FakeServer library() => FakeServer({
       '/api/home': (_) => {
             'continueListening': {'album': albumJson(1), 'track': tracks[1], 'position': 2},
@@ -42,6 +61,47 @@ FakeServer library() => FakeServer({
             'tracks': tracks,
           },
       '/api/favorites': (_) => {'tracks': [], 'albums': []},
+      '/api/artists': (_) => {'items': [artistJson(32, 'Kovács Trió', albums: 1), artistJson(31, 'Lidia Mare')], 'total': 2},
+      '/api/artists/letters': (_) => [
+            {'letter': 'K', 'count': 1, 'offset': 0},
+            {'letter': 'L', 'count': 1, 'offset': 1},
+          ],
+      '/api/artists/31': (_) => {'artist': artistJson(31, 'Lidia Mare'), 'albums': [albumJson(1)], 'appearsOn': []},
+      '/api/tracks': (_) => {'items': tracks, 'total': tracks.length},
+      '/api/browse': (r) => switch (r.url.queryParameters['path']) {
+            null => {'breadcrumbs': [], 'folders': [folderJson('zene', '/zene')], 'tracks': []},
+            _ => {
+                'path': '/zene',
+                'root': '/zene',
+                'breadcrumbs': [
+                  {'name': '/zene', 'path': '/zene'},
+                ],
+                'folders': [folderJson('2021 - Fekete tenger', '/zene/2021 - Fekete tenger')],
+                'tracks': [trackJson(13, title: 'Interjú', no: 3)],
+              },
+          },
+      '/api/browse/tracks': (_) => tracks,
+      '/api/playlists': (_) => lists,
+      'POST /api/playlists': (r) {
+        final name = (jsonDecode(r.body) as Map)['name'] as String;
+        if (lists.any((l) => l['name'] == name)) {
+          return jsonResponse({'error': {'code': 'conflict', 'message': 'Ilyen nevű lista már van.'}}, 409);
+        }
+        final l = listJson(6, name, count: 0);
+        lists = [...lists, l];
+        return l;
+      },
+      '/api/playlists/5': (_) => {
+            'playlist': listJson(5, 'Hi-Res esti válogatás'),
+            'items': [
+              {'itemId': 51, 'track': tracks[0]},
+              {'itemId': 52, 'track': tracks[1]},
+            ],
+          },
+      '/api/playlists/6': (_) => {'playlist': listJson(6, 'Autóba', count: 0), 'items': []},
+      'POST /api/playlists/5/items': (_) => listJson(5, 'Hi-Res esti válogatás', count: 3),
+      'POST /api/playlists/5/items/52/move': (_) => null,
+      'DELETE /api/playlists/5/items/51': (_) => null,
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac', 'opus256']},
       'POST /api/plays': (_) => null,
     });
@@ -53,6 +113,7 @@ Future<void> pumpShell(WidgetTester tester, {Uri? url, Map<String, Object> prefs
   SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.withData({...prefs});
   final p = await tester.runAsync(() => SharedPreferencesWithCache.create(cacheOptions: const SharedPreferencesWithCacheOptions()));
   engines = [];
+  lists = [listJson(5, 'Hi-Res esti válogatás')];
   server = library();
   final client = server.connect(url ?? serverUrl, token: 'tok-1');
   container = ProviderContainer(overrides: [
@@ -93,6 +154,13 @@ Future<void> tapAndSettle(WidgetTester tester, Finder f) async {
   await tester.tap(f);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// Néhány képkocka: a (dupla kattintásra is figyelő) koppintás, az áttűnés és a betöltés.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 void main() {
@@ -198,6 +266,141 @@ void main() {
     await openSettings(tester);
     expect(find.text('WASAPI kizárólagos'), findsOneWidget);
     expect(find.text('ASIO'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('előadók: rács, kezdőbetűk; az előadó oldala, lejátszás és keverés', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('Előadók')));
+    expect(find.byType(ArtistsPage), findsOneWidget);
+    expect(find.text('2 előadó'), findsOneWidget);
+    expect(find.text('Kovács Trió'), findsOneWidget);
+    expect(find.text('L'), findsOneWidget, reason: 'betű szerinti ugrás');
+
+    await tester.tap(find.text('Lidia Mare'));
+    await settle(tester);
+    expect(find.byType(ArtistPage), findsOneWidget);
+    expect(find.text('ELŐADÓ'), findsOneWidget);
+    expect(find.text('Számok'), findsOneWidget);
+    expect(find.text('Albumok'), findsWidgets);
+    await tester.tap(find.descendant(of: find.byType(ArtistPage), matching: find.byType(VelaPlayButton)).first);
+    await tester.pump();
+    expect(engine.loaded, hasLength(2));
+    expect(container.read(playerProvider).from?.name, 'Lidia Mare');
+    await tester.tap(find.byTooltip('Keverve'));
+    await tester.pump();
+    expect(container.read(playerProvider).shuffle, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mappák: figyelt mappa, almappa, fájlok, a mappa lejátszása', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('Mappák')));
+    expect(find.text('1 figyelt mappa'), findsOneWidget);
+    await tapAndSettle(tester, find.text('zene'));
+    expect(find.text('2021 - Fekete tenger'), findsOneWidget);
+    expect(find.text('FÁJLOK EBBEN A MAPPÁBAN'), findsOneWidget);
+    expect(find.text('03 Interjú.dsf'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Mappa lejátszása'));
+    expect(server.requests.where((r) => r.url.path == '/api/browse/tracks'), hasLength(1));
+    expect(engine.loaded, hasLength(2));
+    expect(container.read(playerProvider).from?.kind, 'mappa');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('új lista: foglalt névnél elnémuló hullám, aztán létrejön és megnyílik', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.text('LEJÁTSZÁSI LISTÁK'));
+    expect(find.byType(PlaylistsPage), findsOneWidget);
+    expect(find.text('1 lista + kedvencek'), findsOneWidget);
+    expect(find.text('Kedvenc dalok'), findsWidgets);
+
+    await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Új lista'));
+    expect(find.text('Új lejátszási lista'), findsOneWidget);
+    final field = find.descendant(of: find.byType(Dialog), matching: find.byType(TextField));
+    await tester.enterText(field, 'Hi-Res esti válogatás');
+    await tapAndSettle(tester, find.text('Létrehozás'));
+    expect(find.text('Ilyen nevű lista már van.'), findsOneWidget);
+
+    await tester.enterText(field, 'Autóba');
+    await tapAndSettle(tester, find.text('Létrehozás'));
+    await settle(tester);
+    expect(container.read(navProvider).current, const PlaylistDest(6));
+    expect(find.text('A lista üres'), findsOneWidget);
+    expect(find.descendant(of: find.byType(Sidebar), matching: find.text('Autóba')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('lista oldala: húzással rendezés, eltávolítás jobb klikkel és visszavonás', (tester) async {
+    await pumpShell(tester);
+    container.read(navProvider.notifier).go(const PlaylistDest(5));
+    await settle(tester);
+    expect(find.byType(PlaylistPage), findsOneWidget);
+    expect(find.text('LEJÁTSZÁSI LISTA'), findsOneWidget);
+
+    // A második sor fogantyúja az első fölé.
+    final handle = find.bySemanticsLabel('Áthelyezés húzással').last;
+    final g = await tester.startGesture(tester.getCenter(handle));
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await g.moveBy(const Offset(0, -10));
+      await tester.pump();
+    }
+    await g.up();
+    await tester.pump();
+    final move = server.requests.lastWhere((r) => r.url.path.endsWith('/move'));
+    expect(move.url.path, '/api/playlists/5/items/52/move');
+    expect(jsonDecode(move.body), {'position': 0});
+
+    // Jobb klikk a „Partvonal”-on: eltávolítás, majd visszavonás.
+    await tester.tap(find.text('Partvonal'), buttons: kSecondaryButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tapAndSettle(tester, find.text('Eltávolítás a listáról'));
+    expect(server.requests.lastWhere((r) => r.method == 'DELETE').url.path, '/api/playlists/5/items/51');
+    expect(find.text('Partvonal'), findsNothing);
+    await tapAndSettle(tester, find.text('Visszavonás'));
+    final undo = server.requests.lastWhere((r) => r.method == 'POST' && r.url.path == '/api/playlists/5/items');
+    expect(jsonDecode(undo.body), {'trackIds': [11], 'position': 1});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('jobb klikkes menü: következőként, a sorhoz (Q), listához', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.text('Album megnyitása'));
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)));
+    await tester.pump();
+    engine.emit(const StateChanged(PlaybackState.playing));
+    await tester.pump();
+
+    Future<void> menuOn(String title) async {
+      await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.text(title)), buttons: kSecondaryButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    await menuOn('Só és szél');
+    expect(find.text('Lejátszás következőként'), findsOneWidget);
+    expect(find.descendant(of: find.byType(MenuItemButton), matching: find.text('Fájlinformáció')), findsOneWidget);
+    await tapAndSettle(tester, find.text('Lejátszás következőként'));
+    expect(engine.calls.last, 'setUpcoming 0 2');
+    expect([for (final q in container.read(playerProvider).queue) q.track!.id], [11, 12, 12]);
+
+    await menuOn('Partvonal');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(engine.calls.last, 'append 1');
+
+    await menuOn('Só és szél');
+    await tester.tap(find.text('Hozzáadás listához'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tapAndSettle(tester, find.descendant(of: find.byType(MenuItemButton), matching: find.text('Hi-Res esti válogatás')));
+    final add = server.requests.lastWhere((r) => r.method == 'POST' && r.url.path == '/api/playlists/5/items');
+    expect((jsonDecode(add.body) as Map)['trackIds'], [12]);
+    expect(container.read(toastProvider)?.text, 'Hozzáadva a listához');
+    expect(find.textContaining('Hozzáadva a listához'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
