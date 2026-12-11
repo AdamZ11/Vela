@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import '../cover_color.dart';
 import '../open_files.dart';
 import '../player_controller.dart';
+import '../track_view.dart';
 import 'cover_background.dart';
 import 'empty_state.dart';
 import 'tabs.dart';
@@ -15,7 +15,10 @@ import 'track_panel.dart';
 
 /// A „Most szól” képernyő (képernyőterv: Windows app 03 – most szól, jelúttal).
 class NowPlayingPage extends ConsumerStatefulWidget {
-  const NowPlayingPage({super.key});
+  const NowPlayingPage({super.key, this.onClose});
+
+  /// A zenetárból megnyitva: a lefelé nyíl (és az Esc) ezzel zár be.
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<NowPlayingPage> createState() => _NowPlayingPageState();
@@ -32,9 +35,9 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(notice.text), duration: VelaMotion.toastVisible, width: 560));
     });
-    final path = ref.watch(playerProvider.select((s) => s.currentPath));
+    final item = ref.watch(playerProvider.select((s) => s.current));
     final hasQueue = ref.watch(playerProvider.select((s) => s.hasQueue));
-    final color = path == null ? fallbackCoverColor : ref.watch(coverColorProvider(path)).value ?? fallbackCoverColor;
+    final color = ref.watch(queueItemColorProvider(item));
     final player = ref.read(playerProvider.notifier);
 
     return CallbackShortcuts(
@@ -48,6 +51,7 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
         const SingleActivator(LogicalKeyboardKey.mediaTrackNext): player.next,
         const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): player.previous,
         const SingleActivator(LogicalKeyboardKey.keyO, control: true): () => pickFiles(ref),
+        if (widget.onClose != null) const SingleActivator(LogicalKeyboardKey.escape): widget.onClose!,
       },
       child: Focus(
         autofocus: true,
@@ -64,7 +68,10 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
               fit: StackFit.expand,
               children: [
                 CoverBackground(color: color),
-                if (path == null) const Padding(padding: EdgeInsets.all(40), child: _Page(empty: true)) else const _Page(empty: false),
+                if (item == null)
+                  Padding(padding: const EdgeInsets.all(40), child: _Page(empty: true, onClose: widget.onClose))
+                else
+                  _Page(empty: false, onClose: widget.onClose),
                 IgnorePointer(child: _DropHint(visible: _dragging, append: hasQueue)),
               ],
             ),
@@ -76,15 +83,16 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
 }
 
 class _Page extends ConsumerWidget {
-  const _Page({required this.empty});
+  const _Page({required this.empty, this.onClose});
   final bool empty;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (empty) {
-      return const Column(children: [TopBar(), Expanded(child: EmptyState())]);
+      return Column(children: [TopBar(onClose: onClose), const Expanded(child: EmptyState())]);
     }
-    final path = ref.watch(playerProvider.select((s) => s.currentPath))!;
+    final item = ref.watch(playerProvider.select((s) => s.current))!;
     final error = ref.watch(playerProvider.select((s) => s.outputError));
     return SingleChildScrollView(
       child: Center(
@@ -95,10 +103,10 @@ class _Page extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const TopBar(),
+                TopBar(onClose: onClose),
                 if (error != null) ...[const SizedBox(height: VelaSpace.s4), _OutputErrorBanner(message: error)],
                 const SizedBox(height: 28),
-                TrackPanel(path: path),
+                TrackPanel(item: item),
                 const SizedBox(height: 28),
                 const NowPlayingTabs(),
               ],

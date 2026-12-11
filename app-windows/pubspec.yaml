@@ -18,6 +18,13 @@ dependencies:
     path: ../packages/vela_engine
   vela_ui:
     path: ../packages/vela_ui
+  qr_flutter: ^4.1.0
+  path_provider: ^2.1.6
+  http: ^1.7.0
+  vela_api:
+    path: ../packages/vela_api
+  ffi: ^2.2.0
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -25,6 +32,7 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+  shared_preferences_platform_interface: ^2.4.2
 
 flutter:
   uses-material-design: true

@@ -6,18 +6,33 @@ mini lejátszó ablak, globális gyorsbillentyűk.
 
 ## Állapot
 
-Az első változat a **„Most szól”** képernyő (képernyőterv: `windows-app-03-most-szol-jelut`),
-helyi fájlokkal, amíg a szerver nincs kész:
+Az app a Vela-szerverről játszik (a jóváhagyott terv: `design/tervek/appok-1.0.html`):
 
-- fájlok vagy mappák megnyitása gombbal vagy behúzással (FLAC, ALAC, WAV, AIFF, DSF, DFF)
-- borító, cím, előadó, formátumcímkék, a háttér a borító színéből
-- jelút panel: forrás → lejátszó → átvitel → kimenet, a bit-perfect állapottal
-- folyamatjelző (kattintással, húzással teker), lejátszás/szünet, előző, következő
-- „Következik” (a sor, kattintásra ugrik) és „Fájl és jelút” fül
-- kimeneti eszköz választása, a DAC megtartása szünetben (azonnal / 30 mp / 5 perc / mindig)
-- billentyűk: Szóköz lejátszás/szünet, ← / → 10 mp, Ctrl + ← / → előző / következő, Ctrl + O megnyitás
+- **Indítás:** a borítókból villódzó rács (X3), amíg a kezdőlap betölt; a mentett belépéssel
+  rögtön a zenetár jön, a szerver nélkül is (offline jelzéssel).
+- **Belépés:** a hálózaton talált szerverek (mDNS), vagy kézzel megadott cím; felhasználónév és
+  jelszó, „Maradjak bejelentkezve”; a hibák a mezők alatt. **Párosítás QR-kóddal:** a telefon
+  (bejelentkezve) beolvassa és jóváhagyja, a gép jelszó nélkül belép. Kötelező jelszócsere, ha az
+  admin így hozta létre a fiókot.
+- **Zenetár:** kezdőlap (folytatás, nemrég hozzáadva, nemrég játszott, minőségszűrő), keresés
+  (lenyíló találatok gépelés közben, teljes találati oldal), albumok (rács vagy lista, rendezés,
+  szűrés, előadó szerint), album (számok, lemezek, verziók, fájlinformáció), dalok.
+- **Lejátszás:** a lejátszósáv mindig látszik; a „Most szól” felcsúszik (Esc vagy lefelé nyíl zárja).
+  A számok streamként jönnek, hézagmentesen, a token a motor kéréseiben megy. Otthon mindig az
+  eredeti fájl szól (bit-perfect); távoli elérésnél választható FLAC 16/48 vagy Opus 256.
+  A meghallgatást (30 mp, vagy a szám fele) jelenti a szervernek.
+- **Beállítások:** kimeneti eszköz, a DAC megtartása szünetben, minőség távoli eléréskor; szerver,
+  fiók, jelszócsere, bejelentkezett eszközök (kijelentkeztethetők), telefon párosítása, másik eszköz
+  jóváhagyása, kijelentkezés.
+- **Kapcsolat:** ha a szerver nem érhető el, 10 mp után sáv jelzi, az app 5 mp-enként újrapróbál; a már
+  betöltött szám szól tovább. A visszavont belépés a belépőképernyőre visz.
+- **Billentyűk:** Szóköz lejátszás/szünet, Ctrl + ← / → előző / következő, Ctrl + F vagy Ctrl + K
+  keresés, Alt + ← / → és az egér oldalsó gombjai vissza / előre, médiabillentyűk.
 
-A keverés, az ismétlés, a dalszöveg és a közreműködők a szerverrel és a későbbi motorfunkciókkal jönnek.
+A token a Windows saját titkosításával (DPAPI, a felhasználói fiókhoz kötve) tárolódik. A sor, a
+listák, az előadók és a mappák nézete, valamint az ASIO a következő lépésekben jön.
+
+A helyi fájlok lejátszása (a „Most szól” megnyitás menüjéből) továbbra is megmaradt.
 
 ## Futtatás
 
@@ -43,5 +58,7 @@ Az eredmény: `build\windows\x64\runner\Release\vela.exe`.
 flutter test
 ```
 
-A tesztek álmotorral futnak (hang nélkül): a képernyő tartalmát, a vezérlést, a tekerést, a
-hibaüzeneteket és az eszközváltást ellenőrzik.
+A tesztek álmotorral és álszerverrel futnak (hang és hálózat nélkül): a munkamenet mentését és
+visszavonását, a belépés és a párosítás képernyőit, a kezdőlapot, az album lejátszását a szerverről
+(stream-címek, token, minőség), a meghallgatás jelentését, a „Most szól” tartalmát, a vezérlést, a
+tekerést, a hibaüzeneteket és az eszközváltást ellenőrzik.

@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import '../open_files.dart';
 import '../player_controller.dart';
+import '../track_view.dart';
 import 'track_panel.dart';
 
 /// A képernyő alsó része fülekkel. A „Dalszöveg” és a „Közreműködők” a szerverrel jön.
@@ -86,11 +86,11 @@ class UpNextList extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (i, path) in queue.indexed)
+        for (final (i, item) in queue.indexed)
           _QueueRow(
-            key: ValueKey('$i$path'),
+            key: ValueKey((i, item)),
             position: i,
-            path: path,
+            item: item,
             current: i == index,
             played: index != null && i < index,
             onTap: () => ref.read(playerProvider.notifier).jump(i),
@@ -101,9 +101,9 @@ class UpNextList extends ConsumerWidget {
 }
 
 class _QueueRow extends ConsumerStatefulWidget {
-  const _QueueRow({super.key, required this.position, required this.path, required this.current, required this.played, required this.onTap});
+  const _QueueRow({super.key, required this.position, required this.item, required this.current, required this.played, required this.onTap});
   final int position;
-  final String path;
+  final QueueItem item;
   final bool current;
   final bool played;
   final VoidCallback onTap;
@@ -118,10 +118,10 @@ class _QueueRowState extends ConsumerState<_QueueRow> {
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
-    final meta = ref.watch(trackMetaProvider(widget.path)).value;
-    final format = meta?.format;
-    final title = trackTitle(widget.path, meta?.title);
-    final sub = [meta?.artist, meta?.album].whereType<String>().join(' · ');
+    final view = ref.watch(trackViewProvider(widget.item));
+    final format = view.format;
+    final title = view.title;
+    final sub = [view.artist, view.album].whereType<String>().join(' · ');
     final fg = widget.current ? c.actionAccentText : (widget.played ? c.textMuted : c.textPrimary);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -146,9 +146,14 @@ class _QueueRowState extends ConsumerState<_QueueRow> {
                 borderRadius: BorderRadius.circular(VelaRadius.coverSmall),
                 child: SizedBox.square(
                   dimension: 40,
-                  child: meta?.cover == null
+                  child: view.cover == null
                       ? ColoredBox(color: c.backgroundElevated)
-                      : Image.memory(meta!.cover!, cacheWidth: 80, fit: BoxFit.cover, gaplessPlayback: true),
+                      : Image(
+                          image: ResizeImage.resizeIfNeeded(80, null, view.cover!),
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => ColoredBox(color: c.backgroundElevated),
+                        ),
                 ),
               ),
               const SizedBox(width: VelaSpace.s3),
@@ -162,19 +167,19 @@ class _QueueRowState extends ConsumerState<_QueueRow> {
                   ],
                 ),
               ),
-              if (format != null) ...[
+              if (format != null || view.chips.isNotEmpty) ...[
                 const SizedBox(width: VelaSpace.s3),
-                FormatTag(format.label, tone: toneOf(qualityOf(format))),
+                if (format != null) FormatTag(format.label, tone: toneOf(qualityOf(format))) else FormatTag(view.chips.first.$1, tone: view.chips.first.$2),
                 const SizedBox(width: VelaSpace.s4),
                 SizedBox(
                   width: 56,
                   child: Text(
-                    format.durationSecs == null ? '' : formatTime(Duration(milliseconds: (format.durationSecs! * 1000).round())),
+                    view.duration == null ? '' : formatTime(view.duration!),
                     textAlign: TextAlign.right,
                     style: VelaTypography.mono.copyWith(color: c.textSecondary),
                   ),
                 ),
-              ] else if (meta != null) ...[
+              ] else if (view.unplayable) ...[
                 const SizedBox(width: VelaSpace.s3),
                 Text('nem játszható', style: VelaTypography.meta.copyWith(color: c.statusWarning)),
               ],
@@ -194,20 +199,18 @@ class FileDetails extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
     final s = ref.watch(playerProvider);
-    final path = s.currentPath;
-    if (path == null) return const SizedBox();
-    final meta = ref.watch(trackMetaProvider(path)).value;
-    final source = s.source ?? meta?.format;
+    final item = s.current;
+    if (item == null) return const SizedBox();
+    final view = ref.watch(trackViewProvider(item));
+    final source = s.source ?? view.format;
     final rows = <(String, String)>[
-      ('Fájl', path),
-      if (meta != null) ('Méret', formatBytes(meta.fileSize)),
+      ...view.details.take(2),
       if (source != null) ('Formátum', sourceLine(source)),
       if (source != null) ('Csatornák', channelsLabel(source.channels)),
       if (s.output != null) ('Kimenet formátuma', transportLine(s.output!)),
       if (s.device != null) ('Eszköz', '${s.device} · kizárólagos mód (WASAPI)'),
       if (s.verdict != null) ('Jelút', s.verdict!.bitPerfect ? 'Bit-perfect – a minták változatlanul jutnak a DAC-ig' : s.verdict!.reasons.join(' · ')),
-      if (meta?.year != null) ('Év', '${meta!.year}'),
-      if (meta?.track != null) ('Sorszám', [meta!.track, if (meta.disc != null) '${meta.disc}. lemez'].join(' · ')),
+      ...view.details.skip(2),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
