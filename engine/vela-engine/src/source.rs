@@ -61,6 +61,12 @@ pub enum Chunk<'a> {
 pub trait AudioSource: Send {
     fn info(&self) -> &StreamInfo;
 
+    /// A fájl eredeti formátuma, ha a forrás átalakít (pl. [`crate::dsd2pcm::DsdToPcm`]);
+    /// a felület és a jelút ezt mutatja.
+    fn original_info(&self) -> &StreamInfo {
+        self.info()
+    }
+
     /// A következő darab, vagy `None` a forrás végén. Egy darab mindig egész számú keretet
     /// tartalmaz (minden csatornából ugyanannyit).
     fn next_chunk(&mut self) -> Result<Option<Chunk<'_>>>;

@@ -21,6 +21,9 @@ flutter:
   plugin:
     platforms:
       android:
+        # FFI a Dart oldalnak; a Java-osztály a bit-perfect USB-lejátszás rendszeroldali része.
         ffiPlugin: true
+        package: hu.vela.vela_engine
+        pluginClass: VelaEnginePlugin
       windows:
         ffiPlugin: true

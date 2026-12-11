@@ -40,7 +40,7 @@ class SignalPath extends ConsumerWidget {
       accent: source == null ? null : _accent(context, qualityOf(source)),
       steps: [
         SignalStep('Forrás', source == null ? '–' : sourceLine(source)),
-        SignalStep('Lejátszó', source == null ? '–' : decoderLine(source)),
+        SignalStep('Lejátszó', source == null ? '–' : decoderLine(source, output)),
         SignalStep('Átvitel', output == null ? '–' : transportLine(output)),
         SignalStep('Kimenet', device == null ? '–' : outputLine(shortDeviceName(device), asio: asio)),
       ],

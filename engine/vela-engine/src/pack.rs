@@ -89,6 +89,30 @@ pub fn pack(samples: &[i32], source_bits: u32, fmt: DeviceFormat, out: &mut Vec<
     Ok(())
 }
 
+/// Bitmélység csökkentése `from` bitről `to` bitre, háromszög-eloszlású (TPDF) ditherrel.
+/// **Veszteséges**: csak megosztott módú kimenethez (pl. Android 10–11 keverője csak 16 bitet
+/// fogad), ahol a lejátszás úgysem bit-perfect. `state`: a véletlenszám-generátor állapota.
+pub fn reduce(samples: &mut [i32], from: u32, to: u32, state: &mut u32) {
+    if from <= to {
+        return;
+    }
+    let shift = from - to;
+    let max = (1i64 << (to - 1)) - 1;
+    let lsb = 1i64 << shift;
+    let mut rnd = || {
+        // xorshift32
+        *state ^= *state << 13;
+        *state ^= *state >> 17;
+        *state ^= *state << 5;
+        i64::from(*state) % lsb
+    };
+    for s in samples {
+        let d = rnd() - rnd();
+        let v = (i64::from(*s) + d + lsb / 2) >> shift;
+        *s = v.clamp(-max - 1, max) as i32;
+    }
+}
+
 /// A [`pack`] fordítottja (tesztekhez és ellenőrzéshez).
 pub fn unpack(bytes: &[u8], source_bits: u32, fmt: DeviceFormat) -> Vec<i32> {
     let width = fmt.bytes_per_sample();
@@ -108,6 +132,22 @@ pub fn unpack(bytes: &[u8], source_bits: u32, fmt: DeviceFormat) -> Vec<i32> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn reduce_ditherrel_csokkent_es_nem_csordul_tul() {
+        let mut state = 1;
+        let mut v = vec![0i32; 4000];
+        reduce(&mut v, 24, 16, &mut state);
+        assert!(v.iter().all(|s| s.abs() <= 1), "a csend csend marad (±1 LSB dither)");
+        let mut v = vec![(1 << 23) - 1, -(1 << 23)];
+        reduce(&mut v, 24, 16, &mut state);
+        assert_eq!(v, [32767, -32768]);
+        // Átlagban a pontos érték (a dither nem torzít): 1000,5 LSB.
+        let mut v = vec![1000 * 256 + 128; 20000];
+        reduce(&mut v, 24, 16, &mut state);
+        let mean = v.iter().map(|&s| f64::from(s)).sum::<f64>() / v.len() as f64;
+        assert!((mean - 1000.5).abs() < 0.05, "{mean}");
+    }
     use super::*;
 
     fn extremes(bits: u32) -> Vec<i32> {

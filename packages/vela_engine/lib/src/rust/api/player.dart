@@ -28,7 +28,9 @@ abstract class VelaPlayer implements RustOpaqueInterface {
   void next();
 
   /// Új lejátszó a megadott kimeneti eszközön (azonosító vagy névrészlet; `None`: a Windows
-  /// alapértelmezettje; `asio:<név>`: ASIO-meghajtó). `hold_ms`: meddig tartsa meg a DAC-ot
+  /// alapértelmezettje; `asio:<név>`: ASIO-meghajtó). Androidon: `None` → bit-perfect USB DAC,
+  /// ha lehet (Android 14-től), egyébként a rendszer keverője; `android:mixer` → mindig a
+  /// keverőn át. `hold_ms`: meddig tartsa meg a DAC-ot
   /// szünetben (negatív: örökre). `native_dsd`: ASIO-n a DSD natívan menjen, ha a meghajtó
   /// tudja (különben DoP).
   static VelaPlayer open({
@@ -91,6 +93,9 @@ class OutputFormat {
   /// Natív DSD (ASIO DSD módban).
   final bool nativeDsd;
 
+  /// A rendszer keverőjén át megy (Android, bit-perfect USB nélkül): nem bit-perfect.
+  final bool shared;
+
   const OutputFormat({
     required this.rate,
     required this.channels,
@@ -98,6 +103,7 @@ class OutputFormat {
     required this.validBits,
     required this.dop,
     required this.nativeDsd,
+    required this.shared,
   });
 
   @override
@@ -107,7 +113,8 @@ class OutputFormat {
       containerBits.hashCode ^
       validBits.hashCode ^
       dop.hashCode ^
-      nativeDsd.hashCode;
+      nativeDsd.hashCode ^
+      shared.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -119,7 +126,8 @@ class OutputFormat {
           containerBits == other.containerBits &&
           validBits == other.validBits &&
           dop == other.dop &&
-          nativeDsd == other.nativeDsd;
+          nativeDsd == other.nativeDsd &&
+          shared == other.shared;
 }
 
 /// A jelút bit-perfect állapota.

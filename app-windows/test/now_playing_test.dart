@@ -65,13 +65,13 @@ void main() {
     await container.read(playerProvider.notifier).openPaths([r'E:\Zenetár']);
     engine.emit(const DeviceOpened(
       device: 'Hangszórók (FiiO BTR17)',
-      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true, nativeDsd: false),
+      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true, nativeDsd: false, shared: false),
     ));
     engine.emit(const TrackStarted(
       index: 0,
       path: a,
       source: dsd128,
-      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true, nativeDsd: false),
+      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true, nativeDsd: false, shared: false),
       verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: []),
     ));
     engine.emit(const StateChanged(PlaybackState.playing));
@@ -226,7 +226,7 @@ void main() {
     expect((engine.deviceId, engine.nativeDsd), ('asio:FiiO ASIO Driver', true));
 
     await container.read(playerProvider.notifier).openPaths([r'E:\Zenetár']);
-    const native = OutputFormat(rate: 705600, channels: 2, containerBits: 8, validBits: 8, dop: false, nativeDsd: true);
+    const native = OutputFormat(rate: 705600, channels: 2, containerBits: 8, validBits: 8, dop: false, nativeDsd: true, shared: false);
     engine.emit(const DeviceOpened(device: 'FiiO ASIO Driver', output: native));
     engine.emit(const TrackStarted(
       index: 0,
