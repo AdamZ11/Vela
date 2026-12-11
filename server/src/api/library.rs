@@ -356,7 +356,7 @@ pub struct AlbumQuery {
 
 /// Albumok listája szűréssel és rendezéssel.
 #[utoipa::path(get, path = "/api/albums", tag = "Zenetár", params(AlbumQuery),
-    responses((status = 200, body = AlbumPage)), security(("token" = [])))]
+    responses((status = 200, body = AlbumPage)), security(("token" = []), ("cookie" = [])))]
 pub async fn albums(State(s): State<AppState>, Query(q): Query<AlbumQuery>) -> ApiResult<Json<AlbumPage>> {
     let pats = patterns(q.q.as_deref());
     let quality = q.quality.map(QualityFilter::as_str);
@@ -466,7 +466,7 @@ pub async fn album_detail(pool: &PgPool, id: i64, version: Option<i64>) -> ApiRe
 /// Egy album a verzióival és a kiválasztott verzió számaival.
 #[utoipa::path(get, path = "/api/albums/{id}", tag = "Zenetár",
     params(("id" = i64, Path, description = "Az album azonosítója"), AlbumDetailQuery),
-    responses((status = 200, body = AlbumDetail), (status = 404, body = ErrorBody)), security(("token" = [])))]
+    responses((status = 200, body = AlbumDetail), (status = 404, body = ErrorBody)), security(("token" = []), ("cookie" = [])))]
 pub async fn album(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Query(q): Query<AlbumDetailQuery>) -> ApiResult<Json<AlbumDetail>> {
     Ok(Json(album_detail(&s.pool, id, q.version).await?))
 }
@@ -499,7 +499,7 @@ pub struct ArtistQuery {
 
 /// Előadók listája.
 #[utoipa::path(get, path = "/api/artists", tag = "Zenetár", params(ArtistQuery),
-    responses((status = 200, body = ArtistPage)), security(("token" = [])))]
+    responses((status = 200, body = ArtistPage)), security(("token" = []), ("cookie" = [])))]
 pub async fn artists(State(s): State<AppState>, Query(q): Query<ArtistQuery>) -> ApiResult<Json<ArtistPage>> {
     let pats = patterns(q.q.as_deref());
     let only = q.album_artists_only.unwrap_or(true);
@@ -539,7 +539,7 @@ pub async fn artists(State(s): State<AppState>, Query(q): Query<ArtistQuery>) ->
 /// Egy előadó az albumaival.
 #[utoipa::path(get, path = "/api/artists/{id}", tag = "Zenetár",
     params(("id" = i64, Path, description = "Az előadó azonosítója")),
-    responses((status = 200, body = ArtistDetail), (status = 404, body = ErrorBody)), security(("token" = [])))]
+    responses((status = 200, body = ArtistDetail), (status = 404, body = ErrorBody)), security(("token" = []), ("cookie" = [])))]
 pub async fn artist(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> ApiResult<Json<ArtistDetail>> {
     let artist = artist_summaries(&s.pool, &[id]).await?.pop().ok_or_else(|| ApiError::not_found("előadó"))?;
     let own = sqlx::query_scalar!(
@@ -568,7 +568,7 @@ pub async fn artist(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> Api
 /// Egy szám adatai.
 #[utoipa::path(get, path = "/api/tracks/{id}", tag = "Zenetár",
     params(("id" = i64, Path, description = "A szám azonosítója")),
-    responses((status = 200, body = Track), (status = 404, body = ErrorBody)), security(("token" = [])))]
+    responses((status = 200, body = Track), (status = 404, body = ErrorBody)), security(("token" = []), ("cookie" = [])))]
 pub async fn track(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> ApiResult<Json<Track>> {
     track_details(&s.pool, &[id]).await?.pop().map(Json).ok_or_else(|| ApiError::not_found("szám"))
 }
@@ -584,7 +584,7 @@ pub struct SearchQuery {
 
 /// Keresés előadókra, albumokra és számokra egyszerre.
 #[utoipa::path(get, path = "/api/search", tag = "Zenetár", params(SearchQuery),
-    responses((status = 200, body = SearchResult)), security(("token" = [])))]
+    responses((status = 200, body = SearchResult)), security(("token" = []), ("cookie" = [])))]
 pub async fn search(State(s): State<AppState>, Query(q): Query<SearchQuery>) -> ApiResult<Json<SearchResult>> {
     let Some(pats) = patterns(Some(&q.q)) else {
         return Ok(Json(SearchResult { artists: vec![], albums: vec![], tracks: vec![] }));

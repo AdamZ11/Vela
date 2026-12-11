@@ -104,7 +104,7 @@ async fn scan_browse_merge_rescan() {
 
     // Stream, tartománykéréssel.
     let track_id = found["tracks"][0]["id"].as_i64().unwrap();
-    let auth = format!("Bearer {}", common::TOKEN);
+    let auth = format!("Bearer {}", t.token);
     let (status, headers, body) = t.raw(Method::GET, &format!("/api/tracks/{track_id}/stream"), None, &[("authorization", &auth), ("range", "bytes=0-3")]).await;
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(headers["content-type"], "audio/wav");

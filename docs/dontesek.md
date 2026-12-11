@@ -91,10 +91,27 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Albumok és verziók | minden kiadásmappa egy **albumverzió**; az azonos című és előadójú albumokat a „Javításra vár” jelzi, egy kéréssel egy album verzióivá vonhatók össze (és szétválaszthatók) | az A/B váltáshoz egy albumon belül kellenek a verziók; az automatikus összevonás tévedhet (eltérő kiadás, remaster) |
 | Az album adatai | a cím, az előadó, az év a legelső verzióé; a formátum és a borító a legjobb minőségűé (DSD > hi-res > CD, majd mintavétel, bitmélység) | stabil adatok összevonás után is; a listában a legjobb elérhető minőség látszik |
 | Szövegkulcsok | a szerver képzi (Rust): kisbetű, ékezet és írásjel nélkül, az „&” „and” lesz; ezen fut a pg_trgm keresés és az azonosítás | az „AC/DC”, „AC-DC”, „ACDC” és az „Of Mice & Men” / „And” egy előadó legyen; a szkenner és a keresés ugyanazt a szabályt használja |
-| Hitelesítés (átmeneti) | amíg nincs bejelentkezés, **admin token** (`Bearer`); a borítók nyilvánosak | a borító azonosítója a tartalom hash-e, nem kitalálható, és örökre gyorsítótárazható |
+| Hitelesítés (átmeneti) | amíg nincs bejelentkezés, **admin token** (`Bearer`); a borítók nyilvánosak (*felülírva 12. 11.: felhasználói fiókok, lásd lent; a borítók nyilvánosak maradnak*) | a borító azonosítója a tartalom hash-e, nem kitalálható, és örökre gyorsítótárazható |
 | Szkennelés | induláskor, naponta (04:00) és kérésre; mappánkénti ujjlenyomattal csak a változott mappákat olvassa újra; **fájlfigyelés még nincs** | NAS-on (SMB/NFS) a fájlfigyelés megbízhatatlan; a teljes újraolvasás így is gyors (1700 fájl ~15 s) |
 | Törlés elleni védelem | elérhetetlen vagy gyanúsan üres zenemappánál a szkenner nem töröl | egy lecsatolt NAS ne ürítse ki a zenetárat |
 | Formátumok | most csak veszteségmentes: FLAC, WAV, AIFF, ALAC/M4A, MKA, DSF, DFF; MP3/AAC később | a motor ezeket játssza le bit-pontosan |
 | Borító a mappából | pontozott keresés: `cover` / `folder` / `front` / a cím a fájlnévben…, a `Covers` / `Artwork` / `Scans` almappákban is; hátlap, CD-kép, booklet kizárva | a letöltött albumok borítója sokféle néven és helyen van |
 | Docker-kép | Debian 13 (trixie) slim, Rust 1.100, nem root felhasználó | a jelenlegi stabil Debian; kis kép |
 | walkdir | a 2.5-ös ágon marad | a 3.0 friss átírás (néhány napos) |
+
+## 2026. december 11. – Felhasználók és bejelentkezés
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Munkamenet | eszközönként egy, visszavonható munkamenet véletlen tokennel (az adatbázisban csak a BLAKE3-hash-e); az appok `Bearer` tokenként, a webes admin **HttpOnly sütiként** kapja; JWT nincs | a visszavonáshoz úgyis adatbázis kell; a süti JavaScriptből nem lopható el |
+| Lejárat | tétlenség után: web 30 nap, app 365 nap; a használat legfeljebb ötpercenként frissíti | a telefonos app hónapokig is bejelentkezve maradhat, a böngésző hamarabb kilép |
+| Új felhasználó | **az admin hozza létre** ideiglenes jelszóval (megadja, vagy a szerver generál); az első belépéskor le kell cserélni; meghívó nincs | 1–5 felhasználó, mind ismerős: a meghívókód felesleges lépés |
+| Szerepek | **admin** (mindent kezel) és **hallgató** (böngészik, lejátszik) | egyszerű; a finomabb jogok (pl. letöltés tiltása) később is hozzáadhatók |
+| Első admin | ha nincs felhasználó, a szerver **egyszeri beállítókódot** ír a naplóba és az adatmappába; az admin token megszűnt | a hálózaton más nem foglalhatja el a szervert az első indításkor; nincs jelszó a `.env`-ben |
+| Elfelejtett jelszó | az admin ad új ideiglenest, vagy a szerver gépén `vela-server reset-password <név>` | e-mail-küldés nincs, és nem is kell hozzá |
+| Jelszavak | Argon2id (RustCrypto `argon2`, alapbeállítások), legalább 8 karakter, nem lehet a felhasználónév; bonyolultsági szabály nincs | a hossz többet ér a kötelező jeleknél |
+| Próbálkozások | hibás jelszó: forrás + fiók szerint 10, forrásonként 30 hiba 15 percenként, utána 15 percig elutasítva | a jelszó ne legyen végigpróbálható; egy idegen ne zárhassa ki a felhasználót más gépről |
+| CSRF | a süti `SameSite=Strict`; sütivel módosító kérés csak ugyanarról az oldalról (`Origin` = `Host`) | külön CSRF-token nélkül is védett |
+| Önvédelem | magát senki nem tilthatja le, nem fokozhatja le, nem törölheti; az utolsó aktív admin nem szűnhet meg | ne lehessen kizárni minden admint |
+| Hibaválaszok | az axum saját elutasításai (hibás JSON, rossz paraméter, rossz metódus) is a szokásos JSON-hibaformában jönnek | a kliensek egyféle hibát kezelnek |
+| Postgres Dockerben | `init: true`, shell nélküli egészségellenőrzés hosszabb időkorláttal | a Postgres 18 az árván maradt `pg_isready` kilépését összeomlásnak vette, és újraindult |

@@ -69,7 +69,7 @@ async fn folders(s: &AppState, id: Option<i64>) -> sqlx::Result<Vec<Folder>> {
 
 /// A figyelt mappák állapota.
 #[utoipa::path(get, path = "/api/folders", tag = "Szkennelés",
-    responses((status = 200, body = Vec<Folder>)), security(("token" = [])))]
+    responses((status = 200, body = Vec<Folder>)), security(("token" = []), ("cookie" = [])))]
 pub async fn list(State(s): State<AppState>) -> ApiResult<Json<Vec<Folder>>> {
     Ok(Json(folders(&s, None).await?))
 }
@@ -87,7 +87,7 @@ fn clean(path: &str) -> PathBuf {
         (status = 201, body = Folder),
         (status = 400, body = ErrorBody, description = "Nem abszolút út, vagy nem létező mappa"),
         (status = 409, body = ErrorBody, description = "Átfedés egy már figyelt mappával")),
-    security(("token" = [])))]
+    security(("token" = []), ("cookie" = [])))]
 pub async fn add(State(s): State<AppState>, Json(body): Json<NewFolder>) -> ApiResult<(StatusCode, Json<Folder>)> {
     let path = clean(&body.path);
     if !path.is_absolute() {
@@ -114,7 +114,7 @@ pub async fn add(State(s): State<AppState>, Json(body): Json<NewFolder>) -> ApiR
 #[utoipa::path(delete, path = "/api/folders/{id}", tag = "Szkennelés",
     params(("id" = i64, Path, description = "A mappa azonosítója")),
     responses((status = 204), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody, description = "Épp szkennel")),
-    security(("token" = [])))]
+    security(("token" = []), ("cookie" = [])))]
 pub async fn remove(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> ApiResult<StatusCode> {
     if s.scanner.status().running.is_some() {
         return Err(ApiError::conflict("scan_running", "Szkennelés közben nem vehető le mappa; állítsd le, vagy várd meg a végét."));
