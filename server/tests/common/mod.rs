@@ -173,6 +173,13 @@ impl TestApp {
         self.wait_scan().await
     }
 
+    /// Új felhasználó egy app-munkamenettel: az azonosítója és a tokenje.
+    pub async fn user(&self, username: &str, role: Role) -> (i64, String) {
+        let id = auth::create_user(&self.db.pool, username, &format!("{username}-jelszava-1"), role, false).await.unwrap();
+        let token = auth::create_session(&self.db.pool, id, SessionKind::App, "teszt", None, None).await.unwrap().1;
+        (id, token)
+    }
+
     pub async fn drop(self) {
         self.db.drop().await;
     }

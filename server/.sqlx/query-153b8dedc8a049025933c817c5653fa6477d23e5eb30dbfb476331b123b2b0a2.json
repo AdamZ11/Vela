@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT album_id FROM favorite_albums WHERE user_id = $1 ORDER BY created_at DESC, album_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "album_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "153b8dedc8a049025933c817c5653fa6477d23e5eb30dbfb476331b123b2b0a2"
+}

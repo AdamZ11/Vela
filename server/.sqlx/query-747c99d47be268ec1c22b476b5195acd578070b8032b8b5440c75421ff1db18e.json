@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO plays (user_id, track_id, played_ms, device_name)\n         SELECT $1, t.id, $3, (SELECT device_name FROM sessions WHERE id = $4) FROM tracks t WHERE t.id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "747c99d47be268ec1c22b476b5195acd578070b8032b8b5440c75421ff1db18e"
+}

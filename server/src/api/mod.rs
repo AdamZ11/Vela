@@ -3,17 +3,23 @@
 //! Hitelesítés: bejelentkezéskor eszközönkénti munkamenet készül ([`account`]); a token az
 //! `Authorization: Bearer` fejlécben (appok) vagy a `vela_session` sütiben (webes admin) jön.
 //! Csoportok:
-//! - nyilvános: `/api/health`, a borítók, az első admin beállítása, a bejelentkezés;
+//! - nyilvános: `/api/health`, a borítók, az első admin beállítása, a bejelentkezés, és a
+//!   párosítás új eszköz felőli lépései;
 //! - saját fiók (ideiglenes jelszóval is elérhető, hogy le lehessen cserélni);
-//! - zenetár és lejátszás: bármely felhasználó;
+//! - zenetár, lejátszás, listák, kedvencek, előzmények, párosítás: bármely felhasználó;
 //! - kezelés (mappák, szkennelés, javítás, felhasználók): csak admin.
 
 pub mod account;
+pub mod browse;
 pub mod error;
+pub mod favorites;
 pub mod folders;
+pub mod history;
 pub mod issues;
 pub mod library;
 pub mod media;
+pub mod pairing;
+pub mod playlists;
 pub mod scan;
 pub mod server;
 pub mod users;
@@ -26,7 +32,7 @@ use axum::Router;
 use axum::extract::{Request, State};
 use axum::middleware;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
@@ -34,7 +40,9 @@ use utoipa::openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder
 
 use crate::auth::Auth;
 use crate::covers::CoverStore;
+use crate::pair::Pairing;
 use crate::scan::Scanner;
+use crate::transcode::Transcoder;
 use error::ApiError;
 
 #[derive(Clone)]
@@ -50,6 +58,10 @@ pub struct AppState {
     pub scan_at: Option<chrono::NaiveTime>,
     /// A webes admin felület, ha van (`VELA_WEB_DIR`).
     pub web: Option<Arc<web::WebUi>>,
+    /// A függő párosítási kódok.
+    pub pairing: Arc<Pairing>,
+    /// Az átkódoló, ha van megfelelő ffmpeg.
+    pub transcoder: Option<Arc<Transcoder>>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -61,13 +73,35 @@ pub fn router(state: AppState) -> Router {
         .route("/api/me/sessions/{id}", delete(account::revoke_my_session));
     let listener = Router::new()
         .route("/api/server", get(server::info))
+        .route("/api/home", get(history::home))
         .route("/api/albums", get(library::albums))
         .route("/api/albums/{id}", get(library::album))
         .route("/api/artists", get(library::artists))
+        .route("/api/artists/letters", get(library::artist_letters))
         .route("/api/artists/{id}", get(library::artist))
+        .route("/api/tracks", get(library::tracks))
         .route("/api/tracks/{id}", get(library::track))
         .route("/api/tracks/{id}/stream", get(media::stream))
         .route("/api/search", get(library::search))
+        .route("/api/browse", get(browse::browse))
+        .route("/api/browse/tracks", get(browse::folder_tracks))
+        .route("/api/playlists", get(playlists::list).post(playlists::create))
+        .route("/api/playlists/{id}", get(playlists::detail).patch(playlists::update).delete(playlists::delete))
+        .route("/api/playlists/{id}/items", post(playlists::add_items))
+        .route("/api/playlists/{id}/items/{item}", delete(playlists::remove_item))
+        .route("/api/playlists/{id}/items/{item}/move", post(playlists::move_item))
+        .route("/api/favorites", get(favorites::ids))
+        .route("/api/favorites/tracks", get(favorites::tracks))
+        .route("/api/favorites/tracks/{id}", put(favorites::add_track).delete(favorites::remove_track))
+        .route("/api/favorites/albums", get(favorites::albums))
+        .route("/api/favorites/albums/{id}", put(favorites::add_album).delete(favorites::remove_album))
+        .route("/api/plays", post(history::report))
+        .route("/api/history", get(history::list))
+        .route("/api/pair/grants", post(pairing::create_grant))
+        .route("/api/pair/grants/{code}", get(pairing::grant_status))
+        .route("/api/pair/requests/{code}", get(pairing::request_info))
+        .route("/api/pair/requests/{code}/approve", post(pairing::approve))
+        .route("/api/pair/requests/{code}/reject", post(pairing::reject))
         .route_layer(middleware::from_fn(account::require_user));
     let admin = Router::new()
         .route("/api/folders", get(folders::list).post(folders::add))
@@ -89,6 +123,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/covers/{id}", get(media::cover))
         .route("/api/setup", get(account::setup_status).post(account::setup))
         .route("/api/auth/login", post(account::login))
+        .route("/api/pair/redeem", post(pairing::redeem))
+        .route("/api/pair/requests", post(pairing::create_request))
+        .route("/api/pair/requests/claim", post(pairing::claim))
         .merge(protected)
         .fallback(fallback)
         .layer(middleware::map_response(error::json_errors))
@@ -118,7 +155,17 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         users::list, users::create, users::update, users::reset_password, users::delete, users::sessions, users::revoke_session,
         folders::list, folders::add, folders::remove,
         scan::status, scan::start, scan::stop,
-        library::albums, library::album, library::artists, library::artist, library::track, library::search,
+        pairing::create_grant, pairing::grant_status, pairing::redeem,
+        pairing::create_request, pairing::claim, pairing::request_info, pairing::approve, pairing::reject,
+        history::home,
+        library::albums, library::album, library::artists, library::artist_letters, library::artist,
+        library::tracks, library::track, library::search,
+        browse::browse, browse::folder_tracks,
+        playlists::list, playlists::create, playlists::detail, playlists::update, playlists::delete,
+        playlists::add_items, playlists::move_item, playlists::remove_item,
+        favorites::ids, favorites::tracks, favorites::albums,
+        favorites::add_track, favorites::remove_track, favorites::add_album, favorites::remove_album,
+        history::report, history::list,
         media::stream, media::cover,
         issues::list, issues::merge, issues::detach,
     ),
@@ -126,9 +173,13 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
     tags(
         (name = "Szerver"),
         (name = "Fiók", description = "Első beállítás, bejelentkezés, saját fiók és eszközök"),
+        (name = "Párosítás", description = "Belépés jelszó nélkül egy bejelentkezett eszköz kódjával (QR-kód)"),
         (name = "Felhasználók", description = "Felhasználók és eszközök kezelése (admin)"),
-        (name = "Zenetár", description = "Albumok, előadók, számok, keresés"),
-        (name = "Lejátszás", description = "Hangfájlok és borítók"),
+        (name = "Zenetár", description = "Albumok, előadók, számok, mappák, keresés"),
+        (name = "Listák", description = "Saját lejátszási listák"),
+        (name = "Kedvencek", description = "Kedvenc számok és albumok"),
+        (name = "Előzmények", description = "Lejátszási előzmények és a kezdőlap"),
+        (name = "Lejátszás", description = "Hangfájlok (eredeti vagy átkódolt) és borítók"),
         (name = "Szkennelés", description = "Figyelt mappák és szkennelés (admin)"),
         (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)")
     )
