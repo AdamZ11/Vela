@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1948948011;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1243476076;
 
 // Section: executor
 
@@ -323,10 +323,15 @@ fn wire__crate__api__player__VelaPlayer_open_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_device = <Option<String>>::sse_decode(&mut deserializer);
             let api_hold_ms = <i64>::sse_decode(&mut deserializer);
+            let api_native_dsd = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                 (move || {
-                    let output_ok = crate::api::player::VelaPlayer::open(api_device, api_hold_ms)?;
+                    let output_ok = crate::api::player::VelaPlayer::open(
+                        api_device,
+                        api_hold_ms,
+                        api_native_dsd,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })(),
             )
@@ -821,6 +826,35 @@ fn wire__crate__api__player__VelaPlayer_toggle_pause_impl(
         },
     )
 }
+fn wire__crate__api__library__asio_available_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "asio_available",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::library::asio_available())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__library__collect_audio_files_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1082,10 +1116,12 @@ impl SseDecode for crate::api::library::AudioDevice {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_isDefault = <bool>::sse_decode(deserializer);
+        let mut var_asio = <bool>::sse_decode(deserializer);
         return crate::api::library::AudioDevice {
             id: var_id,
             name: var_name,
             is_default: var_isDefault,
+            asio: var_asio,
         };
     }
 }
@@ -1284,12 +1320,14 @@ impl SseDecode for crate::api::player::OutputFormat {
         let mut var_containerBits = <u16>::sse_decode(deserializer);
         let mut var_validBits = <u16>::sse_decode(deserializer);
         let mut var_dop = <bool>::sse_decode(deserializer);
+        let mut var_nativeDsd = <bool>::sse_decode(deserializer);
         return crate::api::player::OutputFormat {
             rate: var_rate,
             channels: var_channels,
             container_bits: var_containerBits,
             valid_bits: var_validBits,
             dop: var_dop,
+            native_dsd: var_nativeDsd,
         };
     }
 }
@@ -1477,13 +1515,13 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         2 => wire__crate__api__player__VelaPlayer_events_impl(port, ptr, rust_vec_len, data_len),
-        17 => {
+        18 => {
             wire__crate__api__library__collect_audio_files_impl(port, ptr, rust_vec_len, data_len)
         }
-        18 => wire__crate__api__discovery__discover_servers_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__library__list_devices_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__library__read_track_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__discovery__discover_servers_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__library__list_devices_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__library__read_track_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1511,7 +1549,8 @@ fn pde_ffi_dispatcher_sync_impl(
         14 => wire__crate__api__player__VelaPlayer_status_impl(ptr, rust_vec_len, data_len),
         15 => wire__crate__api__player__VelaPlayer_stop_impl(ptr, rust_vec_len, data_len),
         16 => wire__crate__api__player__VelaPlayer_toggle_pause_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__library__is_audio_file_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__library__asio_available_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__library__is_audio_file_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1540,6 +1579,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::AudioDevice {
             self.id.into_into_dart().into_dart(),
             self.name.into_into_dart().into_dart(),
             self.is_default.into_into_dart().into_dart(),
+            self.asio.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1587,6 +1627,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::OutputFormat {
             self.container_bits.into_into_dart().into_dart(),
             self.valid_bits.into_into_dart().into_dart(),
             self.dop.into_into_dart().into_dart(),
+            self.native_dsd.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1829,6 +1870,7 @@ impl SseEncode for crate::api::library::AudioDevice {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.name, serializer);
         <bool>::sse_encode(self.is_default, serializer);
+        <bool>::sse_encode(self.asio, serializer);
     }
 }
 
@@ -1998,6 +2040,7 @@ impl SseEncode for crate::api::player::OutputFormat {
         <u16>::sse_encode(self.container_bits, serializer);
         <u16>::sse_encode(self.valid_bits, serializer);
         <bool>::sse_encode(self.dop, serializer);
+        <bool>::sse_encode(self.native_dsd, serializer);
     }
 }
 

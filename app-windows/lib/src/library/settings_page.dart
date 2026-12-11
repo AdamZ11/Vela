@@ -90,7 +90,14 @@ class _NavItem extends StatelessWidget {
           child: Row(children: [
             VelaSvgIcon(icon, size: 16, color: selected ? c.textPrimary : c.textSecondary),
             const SizedBox(width: VelaSpace.s3),
-            Text(label, style: VelaTypography.body.copyWith(color: selected ? c.textPrimary : c.textSecondary, fontWeight: selected ? FontWeight.w600 : FontWeight.w400)),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: VelaTypography.body.copyWith(color: selected ? c.textPrimary : c.textSecondary, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
+              ),
+            ),
           ]),
         ),
       ),
@@ -161,6 +168,23 @@ class _Playback extends ConsumerWidget {
     final s = ref.watch(playerProvider);
     final holdMs = out.hold.millis;
 
+    final all = devices.value ?? const <AudioDevice>[];
+    final asioDrivers = all.where((d) => d.asio).toList();
+    // ASIO csak akkor választható, ha a build tartalmazza, és van telepített meghajtó.
+    final asioOffered = out.asio || (ref.read(mediaLibraryProvider).asioAvailable && asioDrivers.isNotEmpty);
+    final items = <DropdownMenuItem<String?>>[
+      if (!out.asio) const DropdownMenuItem(value: null, child: Text('A Windows alapértelmezettje')),
+      for (final d in all.where((d) => d.asio == out.asio))
+        DropdownMenuItem(
+          value: d.id,
+          child: Text(d.asio ? d.name : shortDeviceName(d.name) + (d.isDefault ? ' · alapértelmezett' : '')),
+        ),
+    ];
+    // A kiválasztott eszköz most nincs a listán (kihúzták, vagy még töltődik a lista).
+    if (out.deviceId != null && !items.any((i) => i.value == out.deviceId)) {
+      final name = out.asio ? out.deviceId!.substring('asio:'.length) : 'A korábbi eszköz';
+      items.add(DropdownMenuItem(value: out.deviceId, child: Text('$name · nem elérhető')));
+    }
     final deviceMenu = DropdownButton<String?>(
       value: out.deviceId,
       underline: const SizedBox(),
@@ -168,11 +192,7 @@ class _Playback extends ConsumerWidget {
       borderRadius: BorderRadius.circular(VelaRadius.card),
       style: VelaTypography.bodySm.copyWith(color: c.textPrimary),
       onTap: () => ref.invalidate(devicesProvider),
-      items: [
-        const DropdownMenuItem(value: null, child: Text('A Windows alapértelmezettje')),
-        for (final d in devices.value ?? const <AudioDevice>[])
-          DropdownMenuItem(value: d.id, child: Text(shortDeviceName(d.name) + (d.isDefault ? ' · alapértelmezett' : ''))),
-      ],
+      items: items,
       onChanged: outCtl.setDevice,
     );
 
@@ -180,8 +200,40 @@ class _Playback extends ConsumerWidget {
     final source = s.source;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Group('Kimenet', [
-        _Row(title: 'Eszköz', text: 'A rendszer hangkártyái és az USB DAC-ok; kihúzáskor a lejátszás megáll.', trailing: deviceMenu),
-        const _Row(title: 'Mód', text: 'Kizárólagos módban csak a Vela szól, a Windows keverője kimarad.', trailing: Segmented<int>(options: [(0, 'WASAPI kizárólagos')], selected: 0)),
+        _Row(
+          title: 'Mód',
+          text: out.asio
+              ? 'ASIO-n a DAC meghajtója közvetlenül kapja a hangot; a DSD natívan is mehet.'
+              : 'Kizárólagos módban csak a Vela szól, a Windows keverője kimarad.',
+          trailing: Segmented<bool>(
+            options: [(false, 'WASAPI kizárólagos'), if (asioOffered) (true, 'ASIO')],
+            selected: out.asio,
+            onSelected: (asio) {
+              if (asio == out.asio) return;
+              // ASIO-ra váltáskor az első meghajtó, vissza a Windows alapértelmezettje.
+              outCtl.setDevice(asio ? asioDrivers.firstOrNull?.id : null);
+            },
+          ),
+        ),
+        _Row(
+          title: out.asio ? 'ASIO-meghajtó' : 'Eszköz',
+          text: out.asio
+              ? 'A DAC gyártójának ASIO-meghajtója; kihúzáskor a lejátszás megáll.'
+              : 'A rendszer hangkártyái és az USB DAC-ok; kihúzáskor a lejátszás megáll.',
+          trailing: deviceMenu,
+        ),
+        if (out.asio)
+          _Row(
+            title: 'DSD',
+            text: out.nativeDsd
+                ? 'Natívan, ha a meghajtó tudja ezt a rátát; különben DoP-pal.'
+                : 'DoP: PCM keretekben, ha a DAC natívan nem fogadja jól.',
+            trailing: Segmented<bool>(
+              options: const [(true, 'Natív'), (false, 'DoP')],
+              selected: out.nativeDsd,
+              onSelected: outCtl.setNativeDsd,
+            ),
+          ),
         _Row(
           title: 'DAC megtartása szünetben',
           text: 'Ennyi ideig marad a Veláé a DAC szünetben, utána más programok is használhatják.',
@@ -592,7 +644,7 @@ class _About extends ConsumerWidget {
     final c = context.vela;
     final info = ref.watch(serverInfoProvider).value;
     return _Group('Névjegy', [
-      const _Row(title: 'Vela Windowsra', text: '0.1.0 · audiofil lejátszó: bit-perfect WASAPI kizárólagos mód, DSD, hézagmentes lejátszás'),
+      const _Row(title: 'Vela Windowsra', text: '0.1.0 · audiofil lejátszó: bit-perfect WASAPI kizárólagos mód és ASIO, natív DSD, hézagmentes lejátszás'),
       if (info != null) _Row(title: 'Szerver', text: '${info.name} · Vela ${info.version} · ${info.library.tracks} szám'),
       _Row(
         title: 'Nyílt forrású összetevők',

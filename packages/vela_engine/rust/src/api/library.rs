@@ -103,15 +103,30 @@ pub struct AudioDevice {
     pub name: String,
     /// A Windows alapértelmezett kimenete.
     pub is_default: bool,
+    /// ASIO-meghajtó (azonosítója `asio:`-szal kezdődik); egyébként WASAPI-eszköz.
+    pub asio: bool,
 }
 
-/// Az aktív kimeneti eszközök.
+/// Befordult-e az ASIO ebbe a buildbe (az ASIO SDK-val készült-e).
+#[frb(sync)]
+pub fn asio_available() -> bool {
+    vela_engine::output::asio::AVAILABLE
+}
+
+/// Az aktív kimeneti eszközök, utánuk a telepített ASIO-meghajtók.
 pub fn list_devices() -> anyhow::Result<Vec<AudioDevice>> {
     #[cfg(windows)]
     {
-        Ok(vela_engine::output::wasapi::list_devices()?
+        let wasapi = vela_engine::output::wasapi::list_devices()?
             .into_iter()
-            .map(|d| AudioDevice { id: d.id, name: d.name, is_default: d.is_default })
+            .map(|d| AudioDevice { id: d.id, name: d.name, is_default: d.is_default, asio: false });
+        // Ha az ASIO-meghajtók listája nem olvasható, attól még a WASAPI-eszközök kellenek.
+        let asio = vela_engine::output::asio::list_devices().unwrap_or_else(|e| {
+            log::warn!("ASIO-meghajtók: {e}");
+            Vec::new()
+        });
+        Ok(wasapi
+            .chain(asio.into_iter().map(|d| AudioDevice { id: d.id, name: d.name, is_default: false, asio: true }))
             .collect())
     }
     #[cfg(not(windows))]

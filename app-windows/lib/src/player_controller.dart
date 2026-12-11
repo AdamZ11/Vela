@@ -8,11 +8,13 @@ import 'package:vela_engine/vela_engine.dart';
 import 'server/session.dart';
 import 'settings.dart';
 
-/// Új lejátszó a megadott eszközön (tesztben helyettesíthető).
-typedef EngineFactory = PlaybackEngine Function({String? deviceId, required HoldPolicy hold});
+/// Új lejátszó a megadott eszközön (tesztben helyettesíthető). [nativeDsd]: ASIO-n a DSD
+/// natívan menjen, ha a meghajtó tudja.
+typedef EngineFactory = PlaybackEngine Function({String? deviceId, required HoldPolicy hold, bool nativeDsd});
 
 final engineFactoryProvider = Provider<EngineFactory>(
-  (ref) => ({deviceId, required hold}) => RustPlaybackEngine.open(deviceId: deviceId, hold: hold),
+  (ref) => ({deviceId, required hold, nativeDsd = true}) =>
+      RustPlaybackEngine.open(deviceId: deviceId, hold: hold, nativeDsd: nativeDsd),
 );
 
 final mediaLibraryProvider = Provider<MediaLibrary>((ref) => const RustMediaLibrary());
@@ -162,7 +164,8 @@ class PlayerController extends Notifier<PlayerViewState> {
     _openEngine(ref.read(outputSettingsProvider));
     ref.listen(sessionProvider, (_, next) => _applyAuth(next.value));
     ref.listen(outputSettingsProvider, (prev, next) {
-      if (prev?.deviceId != next.deviceId) {
+      // A DSD módja csak ASIO-n számít; váltáskor újranyitjuk a kimenetet.
+      if (prev?.deviceId != next.deviceId || (next.asio && prev?.nativeDsd != next.nativeDsd)) {
         _switchDevice(next);
       } else if (prev?.hold != next.hold) {
         _engine?.hold = next.hold;
@@ -172,7 +175,8 @@ class PlayerController extends Notifier<PlayerViewState> {
   }
 
   void _openEngine(OutputSettings settings) {
-    final engine = ref.read(engineFactoryProvider)(deviceId: settings.deviceId, hold: settings.hold);
+    final engine =
+        ref.read(engineFactoryProvider)(deviceId: settings.deviceId, hold: settings.hold, nativeDsd: settings.nativeDsd);
     _engine = engine;
     _events = engine.events.listen(_onEvent);
     _applyAuth(ref.read(sessionProvider).value);

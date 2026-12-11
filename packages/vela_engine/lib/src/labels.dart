@@ -82,13 +82,22 @@ String decoderLine(SourceFormat f) =>
 
 /// A jelút „Átvitel” sora.
 String transportLine(OutputFormat o) {
+  if (o.nativeDsd) {
+    // Natív DSD-nél a keret egy bájt csatornánként: a DSD ráta a nyolcszorosa.
+    final dsd = o.rate * 8;
+    return 'Natív DSD · DSD${dsd ~/ 44100} · ${formatRate(dsd)}';
+  }
   if (o.dop) return 'DoP · ${o.validBits} bit / ${formatRate(o.rate)} konténer';
   final container = o.containerBits != o.validBits ? ', ${o.containerBits} bites tárolóban' : '';
   return 'PCM · ${o.validBits} bit$container · ${formatRate(o.rate)}';
 }
 
-/// A jelút „Kimenet” sora.
-String outputLine(String device) => '$device · kizárólagos mód · hangerő a DAC-on';
+/// A jelút „Kimenet” sora. [asio]: ASIO-meghajtón szól (különben WASAPI kizárólagos mód).
+String outputLine(String device, {bool asio = false}) =>
+    '$device · ${asio ? 'ASIO' : 'kizárólagos mód'} · hangerő a DAC-on';
+
+/// ASIO-meghajtó azonosítója-e (`asio:<név>`).
+bool isAsioDevice(String? id) => id != null && id.startsWith('asio:');
 
 /// Idő: „2:01”, „1:02:03”.
 String formatTime(Duration d) {

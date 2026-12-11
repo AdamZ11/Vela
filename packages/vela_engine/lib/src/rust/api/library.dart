@@ -21,7 +21,10 @@ Future<List<String>> collectAudioFiles({required List<String> paths}) =>
 bool isAudioFile({required String path}) =>
     RustLib.instance.api.crateApiLibraryIsAudioFile(path: path);
 
-/// Az aktív kimeneti eszközök.
+/// Befordult-e az ASIO ebbe a buildbe (az ASIO SDK-val készült-e).
+bool asioAvailable() => RustLib.instance.api.crateApiLibraryAsioAvailable();
+
+/// Az aktív kimeneti eszközök, utánuk a telepített ASIO-meghajtók.
 Future<List<AudioDevice>> listDevices() =>
     RustLib.instance.api.crateApiLibraryListDevices();
 
@@ -33,14 +36,19 @@ class AudioDevice {
   /// A Windows alapértelmezett kimenete.
   final bool isDefault;
 
+  /// ASIO-meghajtó (azonosítója `asio:`-szal kezdődik); egyébként WASAPI-eszköz.
+  final bool asio;
+
   const AudioDevice({
     required this.id,
     required this.name,
     required this.isDefault,
+    required this.asio,
   });
 
   @override
-  int get hashCode => id.hashCode ^ name.hashCode ^ isDefault.hashCode;
+  int get hashCode =>
+      id.hashCode ^ name.hashCode ^ isDefault.hashCode ^ asio.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -49,7 +57,8 @@ class AudioDevice {
           runtimeType == other.runtimeType &&
           id == other.id &&
           name == other.name &&
-          isDefault == other.isDefault;
+          isDefault == other.isDefault &&
+          asio == other.asio;
 }
 
 /// Egy forrás (fájl) hangformátuma.

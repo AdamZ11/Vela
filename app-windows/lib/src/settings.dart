@@ -3,18 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vela_engine/vela_engine.dart';
 
-/// A kimenet beállításai: melyik eszközre szól, és meddig tartsa meg szünetben.
+/// A kimenet beállításai: melyik eszközre szól, meddig tartsa meg szünetben, és ASIO-n hogyan
+/// menjen a DSD.
 final class OutputSettings {
-  const OutputSettings({this.deviceId, this.hold = defaultHold});
+  const OutputSettings({this.deviceId, this.hold = defaultHold, this.nativeDsd = true});
 
   static const defaultHold = HoldPolicy.forDuration(Duration(seconds: 30));
 
-  /// `null`: a Windows alapértelmezett kimenete.
+  /// `null`: a Windows alapértelmezett kimenete; `asio:<név>`: ASIO-meghajtó.
   final String? deviceId;
   final HoldPolicy hold;
 
-  OutputSettings copyWith({String? Function()? deviceId, HoldPolicy? hold}) =>
-      OutputSettings(deviceId: deviceId != null ? deviceId() : this.deviceId, hold: hold ?? this.hold);
+  /// ASIO-n a DSD natívan menjen, ha a meghajtó tudja (különben DoP). WASAPI-n mindig DoP.
+  final bool nativeDsd;
+
+  /// ASIO-meghajtón szól (különben WASAPI kizárólagos mód).
+  bool get asio => isAsioDevice(deviceId);
+
+  OutputSettings copyWith({String? Function()? deviceId, HoldPolicy? hold, bool? nativeDsd}) => OutputSettings(
+        deviceId: deviceId != null ? deviceId() : this.deviceId,
+        hold: hold ?? this.hold,
+        nativeDsd: nativeDsd ?? this.nativeDsd,
+      );
 }
 
 /// A beállítások tárolója; az app indulásakor töltjük be (lásd `main`).
@@ -27,6 +37,7 @@ final outputSettingsProvider = NotifierProvider<OutputSettingsNotifier, OutputSe
 class OutputSettingsNotifier extends Notifier<OutputSettings> {
   static const _deviceKey = 'output.device';
   static const _holdKey = 'output.holdMs';
+  static const _nativeDsdKey = 'output.nativeDsd';
 
   @override
   OutputSettings build() {
@@ -35,6 +46,7 @@ class OutputSettingsNotifier extends Notifier<OutputSettings> {
     return OutputSettings(
       deviceId: prefs.getString(_deviceKey),
       hold: hold == null ? OutputSettings.defaultHold : HoldPolicy.fromMillis(hold),
+      nativeDsd: prefs.getBool(_nativeDsdKey) ?? true,
     );
   }
 
@@ -51,6 +63,11 @@ class OutputSettingsNotifier extends Notifier<OutputSettings> {
   Future<void> setHold(HoldPolicy hold) async {
     state = state.copyWith(hold: hold);
     await ref.read(preferencesProvider).setInt(_holdKey, hold.millis);
+  }
+
+  Future<void> setNativeDsd(bool native) async {
+    state = state.copyWith(nativeDsd: native);
+    await ref.read(preferencesProvider).setBool(_nativeDsdKey, native);
   }
 }
 
