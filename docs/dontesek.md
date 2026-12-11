@@ -129,3 +129,17 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Mezőhibák | saját üzenet a böngészőé helyett („elnémuló hullám”), a fókusz az első hibás mezőre ugrik | a böngésző buboréka nyelvtől és böngészőtől függően más, és nem illik a felülethez |
 | Animációk | csúszó menüjelölő, oldalváltás, lépcsőzetes beúszás, felpörgő számok, kinövő sávok, csillogó vázlat, élő szkennelés, gombok, ablakok, kártyák fénye, eltűnő kártyák és pörgő számlálók; **visszafogott tempó** (rövid, rugózás nélkül); a logó-hullám kimaradt | „jól animált” felület, ami nem lassítja a munkát; csökkentett mozgásnál minden azonnali |
 | Node | fejlesztéshez Node 24 LTS (hordozható, a rendszer Node-jától függetlenül); `engines`: 22.12+ | a Vitest 5 a 22.12-t kéri (a Vite 8 a 20.19-et); a Docker-kép és a CI is a 24-est használja |
+
+## 2026. december 11. – Szerver az appokhoz (első változat)
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Párosítás | két irány: **kód a bejelentkezett eszközön** (QR, a másik eszköz beolvassa) és **kód az új eszközön** (a bejelentkezett eszköz jóváhagyja); 6 számjegy, 2 perc, egyszer használható; csak memóriában | a tervben mindkét képernyő szerepel (PC-ről a telefon beléptetése, telefonról a PC-é); újraindításkor elveszhet, ez 2 perces kódnál nem gond |
+| Párosítás védelme | az új eszköz a kódon kívül egy titkot is kap, csak azzal kérdezheti le a munkamenetet; hibás kódokból forrásonként (beváltás) és fiókonként (jóváhagyás) korlátozott a próbálkozás; legfeljebb 500 élő kód, forrásonként 10 függő kérés | a 6 jegyű kód kitalálható lenne, ha korlátlanul lehetne próbálgatni; a titok miatt a jóváhagyott belépést más nem viheti el |
+| Listák | felhasználónként, egyedi névvel (ékezet- és kisbetű-független), legfeljebb 10 000 szám; ugyanaz a szám többször is szerepelhet; a tételeknek saját azonosítójuk van (áthelyezés, törlés) | így viselkedik a legtöbb lejátszó; a névütközés a listaválasztóban zavaró lenne |
+| Kedvencek | számok és albumok, felhasználónként; albumösszevonáskor átkerülnek az összevont albumra | a szív a terv minden listájában ott van; összevonáskor ne vesszen el |
+| Előzmények | az app jelenti a lejátszást (`POST /api/plays`, ha a szám nagyrészt elhangzott), az eszköz neve a munkamenetből jön; a kezdőlap ebből számolja a „Folytatás” és a „Nemrég hallgatott” sort | egyszerű, és a később jövő ajánló is ebből tanulhat |
+| Számlista | a „Dalok” nézet albumonként csak a legjobb verzió számait mutatja | összevont albumoknál egy szám ne szerepeljen kétszer |
+| Mappaböngészés | a hallgatók is látják, de csak a figyelt mappákon belül, és csak a beolvasott hangfájlokat (a mappaszerkezet az adatbázisból jön, nem a lemezről) | a terv „Mappák” nézete; a szerver fájlrendszeréből semmi más ne látsszon |
+| Átkódolás | **ffmpeg külön folyamatként** (a Docker-képben Debian-csomag); `flac` (16 bit, legfeljebb 48 kHz, a 44,1-es család 44,1-en marad, soxr + dither), `opus256`, `opus128`; DSD → PCM; egyszerre 4; nincs `Range`, tekerés `start`-tal | mobilnetre; otthon mindig az eredeti fájl megy bitre pontosan. Külön folyamatként nem kerül GPL-kód a szerverbe, és a forrásban sincs ffmpeg |
+| Felismerés | mDNS (`_vela._tcp`, mdns-sd crate, MIT/Apache); Dockerben gazdagép-hálózattal (`compose.lan.yaml`); kikapcsolható (`VELA_MDNS=nem`) | a belépőképernyő magától megtalálja a szervert; a Docker hálózatából a csoportos címzés nem jut ki, ezért külön kiegészítő fájl |

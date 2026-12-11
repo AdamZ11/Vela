@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE playlists SET name = COALESCE($3, name), name_key = COALESCE($4, name_key),\n                description = CASE WHEN $5 THEN $6 ELSE description END, updated_at = now()\n         WHERE id = $1 AND user_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2a27518f514f37cb058215659d72efadbf96bbaba83f55643d2edd521d253edc"
+}

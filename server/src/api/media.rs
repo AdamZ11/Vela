@@ -1,10 +1,13 @@
 //! Fájlok kiszolgálása: a hangfájl az eredeti formájában (byte-range kérésekkel, így a
-//! lejátszó tekerhet benne), és a borítók.
+//! lejátszó tekerhet benne) vagy átkódolva, és a borítók.
 
+use axum::body::Body;
 use axum::extract::{Path as UrlPath, Query, Request, State};
-use axum::http::{HeaderValue, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use futures::StreamExt;
 use serde::Deserialize;
+use tokio_util::io::ReaderStream;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use utoipa::IntoParams;
@@ -12,6 +15,7 @@ use utoipa::IntoParams;
 use super::AppState;
 use super::error::{ApiError, ApiResult, ErrorBody};
 use crate::covers::CoverStore;
+use crate::transcode::{Profile, Source};
 
 /// A hangfájl MIME típusa a kiterjesztés alapján.
 fn audio_mime(path: &str) -> &'static str {
@@ -36,23 +40,74 @@ async fn serve(path: impl AsRef<std::path::Path>, mime: &'static str, req: Reque
     Ok(res)
 }
 
-/// A szám eredeti fájlja, változtatás nélkül. Támogatja a `Range` fejlécet (tekerés).
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct StreamQuery {
+    /// `original` (alapból): az eredeti fájl; `flac`: legfeljebb 16 bit / 48 kHz; `opus256`,
+    /// `opus128`: Opus Ogg-ban. A DSD az átkódolt formátumokban PCM-re alakul.
+    pub format: Option<String>,
+    /// Átkódolásnál innen kezdi (ms); az eredeti fájlban a `Range` fejléccel lehet tekerni.
+    pub start: Option<u64>,
+}
+
+/// A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).
+/// A `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a
+/// `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát.
 #[utoipa::path(get, path = "/api/tracks/{id}/stream", tag = "Lejátszás",
-    params(("id" = i64, Path, description = "A szám azonosítója")),
+    params(("id" = i64, Path, description = "A szám azonosítója"), StreamQuery),
     responses(
-        (status = 200, description = "A teljes fájl", content_type = "application/octet-stream"),
+        (status = 200, description = "A teljes fájl, vagy az átkódolt hang", content_type = "application/octet-stream"),
         (status = 206, description = "A kért bájttartomány"),
-        (status = 404, body = ErrorBody)),
+        (status = 400, body = ErrorBody, description = "Ismeretlen formátum"),
+        (status = 404, body = ErrorBody),
+        (status = 410, body = ErrorBody, description = "A fájl már nincs meg"),
+        (status = 503, body = ErrorBody, description = "Az átkódolás nem érhető el, vagy épp foglalt")),
     security(("token" = []), ("cookie" = [])))]
-pub async fn stream(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, req: Request) -> ApiResult<Response> {
-    let path = sqlx::query_scalar!("SELECT path FROM tracks WHERE id = $1", id)
+pub async fn stream(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Query(q): Query<StreamQuery>, req: Request) -> ApiResult<Response> {
+    let t = sqlx::query!("SELECT path, sample_rate, bits, channels, dsd FROM tracks WHERE id = $1", id)
         .fetch_optional(&s.pool)
         .await?
         .ok_or_else(|| ApiError::not_found("szám"))?;
-    if !std::path::Path::new(&path).is_file() {
-        return Err(ApiError::new(axum::http::StatusCode::GONE, "file_missing", "A fájl már nincs meg a szerveren; szkennelés után eltűnik a zenetárból."));
+    if !std::path::Path::new(&t.path).is_file() {
+        return Err(ApiError::new(StatusCode::GONE, "file_missing", "A fájl már nincs meg a szerveren; szkennelés után eltűnik a zenetárból."));
     }
-    serve(&path, audio_mime(&path), req).await
+    let format = q.format.as_deref().map(str::trim).filter(|f| !f.is_empty() && !f.eq_ignore_ascii_case("original"));
+    let Some(format) = format else {
+        return serve(&t.path, audio_mime(&t.path), req).await;
+    };
+    let profile = Profile::parse(format)
+        .ok_or_else(|| ApiError::bad_request("unknown_format", format!("Ismeretlen formátum: „{format}” (original, flac, opus256, opus128).")))?;
+    let transcoder = s
+        .transcoder
+        .as_ref()
+        .filter(|tr| tr.supports(profile))
+        .ok_or_else(|| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "transcoding_unavailable", "Az átkódolás nem érhető el ezen a szerveren (nincs megfelelő ffmpeg)."))?;
+    let src = Source {
+        sample_rate: u32::try_from(t.sample_rate).unwrap_or(0),
+        bits: t.bits.and_then(|b| u32::try_from(b).ok()),
+        channels: u32::try_from(t.channels).unwrap_or(2),
+        dsd: t.dsd,
+    };
+    let running = transcoder
+        .start(profile, src, std::path::Path::new(&t.path), q.start.unwrap_or(0))
+        .map_err(ApiError::internal)?
+        .ok_or_else(|| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "transcoding_busy", "Most túl sok átkódolás fut egyszerre; próbáld újra kicsit később."))?;
+    let label = running.output.label(profile);
+    let rate = running.output.sample_rate.to_string();
+    let permit = running.permit;
+    // A hely addig foglalt, amíg a kliens olvassa a streamet.
+    let body = Body::from_stream(ReaderStream::new(running.stdout).map(move |chunk| {
+        let _ = &permit;
+        chunk
+    }));
+    let mut res = Response::new(body);
+    let h = res.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(profile.mime()));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("none"));
+    h.insert("x-vela-format", HeaderValue::from_str(&label).map_err(ApiError::internal)?);
+    h.insert("x-vela-sample-rate", HeaderValue::from_str(&rate).map_err(ApiError::internal)?);
+    Ok(res)
 }
 
 #[derive(Debug, Deserialize, IntoParams)]

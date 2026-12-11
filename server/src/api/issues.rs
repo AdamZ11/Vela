@@ -184,6 +184,16 @@ pub async fn merge(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Json(bo
         return Err(ApiError::not_found("album (a célalbum vagy az összevonandók egyike)"));
     }
     sqlx::query!("UPDATE album_versions SET album_id = $1 WHERE album_id = ANY($2)", id, &others).execute(&mut *tx).await?;
+    // A kedvencek az összevont albumra kerülnek (a régiek a törléssel együtt eltűnnek).
+    sqlx::query!(
+        "INSERT INTO favorite_albums (user_id, album_id, created_at)
+         SELECT user_id, $1, min(created_at) FROM favorite_albums WHERE album_id = ANY($2) GROUP BY user_id
+         ON CONFLICT DO NOTHING",
+        id,
+        &others
+    )
+    .execute(&mut *tx)
+    .await?;
     sqlx::query!("DELETE FROM albums WHERE id = ANY($1)", &others).execute(&mut *tx).await?;
     tx.commit().await?;
     tracing::info!(album = id, merged = ?others, "albumok összevonva");

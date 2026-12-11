@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT track_id FROM favorite_tracks WHERE user_id = $1 ORDER BY created_at DESC, track_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "track_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0c20cda93aa7b40fff4f3606e435caff3797b69c1a9befe1d10a226a58e1cca9"
+}

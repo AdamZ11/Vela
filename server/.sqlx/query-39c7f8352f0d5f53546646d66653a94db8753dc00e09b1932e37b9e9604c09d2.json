@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO favorite_albums (user_id, album_id, created_at)\n         SELECT user_id, $1, min(created_at) FROM favorite_albums WHERE album_id = ANY($2) GROUP BY user_id\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "39c7f8352f0d5f53546646d66653a94db8753dc00e09b1932e37b9e9604c09d2"
+}

@@ -319,6 +319,48 @@
         ]
       }
     },
+    "/api/artists/letters": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Az előadók kezdőbetűi a név szerinti listához: betűnként a darabszám és az első helye.",
+        "operationId": "artist_letters",
+        "parameters": [
+          {
+            "name": "albumArtistsOnly",
+            "in": "query",
+            "description": "Mint a listánál: alapból csak az albumelőadók.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtistLetter"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/artists/{id}": {
       "get": {
         "tags": [
@@ -457,6 +499,105 @@
         ]
       }
     },
+    "/api/browse": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Egy mappa tartalma: almappák (összesítve) és a benne lévő számok. Út nélkül a figyelt\nmappák listája.",
+        "operationId": "browse_folder",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "description": "A mappa a szerveren; ha nincs megadva, a figyelt mappák listája jön.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowseResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nincs ilyen mappa a zenetárban",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/browse/tracks": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Egy mappa összes száma az almappákkal együtt, elérési út szerint (egy mappa lejátszásához).",
+        "operationId": "browse_folder_tracks",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Track"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/covers/{id}": {
       "get": {
         "tags": [
@@ -503,6 +644,274 @@
             }
           }
         }
+      }
+    },
+    "/api/favorites": {
+      "get": {
+        "tags": [
+          "Kedvencek"
+        ],
+        "summary": "A saját kedvencek azonosítói.",
+        "operationId": "favorite_ids",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteIds"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/favorites/albums": {
+      "get": {
+        "tags": [
+          "Kedvencek"
+        ],
+        "summary": "A kedvenc albumok, a legutóbb jelölttel kezdve.",
+        "operationId": "favorite_albums",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–500, alapból 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/favorites/albums/{id}": {
+      "put": {
+        "tags": [
+          "Kedvencek"
+        ],
+        "summary": "Album kedvencnek jelölése.",
+        "operationId": "add_favorite_album",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az album azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Kedvencek"
+        ],
+        "summary": "Az album kikerül a kedvencek közül.",
+        "operationId": "remove_favorite_album",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az album azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/favorites/tracks": {
+      "get": {
+        "tags": [
+          "Kedvencek"
+        ],
+        "summary": "A kedvenc számok, a legutóbb jelölttel kezdve.",
+        "operationId": "favorite_tracks",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–500, alapból 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/favorites/tracks/{id}": {
+      "put": {
+        "tags": [
+          "Kedvencek"
+        ],
+        "summary": "Szám kedvencnek jelölése (ha már az, nem változik semmi).",
+        "operationId": "add_favorite_track",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Kedvencek"
+        ],
+        "summary": "A szám kikerül a kedvencek közül.",
+        "operationId": "remove_favorite_track",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
       }
     },
     "/api/folders": {
@@ -661,6 +1070,89 @@
             }
           }
         }
+      }
+    },
+    "/api/history": {
+      "get": {
+        "tags": [
+          "Előzmények"
+        ],
+        "summary": "A legutóbbi lejátszások, a legfrissebbel kezdve.",
+        "operationId": "list_history",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–200, alapból 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Play"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/home": {
+      "get": {
+        "tags": [
+          "Előzmények"
+        ],
+        "summary": "A kezdőlap: folytatás, nemrég hozzáadott és nemrég hallgatott albumok.",
+        "operationId": "home",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Soronként ennyi album (1–50, alapból 12).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Home"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
       }
     },
     "/api/library/issues": {
@@ -872,6 +1364,889 @@
             }
           }
         ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/pair/grants": {
+      "post": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "Kód adása: egy másik eszköz ezzel a kóddal ugyanebbe a fiókba léphet be (egyszer, 2 percig).",
+        "operationId": "create_pair_grant",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairCode"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/pair/grants/{code}": {
+      "get": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "A kiadott kód állapota: beléptek-e már vele (a kódot mutató eszköz ebből tudja, mikor\nzárhatja be).",
+        "operationId": "get_pair_grant",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "A kiadott kód",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairGrantStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nincs ilyen, vagy lejárt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/pair/redeem": {
+      "post": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "Belépés egy bejelentkezett eszköz kódjával. A válasz ugyanaz, mint jelszavas belépésnél\n(`app` munkamenet, a token a válaszban).",
+        "operationId": "redeem_pair_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairRedeem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A kód hibás vagy lejárt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Túl sok hibás próbálkozás",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pair/requests": {
+      "post": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "Kód kérése a belépéshez (az új eszköz hívja, bejelentkezés nélkül). A kódot egy bejelentkezett\neszköz hagyja jóvá; addig az új eszköz a `/api/pair/requests/claim` címen kérdezget.",
+        "operationId": "create_pair_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairRequestCreated"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Túl sok függő kérés",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pair/requests/claim": {
+      "post": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "A kódkérő eszköz kérdése. Jóváhagyás után egyszer adja vissza a munkamenetet (mint a\nbelépés); addig `202`.",
+        "operationId": "claim_pair_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairClaim"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Jóváhagyták: belépett",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Még vár a jóváhagyásra",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairPending"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Elutasították",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lejárt, vagy hibás a kód vagy a titok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pair/requests/{code}": {
+      "get": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "A jóváhagyásra váró eszköz adatai (a beolvasott kód alapján), hogy a felhasználó lássa,\nmit enged be.",
+        "operationId": "get_pair_request",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "A másik eszközön látható kód",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairRequestInfo"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/pair/requests/{code}/approve": {
+      "post": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "Jóváhagyás: a kódot mutató eszköz ezzel a fiókkal belép.",
+        "operationId": "approve_pair_request",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "A másik eszközön látható kód",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/pair/requests/{code}/reject": {
+      "post": {
+        "tags": [
+          "Párosítás"
+        ],
+        "summary": "Elutasítás.",
+        "operationId": "reject_pair_request",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "A másik eszközön látható kód",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/playlists": {
+      "get": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "A saját lejátszási listák, név szerint.",
+        "operationId": "list_playlists",
+        "parameters": [
+          {
+            "name": "containsTrack",
+            "in": "query",
+            "description": "Megadva minden listánál jelzi, hogy rajta van-e ez a szám (a „Hozzáadás listához” lapnak).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaylistSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "Új lista (akár rögtön számokkal).",
+        "operationId": "create_playlist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Üres vagy túl hosszú név",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Valamelyik szám nem létezik",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ilyen nevű lista már van",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/playlists/{id}": {
+      "get": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "Egy lista a számaival.",
+        "operationId": "get_playlist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A lista azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "A lista törlése (a számok a zenetárban maradnak).",
+        "operationId": "delete_playlist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A lista azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "Átnevezés, leírás.",
+        "operationId": "update_playlist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A lista azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/playlists/{id}/items": {
+      "post": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "Számok hozzáadása (alapból a lista végére).",
+        "operationId": "add_playlist_items",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A lista azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/playlists/{id}/items/{item}": {
+      "delete": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "Egy tétel eltávolítása a listáról.",
+        "operationId": "remove_playlist_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A lista azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "description": "A tétel azonosítója (`itemId`)",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/playlists/{id}/items/{item}/move": {
+      "post": {
+        "tags": [
+          "Listák"
+        ],
+        "summary": "Egy tétel áthelyezése (húzás).",
+        "operationId": "move_playlist_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A lista azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "item",
+            "in": "path",
+            "description": "A tétel azonosítója (`itemId`)",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/plays": {
+      "post": {
+        "tags": [
+          "Előzmények"
+        ],
+        "summary": "Egy lejátszás jelentése (az app akkor küldi, ha a számot nagyrészt meghallgatták).",
+        "operationId": "report_play",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayReport"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {},
           "404": {
@@ -1250,6 +2625,103 @@
         }
       }
     },
+    "/api/tracks": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Minden szám egy listában (a „Dalok” nézet). Albumonként csak a legjobb verzió számai\njönnek, hogy egy szám ne szerepeljen többször.",
+        "operationId": "list_tracks",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Szűrés a címben, előadóban, albumban (ékezetfüggetlen, részszavas).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "quality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dsd",
+                "hires",
+                "cd"
+              ]
+            }
+          },
+          {
+            "name": "artistId",
+            "in": "query",
+            "description": "Csak ennek az előadónak a számai (a szám előadójaként vagy albumelőadóként).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "added",
+                "title",
+                "artist",
+                "album",
+                "year",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–500, alapból 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/tracks/{id}": {
       "get": {
         "tags": [
@@ -1304,7 +2776,7 @@
         "tags": [
           "Lejátszás"
         ],
-        "summary": "A szám eredeti fájlja, változtatás nélkül. Támogatja a `Range` fejlécet (tekerés).",
+        "summary": "A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).\nA `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a\n`start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát.",
         "operationId": "stream",
         "parameters": [
           {
@@ -1316,11 +2788,31 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "`original` (alapból): az eredeti fájl; `flac`: legfeljebb 16 bit / 48 kHz; `opus256`,\n`opus128`: Opus Ogg-ban. A DSD az átkódolt formátumokban PCM-re alakul.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Átkódolásnál innen kezdi (ms); az eredeti fájlban a `Range` fejléccel lehet tekerni.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "A teljes fájl",
+            "description": "A teljes fájl, vagy az átkódolt hang",
             "content": {
               "application/octet-stream": {}
             }
@@ -1328,7 +2820,37 @@
           "206": {
             "description": "A kért bájttartomány"
           },
+          "400": {
+            "description": "Ismeretlen formátum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "A fájl már nincs meg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Az átkódolás nem érhető el, vagy épp foglalt",
             "content": {
               "application/json": {
                 "schema": {
@@ -2043,6 +3565,30 @@
           }
         }
       },
+      "ArtistLetter": {
+        "type": "object",
+        "description": "Hány előadó kezdődik egy betűvel (a betű szerinti ugráshoz).",
+        "required": [
+          "letter",
+          "count",
+          "offset"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "letter": {
+            "type": "string",
+            "description": "Nagybetű ékezet nélkül (`A`–`Z`), a többi (szám, írásjel) `#`."
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Az első ilyen betűs előadó helye a név szerinti listában (`offset`). A `#` csoport\nelemei nem feltétlenül egymás után jönnek (az írásjeles nevek a betűjüknél állhatnak)."
+          }
+        }
+      },
       "ArtistPage": {
         "type": "object",
         "required": [
@@ -2118,6 +3664,94 @@
           }
         }
       },
+      "BrowseResult": {
+        "type": "object",
+        "required": [
+          "breadcrumbs",
+          "folders",
+          "tracks"
+        ],
+        "properties": {
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderCrumb"
+            },
+            "description": "Az elérési út részei a morzsamenühöz (a figyelt mappától)."
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderEntry"
+            }
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A szülőmappa; figyelt mappánál és a listánál nincs (onnan a figyelt mappák listája jön)."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A böngészett mappa; a figyelt mappák listájánál üres."
+          },
+          "root": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az a figyelt mappa, amelyikben ez van."
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            },
+            "description": "A közvetlenül ebben a mappában lévő számok, fájlnév szerint."
+          }
+        }
+      },
+      "ContinueListening": {
+        "type": "object",
+        "description": "Hol tart a felhasználó: a legutóbb szólt szám és az albuma.",
+        "required": [
+          "album",
+          "track",
+          "position",
+          "playedAt"
+        ],
+        "properties": {
+          "album": {
+            "$ref": "#/components/schemas/AlbumSummary"
+          },
+          "nextTrackId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Az utána következő szám, ha van (innen folytatható)."
+          },
+          "playedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A szám helye az album (verzió) számai között, 1-től.",
+            "minimum": 0
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track",
+            "description": "A legutóbb meghallgatott szám."
+          }
+        }
+      },
       "CreatedUser": {
         "type": "object",
         "required": [
@@ -2176,6 +3810,30 @@
           "message": {
             "type": "string",
             "description": "Magyar nyelvű leírás (az admin felület megjelenítheti)."
+          }
+        }
+      },
+      "FavoriteIds": {
+        "type": "object",
+        "description": "A kedvencek azonosítói: az appok ebből jelölik a szíveket a listákban.",
+        "required": [
+          "tracks",
+          "albums"
+        ],
+        "properties": {
+          "albums": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },
@@ -2255,12 +3913,77 @@
           }
         }
       },
+      "FolderCrumb": {
+        "type": "object",
+        "required": [
+          "name",
+          "path"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "FolderEntry": {
+        "type": "object",
+        "required": [
+          "name",
+          "path",
+          "trackCount",
+          "totalBytes"
+        ],
+        "properties": {
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A mappában lévő album borítója, ha van."
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A legjobb minőségű szám formátuma, pl. „DSD128”, „FLAC 24/96”."
+          },
+          "name": {
+            "type": "string",
+            "description": "A mappa neve (figyelt mappánál a teljes út)."
+          },
+          "path": {
+            "type": "string",
+            "description": "A teljes út a szerveren: ezzel lehet tovább böngészni."
+          },
+          "quality": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "dsd | hires | cd"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A számok száma a mappában és az almappáiban."
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
           "status",
           "version",
-          "name"
+          "name",
+          "transcoding"
         ],
         "properties": {
           "name": {
@@ -2271,8 +3994,47 @@
             "type": "string",
             "description": "Mindig `ok`, ha a szerver válaszol."
           },
+          "transcoding": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Az elérhető átkódolt formátumok a stream végpont `format` paraméteréhez (`flac`,\n`opus256`, `opus128`); üres, ha a szerveren nincs ffmpeg."
+          },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "Home": {
+        "type": "object",
+        "required": [
+          "recentlyAdded",
+          "recentlyPlayed"
+        ],
+        "properties": {
+          "continueListening": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ContinueListening"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recentlyAdded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            }
+          },
+          "recentlyPlayed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            },
+            "description": "A legutóbb hallgatott albumok (a legutóbbi lejátszás szerint)."
           }
         }
       },
@@ -2515,6 +4277,163 @@
           }
         }
       },
+      "PairClaim": {
+        "type": "object",
+        "required": [
+          "code",
+          "secret"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          }
+        }
+      },
+      "PairCode": {
+        "type": "object",
+        "description": "Egy kiadott párosítási kód (a QR-kód is ezt viszi).",
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "6 számjegy; megjelenítéskor hármasával tagolható („482 913”)."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PairGrantState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "used"
+        ]
+      },
+      "PairGrantStatus": {
+        "type": "object",
+        "required": [
+          "status",
+          "expiresAt"
+        ],
+        "properties": {
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A belépett eszköz neve."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PairGrantState"
+          }
+        }
+      },
+      "PairPending": {
+        "type": "object",
+        "required": [
+          "status",
+          "expiresAt"
+        ],
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "Mindig `pending`: még nem hagyták jóvá."
+          }
+        }
+      },
+      "PairRedeem": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "A beolvasott vagy begépelt kód (a szóközök és kötőjelek nem számítanak)."
+          },
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az új eszköz neve a listákban (pl. „Pixel 8”)."
+          }
+        }
+      },
+      "PairRequestCreate": {
+        "type": "object",
+        "properties": {
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ez az eszköz így jelenik meg a jóváhagyáskor és az eszközlistában."
+          }
+        }
+      },
+      "PairRequestCreated": {
+        "type": "object",
+        "required": [
+          "code",
+          "secret",
+          "expiresAt"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Ezt mutatja az eszköz (QR-kódként és számjegyekkel)."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "secret": {
+            "type": "string",
+            "description": "Ezzel kérdezheti az állapotot; csak az eszköz tudja, ne jelenjen meg."
+          }
+        }
+      },
+      "PairRequestInfo": {
+        "type": "object",
+        "description": "A jóváhagyásra váró eszköz adatai.",
+        "required": [
+          "deviceName",
+          "expiresAt"
+        ],
+        "properties": {
+          "client": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A kliens leírása (User-Agent)."
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PasswordChange": {
         "type": "object",
         "required": [
@@ -2539,6 +4458,233 @@
               "null"
             ],
             "description": "Az új ideiglenes jelszó; ha nincs megadva, a szerver generál egyet."
+          }
+        }
+      },
+      "Play": {
+        "type": "object",
+        "required": [
+          "playedAt",
+          "track"
+        ],
+        "properties": {
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Melyik eszközön szólt."
+          },
+          "playedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "playedMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        }
+      },
+      "PlayReport": {
+        "type": "object",
+        "required": [
+          "trackId"
+        ],
+        "properties": {
+          "playedMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ennyit hallgatott meg belőle (ms)."
+          },
+          "trackId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PlaylistAdd": {
+        "type": "object",
+        "required": [
+          "trackIds"
+        ],
+        "properties": {
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ide kerülnek (0 = a lista elejére); alapból a végére."
+          },
+          "trackIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "PlaylistCreate": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "trackIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Ezek a számok rögtön rákerülnek, ebben a sorrendben."
+          }
+        }
+      },
+      "PlaylistDetail": {
+        "type": "object",
+        "required": [
+          "playlist",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaylistItem"
+            },
+            "description": "A lista sorrendjében."
+          },
+          "playlist": {
+            "$ref": "#/components/schemas/PlaylistSummary"
+          }
+        }
+      },
+      "PlaylistItem": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "addedAt",
+          "track"
+        ],
+        "properties": {
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A tétel azonosítója (ugyanaz a szám többször is szerepelhet a listán)."
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        }
+      },
+      "PlaylistMove": {
+        "type": "object",
+        "required": [
+          "position"
+        ],
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Az új helye a listában (0 = első)."
+          }
+        }
+      },
+      "PlaylistSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "trackCount",
+          "durationMs",
+          "covers",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "containsTrack": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Szerepel-e rajta a `containsTrack` paraméterben kért szám (csak akkor van megadva)."
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Az első (legfeljebb) négy különböző borító a mozaikhoz."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PlaylistUpdate": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Üres szöveggel törlődik."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -2794,7 +4940,8 @@
           "version",
           "uptimeSecs",
           "library",
-          "qualities"
+          "qualities",
+          "transcoding"
         ],
         "properties": {
           "library": {
@@ -2810,6 +4957,13 @@
               "$ref": "#/components/schemas/QualityShare"
             },
             "description": "A számok megoszlása minőség szerint, a leggyakoribbal kezdve."
+          },
+          "transcoding": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Az elérhető átkódolt formátumok; üres, ha nincs ffmpeg."
           },
           "uptimeSecs": {
             "type": "integer",
@@ -3113,6 +5267,25 @@
           }
         }
       },
+      "TrackPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "UnreadableFile": {
         "type": "object",
         "required": [
@@ -3233,16 +5406,32 @@
       "description": "Első beállítás, bejelentkezés, saját fiók és eszközök"
     },
     {
+      "name": "Párosítás",
+      "description": "Belépés jelszó nélkül egy bejelentkezett eszköz kódjával (QR-kód)"
+    },
+    {
       "name": "Felhasználók",
       "description": "Felhasználók és eszközök kezelése (admin)"
     },
     {
       "name": "Zenetár",
-      "description": "Albumok, előadók, számok, keresés"
+      "description": "Albumok, előadók, számok, mappák, keresés"
+    },
+    {
+      "name": "Listák",
+      "description": "Saját lejátszási listák"
+    },
+    {
+      "name": "Kedvencek",
+      "description": "Kedvenc számok és albumok"
+    },
+    {
+      "name": "Előzmények",
+      "description": "Lejátszási előzmények és a kezdőlap"
     },
     {
       "name": "Lejátszás",
-      "description": "Hangfájlok és borítók"
+      "description": "Hangfájlok (eredeti vagy átkódolt) és borítók"
     },
     {
       "name": "Szkennelés",

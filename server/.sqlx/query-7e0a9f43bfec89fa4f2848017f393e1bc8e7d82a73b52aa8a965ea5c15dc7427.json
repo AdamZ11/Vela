@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT path FROM tracks WHERE id = $1",
+  "query": "SELECT path FROM library_folders ORDER BY path",
   "describe": {
     "columns": [
       {
@@ -10,13 +10,11 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Int8"
-      ]
+      "Left": []
     },
     "nullable": [
       false
     ]
   },
-  "hash": "46fd92974815da100f989d8ce14d3407b5403031a9ef29e4185c7886c9fed52a"
+  "hash": "7e0a9f43bfec89fa4f2848017f393e1bc8e7d82a73b52aa8a965ea5c15dc7427"
 }

@@ -27,6 +27,24 @@ docker compose up -d --build
 - **Elfelejtett jelszó**: `docker compose exec server vela-server reset-password <név>`.
 - Állapot: `curl http://localhost:8080/api/health`, napló: `docker compose logs -f server`.
 
+## Felismerés a helyi hálózaton (mDNS)
+
+Az appok belépőképernyője magától megtalálja a szervert, ha az hirdeti magát a hálózaton. A
+Docker saját hálózatából ez nem jut ki, ezért ehhez a szerver a gép hálózatán fut (csak
+Linuxon):
+
+```sh
+docker compose -f compose.yaml -f compose.lan.yaml up -d --build
+```
+
+vagy a `.env` fájlban: `COMPOSE_FILE=compose.yaml:compose.lan.yaml`. Enélkül is minden működik,
+csak az appokban a szerver címét kézzel kell megadni (`http://<gép-címe>:8080`).
+
+## Átkódolás
+
+A kép tartalmazza az ffmpeget (Debian-csomag): mobilneten az appok kérhetnek FLAC 16 bites vagy
+Opus változatot. Otthoni hálózaton mindig az eredeti fájl megy.
+
 ## Frissítés
 
 ```sh
@@ -40,7 +58,7 @@ Az adatbázis-séma frissítése (migráció) induláskor magától lefut.
 
 | Kötet | Tartalom |
 |---|---|
-| `db` | az adatbázis (zenetár, felhasználók, később lejátszási előzmények) |
+| `db` | az adatbázis (zenetár, felhasználók, listák, kedvencek, lejátszási előzmények) |
 | `data` | borítók és bélyegképek, az első admin beállítókódja (amíg nincs felhasználó) |
 
 A zenei mappát a szerver csak olvassa (`:ro`), semmit nem ír bele.

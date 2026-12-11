@@ -29,7 +29,7 @@ fn u32_of(v: Option<i32>) -> Option<u32> {
     v.and_then(|v| u32::try_from(v).ok())
 }
 
-fn label(codec: &str, sample_rate: i32, bits: Option<i32>, dsd: bool) -> String {
+pub(crate) fn label(codec: &str, sample_rate: i32, bits: Option<i32>, dsd: bool) -> String {
     format_label(codec, u32::try_from(sample_rate).unwrap_or(0), u32_of(bits), dsd)
 }
 
@@ -142,6 +142,13 @@ pub struct Track {
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
+pub struct TrackPage {
+    pub items: Vec<Track>,
+    pub total: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct AlbumDetail {
     pub album: AlbumSummary,
     /// Minőség szerint csökkenő sorrendben.
@@ -169,6 +176,18 @@ pub struct ArtistSummary {
 pub struct ArtistPage {
     pub items: Vec<ArtistSummary>,
     pub total: i64,
+}
+
+/// Hány előadó kezdődik egy betűvel (a betű szerinti ugráshoz).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistLetter {
+    /// Nagybetű ékezet nélkül (`A`–`Z`), a többi (szám, írásjel) `#`.
+    pub letter: String,
+    pub count: i64,
+    /// Az első ilyen betűs előadó helye a név szerinti listában (`offset`). A `#` csoport
+    /// elemei nem feltétlenül egymás után jönnek (az írásjeles nevek a betűjüknél állhatnak).
+    pub offset: i64,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -542,6 +561,35 @@ pub async fn artists(State(s): State<AppState>, Query(q): Query<ArtistQuery>) ->
     Ok(Json(ArtistPage { items: artist_summaries(&s.pool, &ids).await?, total }))
 }
 
+#[derive(Debug, Deserialize, IntoParams)]
+#[serde(rename_all = "camelCase")]
+#[into_params(parameter_in = Query, rename_all = "camelCase")]
+pub struct ArtistLettersQuery {
+    /// Mint a listánál: alapból csak az albumelőadók.
+    pub album_artists_only: Option<bool>,
+}
+
+/// Az előadók kezdőbetűi a név szerinti listához: betűnként a darabszám és az első helye.
+#[utoipa::path(get, path = "/api/artists/letters", tag = "Zenetár", operation_id = "artist_letters", params(ArtistLettersQuery),
+    responses((status = 200, body = Vec<ArtistLetter>)), security(("token" = []), ("cookie" = [])))]
+pub async fn artist_letters(State(s): State<AppState>, Query(q): Query<ArtistLettersQuery>) -> ApiResult<Json<Vec<ArtistLetter>>> {
+    let only = q.album_artists_only.unwrap_or(true);
+    // A helyek a név szerinti lista sorrendjéből (ugyanaz a rendezés, mint az `/api/artists`-nál).
+    let rows = sqlx::query!(
+        r#"WITH a AS (
+               SELECT ar.name_key, row_number() OVER (ORDER BY ar.name_key, ar.id) - 1 AS pos
+               FROM artists ar
+               WHERE (NOT $1 OR EXISTS (SELECT 1 FROM album_versions v WHERE v.artist_id = ar.id)))
+           SELECT CASE WHEN left(name_key, 1) BETWEEN 'a' AND 'z' THEN upper(left(name_key, 1)) ELSE '#' END AS "letter!",
+                  count(*) AS "count!", min(pos) AS "offset!"
+           FROM a GROUP BY 1 ORDER BY 3"#,
+        only
+    )
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(rows.into_iter().map(|r| ArtistLetter { letter: r.letter, count: r.count, offset: r.offset }).collect()))
+}
+
 /// Egy előadó az albumaival.
 #[utoipa::path(get, path = "/api/artists/{id}", tag = "Zenetár",
     params(("id" = i64, Path, description = "Az előadó azonosítója")),
@@ -570,6 +618,91 @@ pub async fn artist(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> Api
 
 // ---------------------------------------------------------------------------------------
 // Számok és keresés
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum TrackSort {
+    /// Legutóbb hozzáadott elöl (albumonként a sorszám szerint).
+    #[default]
+    Added,
+    Title,
+    Artist,
+    Album,
+    /// Legújabb elöl.
+    Year,
+    /// Leghosszabb elöl.
+    Duration,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[serde(rename_all = "camelCase")]
+#[into_params(parameter_in = Query, rename_all = "camelCase")]
+pub struct TrackQuery {
+    /// Szűrés a címben, előadóban, albumban (ékezetfüggetlen, részszavas).
+    pub q: Option<String>,
+    #[param(inline)]
+    pub quality: Option<QualityFilter>,
+    /// Csak ennek az előadónak a számai (a szám előadójaként vagy albumelőadóként).
+    pub artist_id: Option<i64>,
+    #[param(inline)]
+    pub sort: Option<TrackSort>,
+    /// 1–500, alapból 50.
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
+/// Minden szám egy listában (a „Dalok” nézet). Albumonként csak a legjobb verzió számai
+/// jönnek, hogy egy szám ne szerepeljen többször.
+#[utoipa::path(get, path = "/api/tracks", tag = "Zenetár", operation_id = "list_tracks", params(TrackQuery),
+    responses((status = 200, body = TrackPage)), security(("token" = []), ("cookie" = [])))]
+pub async fn tracks(State(s): State<AppState>, Query(q): Query<TrackQuery>) -> ApiResult<Json<TrackPage>> {
+    let pats = patterns(q.q.as_deref());
+    let quality = q.quality.map(QualityFilter::as_str);
+    let sort = match q.sort.unwrap_or_default() {
+        TrackSort::Added => "added",
+        TrackSort::Title => "title",
+        TrackSort::Artist => "artist",
+        TrackSort::Album => "album",
+        TrackSort::Year => "year",
+        TrackSort::Duration => "duration",
+    };
+    let total = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM tracks t
+           JOIN album_overview o ON o.best_version_id = t.version_id
+           WHERE ($1::text[] IS NULL OR t.search_key LIKE ALL($1))
+             AND ($2::text IS NULL OR t.quality = $2)
+             AND ($3::bigint IS NULL OR t.artist_id = $3 OR o.artist_id = $3)"#,
+        pats.as_deref(),
+        quality,
+        q.artist_id,
+    )
+    .fetch_one(&s.pool)
+    .await?;
+    let ids = sqlx::query_scalar!(
+        r#"SELECT t.id FROM tracks t
+           JOIN album_overview o ON o.best_version_id = t.version_id
+           LEFT JOIN artists ta ON ta.id = t.artist_id
+           WHERE ($1::text[] IS NULL OR t.search_key LIKE ALL($1))
+             AND ($2::text IS NULL OR t.quality = $2)
+             AND ($3::bigint IS NULL OR t.artist_id = $3 OR o.artist_id = $3)
+           ORDER BY CASE WHEN $4 = 'added' THEN o.created_at END DESC,
+                    CASE WHEN $4 = 'title' THEN lower(t.title) END,
+                    CASE WHEN $4 = 'artist' THEN COALESCE(ta.name_key, o.artist_key) END,
+                    CASE WHEN $4 = 'year' THEN COALESCE(t.year, o.year) END DESC NULLS LAST,
+                    CASE WHEN $4 = 'duration' THEN t.duration_ms END DESC NULLS LAST,
+                    o.title_key, o.id, t.disc_no NULLS FIRST, t.track_no NULLS LAST, t.path
+           LIMIT $5 OFFSET $6"#,
+        pats.as_deref(),
+        quality,
+        q.artist_id,
+        sort,
+        limit(q.limit),
+        q.offset.unwrap_or(0).max(0),
+    )
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(TrackPage { items: track_details(&s.pool, &ids).await?, total }))
+}
 
 /// Egy szám adatai.
 #[utoipa::path(get, path = "/api/tracks/{id}", tag = "Zenetár",
