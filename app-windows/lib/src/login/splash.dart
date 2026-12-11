@@ -1,16 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
-
-import '../server/covers.dart';
-import '../settings.dart';
-
-/// A legutóbb látott borítók (a kezdőlapról), az indítóképernyő rácsához.
-const splashCoversKey = 'splash.covers';
 
 /// Indítás (X3): a Vela jel, mögötte a gyorsítótárban lévő borítók villannak fel egymás után;
 /// alatta „Zenetár betöltése”. Borítók nélkül csak a csempék lélegeznek.
@@ -127,11 +120,4 @@ class _Tile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A kezdőlap borítóit elmenti a következő indításhoz.
-void rememberSplashCovers(SharedPreferencesWithCache prefs, Iterable<String?> ids) {
-  final list = ids.whereType<String>().toSet().take(24).toList();
-  if (list.isEmpty) return;
-  unawaited(prefs.setStringList(splashCoversKey, list));
 }

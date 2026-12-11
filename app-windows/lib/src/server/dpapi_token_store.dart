@@ -5,13 +5,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-/// A bejelentkezés tokenjének tárolója (teszthez helyettesíthető).
-abstract interface class TokenStore {
-  Future<String?> read();
-  Future<void> write(String token);
-  Future<void> clear();
-}
+import 'package:vela_core/vela_core.dart';
 
 /// Windowson a felhasználó fiókjához kötött DPAPI-titkosítással a beállítások között: más
 /// felhasználó vagy másik gép nem tudja visszafejteni.
@@ -37,17 +31,6 @@ final class DpapiTokenStore implements TokenStore {
 
   @override
   Future<void> clear() => _prefs.remove(_key);
-}
-
-/// Csak memóriában (más platformokon, és ha a felhasználó nem kéri a megjegyzést).
-final class MemoryTokenStore implements TokenStore {
-  String? _token;
-  @override
-  Future<String?> read() async => _token;
-  @override
-  Future<void> write(String token) async => _token = token;
-  @override
-  Future<void> clear() async => _token = null;
 }
 
 TokenStore platformTokenStore(SharedPreferencesWithCache prefs) => Platform.isWindows ? DpapiTokenStore(prefs) : MemoryTokenStore();

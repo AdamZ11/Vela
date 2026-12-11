@@ -2,11 +2,10 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../open_files.dart';
-import '../player_controller.dart';
-import '../track_view.dart';
 import 'cover_background.dart';
 import 'empty_state.dart';
 import 'file_details.dart';

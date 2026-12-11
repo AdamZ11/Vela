@@ -816,6 +816,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  vela_core:
+    dependency: "direct main"
+    description:
+      path: "../packages/vela_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   vela_engine:
     dependency: "direct main"
     description:
