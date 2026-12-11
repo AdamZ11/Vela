@@ -182,3 +182,14 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Jobb klikkes menü | egy közös menü (szám, album, előadó, mappa, lista), a számok csak a választáskor töltődnek be; a rövidítések nyitott menüben működnek | a sorok olcsók maradnak, és minden nézetben ugyanaz a menü |
 | „Most szól” | a W5 terv: lemez a tokból, üveg vezérlősáv; a jelút felugró panelben (a lejátszósávról is), a fájl adatai külön ablakban (I) | a kép a terv szerinti; a részletek egy kattintásra vannak, nem foglalnak helyet |
 | Csökkentett mozgás | ha a Windowsban ki van kapcsolva az animáció, a lemez nem forog és nem csúszik, a hangoszlopok állnak | akadálymentesség |
+
+## 2026. december 12. – A motor Androidon
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Kimenet | **AAudio**, saját vékony FFI-vel (csak az API 26–28 függvényei); nem az `ndk` crate, nem Oboe | Android 10-től betölt (a 24/32 bites formátum hiányát a megnyitás jelzi); nincs C++-függőség |
+| Bit-perfect USB | Android 14-től `setPreferredMixerAttributes` bit-perfect viselkedéssel, a pontos formátumra (16, 24 vagy 32 bites minták); a Java-rész a `vela_engine` csomagban, a motor JNI-n át hívja (a híd adja be egy felületen, a motor maga nem függ a JNI-től) | ez az egyetlen hivatalos út a változatlan jelhez Androidon; a beállítás a szám megnyitásakor történik, mert rendszerszintű, és a szám végén visszavonódik |
+| Keverőn át | ha nincs bit-perfect út: megosztott mód, a jelút „Megosztott mód”-ot mutat; 24 bit 32 bites tárolóban (API 31-től), előtte 16 bit TPDF-ditherrel | a felhasználó lássa, hogy nem bit-perfect; Android 10–11 keverője csak 16 bites egészet fogad |
+| DSD a keverőn át | saját DSD → PCM: két lépcsős, Kaiser-ablakos FIR decimálás (≈100 dB), 88,2 / 96 kHz, 24 bit, a teljes kitérés a teljes skálára (a szabványos DSD-szint így ≈ −6 dBFS) | a DoP a keverőn át zajjá válna; a 88,2 kHz elég a hallható sávhoz, és nincs túlvezérlés |
+| A felület a fájlt látja | átalakításnál is a fájl eredeti formátuma megy a felületnek (`original_info`), a jelút „DSD → PCM”-et mond | a minőségjelzés a fájlról szól, az átalakítás a jelútban látszik |
+| Ellenőrzés | gazdagépen egységtesztek (szinusz amplitúdója és zaja, csend, túlvezérlés, tekerés, ditheres bitcsökkentés, a lejátszó megosztott kimenettel); az emulátoron hang nélkül (`-no-audio`) csend-fájlokkal egy eldobható próba-app | a projekt szabálya: nincs hallható teszt; a bit-perfect USB-t a telefonnal a mérföldkőnél próbáljuk |

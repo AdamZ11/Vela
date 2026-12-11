@@ -32,13 +32,21 @@ pub struct Feeder {
     position: u64,
     /// Keretek másodpercenként a kimeneten (natív DSD-nél a DSD ráta nyolcada).
     rate: u32,
+    /// A bitmélység-csökkentés ditherének véletlenszám-állapota.
+    dither: u32,
 }
 
 impl Feeder {
     /// `max_secs`: legfeljebb ennyi másodperc a forrásból (teszteléshez), `None` = mind.
     pub fn new(source: Box<dyn AudioSource>, format: DeviceFormat, max_secs: Option<f64>) -> Result<Self> {
+        Self::with_reduce(source, format, max_secs, false)
+    }
+
+    /// `reduce`: kisebb bitmélységű kimenetre is mehet, ditherrel (csak megosztott módban,
+    /// ahol a lejátszás úgysem bit-perfect).
+    fn with_reduce(source: Box<dyn AudioSource>, format: DeviceFormat, max_secs: Option<f64>, reduce: bool) -> Result<Self> {
         let spec = StreamSpec::of(source.info());
-        if u32::from(format.valid_bits) < spec.bits {
+        if u32::from(format.valid_bits) < spec.bits && !(reduce && !spec.dop) {
             return Err(Error::FormatNotSupported(format!(
                 "{} bites adat nem fér el {} formátumban",
                 spec.bits,
@@ -78,6 +86,7 @@ impl Feeder {
             frames_left: max_secs.map(|s| (s * f64::from(rate)).round() as u64),
             position: 0,
             rate,
+            dither: 0x9E37_79B9,
         }
     }
 
@@ -90,11 +99,16 @@ impl Feeder {
         if out.native_dsd {
             return Self::native(source, None);
         }
-        Self::new(source, out.format, None)
+        Self::with_reduce(source, out.format, None, out.shared)
     }
 
     pub fn info(&self) -> &StreamInfo {
         self.source.info()
+    }
+
+    /// A fájl eredeti formátuma (DSD → PCM átalakításnál a DSD).
+    pub fn source_info(&self) -> &StreamInfo {
+        self.source.original_info()
     }
 
     pub fn spec(&self) -> StreamSpec {
@@ -254,7 +268,13 @@ impl Feeder {
                 *left -= frames;
             }
         }
-        pack::pack(&self.scratch, self.spec.bits, self.format, &mut self.pending)?;
+        if self.spec.bits > u32::from(self.format.valid_bits) {
+            let target = u32::from(self.format.valid_bits);
+            pack::reduce(&mut self.scratch, self.spec.bits, target, &mut self.dither);
+            pack::pack(&self.scratch, target, self.format, &mut self.pending)?;
+        } else {
+            pack::pack(&self.scratch, self.spec.bits, self.format, &mut self.pending)?;
+        }
         Ok(true)
     }
 
