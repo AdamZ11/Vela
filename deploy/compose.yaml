@@ -1,0 +1,50 @@
+# Vela szerver + PostgreSQL (pgvector). Indítás ebből a mappából:
+#
+#   cp .env.example .env      # majd töltsd ki
+#   docker compose up -d --build
+#
+# A zenei mappát csak olvasásra kapja meg a szerver. Távoli elérés csak VPN-en át
+# (Tailscale / WireGuard); a portot ne nyisd ki az internet felé.
+name: vela
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vela
+      POSTGRES_PASSWORD: ${VELA_DB_PASSWORD:?Add meg a VELA_DB_PASSWORD értékét a .env fájlban}
+      POSTGRES_DB: vela
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vela -d vela"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: vela-server:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      VELA_DATABASE_URL: postgres://vela:${VELA_DB_PASSWORD}@db:5432/vela
+      VELA_LIBRARY: /zene
+      VELA_ADMIN_TOKEN: ${VELA_ADMIN_TOKEN:-}
+      VELA_SCAN_AT: ${VELA_SCAN_AT:-04:00}
+      VELA_SCAN_THREADS: ${VELA_SCAN_THREADS:-}
+      TZ: ${TZ:-Europe/Budapest}
+    volumes:
+      - data:/data
+      - ${VELA_MUSIC_DIR:?Add meg a zenei mappát (VELA_MUSIC_DIR) a .env fájlban}:/zene:ro
+    ports:
+      - "${VELA_PORT:-8080}:8080"
+
+volumes:
+  db:
+  data:

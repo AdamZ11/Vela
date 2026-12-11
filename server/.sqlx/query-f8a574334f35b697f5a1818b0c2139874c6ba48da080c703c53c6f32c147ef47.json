@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.id, f.path, f.last_scan_at, f.last_scan_error,\n                  (SELECT count(DISTINCT v.album_id) FROM album_versions v WHERE v.folder_id = f.id) AS \"album_count!\",\n                  (SELECT count(*) FROM tracks t JOIN album_versions v ON v.id = t.version_id WHERE v.folder_id = f.id) AS \"track_count!\",\n                  (SELECT COALESCE(sum(v.total_bytes), 0)::bigint FROM album_versions v WHERE v.folder_id = f.id) AS \"total_bytes!\",\n                  (SELECT count(*) FROM scan_problems p WHERE p.folder_id = f.id) AS \"problem_count!\"\n           FROM library_folders f WHERE $1::bigint IS NULL OR f.id = $1 ORDER BY f.path",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "path",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_scan_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_scan_error",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "album_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "track_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "total_bytes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "problem_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f8a574334f35b697f5a1818b0c2139874c6ba48da080c703c53c6f32c147ef47"
+}

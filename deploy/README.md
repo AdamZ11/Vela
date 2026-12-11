@@ -1,6 +1,49 @@
 # Telepítés
 
-docker-compose a szerverhez, az elemzőhöz és a PostgreSQL-hez; példa konfiguráció.
-Távoli elérés: csak VPN-en (Tailscale / WireGuard).
+docker compose a szerverhez és a PostgreSQL-hez (később az elemzőhöz is).
+Távoli elérés: csak VPN-en (Tailscale / WireGuard); a szerver portját ne nyisd ki az internet
+felé.
 
-*Még üres.*
+## Első indítás
+
+Debian/Ubuntu gépen, Dockerrel és a compose bővítménnyel:
+
+```sh
+git clone https://github.com/AdamZ11/Vela.git
+cd Vela/deploy
+cp .env.example .env
+nano .env                     # zenei mappa, adatbázis-jelszó, admin token
+docker compose up -d --build
+```
+
+- A szerver a `http://<gép-címe>:8080` címen érhető el (`VELA_PORT`).
+- Indulás után azonnal szkennel, utána naponta `VELA_SCAN_AT`-kor.
+- Ha nem adtál meg admin tokent, a szerver generált egyet:
+  `docker compose exec server cat /data/admin-token`.
+- Állapot: `curl http://localhost:8080/api/health`, napló: `docker compose logs -f server`.
+
+## Frissítés
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+Az adatbázis-séma frissítése (migráció) induláskor magától lefut.
+
+## Adatok
+
+| Kötet | Tartalom |
+|---|---|
+| `db` | az adatbázis (zenetár, később felhasználók, lejátszási előzmények) |
+| `data` | borítók és bélyegképek, a generált admin token |
+
+A zenei mappát a szerver csak olvassa (`:ro`), semmit nem ír bele.
+
+Mentés: `docker compose exec db pg_dump -U vela vela > vela.sql`. A borítók egy szkenneléssel
+újra előállnak, így a `data` kötetet nem kötelező menteni.
+
+## Fejlesztői adatbázis
+
+A [`compose.dev.yaml`](compose.dev.yaml) csak egy Postgrest indít a saját gépen
+(`127.0.0.1:5432`), a szerver fejlesztéséhez és tesztjeihez.

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO library_folders (path) VALUES ($1) ON CONFLICT (path) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c98cc8f25ed58c1921d913429eda418857ed8fc3d903f6586fd1b227f6175ccc"
+}

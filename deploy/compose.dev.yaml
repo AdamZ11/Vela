@@ -1,0 +1,28 @@
+# Fejlesztői adatbázis: PostgreSQL + pgvector, csak a saját gépről érhető el.
+#
+#   docker compose -f deploy/compose.dev.yaml up -d
+#
+# Kapcsolat: postgres://vela:vela@127.0.0.1:5432/vela (a szerver tesztjei ebben a
+# Postgresben hoznak létre és törölnek ideiglenes adatbázisokat).
+name: vela-dev
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vela
+      POSTGRES_PASSWORD: vela
+      POSTGRES_DB: vela
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vela -d vela"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db:

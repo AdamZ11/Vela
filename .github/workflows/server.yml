@@ -1,0 +1,72 @@
+name: Szerver
+
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - "engine/vela-engine/**"
+      - "api/**"
+      - "deploy/compose.yaml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".dockerignore"
+      - ".github/workflows/server.yml"
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "engine/vela-engine/**"
+      - "api/**"
+      - "deploy/compose.yaml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".dockerignore"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tesztek
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: vela
+          POSTGRES_PASSWORD: vela
+          POSTGRES_DB: vela
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vela -d vela"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      CARGO_TERM_COLOR: always
+      # Fordításkor a server/.sqlx-ből ellenőriz (ha egy lekérdezés hiányzik belőle, hibát ad).
+      SQLX_OFFLINE: "true"
+      VELA_TEST_DATABASE_URL: postgres://vela:vela@127.0.0.1:5432/vela
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy -p vela-server --all-targets --locked -- -D warnings
+      - name: Tesztek (az OpenAPI-leírás naprakészsége is)
+        run: cargo test -p vela-server --locked
+
+  docker:
+    name: Docker-kép
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: server/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

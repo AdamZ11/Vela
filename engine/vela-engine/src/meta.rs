@@ -2,7 +2,8 @@
 //! (beágyazott, vagy ha nincs, a mappában lévő `cover.jpg`, `folder.jpg` stb.). FLAC,
 //! ALAC/M4A, WAV, AIFF, DSF és DFF fájlokból is.
 //!
-//! A szerveres lejátszásnál ezt a szerver adja; ez a helyi fájlokhoz és a teszthez kell.
+//! A szerver is ezzel olvassa a zenetárat ([`read_embedded`]: a mappa képét ott a kiadás
+//! mappájában keresi, nem fájlonként).
 
 use std::path::Path;
 
@@ -22,6 +23,12 @@ pub struct Tags {
     pub track: Option<u32>,
     pub disc: Option<u32>,
     pub year: Option<u32>,
+    pub genre: Option<String>,
+    /// Kiadó.
+    pub label: Option<String>,
+    pub catalog_number: Option<String>,
+    /// MusicBrainz kiadásazonosító (Release ID), ha a fájl címkézője beírta.
+    pub musicbrainz_release_id: Option<String>,
     pub cover: Option<Cover>,
 }
 
@@ -38,10 +45,18 @@ pub struct Cover {
 const FOLDER_COVERS: &[&str] = &["cover", "folder", "front", "albumart", "album"];
 const IMAGE_EXTENSIONS: &[(&str, &str)] = &[("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("png", "image/png")];
 
-/// A fájl címkéi. Ha több címkeformátum is van benne (pl. ID3v2 és Vorbis), mezőnként az
-/// elsődlegesből olvas, és csak a hiányzót veszi a többiből. Ha nincs beágyazott borító, a
-/// mappában keres.
+/// A fájl címkéi. Ha nincs beágyazott borító, a fájl mappájában keres ([`folder_cover`]).
 pub fn read_tags(path: &Path) -> Result<Tags> {
+    let mut tags = read_embedded(path)?;
+    if tags.cover.is_none() {
+        tags.cover = path.parent().and_then(folder_cover);
+    }
+    Ok(tags)
+}
+
+/// Csak a fájlba írt címkék és borító. Ha több címkeformátum is van benne (pl. ID3v2 és
+/// Vorbis), mezőnként az elsődlegesből olvas, és csak a hiányzót veszi a többiből.
+pub fn read_embedded(path: &Path) -> Result<Tags> {
     let file = lofty::read_from_path(path).map_err(|e| Error::Malformed(format!("{}: {e}", path.display())))?;
     let mut tags: Vec<&Tag> = Vec::new();
     if let Some(t) = file.primary_tag() {
@@ -60,12 +75,22 @@ pub fn read_tags(path: &Path) -> Result<Tags> {
         track: number(&|t| t.track()),
         disc: number(&|t| t.disk()),
         year: number(&|t| t.date().map(|d| u32::from(d.year))),
-        cover: cover(&tags).or_else(|| path.parent().and_then(folder_cover)),
+        genre: text(&|t| t.genre().map(|s| s.into_owned())),
+        // ID3v2-ben a kiadó a TPUB keretben van, ezt a lofty „Publisher”-ként olvassa.
+        label: text(&|t| t.get_string(ItemKey::Label).or_else(|| t.get_string(ItemKey::Publisher)).map(str::to_owned)),
+        catalog_number: text(&|t| t.get_string(ItemKey::CatalogNumber).map(str::to_owned)),
+        musicbrainz_release_id: text(&|t| t.get_string(ItemKey::MusicBrainzReleaseId).map(str::to_owned)),
+        cover: cover(&tags),
     })
 }
 
 /// Borítókép a mappában (`cover.jpg`, `folder.jpg`, `front.png` …).
 pub fn folder_cover(dir: &Path) -> Option<Cover> {
+    folder_cover_file(dir).map(|(_, cover)| cover)
+}
+
+/// Mint a [`folder_cover`], a kép elérési útjával együtt.
+pub fn folder_cover_file(dir: &Path) -> Option<(std::path::PathBuf, Cover)> {
     let mut found: Vec<(usize, std::path::PathBuf, &str)> = std::fs::read_dir(dir)
         .ok()?
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -79,8 +104,8 @@ pub fn folder_cover(dir: &Path) -> Option<Cover> {
         .collect();
     found.sort();
     let (_, path, mime) = found.into_iter().next()?;
-    let data = std::fs::read(path).ok()?;
-    (!data.is_empty()).then(|| Cover { mime: mime.into(), data })
+    let data = std::fs::read(&path).ok()?;
+    (!data.is_empty()).then(|| (path, Cover { mime: mime.into(), data }))
 }
 
 /// Az előlap, ha van; különben az első kép.
@@ -115,6 +140,9 @@ mod tests {
         tag.set_track(3);
         tag.set_disk(1);
         tag.insert_text(ItemKey::RecordingDate, "2021-05-04".into());
+        tag.set_genre("Ambient".into());
+        tag.insert_text(ItemKey::Label, "Tengerpart Records".into());
+        tag.insert_text(ItemKey::CatalogNumber, "TPR-021".into());
         tag.push_picture(
             Picture::unchecked(vec![1, 2, 3]).pic_type(PictureType::Other).mime_type(MimeType::Png).build(),
         );
@@ -129,6 +157,9 @@ mod tests {
         assert_eq!(t.album.as_deref(), Some("Mélység"));
         assert_eq!(t.album_artist.as_deref(), Some("Lidia Mare"));
         assert_eq!((t.track, t.disc, t.year), (Some(3), Some(1), Some(2021)));
+        assert_eq!(t.genre.as_deref(), Some("Ambient"));
+        assert_eq!(t.label.as_deref(), Some("Tengerpart Records"));
+        assert_eq!(t.catalog_number.as_deref(), Some("TPR-021"));
         let c = t.cover.unwrap();
         assert_eq!(c.mime, "image/jpeg");
         assert_eq!(c.data, [0xFF, 0xD8, 0xFF], "az előlap, nem az első kép");
@@ -150,6 +181,7 @@ mod tests {
         std::fs::write(dir.join("backdrop.jpg"), [9]).unwrap();
         std::fs::write(dir.join("Folder.JPG"), [2]).unwrap();
         assert_eq!(read_tags(&track).unwrap().cover, Some(Cover { mime: "image/jpeg".into(), data: vec![2] }));
+        assert_eq!(read_embedded(&track).unwrap().cover, None, "a mappa képét csak a read_tags nézi");
         std::fs::write(dir.join("cover.png"), [1]).unwrap();
         assert_eq!(read_tags(&track).unwrap().cover, Some(Cover { mime: "image/png".into(), data: vec![1] }), "a cover előbb jön");
         std::fs::remove_dir_all(&dir).unwrap();

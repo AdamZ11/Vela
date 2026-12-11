@@ -1,0 +1,118 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", title AS \"title!\", artist_id AS \"artist_id!\", artist_name AS \"artist_name!\", year, genre,\n                  codec AS \"codec!\", sample_rate AS \"sample_rate!\", bits, dsd AS \"dsd!\", channels AS \"channels!\",\n                  quality AS \"quality!\", track_count AS \"track_count!\", duration_ms AS \"duration_ms!\",\n                  version_count AS \"version_count!\", cover, created_at AS \"created_at!\"\n           FROM album_overview WHERE id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "title!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "artist_id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "artist_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "year",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "genre",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "codec!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "sample_rate!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "bits",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "dsd!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "channels!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "quality!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "track_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "duration_ms!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "version_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 15,
+        "name": "cover",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "f2f3318bc1a290c4b4e96b1964c87d8ced1f4ad3f9e4889d645b4e523f89b4e1"
+}

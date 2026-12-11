@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM artists ar\n         WHERE NOT EXISTS (SELECT 1 FROM album_versions v WHERE v.artist_id = ar.id)\n           AND NOT EXISTS (SELECT 1 FROM tracks t WHERE t.artist_id = ar.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "f987c217008052825b2677ac489346104f21590e646804c2cc53c7b314d1c638"
+}
