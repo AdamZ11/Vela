@@ -9,7 +9,7 @@ import '../player_controller.dart';
 import '../track_view.dart';
 import 'cover_background.dart';
 import 'empty_state.dart';
-import 'tabs.dart';
+import 'file_details.dart';
 import 'top_bar.dart';
 import 'track_panel.dart';
 
@@ -51,6 +51,9 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
         const SingleActivator(LogicalKeyboardKey.mediaTrackNext): player.next,
         const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): player.previous,
         const SingleActivator(LogicalKeyboardKey.keyO, control: true): () => pickFiles(ref),
+        const SingleActivator(LogicalKeyboardKey.keyI): () {
+          if (ref.read(playerProvider).current != null) showFileDetails(context);
+        },
         if (widget.onClose != null) const SingleActivator(LogicalKeyboardKey.escape): widget.onClose!,
       },
       child: Focus(
@@ -94,25 +97,16 @@ class _Page extends ConsumerWidget {
     }
     final item = ref.watch(playerProvider.select((s) => s.current))!;
     final error = ref.watch(playerProvider.select((s) => s.outputError));
-    return SingleChildScrollView(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: VelaLayout.contentMax),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(VelaLayout.pageMarginDesktop, VelaSpace.s5, VelaLayout.pageMarginDesktop, VelaSpace.s8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TopBar(onClose: onClose),
-                if (error != null) ...[const SizedBox(height: VelaSpace.s4), _OutputErrorBanner(message: error)],
-                const SizedBox(height: 28),
-                TrackPanel(item: item),
-                const SizedBox(height: 28),
-                const NowPlayingTabs(),
-              ],
-            ),
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(VelaLayout.pageMarginDesktop, VelaSpace.s4, VelaLayout.pageMarginDesktop, VelaSpace.s6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TopBar(onClose: onClose),
+          if (error != null) ...[const SizedBox(height: VelaSpace.s4), _OutputErrorBanner(message: error)],
+          const SizedBox(height: VelaSpace.s3),
+          Expanded(child: TrackPanel(item: item)),
+        ],
       ),
     );
   }

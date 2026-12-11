@@ -35,9 +35,7 @@ class _Album extends ConsumerWidget {
   final AlbumDest dest;
 
   void _play(WidgetRef ref, {int start = 0, bool shuffle = false}) {
-    var tracks = detail.tracks;
-    if (shuffle) tracks = [...tracks]..shuffle();
-    ref.read(playerProvider.notifier).playTracks(tracks, start: start, from: PlayingFrom(detail.album.title, 'album', albumId: detail.album.id));
+    ref.read(playerProvider.notifier).playTracks(detail.tracks, start: start, from: PlayingFrom(detail.album.title, 'album', albumId: detail.album.id), shuffle: shuffle);
   }
 
   @override

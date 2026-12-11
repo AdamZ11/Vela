@@ -18,9 +18,7 @@ import 'widgets.dart';
 Future<void> playAlbum(WidgetRef ref, int albumId, {int start = 0, bool shuffle = false}) async {
   try {
     final detail = await ref.read(albumDetailProvider((albumId, null)).future);
-    var tracks = detail.tracks;
-    if (shuffle) tracks = [...tracks]..shuffle();
-    ref.read(playerProvider.notifier).playTracks(tracks, start: shuffle ? 0 : start, from: PlayingFrom(detail.album.title, 'album', albumId: albumId));
+    ref.read(playerProvider.notifier).playTracks(detail.tracks, start: start, from: PlayingFrom(detail.album.title, 'album', albumId: albumId), shuffle: shuffle);
   } catch (e) {
     ref.read(toastProvider.notifier).show('Az album nem játszható', detail: '$e', tone: ToastTone.error);
   }

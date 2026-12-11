@@ -9,6 +9,8 @@ import '../player_controller.dart';
 import '../server/covers.dart';
 import '../track_view.dart';
 import '../ui/widgets.dart';
+import 'data.dart';
+import 'track_menu.dart';
 
 /// A minőségi szűrők (kezdőlap, albumok, dalok).
 const qualityFilters = <(Quality?, String)>[
@@ -35,13 +37,16 @@ class PageTitle extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.display.copyWith(fontSize: 40, color: c.textPrimary))),
-        if (count != null) ...[
-          const SizedBox(width: VelaSpace.s3),
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(count!, style: VelaTypography.body.copyWith(color: c.textSecondary))),
-        ],
-        const Spacer(),
-        ?trailing,
+        Expanded(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.display.copyWith(fontSize: 40, color: c.textPrimary))),
+            if (count != null) ...[
+              const SizedBox(width: VelaSpace.s3),
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(count!, style: VelaTypography.body.copyWith(color: c.textSecondary))),
+            ],
+          ]),
+        ),
+        if (trailing != null) ...[const SizedBox(width: VelaSpace.s4), trailing!],
       ],
     );
   }
@@ -92,7 +97,15 @@ class _AlbumCardState extends ConsumerState<AlbumCard> {
     final a = widget.album;
     final cover = ref.watch(coverImageProvider((a.cover, 256)));
     final glow = _hover && a.cover != null ? ref.watch(serverCoverColorProvider(a.cover!)).value : null;
-    return MouseRegion(
+    return ContextMenuArea(
+      target: () => MenuTarget(
+        load: () async => (await ref.read(albumDetailProvider((a.id, null)).future)).tracks,
+        album: a,
+        artist: a.artist,
+        from: PlayingFrom(a.title, 'album', albumId: a.id),
+        play: widget.onPlay,
+      ),
+      child: MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -155,6 +168,7 @@ class _AlbumCardState extends ConsumerState<AlbumCard> {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -214,8 +228,8 @@ class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStat
   late final _c = AnimationController(vsync: this, duration: VelaMotion.nowPlayingIndicatorCycle);
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     _sync();
   }
 
@@ -226,7 +240,7 @@ class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStat
   }
 
   void _sync() {
-    final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (widget.playing && !reduce) {
       if (!_c.isAnimating) _c.repeat();
     } else {
@@ -285,6 +299,8 @@ class TrackRow extends ConsumerStatefulWidget {
     this.showCover = true,
     this.showAlbum = true,
     this.fileColumn = false,
+    this.menu,
+    this.leading,
   });
 
   final Track track;
@@ -295,6 +311,12 @@ class TrackRow extends ConsumerStatefulWidget {
 
   /// Az albumoldalon a fájl adatai az album helyett („DSF · 5,6 MHz · 1 bit”).
   final bool fileColumn;
+
+  /// A jobb klikkes menü; alapból a szám menüje, a „Lejátszás” az [onPlay].
+  final MenuTarget Function()? menu;
+
+  /// A sor elejére (pl. fogantyú a listák rendezéséhez).
+  final Widget? leading;
 
   @override
   ConsumerState<TrackRow> createState() => _TrackRowState();
@@ -310,7 +332,9 @@ class _TrackRowState extends ConsumerState<TrackRow> {
     final (playingId, playing) = ref.watch(playingTrackIdProvider);
     final current = playingId == t.id;
     final titleColor = current ? c.actionAccentText : c.textPrimary;
-    return MouseRegion(
+    return ContextMenuArea(
+      target: widget.menu ?? () => MenuTarget.track(t, play: widget.onPlay),
+      child: MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -330,6 +354,7 @@ class _TrackRowState extends ConsumerState<TrackRow> {
             ),
             child: Row(
               children: [
+                ?widget.leading,
                 SizedBox(
                   width: 36,
                   child: _hover && !current
@@ -366,6 +391,7 @@ class _TrackRowState extends ConsumerState<TrackRow> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -558,3 +584,45 @@ class SkeletonBox extends StatelessWidget {
 
 /// A sor lejátszása „innen”: a lejátszó vezérlőjét adja vissza.
 PlayerController playerOf(WidgetRef ref) => ref.read(playerProvider.notifier);
+
+/// „Rendezés: Név szerint ▾” – a választható rendezések menüje.
+class SortMenu<T> extends StatelessWidget {
+  const SortMenu({super.key, required this.values, required this.selected, required this.label, required this.onSelected});
+  final List<T> values;
+  final T selected;
+  final String Function(T) label;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    return MenuAnchor(
+      style: velaMenuStyle(context),
+      menuChildren: [
+        for (final v in values)
+          MenuItemButton(
+            style: velaMenuItemStyle(context),
+            leadingIcon: SizedBox(width: 16, child: v == selected ? VelaSvgIcon(VelaIcons.check, size: 14, color: c.actionAccent) : null),
+            onPressed: () => onSelected(v),
+            child: Text(label(v)),
+          ),
+      ],
+      builder: (context, controller, _) => OutlinedButton(
+        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: c.textPrimary,
+          backgroundColor: const Color(0x4D000000),
+          side: BorderSide(color: c.borderSubtle),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s4, vertical: VelaSpace.s3),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('Rendezés: ', style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+          Text(label(selected), style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(width: VelaSpace.s2),
+          VelaSvgIcon(VelaIcons.chevronDown, size: 14, color: c.textSecondary),
+        ]),
+      ),
+    );
+  }
+}

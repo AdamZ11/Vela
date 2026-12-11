@@ -6,8 +6,10 @@ import 'package:vela_ui/vela_ui.dart';
 import '../open_files.dart';
 import '../player_controller.dart';
 import '../settings.dart';
+import '../shell/queue_panel.dart';
 import '../track_view.dart';
 import 'empty_state.dart';
+import 'file_details.dart';
 
 /// A Windows a kimeneteket „végpont (eszköz)” alakban nevezi meg. Ha a végpont általános
 /// („Hangszórók”), az eszköz neve a beszédes: „Hangszórók (FiiO BTR17)” → „FiiO BTR17”;
@@ -64,6 +66,12 @@ class TopBar extends ConsumerWidget {
         ],
         Expanded(child: item == null ? const SizedBox() : _PlayingFrom(item: item)),
         const SizedBox(width: VelaSpace.s3),
+        if (item != null) ...[
+          PillButton(icon: VelaIcons.queue, label: 'Sor', onPressed: ref.read(queuePanelOpenProvider.notifier).toggle),
+          const SizedBox(width: VelaSpace.s2),
+          VelaIconButton(icon: VelaIcons.info, label: 'Fájl és jelút (I)', size: 40, iconSize: 18, onPressed: () => showFileDetails(context)),
+          const SizedBox(width: VelaSpace.s2),
+        ],
         const _OpenMenu(),
         const SizedBox(width: VelaSpace.s2),
         const _OutputMenu(),
