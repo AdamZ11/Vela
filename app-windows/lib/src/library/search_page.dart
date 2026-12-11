@@ -1,14 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import '../player_controller.dart';
-import '../server/covers.dart';
 import '../shell/nav.dart';
 import '../shell/top_bar.dart' show Highlighted, searchFocusProvider;
-import '../ui/widgets.dart';
-import 'data.dart';
 import 'home_page.dart' show playAlbum;
 import 'widgets.dart';
 

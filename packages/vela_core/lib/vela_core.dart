@@ -1,0 +1,15 @@
+/// A Windows és az Android app közös, felület nélküli része: munkamenet, kapcsolat, borítók,
+/// a zenetár adatai, a lejátszásvezérlő és a beállítások (Riverpod).
+library;
+
+export 'src/connection.dart';
+export 'src/cover_color.dart';
+export 'src/covers.dart';
+export 'src/library_data.dart';
+export 'src/paths.dart';
+export 'src/player_controller.dart';
+export 'src/session.dart';
+export 'src/settings.dart';
+export 'src/splash_covers.dart';
+export 'src/token_store.dart';
+export 'src/track_view.dart';

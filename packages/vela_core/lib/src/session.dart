@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vela_api/vela_api.dart';
 
-import '../settings.dart';
+import 'settings.dart';
 import 'token_store.dart';
 
 /// Új API-kliens a megadott szerverhez (tesztben helyettesíthető).

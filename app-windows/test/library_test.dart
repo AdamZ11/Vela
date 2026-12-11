@@ -11,16 +11,11 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:vela/src/library/album_page.dart';
 import 'package:vela/src/library/artists_page.dart';
 import 'package:vela/src/library/lists_page.dart';
-import 'package:vela/src/player_controller.dart';
-import 'package:vela/src/server/connection.dart';
-import 'package:vela/src/server/covers.dart';
-import 'package:vela/src/server/session.dart';
-import 'package:vela/src/settings.dart';
 import 'package:vela/src/shell/nav.dart';
 import 'package:vela/src/shell/shell.dart';
 import 'package:vela/src/shell/sidebar.dart';
-import 'package:vela/src/ui/widgets.dart';
 import 'package:vela_api/vela_api.dart' as api;
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
