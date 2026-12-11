@@ -23,6 +23,11 @@ pub struct Config {
     pub scan_on_start: bool,
     /// `VELA_SCAN_THREADS`: ennyi mappát olvas egyszerre; alapból a processzormagok fele.
     pub scan_threads: usize,
+    /// `VELA_NAME`: a szerver neve (az admin felületen és az appokban), alapból `Vela`.
+    pub name: String,
+    /// `VELA_WEB_DIR`: a webes admin felület lefordított fájljai (`admin-web/dist`). Ha nincs
+    /// megadva, a szerver csak az API-t szolgálja ki.
+    pub web_dir: Option<PathBuf>,
 }
 
 impl Config {
@@ -57,6 +62,7 @@ impl Config {
             None => default_threads,
             Some(v) => v.trim().parse().ok().filter(|n| *n > 0).with_context(|| format!("VELA_SCAN_THREADS: pozitív egész kell, nem „{v}”"))?,
         };
+        let name = get("VELA_NAME").map_or_else(|| "Vela".to_owned(), |n| n.trim().chars().take(64).collect());
         Ok(Self {
             database_url,
             listen,
@@ -65,6 +71,8 @@ impl Config {
             scan_at,
             scan_on_start,
             scan_threads,
+            name,
+            web_dir: get("VELA_WEB_DIR").map(PathBuf::from),
         })
     }
 }
@@ -88,6 +96,7 @@ mod tests {
         assert!(c.scan_on_start);
         assert!(c.library.is_empty());
         assert!(c.scan_threads >= 1);
+        assert_eq!((c.name.as_str(), c.web_dir), ("Vela", None));
     }
 
     #[test]
@@ -98,8 +107,11 @@ mod tests {
             ("VELA_SCAN_AT", "ki"),
             ("VELA_SCAN_ON_START", "nem"),
             ("VELA_SCAN_THREADS", "3"),
+            ("VELA_NAME", " vela-01 "),
+            ("VELA_WEB_DIR", "/app/web"),
         ])
         .unwrap();
+        assert_eq!((c.name.as_str(), c.web_dir.as_deref()), ("vela-01", Some(std::path::Path::new("/app/web"))));
         assert_eq!(c.library, [PathBuf::from("/zene/Hi-Res"), PathBuf::from("/zene/CD-rip"), PathBuf::from("/zene/DSD")]);
         assert_eq!((c.scan_at, c.scan_on_start, c.scan_threads), (None, false, 3));
         assert_eq!(config(&[("DATABASE_URL", "x"), ("VELA_SCAN_AT", "23:30")]).unwrap().scan_at, NaiveTime::from_hms_opt(23, 30, 0));

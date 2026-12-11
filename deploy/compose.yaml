@@ -41,6 +41,7 @@ services:
       VELA_LIBRARY: /zene
       VELA_SCAN_AT: ${VELA_SCAN_AT:-04:00}
       VELA_SCAN_THREADS: ${VELA_SCAN_THREADS:-}
+      VELA_NAME: ${VELA_NAME:-Vela}
       TZ: ${TZ:-Europe/Budapest}
     volumes:
       - data:/data

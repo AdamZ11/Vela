@@ -14,6 +14,7 @@ pub mod covers;
 pub mod scan;
 pub mod text;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -41,10 +42,37 @@ pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
     Ok(pool)
 }
 
-/// Az alkalmazás összerakása: állapot és útvonalak. `setup`: az első admin beállítókódja, ha még
-/// nincs felhasználó ([`auth::prepare_setup`]).
-pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, scan_threads: usize, setup: Option<auth::Setup>) -> (axum::Router, Arc<scan::Scanner>) {
-    let scanner = scan::Scanner::new(pool.clone(), covers.clone(), scan_threads);
-    let state = api::AppState { pool, scanner: scanner.clone(), covers, auth: Arc::new(auth::Auth::new(setup)), started: Instant::now() };
+/// Az [`app`] beállításai.
+#[derive(Debug)]
+pub struct Options {
+    pub name: String,
+    pub scan_threads: usize,
+    /// A napi szkennelés ideje (csak kijelzéshez; az ütemezést a [`scan::run_daily`] végzi).
+    pub scan_at: Option<chrono::NaiveTime>,
+    /// Az első admin beállítókódja, ha még nincs felhasználó ([`auth::prepare_setup`]).
+    pub setup: Option<auth::Setup>,
+    /// A webes admin felület fájljai.
+    pub web_dir: Option<PathBuf>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self { name: "Vela".into(), scan_threads: 2, scan_at: None, setup: None, web_dir: None }
+    }
+}
+
+/// Az alkalmazás összerakása: állapot és útvonalak.
+pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axum::Router, Arc<scan::Scanner>) {
+    let scanner = scan::Scanner::new(pool.clone(), covers.clone(), opts.scan_threads);
+    let state = api::AppState {
+        pool,
+        scanner: scanner.clone(),
+        covers,
+        auth: Arc::new(auth::Auth::new(opts.setup)),
+        started: Instant::now(),
+        name: opts.name.into(),
+        scan_at: opts.scan_at,
+        web: opts.web_dir.map(|dir| Arc::new(api::web::WebUi::new(dir))),
+    };
     (api::router(state), scanner)
 }

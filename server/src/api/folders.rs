@@ -68,7 +68,7 @@ async fn folders(s: &AppState, id: Option<i64>) -> sqlx::Result<Vec<Folder>> {
 }
 
 /// A figyelt mappák állapota.
-#[utoipa::path(get, path = "/api/folders", tag = "Szkennelés",
+#[utoipa::path(get, path = "/api/folders", tag = "Szkennelés", operation_id = "list_folders",
     responses((status = 200, body = Vec<Folder>)), security(("token" = []), ("cookie" = [])))]
 pub async fn list(State(s): State<AppState>) -> ApiResult<Json<Vec<Folder>>> {
     Ok(Json(folders(&s, None).await?))

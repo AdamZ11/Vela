@@ -17,12 +17,15 @@ pub mod media;
 pub mod scan;
 pub mod server;
 pub mod users;
+pub mod web;
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use axum::Router;
+use axum::extract::{Request, State};
 use axum::middleware;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
@@ -41,6 +44,12 @@ pub struct AppState {
     pub covers: Arc<CoverStore>,
     pub auth: Arc<Auth>,
     pub started: Instant,
+    /// A szerver neve (`VELA_NAME`).
+    pub name: Arc<str>,
+    /// A napi szkennelés ideje, ha be van kapcsolva.
+    pub scan_at: Option<chrono::NaiveTime>,
+    /// A webes admin felület, ha van (`VELA_WEB_DIR`).
+    pub web: Option<Arc<web::WebUi>>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -81,10 +90,22 @@ pub fn router(state: AppState) -> Router {
         .route("/api/setup", get(account::setup_status).post(account::setup))
         .route("/api/auth/login", post(account::login))
         .merge(protected)
-        .fallback(|| async { ApiError::not_found("végpont") })
+        .fallback(fallback)
         .layer(middleware::map_response(error::json_errors))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+/// Ismeretlen `/api/…` cím: JSON-hiba; minden más a webes felületé (ha van).
+async fn fallback(State(s): State<AppState>, req: Request) -> Response {
+    let path = req.uri().path();
+    if path == "/api" || path.starts_with("/api/") {
+        return ApiError::not_found("végpont").into_response();
+    }
+    match &s.web {
+        Some(web) => web.serve(req).await,
+        None => ApiError::not_found("oldal (a webes felület nincs beállítva: VELA_WEB_DIR)").into_response(),
+    }
 }
 
 #[derive(OpenApi)]
