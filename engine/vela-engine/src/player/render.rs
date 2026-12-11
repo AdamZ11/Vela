@@ -127,10 +127,10 @@ impl Render {
         self.shared.set_state(s, &self.events);
     }
 
-    /// A kézi átmenet hossza keretben a megnyitott kimeneten (DoP-nál 0).
+    /// A kézi átmenet hossza keretben a megnyitott kimeneten (DSD-nél 0).
     fn fade_frames(&self) -> usize {
         match &self.out {
-            Some(o) if !o.format.dop => o.format.frames_for(self.config.transition_fade),
+            Some(o) if !o.format.is_dsd() => o.format.frames_for(self.config.transition_fade),
             _ => 0,
         }
     }
@@ -252,7 +252,8 @@ impl Render {
         self.tail_pos = 0;
         match self.backend.open(&format) {
             Ok((stream, device)) => {
-                let preroll = if format.dop && stream.realtime() { format.frames_for(self.config.dop_preroll) } else { 0 };
+                // DSD előtt rövid DSD-csend: a DAC addig átvált DSD-re, és nem vész el a szám eleje.
+                let preroll = if format.is_dsd() && stream.realtime() { format.frames_for(self.config.dop_preroll) } else { 0 };
                 let _ = self.events.send(Event::DeviceOpened { device: device.clone(), format });
                 self.out = Some(Open { stream, format, device, preroll_left: preroll, started: false });
                 self.last_format = Some(format);
@@ -309,11 +310,11 @@ impl Render {
         let preroll = self.out.as_ref().map_or(0, |o| o.preroll_left);
         if preroll > 0 {
             let n = preroll.min(avail);
-            let _ = silence(&format.format, format.dop, channels, n, &mut out);
+            let _ = silence(&format.format, format.carrier(), channels, n, &mut out);
             self.out.as_mut().expect("nyitva").preroll_left -= n;
         } else if let Some((_, left)) = &mut self.drain {
             if realtime {
-                let _ = silence(&format.format, format.dop, channels, avail, &mut out);
+                let _ = silence(&format.format, format.carrier(), channels, avail, &mut out);
             }
             *left = left.saturating_sub(1);
         } else if self.paused() || self.idle {
@@ -347,7 +348,7 @@ impl Render {
             self.quiet_since.get_or_insert_with(Instant::now);
             if realtime {
                 let missing = avail - out.len() / bpf;
-                let _ = silence(&format.format, format.dop, channels, missing, &mut out);
+                let _ = silence(&format.format, format.carrier(), channels, missing, &mut out);
             } else if out.is_empty() {
                 std::thread::sleep(Duration::from_millis(2));
             }
@@ -435,7 +436,7 @@ impl Render {
                             pos
                         );
                     }
-                    let _ = silence(&format.format, format.dop, channels, missing, &mut out);
+                    let _ = silence(&format.format, format.carrier(), channels, missing, &mut out);
                 } else if out.is_empty() && self.drain.is_none() {
                     // Teszt-kimenet: várunk az adatra.
                     match self.data.recv_timeout(Duration::from_millis(5)) {

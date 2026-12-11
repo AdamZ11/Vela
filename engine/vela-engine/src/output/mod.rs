@@ -2,6 +2,8 @@
 //!
 //! - [`feeder`]: platformfüggetlen: egy szám → az eszköz bájtformátuma
 //! - [`wasapi`]: Windows, WASAPI kizárólagos mód (csak Windowson)
+//! - [`asio`]: Windows, ASIO (csak ha a fordításkor megvolt az ASIO SDK); natív DSD is
+//! - [`ring`]: gyűrűpuffer a visszahívásos kimenetekhez (ASIO)
 //! - [`memory`]: memóriába író kimenet (tesztekhez, hardver nélkül)
 //!
 //! A lejátszó ([`crate::player`]) az [`OutputBackend`] / [`OutputStream`] felületen keresztül
@@ -14,9 +16,11 @@ use crate::bitperfect::Transport;
 use crate::pack::DeviceFormat;
 use crate::{Result, SampleKind, StreamInfo};
 
+pub mod asio;
 pub mod fade;
 pub mod feeder;
 pub mod memory;
+pub mod ring;
 #[cfg(windows)]
 pub mod wasapi;
 
@@ -58,18 +62,66 @@ impl fmt::Display for StreamSpec {
     }
 }
 
+/// Hogyan jut el a jel a kimenetre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Carrier {
+    Pcm,
+    /// DSD PCM keretekben.
+    Dop,
+    /// DSD bájtok változatlanul (ASIO DSD mód); egy keret csatornánként egy bájt (8 DSD minta).
+    NativeDsd,
+}
+
 /// Egy megnyitott (vagy megnyitandó) kimenet formátuma.
+///
+/// Natív DSD-nél a `rate` a bájtkeretek száma másodpercenként (a DSD ráta nyolcada), a
+/// `format` 8 bites: így a keretekkel számoló kód (pozíció, pufferméret) változatlanul működik.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OpenFormat {
     pub rate: u32,
     pub channels: u16,
     pub format: DeviceFormat,
     pub dop: bool,
+    pub native_dsd: bool,
 }
 
 impl OpenFormat {
+    /// PCM vagy DoP kimenet.
+    pub fn pcm(rate: u32, channels: u16, format: DeviceFormat, dop: bool) -> Self {
+        Self { rate, channels, format, dop, native_dsd: false }
+    }
+
+    /// Natív DSD kimenet `dsd_rate` bitrátával (pl. 2 822 400 a DSD64).
+    pub fn native(dsd_rate: u32, channels: u16) -> Self {
+        Self { rate: dsd_rate / 8, channels, format: DeviceFormat::new(8, 8), dop: false, native_dsd: true }
+    }
+
+    pub fn carrier(&self) -> Carrier {
+        if self.native_dsd {
+            Carrier::NativeDsd
+        } else if self.dop {
+            Carrier::Dop
+        } else {
+            Carrier::Pcm
+        }
+    }
+
+    /// DSD megy-e rajta (DoP vagy natív): ilyenkor nincs halkítás, a csend DSD-csend.
+    pub fn is_dsd(&self) -> bool {
+        self.dop || self.native_dsd
+    }
+
+    /// Natív DSD-nél a DSD bitráta.
+    pub fn dsd_rate(&self) -> Option<u32> {
+        self.native_dsd.then_some(self.rate * 8)
+    }
+
     /// Mehet-e ez a szám ezen a kimeneten újranyitás nélkül, bit-perfect módon.
     pub fn accepts(&self, spec: &StreamSpec) -> bool {
+        if self.native_dsd {
+            // A spec DoP-ként írja le a DSD-t (ráta / 16); natívan bájtkeret = ráta / 8.
+            return spec.dop && self.channels == spec.channels && self.rate == spec.rate * 2;
+        }
         self.rate == spec.rate
             && self.channels == spec.channels
             && self.dop == spec.dop
@@ -81,10 +133,10 @@ impl OpenFormat {
     }
 
     pub fn transport(&self) -> Transport {
-        if self.dop {
-            Transport::Dop
-        } else {
-            Transport::Pcm { rate: self.rate, valid_bits: u32::from(self.format.valid_bits) }
+        match self.carrier() {
+            Carrier::NativeDsd => Transport::NativeDsd,
+            Carrier::Dop => Transport::Dop,
+            Carrier::Pcm => Transport::Pcm { rate: self.rate, valid_bits: u32::from(self.format.valid_bits) },
         }
     }
 
@@ -95,6 +147,9 @@ impl OpenFormat {
 
 impl fmt::Display for OpenFormat {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(rate) = self.dsd_rate() {
+            return write!(f, "natív DSD {rate} Hz · {} csatorna", self.channels);
+        }
         let kind = if self.dop { "DoP" } else { "PCM" };
         write!(f, "{kind} {} Hz · {} · {} csatorna", self.rate, self.format.label(), self.channels)
     }
@@ -107,6 +162,22 @@ pub trait OutputBackend: Send + Sync {
 
     /// A kimenet megnyitása. A visszaadott folyamot csak a megnyitó szál használja.
     fn open(&self, format: &OpenFormat) -> Result<(Box<dyn OutputStream>, DeviceInfo)>;
+}
+
+/// A kimenet az eszköz azonosítója szerint: ha [`asio::DEVICE_PREFIX`]-szel kezdődik, ASIO,
+/// egyébként WASAPI kizárólagos mód (`None`: a Windows alapértelmezettje).
+/// `prefer_native_dsd`: ASIO-n a DSD natívan menjen, ha a meghajtó tudja (különben DoP).
+#[cfg(windows)]
+pub fn backend_for(device: Option<String>, prefer_native_dsd: bool) -> std::sync::Arc<dyn OutputBackend> {
+    match device {
+        Some(d) if is_asio_device(&d) => std::sync::Arc::new(asio::AsioBackend::new(&d, prefer_native_dsd)),
+        d => std::sync::Arc::new(wasapi::WasapiBackend::new(d)),
+    }
+}
+
+/// ASIO-eszköz azonosítója-e.
+pub fn is_asio_device(id: &str) -> bool {
+    id.starts_with(asio::DEVICE_PREFIX)
 }
 
 /// Egy megnyitott kimeneti folyam (kizárólagos mód).

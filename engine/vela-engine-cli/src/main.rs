@@ -1,12 +1,14 @@
 //! `vela-engine` – parancssori tesztelő a hangmotorhoz.
 //!
 //! ```text
-//! vela-engine devices                       kimeneti eszközök
+//! vela-engine devices                       kimeneti eszközök (WASAPI és ASIO)
 //! vela-engine caps [--device BTR17]         kizárólagos módban támogatott formátumok
+//! vela-engine caps --device "asio:FiiO ASIO Driver"   egy ASIO-meghajtó képességei (néma)
 //! vela-engine probe <fájl>                  a fájl formátuma
 //! vela-engine tags <fájlok vagy mappák…>    címkék és borító
 //! vela-engine verify <fájl>                 teljes dekódolás + MD5 ellenőrzés
 //! vela-engine play <fájlok vagy mappák…> [--device BTR17] [--hold 30]
+//! vela-engine play <…> --device "asio:FiiO ASIO Driver" [--dop]
 //! ```
 //!
 //! Lejátszás közben soronként beírható parancsok (Enter): `p` szünet/folytatás, `n` következő,
@@ -39,7 +41,8 @@ struct Cli {
 enum Cmd {
     /// Aktív kimeneti eszközök
     Devices,
-    /// Kizárólagos módban elfogadott PCM formátumok egy eszközön
+    /// Kizárólagos módban elfogadott PCM formátumok egy eszközön; ASIO-meghajtónál
+    /// (`asio:<név>`) a meghajtó képességei, lejátszás nélkül
     Caps {
         /// Eszköz neve (részlet) vagy azonosítója; alapértelmezett, ha nincs megadva
         #[arg(short, long)]
@@ -64,8 +67,12 @@ enum Cmd {
         /// Fájlok és/vagy mappák (a mappák tartalma név szerint rendezve)
         #[arg(required = true)]
         paths: Vec<PathBuf>,
+        /// Eszköz neve (részlet) vagy azonosítója; `asio:<név>`: ASIO-meghajtó
         #[arg(short, long)]
         device: Option<String>,
+        /// ASIO-n a DSD is DoP-pal menjen (alapból natívan, ha a meghajtó tudja)
+        #[arg(long)]
+        dop: bool,
         /// Szünetben ennyi másodpercig tartja a DAC-ot (0: azonnal elengedi, -1: mindig tartja)
         #[arg(long, default_value_t = 30, allow_negative_numbers = true)]
         hold: i64,
@@ -94,13 +101,13 @@ fn main() -> Result<()> {
         Cmd::Probe { file } => probe(&file),
         Cmd::Tags { paths } => tags_cmd(&paths),
         Cmd::Verify { paths } => verify_cmd(&paths),
-        Cmd::Play { paths, device, hold, start, exit_at_end } => {
+        Cmd::Play { paths, device, dop, hold, start, exit_at_end } => {
             let hold = match hold {
                 h if h < 0 => HoldPolicy::Forever,
                 0 => HoldPolicy::ReleaseImmediately,
                 h => HoldPolicy::For(Duration::from_secs(h as u64)),
             };
-            play(&paths, device, hold, start.saturating_sub(1), exit_at_end)
+            play(&paths, device, !dop, hold, start.saturating_sub(1), exit_at_end)
         }
     }
 }
@@ -248,11 +255,26 @@ fn devices() -> Result<()> {
         println!("{} {}", if d.is_default { "*" } else { " " }, d.name);
         println!("    {}", d.id);
     }
+    if !vela_engine::output::asio::AVAILABLE {
+        println!("\n(ASIO: ez a build ASIO SDK nélkül készült)");
+        return Ok(());
+    }
+    let asio = vela_engine::output::asio::list_devices()?;
+    if asio.is_empty() {
+        println!("\n(nincs telepített ASIO-meghajtó)");
+    }
+    for d in asio {
+        println!("  {} (ASIO)", d.name);
+        println!("    {}", d.id);
+    }
     Ok(())
 }
 
 #[cfg(windows)]
 fn caps(device: Option<&str>, channels: usize) -> Result<()> {
+    if let Some(d) = device.filter(|d| vela_engine::output::is_asio_device(d)) {
+        return asio_caps(d);
+    }
     let (info, list) = vela_engine::output::wasapi::probe_capabilities(device, channels)?;
     println!("{} – kizárólagos mód, {} csatorna:", info.name, channels);
     if list.is_empty() {
@@ -267,11 +289,36 @@ fn caps(device: Option<&str>, channels: usize) -> Result<()> {
     Ok(())
 }
 
+/// Egy ASIO-meghajtó képességei. Betölti és elindítja a meghajtót, de nem indít lejátszást.
 #[cfg(windows)]
-fn play(paths: &[PathBuf], device: Option<String>, hold: HoldPolicy, start: usize, exit_at_end: bool) -> Result<()> {
+fn asio_caps(device: &str) -> Result<()> {
+    let driver = device.strip_prefix(vela_engine::output::asio::DEVICE_PREFIX).unwrap_or(device);
+    let caps = vela_engine::output::asio::probe(driver)?;
+    let rates = |r: &[u32]| r.iter().map(|r| format!("{} Hz", r)).collect::<Vec<_>>().join(", ");
+    println!("{} – ASIO, {} kimeneti csatorna", caps.driver, caps.channels);
+    match caps.pcm_type {
+        Some(t) => println!("  PCM: {t} · {}", rates(&caps.pcm_rates)),
+        None => println!("  PCM: nem támogatott mintatípus (lebegőpontos vagy nagy-endian)"),
+    }
+    match caps.dsd_type {
+        Some(t) => println!("  natív DSD: {t} · {}", rates(&caps.dsd_rates)),
+        None => println!("  natív DSD: nincs (a DSD DoP-pal megy)"),
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn play(
+    paths: &[PathBuf],
+    device: Option<String>,
+    native_dsd: bool,
+    hold: HoldPolicy,
+    start: usize,
+    exit_at_end: bool,
+) -> Result<()> {
     let queue = collect(paths)?;
     anyhow::ensure!(!queue.is_empty(), "nincs lejátszható fájl");
-    let backend = Arc::new(vela_engine::output::wasapi::WasapiBackend::new(device));
+    let backend = vela_engine::output::backend_for(device, native_dsd);
     let (player, events) = Player::new(backend, PlayerConfig { hold, ..Default::default() });
     let total = queue.len();
     println!("{total} szám a sorban. Parancsok: p szünet · n/b következő/előző · +10/-10 · s 1:23 · j 3 · l · x · q");
@@ -404,6 +451,6 @@ fn caps(_: Option<&str>, _: usize) -> Result<()> {
     devices()
 }
 #[cfg(not(windows))]
-fn play(_: &[PathBuf], _: Option<String>, _: HoldPolicy, _: usize, _: bool) -> Result<()> {
+fn play(_: &[PathBuf], _: Option<String>, _: bool, _: HoldPolicy, _: usize, _: bool) -> Result<()> {
     devices()
 }
