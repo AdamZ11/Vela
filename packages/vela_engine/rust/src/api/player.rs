@@ -238,6 +238,13 @@ impl VelaPlayer {
         self.player.append(paths.iter().map(|p| Location::parse(p)));
     }
 
+    /// A sor `after` utáni részének cseréje (a „Következik” szerkesztése); a szóló szám nem
+    /// szakad meg.
+    #[frb(sync)]
+    pub fn set_upcoming(&self, after: u32, paths: Vec<String>) {
+        self.player.set_upcoming(after as usize, paths.iter().map(|p| Location::parse(p)));
+    }
+
     /// A szerverről játszott számok beállításai: a bejelentkezés tokenje (`Authorization:
     /// Bearer …`) és az ideiglenes letöltések mappája (alapból a rendszer ideiglenes mappája).
     /// A következő megnyitásoktól érvényes.

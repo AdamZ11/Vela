@@ -61,6 +61,10 @@ abstract class VelaPlayer implements RustOpaqueInterface {
   /// A következő megnyitásoktól érvényes.
   void setHttpAuth({String? token, String? cacheDir});
 
+  /// A sor `after` utáni részének cseréje (a „Következik” szerkesztése); a szóló szám nem
+  /// szakad meg.
+  void setUpcoming({required int after, required List<String> paths});
+
   PlayerStatus status();
 
   void stop();
