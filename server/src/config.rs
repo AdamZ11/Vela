@@ -12,13 +12,11 @@ pub struct Config {
     pub database_url: String,
     /// `VELA_LISTEN`, alapból `0.0.0.0:8080`.
     pub listen: SocketAddr,
-    /// `VELA_DATA_DIR`: borítók, admin-token. Alapból `./data`.
+    /// `VELA_DATA_DIR`: borítók, az első admin beállítókódja. Alapból `./data`.
     pub data_dir: PathBuf,
     /// `VELA_LIBRARY`: a figyelt zenemappák, `;`-vel vagy sortöréssel elválasztva. Indításkor
     /// felveszi őket, ha még nincsenek meg (a többi az API-n kezelhető).
     pub library: Vec<PathBuf>,
-    /// `VELA_ADMIN_TOKEN`. Ha nincs megadva, a szerver készít egyet az adatmappába.
-    pub admin_token: Option<String>,
     /// `VELA_SCAN_AT`: a napi szkennelés helyi ideje (`04:00`), vagy `ki`.
     pub scan_at: Option<NaiveTime>,
     /// `VELA_SCAN_ON_START`: induláskor szkenneljen-e (`igen`/`nem`), alapból igen.
@@ -64,40 +62,11 @@ impl Config {
             listen,
             data_dir: get("VELA_DATA_DIR").map_or_else(|| PathBuf::from("data"), PathBuf::from),
             library,
-            admin_token: get("VELA_ADMIN_TOKEN").map(|t| t.trim().to_owned()),
             scan_at,
             scan_on_start,
             scan_threads,
         })
     }
-}
-
-/// Az admin-token: a beállított, vagy az adatmappában tárolt; ha egyik sincs, újat készít.
-pub fn admin_token(config: &Config) -> anyhow::Result<String> {
-    if let Some(t) = &config.admin_token {
-        if t.len() < 16 {
-            bail!("VELA_ADMIN_TOKEN: legalább 16 karakter legyen");
-        }
-        return Ok(t.clone());
-    }
-    let path = config.data_dir.join("admin-token");
-    if let Ok(t) = std::fs::read_to_string(&path)
-        && !t.trim().is_empty()
-    {
-        return Ok(t.trim().to_owned());
-    }
-    let mut bytes = [0u8; 24];
-    rand::fill(&mut bytes);
-    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    std::fs::create_dir_all(&config.data_dir)?;
-    std::fs::write(&path, format!("{token}\n")).with_context(|| format!("{} nem írható", path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-    }
-    tracing::info!("új admin-token készült: {}", path.display());
-    Ok(token)
 }
 
 #[cfg(test)]
@@ -141,16 +110,5 @@ mod tests {
         assert!(config(&[]).is_err());
         assert!(config(&[("DATABASE_URL", "x"), ("VELA_SCAN_AT", "hajnal")]).is_err());
         assert!(config(&[("DATABASE_URL", "x"), ("VELA_SCAN_THREADS", "0")]).is_err());
-    }
-
-    #[test]
-    fn token_is_created_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let c = Config { data_dir: dir.path().to_path_buf(), ..config(&[("DATABASE_URL", "x")]).unwrap() };
-        let t = admin_token(&c).unwrap();
-        assert_eq!(t.len(), 48);
-        assert_eq!(admin_token(&c).unwrap(), t);
-        let short = Config { admin_token: Some("rovid".into()), ..c };
-        assert!(admin_token(&short).is_err());
     }
 }

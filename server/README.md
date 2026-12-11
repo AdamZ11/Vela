@@ -2,7 +2,7 @@
 
 Rust (axum) · PostgreSQL + pgvector · Docker (Debian/Ubuntu).
 
-Feladatai: zenetár-szkennelés (helyi lemez és NAS), metaadatok, felhasználók és meghívók,
+Feladatai: zenetár-szkennelés (helyi lemez és NAS), metaadatok, felhasználók,
 streamelés (eredeti fájl byte-range kérésekkel, igény szerinti átkódolás), Connect (WebSocket),
 dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez szolgálja ki.
 
@@ -16,11 +16,43 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
 - **Zenetár-API**: albumok, előadók, számok, keresés (ékezet- és írásjel-független), borítók
   több méretben, „Javításra vár” lista.
 - **Stream**: az eredeti fájl, byte-range kérésekkel (tekeréshez).
-- **Védelem**: amíg nincs bejelentkezés, minden API-hívás az admin tokennel megy
-  (`Authorization: Bearer …`). Csak a `/api/health` és a borítók nyilvánosak.
+- **Felhasználók és bejelentkezés**: admin és hallgató szerep. Az admin hoz létre fiókot
+  ideiglenes jelszóval, amit az első belépéskor le kell cserélni. Eszközönként külön,
+  visszavonható munkamenet: az appok `Bearer` tokent kapnak, a webes admin HttpOnly sütit.
+  Csak a `/api/health`, a borítók, az első beállítás és a belépés nyilvános.
 
-Még nincs benne: felhasználók és bejelentkezés, MP3/AAC, átkódolás, fájlfigyelés (a változást
-a napi vagy a kézi szkennelés veszi észre), elemző.
+Még nincs benne: MP3/AAC, átkódolás, fájlfigyelés (a változást a napi vagy a kézi szkennelés
+veszi észre), elemző.
+
+## Bejelentkezés
+
+- **Első indítás**: amíg nincs felhasználó, a szerver egyszeri **beállítókódot** ír a naplóba
+  és a `VELA_DATA_DIR/setup-code` fájlba. Ezzel hozható létre az első admin
+  (`POST /api/setup`); utána a kód megszűnik.
+- **Szerepek**: az *admin* mindent kezel (zenemappák, szkennelés, javítás, felhasználók); a
+  *hallgató* böngészik és lejátszik.
+- **Új felhasználó**: az admin hozza létre (`POST /api/users`); ha nem ad meg jelszót, a
+  szerver generál egy ideiglenest (pl. `k7mq-x3pa-9rtn`). Amíg a felhasználó le nem cseréli,
+  csak a saját fiókját éri el.
+- **Munkamenetek**: eszközönként egy; tétlenség után lejárnak (web 30 nap, app 365 nap).
+  Jelszócserénél a többi eszköz kilép; az admin bármelyik eszközt kiléptetheti, a
+  felhasználót letilthatja.
+- **Védelem**: Argon2id jelszó-hash; az adatbázisban csak a tokenek hash-e van; hibás
+  jelszóból forrásonként és fiókonként legfeljebb 10 próbálkozás 15 percenként; a webes süti
+  `SameSite=Strict`, és sütivel módosító kérés csak ugyanarról az oldalról jöhet.
+- **Elfelejtett jelszó**: az admin új ideiglenes jelszót adhat (`POST /api/users/{id}/password`),
+  vagy a szerver gépén: `vela-server reset-password <felhasználónév>`.
+
+## Parancsok
+
+| Parancs | Leírás |
+|---|---|
+| `vela-server` | a szerver indítása |
+| `vela-server users` | a felhasználók listája |
+| `vela-server reset-password <név>` | új ideiglenes jelszó; a felhasználó minden eszköze kilép |
+| `vela-server openapi` | az API OpenAPI-leírása a kimenetre |
+
+Dockerben: `docker compose exec server vela-server reset-password <név>`.
 
 ## Szkennelés röviden
 
@@ -47,9 +79,8 @@ a napi vagy a kézi szkennelés veszi észre), elemző.
 |---|---|---|
 | `VELA_DATABASE_URL` (vagy `DATABASE_URL`) | – (kötelező) | pl. `postgres://vela:jelszo@db:5432/vela` |
 | `VELA_LISTEN` | `0.0.0.0:8080` | cím és port |
-| `VELA_DATA_DIR` | `./data` | borítók és a generált admin token |
+| `VELA_DATA_DIR` | `./data` | borítók, az első admin beállítókódja |
 | `VELA_LIBRARY` | – | zenemappák `;`-vel vagy sortöréssel elválasztva; induláskor felveszi őket (az API-n is felvehetők) |
-| `VELA_ADMIN_TOKEN` | – | legalább 16 karakter; ha nincs megadva, a szerver generál egyet a `VELA_DATA_DIR/admin-token` fájlba |
 | `VELA_SCAN_AT` | `04:00` | a napi szkennelés helyi ideje, vagy `ki` |
 | `VELA_SCAN_ON_START` | `igen` | szkenneljen-e induláskor (`igen` / `nem`) |
 | `VELA_SCAN_THREADS` | a magok fele | ennyi mappát olvas egyszerre |

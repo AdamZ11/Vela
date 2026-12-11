@@ -39,7 +39,6 @@ services:
     environment:
       VELA_DATABASE_URL: postgres://vela:${VELA_DB_PASSWORD}@db:5432/vela
       VELA_LIBRARY: /zene
-      VELA_ADMIN_TOKEN: ${VELA_ADMIN_TOKEN:-}
       VELA_SCAN_AT: ${VELA_SCAN_AT:-04:00}
       VELA_SCAN_THREADS: ${VELA_SCAN_THREADS:-}
       TZ: ${TZ:-Europe/Budapest}
