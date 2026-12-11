@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE album_versions SET album_id = $1 WHERE album_id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e416bae2095e0586dd3bd5e057444a88aadb14a2a05b9b6df9de9ccf8d0b1355"
+}

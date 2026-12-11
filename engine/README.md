@@ -19,7 +19,9 @@ Kész:
   - szünetben beállítható ideig tartja meg a DAC-ot
   - eseményeket küld a felületnek (a tekerés külön esemény, nem új szám)
   - kézi átmeneteknél (tekerés, ugrás, szünet) 10 ms-os halkítás, hogy ne kattanjon
-- címkék és borító a helyi fájlokból (FLAC, M4A, WAV, AIFF, DSF, DFF; ha nincs beágyazott borító, a mappa képe)
+- címkék és borító a helyi fájlokból (FLAC, M4A, WAV, AIFF, DSF, DFF; ha nincs beágyazott borító, a mappa képe):
+  cím, előadók, album, sorszámok, év, műfaj, kiadó, katalógusszám, MusicBrainz-kiadásazonosító.
+  A `read_embedded` csak a fájlban lévő adatokat adja (a szerver maga keres borítót a mappában)
 - Dart-kötés a Flutter appoknak: [`packages/vela_engine`](../packages/vela_engine/)
 
 Még nincs: ASIO (natív DSD), EQ, ReplayGain, Automix, Android-kimenet.

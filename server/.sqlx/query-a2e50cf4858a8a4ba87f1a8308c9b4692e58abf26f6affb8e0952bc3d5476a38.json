@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM scan_problems WHERE folder_id = $1 AND NOT (dir = ANY($2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a2e50cf4858a8a4ba87f1a8308c9b4692e58abf26f6affb8e0952bc3d5476a38"
+}

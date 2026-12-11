@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ar.id, ar.name,\n                  (SELECT count(DISTINCT v.album_id) FROM album_versions v WHERE v.artist_id = ar.id) AS \"album_count!\",\n                  (SELECT count(*) FROM tracks t WHERE t.artist_id = ar.id) AS \"track_count!\",\n                  (SELECT v.cover_hash FROM album_versions v WHERE v.artist_id = ar.id AND v.cover_hash IS NOT NULL\n                   ORDER BY v.year DESC NULLS LAST, v.id DESC LIMIT 1) AS cover,\n                  (SELECT v.quality FROM album_versions v WHERE v.artist_id = ar.id\n                   ORDER BY quality_rank(v.quality) DESC LIMIT 1) AS best_quality\n           FROM artists ar WHERE ar.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "album_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "track_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "cover",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "best_quality",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4ee60a98e82e6a25e7cd2ec7714fdefcf03a65c9117f012dc1075ddb983770d8"
+}

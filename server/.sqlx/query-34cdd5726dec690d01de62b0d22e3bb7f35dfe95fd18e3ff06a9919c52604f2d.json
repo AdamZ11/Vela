@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO artists (name, name_key) VALUES ($1, $2)\n                 ON CONFLICT (name_key) DO UPDATE SET name = artists.name\n                 RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "34cdd5726dec690d01de62b0d22e3bb7f35dfe95fd18e3ff06a9919c52604f2d"
+}
