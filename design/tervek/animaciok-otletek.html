@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – animációk a webes adminban (ötletek)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Színek és betűk: design/tokens/vela.tokens.json szerint */
+:root{
+  --bg:#0A0A0C;--side:#0C0C0E;--card:#111114;--pop:#1B1B1F;--elev:#2A2A2F;
+  --t1:#F4F4F5;--t2:#A1A1AA;--t3:#8A8A93;--t4:#52525B;
+  --b1:rgba(255,255,255,.06);--b2:rgba(255,255,255,.08);--b3:rgba(255,255,255,.16);
+  --amber:#F0C46A;--coral:#F5906B;--pink:#EC6F9B;--violet:#A78BFA;
+  --ok:#4ADE80;--okt:#86EFAC;--warn:#FBBF77;--bad:#F87171;--badt:#FCA5A5;--info:#60A5FA;
+  --spec:linear-gradient(90deg,#F0C46A 0%,#F5906B 35%,#EC6F9B 70%,#A78BFA 100%);
+  --ui:'Inter','Segoe UI Variable Text',system-ui,sans-serif;--mono:'JetBrains Mono',Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#050506;color:var(--t1);font:14px/1.5 var(--ui);-webkit-font-smoothing:antialiased}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit}
+.page{max-width:1440px;margin:0 auto;padding:28px 24px 60px}
+h1{margin:0;font-size:26px;letter-spacing:-.6px}
+.lead{color:var(--t2);margin:6px 0 18px;max-width:900px}
+
+/* ---------- Vezérlők ---------- */
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 16px}
+.seg{display:inline-flex;align-items:center;border:1px solid var(--b3);border-radius:9px;padding:3px;gap:2px}
+.seg button{height:30px;padding:0 12px;border-radius:6px;border:0;background:transparent;color:var(--t2);cursor:pointer;font-size:13px}
+.seg button.on{background:var(--t1);color:#0A0A0C}
+.lbl-s{font-size:12px;color:var(--t3);margin-right:4px}
+.tb-btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--b3);background:transparent;cursor:pointer;font-size:13px}
+.tb-btn:hover{background:rgba(255,255,255,.05)}
+.ctl .sp{flex:1}
+.ctl label{font-size:13px;color:var(--t2);display:flex;align-items:center;gap:8px;cursor:pointer}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+#wrap{position:sticky;top:16px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--b2),0 20px 60px rgba(0,0,0,.5)}
+.hint{font-size:12px;color:var(--t3);margin-top:8px}
+.list{display:flex;flex-direction:column;gap:16px}
+.grp h4{margin:0 0 8px;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--t3);font-weight:500}
+.idea{display:flex;gap:12px;align-items:flex-start;background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:12px 12px 12px 14px;margin-bottom:8px;transition:border-color .2s}
+.idea.on{border-color:rgba(255,255,255,.18)}
+.idea .tx{flex:1;min-width:0}
+.idea b{font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.idea .d{display:block;font-size:12.5px;color:var(--t2);margin-top:3px;line-height:1.45}
+.idea .tag{font:500 10px var(--mono);color:var(--amber);border:1px solid rgba(240,196,106,.4);background:rgba(240,196,106,.08);border-radius:4px;padding:1px 6px}
+.idea .no{font:500 11px var(--mono);color:var(--t3)}
+.sw{position:relative;width:34px;height:20px;flex:none;margin-top:1px;cursor:pointer}
+.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:999px;background:#2A2A2F;transition:background .2s}
+.sw span::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#A1A1AA;transition:transform .25s cubic-bezier(.3,1.3,.4,1),background .2s}
+.sw input:checked+span{background:var(--amber)}
+.sw input:checked+span::after{transform:translateX(14px);background:#0A0A0C}
+.sw input:focus-visible+span{outline:2px solid rgba(240,196,106,.8);outline-offset:2px}
+.play{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--b3);background:transparent;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:6px;flex:none}
+.play:hover{background:rgba(255,255,255,.06)}
+.box{background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:14px 18px;font-size:13px;color:var(--t2);line-height:1.55;margin-top:20px}
+.box h4{margin:0 0 6px;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--t3);font-weight:500}
+.box b{color:var(--t1);font-weight:600}
+.box ul{margin:0;padding-left:18px}
+@media (max-width:1150px){.layout{grid-template-columns:1fr}#wrap{position:relative;top:0}}
+
+/* ---------- Színpad: kicsinyített admin ---------- */
+#stage{--k:1;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.25,.4,1);
+  position:absolute;left:0;top:0;width:1200px;height:740px;transform-origin:top left;background:var(--bg);display:flex;overflow:hidden;font-size:14px}
+.m-side{width:240px;flex:none;background:var(--side);border-right:1px solid rgba(255,255,255,.07);padding:20px 12px}
+.m-logo{display:flex;align-items:center;gap:9px;padding:0 10px 22px;font-weight:700;font-size:19px;letter-spacing:-.5px}
+.m-logo small{font-weight:400;color:var(--t2);font-size:14px}
+#logo{display:flex;align-items:flex-end;gap:2px;height:18px}
+#logo i{display:block;width:4px;border-radius:2px;transform-origin:bottom}
+nav{position:relative;display:flex;flex-direction:column;gap:2px}
+.m-nv{position:relative;z-index:1;height:34px;white-space:nowrap;padding:0 10px;border-radius:8px;border:0;background:transparent;color:var(--t2);font-size:13px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;transition:color .2s}
+.m-nv:hover,.m-nv.on{color:var(--t1)}
+.m-nv .cnt{margin-left:auto;font:500 11px var(--mono);color:var(--warn);background:rgba(251,191,119,.12);border-radius:999px;padding:1px 7px;display:inline-flex}
+.m-ind{position:absolute;left:0;right:0;top:0;height:34px;border-radius:8px;background:var(--pop);z-index:0}
+.a1 .m-ind{transition:transform calc(var(--k)*460ms) var(--spring)}
+.m-sh{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--t3);padding:14px 10px 4px}
+
+.m-main{flex:1;min-width:0;padding:30px 34px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.m-ph{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.m-ph h2{margin:0;font-size:28px;letter-spacing:-.9px}
+.m-ph p{margin:4px 0 0;color:var(--t2);font-size:13px}
+.m-btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--b3);background:transparent;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;position:relative;overflow:hidden;white-space:nowrap;color:var(--t1);flex:none}
+.m-btn.pri{background:var(--t1);color:#0A0A0C;border-color:var(--t1)}
+.m-btn:disabled{cursor:default}
+.m-btn .busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px;opacity:0;pointer-events:none}
+.m-btn .busy i{width:3px;height:13px;border-radius:2px;background:currentColor;transform-origin:center}
+.m-card{position:relative;background:var(--card);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:16px 18px;overflow:hidden}
+.m-card h3{margin:0 0 10px;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:baseline}
+.mt{color:var(--t3);font-weight:400}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat .lbl{font-size:12px;color:var(--t2)}
+.stat .num{display:block;font-size:28px;font-weight:700;letter-spacing:-.8px;margin-top:4px;font-variant-numeric:tabular-nums}
+.stat .d{font-size:12px;color:var(--okt)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.qbar{display:flex;height:10px;border-radius:999px;overflow:hidden;gap:3px;background:rgba(255,255,255,.04);margin:6px 0 14px}
+.qbar i{display:block;width:var(--w);border-radius:999px}
+.qleg{display:flex;gap:18px;font-size:12px;color:var(--t2)}
+.qleg span{display:flex;align-items:center;gap:6px}
+.qleg i{width:8px;height:8px;border-radius:50%}
+.qleg b{color:var(--t1);font-weight:600}
+.m-row{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--b1);font-size:12.5px;color:var(--t2)}
+.m-card h3+.m-row,.m-row.first{border-top:0}
+.m-row .grow{flex:1;min-width:0;color:#D4D4D8}
+.m-row .n{font:500 12px var(--mono);color:var(--t1)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.pill{font:500 11px var(--mono);color:var(--t2);border:1px solid var(--b3);border-radius:999px;padding:3px 9px}
+.sc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.sc-state{display:flex;align-items:center;gap:8px;font-weight:600}
+.prog{height:8px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+.prog i{display:block;height:100%;border-radius:999px;background:var(--amber);position:relative;overflow:hidden}
+.sc-n{display:flex;gap:22px;margin-top:10px;font-size:12px;color:var(--t2)}
+.sc-n b{color:var(--t1);font-variant-numeric:tabular-nums}
+.sc-n .c-pct{margin-left:auto;font:500 12px var(--mono);color:var(--t1)}
+.fi{color:var(--t3)}
+.chips{display:flex;gap:8px}
+.chip{height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);font-size:12px;display:flex;align-items:center;gap:4px;color:#D4D4D8}
+.chip.on{background:var(--t1);color:#0A0A0C;border-color:var(--t1)}
+#duplist{display:flex;flex-direction:column;gap:16px}
+.dup .hd{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.dup .hd>div{flex:1;min-width:0}
+.dup .hd small{display:block;font-size:12px;color:var(--t2)}
+.cv{width:40px;height:40px;border-radius:6px;flex:none}
+.q{font:500 10px var(--mono);border:1px solid;border-radius:4px;padding:2px 6px;flex:none}
+.q.hires{color:var(--amber);border-color:rgba(240,196,106,.35);background:rgba(240,196,106,.1)}
+.q.cd{color:#D4D4D8;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.06)}
+.q.dsd{color:#C4B5FD;border-color:rgba(196,181,253,.35);background:rgba(196,181,253,.1)}
+.empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:40px 0;color:var(--t2)}
+.empty .ok{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(74,222,128,.12);color:var(--okt)}
+.urow{display:grid;grid-template-columns:36px 1.5fr 1fr 1fr 90px;gap:12px;align-items:center;padding:10px 8px;border-top:1px solid var(--b1);font-size:12.5px;color:var(--t2);cursor:pointer;border-radius:8px;width:100%;border-left:0;border-right:0;border-bottom:0;background:transparent;text-align:left}
+.urow:hover{background:rgba(255,255,255,.03)}
+.urow b{color:var(--t1);font-weight:600;display:block;font-size:13px}
+.uh{display:grid;grid-template-columns:36px 1.5fr 1fr 1fr 90px;gap:12px;padding:0 8px 8px;font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:1px}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:13px;color:#0A0A0C}
+.role{font:500 10px var(--mono);border:1px solid var(--b3);border-radius:4px;padding:2px 6px;justify-self:start}
+.role.adm{color:var(--amber);border-color:rgba(240,196,106,.4)}
+.in{height:38px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#0C0C0E;padding:0 12px;display:flex;align-items:center;color:var(--t3);font-size:13px}
+.fl{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--t2)}
+.loading{flex:1;display:grid;place-items:center;color:var(--t3);font-size:13px}
+
+/* ---------- 2–3: oldalváltás, lépcsőzetes beúszás ---------- */
+.m-main.enter{animation:pg-in calc(var(--k)*360ms) var(--ease) backwards}
+@keyframes pg-in{from{opacity:0;transform:translateY(12px)}}
+.m-main.leave{opacity:0;transform:translateY(-6px);transition:opacity calc(var(--k)*140ms) ease-in,transform calc(var(--k)*140ms) ease-in}
+.stg .st{animation:rise calc(var(--k)*480ms) var(--ease) backwards;animation-delay:calc(var(--k)*var(--n,0)*45ms)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+/* 4: logó */
+.a4 #logo.play i{animation:lg calc(var(--k)*760ms) var(--spring) backwards;animation-delay:calc(var(--k)*var(--d))}
+@keyframes lg{0%{transform:scaleY(0)}45%{transform:scaleY(1.35)}70%{transform:scaleY(.8)}100%{transform:none}}
+#logo.live i{animation:bounce .45s ease-in-out infinite alternate}
+#logo.live i:nth-child(2){animation-delay:.12s}#logo.live i:nth-child(3){animation-delay:.24s}#logo.live i:nth-child(4){animation-delay:.36s}
+@keyframes bounce{from{transform:scaleY(1)}to{transform:scaleY(.35)}}
+/* 6: sávok */
+.a6 .qbar.grow i{animation:qgrow calc(var(--k)*800ms) var(--ease) backwards;animation-delay:calc(var(--k)*(220ms + var(--i)*140ms))}
+@keyframes qgrow{from{width:0}}
+/* 7: vázlat */
+.sk{background:rgba(255,255,255,.05);border-radius:8px}
+.a7 .sk{background:linear-gradient(100deg,rgba(255,255,255,.045) 35%,rgba(240,196,106,.12) 46%,rgba(236,111,155,.12) 54%,rgba(255,255,255,.045) 65%);background-size:300% 100%;animation:shim 1.5s linear infinite}
+@keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
+/* 8: szkennelés */
+.a8 .prog i{background:var(--spec)}
+.a8 .scan.run .prog i::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:sheen 1.2s linear infinite}
+@keyframes sheen{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.a8 .scan{transition:box-shadow .5s,border-color .5s}
+.a8 .scan.run{border-color:rgba(240,196,106,.28);box-shadow:0 0 0 1px rgba(240,196,106,.08),0 0 50px rgba(240,196,106,.07)}
+.sc-state .ck{display:none;color:var(--okt)}
+.a8 .scan.fin .sc-state .ck{display:block}
+.a8 .scan.fin .ck path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw calc(var(--k)*500ms) .1s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* 9: gombok */
+.a9 .m-btn{transition:transform calc(var(--k)*130ms) ease}
+.a9 .m-btn:active,.a9 .m-btn.press{transform:scale(.95)}
+.a9 .m-btn .lb{transition:opacity calc(var(--k)*180ms),transform calc(var(--k)*180ms)}
+.a9 .m-btn.is-busy .lb{opacity:0;transform:translateY(-9px)}
+.a9 .m-btn.is-busy .busy{opacity:1;transition:opacity calc(var(--k)*200ms) calc(var(--k)*90ms)}
+.a9 .m-btn.is-busy .busy i{animation:bounce .4s ease-in-out infinite alternate}
+.m-btn .busy i:nth-child(2){animation-delay:.1s!important}.m-btn .busy i:nth-child(3){animation-delay:.2s!important}.m-btn .busy i:nth-child(4){animation-delay:.3s!important}
+/* 10: kártyák fénye */
+.a10 .m-card{transition:transform calc(var(--k)*260ms) var(--ease),border-color .25s,box-shadow .25s}
+.a10 .m-card:hover,.a10 .m-card.hov{transform:translateY(-2px);border-color:rgba(255,255,255,.14);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+.a10 .m-card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),rgba(240,196,106,.09),transparent 65%);opacity:0;transition:opacity .3s}
+.a10 .m-card:hover::before,.a10 .m-card.hov::before{opacity:1}
+/* 11: ablakok */
+.ovl{position:absolute;inset:0;z-index:20;display:flex;align-items:flex-start;justify-content:center;padding-top:120px}
+.ovl .bd{position:absolute;inset:0;background:rgba(5,5,7,.62)}
+.a11 .ovl .bd{backdrop-filter:blur(5px)}
+.dlg{position:relative;width:500px;background:#141418;border:1px solid var(--b3);border-radius:14px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:14px}
+.dlg h3{margin:0;font-size:19px;letter-spacing:-.4px}
+.dlg p{margin:0;color:var(--t2);font-size:13px;line-height:1.5}
+.dlg p b{color:var(--t1)}
+.ft{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
+.ovl.side{padding:0}
+.drw{position:absolute;top:0;right:-40px;bottom:0;width:460px;padding:26px 66px 26px 26px;background:#111114;border-left:1px solid var(--b3);box-shadow:-30px 0 80px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:16px}
+.drw .who{display:flex;gap:14px;align-items:center}
+.drw .who b{font-size:18px;display:block}
+.drw .who span{font-size:12px;color:var(--t2)}
+.drw h4{margin:0;font-size:13px;font-weight:600}
+/* 12: számlálók */
+.odo{display:inline-grid;overflow:hidden;vertical-align:bottom;height:1.3em;line-height:1.3em}
+.odo>span{grid-area:1/1}
+.odo .o-old{animation:o-out calc(var(--k)*420ms) var(--ease) forwards}
+.odo .o-new{animation:o-in calc(var(--k)*420ms) var(--ease) backwards}
+.odo.up .o-old{animation-name:o-out-d}.odo.up .o-new{animation-name:o-in-d}
+@keyframes o-out{to{transform:translateY(-110%);opacity:0}}
+@keyframes o-in{from{transform:translateY(110%);opacity:0}}
+@keyframes o-out-d{to{transform:translateY(110%);opacity:0}}
+@keyframes o-in-d{from{transform:translateY(-110%);opacity:0}}
+.a12 .empty{animation:rise calc(var(--k)*480ms) var(--ease) backwards}
+
+/* ---------- Felugró üzenet („sziget”, a jóváhagyott B változat) ---------- */
+@property --p{syntax:'<percentage>';inherits:false;initial-value:100%}
+.isles{position:absolute;top:14px;left:0;right:0;display:grid;justify-items:center;z-index:40;pointer-events:none}
+.isle{--c:var(--ok);--ct:var(--okt);grid-area:1/1;pointer-events:auto;display:flex;align-items:center;gap:10px;min-height:46px;padding:7px;max-width:640px;border-radius:23px;
+  background:#08080A;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.65),0 0 0 4px rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;font-size:13px;
+  animation:isle-in .75s cubic-bezier(.3,1.25,.4,1) backwards}
+.isle>:not(.ring){animation:isle-fade .25s .38s backwards}
+.isle.out>:not(.ring){opacity:0;transition:opacity .12s}
+.isle .ring{width:30px;height:30px;border-radius:50%;flex:none;position:relative;display:grid;place-items:center;color:var(--ct);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.isle .ring::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(var(--c) var(--p),transparent 0);mask:radial-gradient(circle,transparent 16px,#000 16.5px)}
+.isle .ring.run::after{animation:isle-ring var(--ms) linear forwards}
+.isle:hover .ring::after{animation-play-state:paused}
+.isle b{font-size:14px;font-weight:600}
+.isle .s{color:var(--t2)}
+.isle .act{margin:0 4px 0 2px;border:0;background:rgba(255,255,255,.08);padding:0 12px;height:30px;border-radius:999px;color:var(--t1);font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.isle .draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .45s .3s ease-out forwards}
+@keyframes isle-in{0%{opacity:0;transform:translateY(-36px) scale(.5);max-width:46px}40%{opacity:1;transform:none;max-width:46px}100%{max-width:640px}}
+@keyframes isle-fade{from{opacity:0}}
+@keyframes isle-ring{from{--p:100%}to{--p:0%}}
+
+/* Csökkentett mozgás: csak rövid áttűnések */
+#stage.rm .sk,#stage.rm #logo.live i,#stage.rm .prog i::after,#stage.rm .m-btn .busy i{animation:none!important}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Animációk a webes adminban – tizenkét ötlet</h1>
+  <p class="lead">Kapcsold be vagy ki az ötleteket jobb oldalt, és kattintgass a kicsinyített adminban (menü, gombok, kártyák, felhasználók). A <b>Mutasd</b> gomb lejátssza az adott ötletet; kikapcsolva a mostani, animáció nélküli viselkedést látod. A nevek és számok mintaadatok.</p>
+
+  <div class="ctl">
+    <span class="lbl-s">Tempó</span>
+    <div class="seg" id="tempo"><button data-k="calm">Visszafogott</button><button data-k="mid" class="on">Kiegyensúlyozott</button><button data-k="bold">Látványos</button></div>
+    <button class="tb-btn" id="rec">Javasoltak</button><button class="tb-btn" id="all">Mind be</button><button class="tb-btn" id="none">Mind ki</button>
+    <span class="sp"></span>
+    <label><input type="checkbox" id="rm"> Csökkentett mozgás</label>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div id="wrap"><div id="stage">
+        <aside class="m-side">
+          <div class="m-logo"><span id="logo"><i style="height:18px;background:#F0C46A;--d:0ms"></i><i style="height:13px;background:#F5906B;--d:70ms"></i><i style="height:9px;background:#EC6F9B;--d:140ms"></i><i style="height:4px;background:#A78BFA;--d:210ms"></i></span>vela <small>admin</small></div>
+          <nav>
+            <span class="m-ind" id="ind"></span>
+            <button class="m-nv" data-p="ov"><svg class="i" width="16" height="16" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Áttekintés</button>
+            <div class="m-sh">Tartalom</div>
+            <button class="m-nv" data-p="lib"><svg class="i" width="16" height="16" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Zenetár és szkennelés</button>
+            <button class="m-nv" data-p="iss"><svg class="i" width="16" height="16" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>Javításra vár<span class="cnt" id="navcnt">19</span></button>
+            <div class="m-sh">Rendszer</div>
+            <button class="m-nv" data-p="usr"><svg class="i" width="16" height="16" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg>Felhasználók és eszközök</button>
+          </nav>
+        </aside>
+        <main class="m-main" id="main"></main>
+        <div class="isles" id="isles" aria-live="polite"></div>
+      </div></div>
+      <div class="hint">Tipp: a Felhasználók oldalon egy sorra kattintva nyílik az oldalsó panel; a Javításra vár oldalon az Összevonás gomb a párbeszédablakot nyitja.</div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="box">
+    <h4>Mindegyiknél ugyanígy</h4>
+    <ul>
+      <li><b>Semmi nem lassítja a munkát:</b> animáció közben is lehet kattintani, a gyors egymás utáni lépéseknél a régi animáció egyszerűen megszakad.</li>
+      <li>A <b>tempó</b> minden időtartamot együtt állít: visszafogott ≈ 0,15–0,3 mp, kiegyensúlyozott ≈ 0,25–0,5 mp, látványos ≈ 0,4–0,75 mp, erősebb rugózással.</li>
+      <li>Ha a rendszerben be van kapcsolva a <b>csökkentett mozgás</b>, csak rövid áttűnések maradnak, a mozgó és ismétlődő elemek megállnak.</li>
+      <li>Csak <code>transform</code> és <code>opacity</code> mozog, így gyengébb gépen is folyamatos marad.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const fmt = (n) => n.toLocaleString('hu-HU');
+const stage = $('#stage');
+
+const ICON = {
+  check: '<svg class="i draw" width="16" height="16" viewBox="0 0 24 24" style="stroke-width:2.2"><path pathLength="1" d="m5 12 5 5L20 7"/></svg>',
+  ck: '<svg class="i ck" width="16" height="16" viewBox="0 0 24 24" style="stroke-width:2.2"><path pathLength="1" d="m5 12 5 5L20 7"/></svg>',
+  undo: '<svg class="i" width="14" height="14" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  folder: '<svg class="i fi" width="16" height="16" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  plus: '<svg class="i" width="14" height="14" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  merge: '<svg class="i" width="14" height="14" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 9c0 3 4 3 10 3"/></svg>',
+  scan: '<svg class="i" width="14" height="14" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>',
+  bigok: '<svg class="i" width="22" height="22" viewBox="0 0 24 24" style="stroke-width:2"><path d="m5 12 5 5L20 7"/></svg>',
+};
+const BUSY = '<span class="busy"><i></i><i></i><i></i><i></i></span>';
+
+// ---------- Mintaadatok ----------
+const DUPS = [
+  { id: 1, title: 'Fekete tenger', who: 'Lidia Mare · 2021', cover: 'linear-gradient(160deg,#1E3A5F,#0B1626)', v: [['FLAC 24/96', 'hires', '/zene/Hi-Res/Lidia Mare/2021 - Fekete tenger'], ['FLAC 16/44,1', 'cd', '/zene/CD-rip/Lidia Mare - Fekete tenger']] },
+  { id: 2, title: 'Kék óra', who: 'Szabó Quartet · 1998', cover: 'repeating-linear-gradient(90deg,#1D4ED8 0 6px,#1E3A8A 6px 12px)', v: [['DSD64', 'dsd', '/zene/DSD/Szabó Quartet - Kék óra (SACD)'], ['FLAC 16/44,1', 'cd', '/zene/CD-rip/Szabó Quartet/Kék óra']] },
+  { id: 3, title: 'Porvihar', who: 'Nordlys Trió · 2019', cover: 'linear-gradient(135deg,#7C2D12,#F5906B)', v: [['FLAC 24/192', 'hires', '/zene/Hi-Res/Nordlys Trió/Porvihar'], ['FLAC 24/96', 'hires', '/zene/Letöltések/Nordlys Trio - Porvihar']] },
+];
+const merged = new Set();
+const USERS = [
+  { id: 1, name: 'Anna Kovács', user: 'anna', role: 'Admin', seen: 'most', dev: 2, bg: 'linear-gradient(135deg,#F5906B,#EC6F9B)' },
+  { id: 2, name: 'Bence', user: 'bence', role: 'Hallgató', seen: 'tegnap', dev: 3, bg: 'linear-gradient(135deg,#60A5FA,#A78BFA)' },
+  { id: 3, name: 'Dóra', user: 'dora', role: 'Hallgató', seen: '3 napja', dev: 1, bg: 'linear-gradient(135deg,#F0C46A,#F5906B)' },
+  { id: 4, name: 'Gergő', user: 'gergo', role: 'Hallgató', seen: 'két hete', dev: 1, bg: 'linear-gradient(135deg,#4ADE80,#60A5FA)' },
+];
+const Q = [['Hi-Res', 46, 'var(--amber)'], ['CD', 41, '#A1A1AA'], ['DSD', 13, 'var(--violet)']];
+const ACT = [['var(--ok)', 'Szkennelés kész: 2 010 fájl, 12 új album', '04:02'], ['var(--amber)', 'Anna belépett: Windows · Nappali', 'tegnap'], ['var(--violet)', 'Új eszköz: Bence telefonja (Android)', 'tegnap'], ['var(--bad)', '3 fájl nem olvasható', 'hétfő']];
+let scan = { running: false, pct: 100, files: 2010, news: 12, done: false };
+const dupLeft = () => DUPS.filter((d) => !merged.has(d.id));
+const issueTotal = () => dupLeft().length + 16;
+
+// ---------- Oldalak ----------
+const PAGES = {
+  ov: () => `
+    <div class="m-ph st"><div><h2>Áttekintés</h2><p>vela-01 · 1,2 TB zene · utolsó szkennelés ma 04:00</p></div></div>
+    <div class="stats">${[['Albumok', 1785, '', '+12 ezen a héten'], ['Számok', 24310, '', '+164'], ['Előadók', 642, '', '+5'], ['Teljes hossz', 1694, ' óra', '']].map(([l, n, s, d]) =>
+      `<div class="m-card stat st"><span class="lbl">${l}</span><b class="num" data-n="${n}" data-s="${s}">${fmt(n)}${s}</b><span class="d">${d || '&nbsp;'}</span></div>`).join('')}</div>
+    <div class="g2">
+      <div class="m-card st"><h3>Minőség szerint <span class="mt">24 310 szám</span></h3><div class="qbar">${Q.map((q, i) => `<i style="--w:${q[1]}%;--i:${i};background:${q[2]}"></i>`).join('')}</div>
+        <div class="qleg">${Q.map((q) => `<span><i style="background:${q[2]}"></i>${q[0]} <b>${q[1]}%</b></span>`).join('')}</div></div>
+      <div class="m-card st"><h3>Javításra vár</h3>
+        <div class="m-row"><span class="grow">Duplikátumok</span><span class="n cnt-dup">${dupLeft().length}</span></div>
+        <div class="m-row"><span class="grow">Hiányzó borító</span><span class="n">13</span></div>
+        <div class="m-row"><span class="grow">Olvashatatlan fájl</span><span class="n">3</span></div></div>
+    </div>
+    <div class="m-card st"><h3>Legutóbbi tevékenység</h3>${ACT.map((a) => `<div class="m-row st"><span class="dot" style="background:${a[0]}"></span><span class="grow">${a[1]}</span><span class="mt">${a[2]}</span></div>`).join('')}</div>`,
+  lib: () => `
+    <div class="m-ph st"><div><h2>Zenetár és szkennelés</h2><p>Mappák, ütemezés és a szkennelés állapota.</p></div>
+      <button class="m-btn pri" data-act="scan" data-busy="Indítás…"><span class="lb">${ICON.scan} Szkennelés indítása</span>${BUSY}</button></div>
+    <div class="m-card st scan" id="scancard">
+      <div class="sc-top"><span class="sc-state"></span><span class="pill">naponta 04:00</span></div>
+      <div class="prog"><i></i></div>
+      <div class="sc-n"><span><b class="c-files"></b> / 2 010 fájl</span><span><b class="c-new"></b> új album</span><span class="c-pct"></span></div>
+    </div>
+    <div class="m-card st"><h3>Mappák <span class="mt">3</span></h3>
+      ${[['/zene/Hi-Res', '612 album · 412 GB'], ['/zene/CD-rip', '1 041 album · 388 GB'], ['/zene/DSD', '132 album · 401 GB']].map(([p, d]) => `<div class="m-row st">${ICON.folder}<span class="grow" style="font-family:var(--mono);font-size:12px">${p}</span><span class="mt">${d}</span></div>`).join('')}</div>`,
+  iss: () => `
+    <div class="m-ph st"><div><h2>Javításra vár</h2><p>Amit a szkennelés talált: duplikátumok, hiányzó borítók és adatok, olvashatatlan fájlok.</p></div></div>
+    <div class="chips st"><span class="chip on">Duplikátumok · <span class="cnt-dup">${dupLeft().length}</span></span><span class="chip">Hiányzó borító · 13</span><span class="chip">Olvashatatlan fájl · 3</span></div>
+    <div id="duplist">${dupLeft().map(dupHtml).join('') || emptyHtml()}</div>`,
+  usr: () => `
+    <div class="m-ph st"><div><h2>Felhasználók és eszközök</h2><p>Ki férhet hozzá a zenetárhoz, és milyen eszközökről.</p></div>
+      <button class="m-btn pri" data-act="newuser">${ICON.plus} Új felhasználó</button></div>
+    <div class="m-card st"><div class="uh"><span></span><span>Név</span><span>Szerep</span><span>Utoljára</span><span>Eszközök</span></div>
+      ${USERS.map((u) => `<button class="urow st" data-act="user" data-id="${u.id}"><span class="av" style="background:${u.bg}">${u.name[0]}</span><span><b>${u.name}</b>${u.user}</span><span class="role ${u.role === 'Admin' ? 'adm' : ''}">${u.role}</span><span>${u.seen}</span><span>${u.dev} eszköz</span></button>`).join('')}</div>`,
+};
+const dupHtml = (d) => `<div class="m-card dup st" data-id="${d.id}"><div class="hd"><span class="cv" style="background:${d.cover}"></span><div><b>${d.title}</b><small>${d.who} · 2 példány</small></div>
+  <button class="m-btn pri" data-act="merge" data-id="${d.id}">${ICON.merge} Összevonás</button></div>
+  ${d.v.map((v) => `<div class="m-row"><span class="q ${v[1]}">${v[0]}</span><span style="font-family:var(--mono);font-size:11.5px">${v[2]}</span></div>`).join('')}</div>`;
+const emptyHtml = () => `<div class="m-card empty"><span class="ok">${ICON.bigok}</span><b style="color:var(--t1)">Nincs több duplikátum</b>Minden album csak egyszer szerepel.</div>`;
+const ORDER = ['ov', 'lib', 'iss', 'usr'];
+
+// ---------- Beállítások ----------
+const REC = new Set([1, 2, 3, 5, 6, 7, 8, 9, 11, 12]);
+const ON = new Set(REC);
+let tempo = 'mid';
+const TEMPO = { calm: [0.65, 'cubic-bezier(.2,.8,.2,1)'], mid: [1, 'cubic-bezier(.3,1.25,.4,1)'], bold: [1.5, 'cubic-bezier(.3,1.6,.4,1)'] };
+const on = (i) => ON.has(i);
+const rm = () => stage.classList.contains('rm');
+const K = () => (rm() ? 0.01 : TEMPO[tempo][0]);
+const SPRING = () => TEMPO[tempo][1];
+function sync() {
+  for (let i = 1; i <= 12; i++) stage.classList.toggle('a' + i, ON.has(i));
+  stage.style.setProperty('--k', K());
+  stage.style.setProperty('--spring', SPRING());
+  $$('.idea').forEach((el) => { const i = +el.dataset.i; el.classList.toggle('on', ON.has(i)); $('input', el).checked = ON.has(i); });
+  syncScan();
+}
+
+// ---------- Navigáció (1–3) ----------
+let cur = null, tok = 0;
+function setNav(p) {
+  $$('.m-nv').forEach((n) => n.classList.toggle('on', n.dataset.p === p));
+  $('#ind').style.transform = `translateY(${$(`.m-nv[data-p="${p}"]`).offsetTop}px)`;
+}
+async function go(p, force) {
+  if (p === cur && !force) return;
+  const my = ++tok;
+  await closeOverlay();
+  setNav(p);
+  const main = $('#main');
+  if (on(2) && cur) {
+    main.classList.remove('enter');
+    main.classList.add('leave');
+    await wait(150 * K());
+    if (my !== tok) return;
+  }
+  cur = p;
+  main.style.transition = 'none';
+  main.classList.remove('leave');
+  void main.offsetWidth;
+  main.style.transition = '';
+  render(main, p);
+}
+function render(main, p) {
+  main.innerHTML = PAGES[p]();
+  main.classList.remove('enter', 'stg');
+  void main.offsetWidth;
+  $$('.st', main).forEach((el, i) => el.style.setProperty('--n', Math.min(i, 16)));
+  if (on(2)) main.classList.add('enter');
+  if (on(3)) main.classList.add('stg');
+  if (p === 'ov') { countUp(main); growBars(main); }
+  if (p === 'lib') syncScan(true);
+}
+
+// ---------- 4–7 ----------
+function playLogo() {
+  const l = $('#logo');
+  l.classList.remove('play'); void l.offsetWidth; l.classList.add('play');
+  setTimeout(() => l.classList.remove('play'), 1300 * K() + 300);
+}
+function countUp(root) {
+  $$('.num', root).forEach((el) => {
+    const n = +el.dataset.n, s = el.dataset.s;
+    if (!on(5)) { el.textContent = fmt(n) + s; return; }
+    const dur = 1100 * K(), t0 = performance.now() + 120 * K();
+    const step = (now) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / dur));
+      el.textContent = fmt(Math.round(n * (1 - Math.pow(1 - p, 3)))) + s;
+      if (p < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    el.textContent = '0' + s;
+    requestAnimationFrame(step);
+  });
+}
+function growBars(root) {
+  $$('.qbar', root).forEach((q) => { q.classList.remove('grow'); void q.offsetWidth; q.classList.add('grow'); });
+}
+const sk = (w, h, more = '') => `<div class="sk" style="width:${w};height:${h}px;${more}"></div>`;
+function skeleton() {
+  return `<div style="display:flex;flex-direction:column;gap:10px">${sk('260px', 30)}${sk('420px', 12)}</div>
+    <div class="stats">${Array.from({ length: 4 }, () => `<div class="m-card">${sk('55%', 12)}${sk('70%', 26, 'margin-top:10px')}</div>`).join('')}</div>
+    <div class="g2">${Array.from({ length: 2 }, () => `<div class="m-card">${sk('40%', 14)}${sk('100%', 10, 'margin-top:16px')}${sk('80%', 10, 'margin-top:12px')}${sk('60%', 10, 'margin-top:12px')}</div>`).join('')}</div>
+    <div class="m-card">${sk('30%', 14)}${Array.from({ length: 3 }, () => sk('100%', 12, 'margin-top:16px')).join('')}</div>`;
+}
+async function reload() {
+  const my = ++tok, main = $('#main');
+  await closeOverlay();
+  main.classList.remove('enter', 'stg');
+  main.innerHTML = on(7) ? skeleton() : '<div class="loading">Betöltés…</div>';
+  await wait(1500);
+  if (my === tok) render(main, cur);
+}
+
+// ---------- 8–9: szkennelés, gombok ----------
+async function busy(btn, ms) {
+  const lb = $('.lb', btn), html = lb.innerHTML;
+  btn.style.width = btn.offsetWidth + 'px';
+  btn.disabled = true;
+  if (on(9)) btn.classList.add('is-busy'); else lb.textContent = btn.dataset.busy || '…';
+  await wait(ms);
+  btn.classList.remove('is-busy');
+  lb.innerHTML = html;
+  btn.disabled = false;
+  btn.style.width = '';
+}
+async function startScan(btn) {
+  if (scan.running) return;
+  if (btn) await busy(btn, 700);
+  scan = { running: true, pct: 0, files: 0, news: 0, done: false };
+  syncScan();
+  const t0 = performance.now(), D = 6500;
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / D);
+    scan.pct = p * 100; scan.files = Math.round(2010 * p); scan.news = Math.floor(12 * p);
+    if (p >= 1) { scan.running = false; scan.done = true; }
+    syncScan();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function syncScan(fresh) {
+  $('#logo').classList.toggle('live', scan.running && on(8));
+  const c = $('#scancard');
+  if (!c) return;
+  c.classList.toggle('run', scan.running);
+  c.classList.toggle('fin', scan.done);
+  const state = scan.running ? 'run' : scan.done ? 'done' : 'idle';
+  const st = $('.sc-state', c);
+  if (fresh || st.dataset.s !== state) {
+    st.dataset.s = state;
+    st.innerHTML = state === 'run' ? 'Szkennelés folyamatban…' : state === 'done' ? `${ICON.ck}Kész: 2 010 fájl, 12 új album` : 'Utolsó szkennelés: ma 04:00 · 2 010 fájl';
+  }
+  $('.prog i', c).style.width = scan.pct + '%';
+  $('.c-files', c).textContent = fmt(scan.files);
+  $('.c-new', c).textContent = scan.news;
+  $('.c-pct', c).textContent = Math.round(scan.pct) + '%';
+}
+
+// ---------- 10: kártyák fénye ----------
+let scale = 1;
+stage.addEventListener('pointermove', (e) => {
+  const c = e.target.closest('.m-card');
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  c.style.setProperty('--mx', (e.clientX - r.left) / scale + 'px');
+  c.style.setProperty('--my', (e.clientY - r.top) / scale + 'px');
+});
+function sweep() {
+  const c = $('.m-card.stat', stage);
+  if (!c) return;
+  c.classList.add('hov');
+  const w = c.offsetWidth, h = c.offsetHeight, t0 = performance.now();
+  const f = (now) => {
+    const p = Math.min(1, (now - t0) / 1700);
+    c.style.setProperty('--mx', p * w + 'px');
+    c.style.setProperty('--my', h * (0.25 + 0.5 * Math.sin(p * Math.PI)) + 'px');
+    if (p < 1) requestAnimationFrame(f); else setTimeout(() => c.classList.remove('hov'), 400);
+  };
+  requestAnimationFrame(f);
+}
+
+// ---------- 11: ablakok ----------
+let overlay = null;
+function delta(from, el) {
+  if (!from || !from.isConnected) return [0, 40];
+  const a = from.getBoundingClientRect(), b = el.getBoundingClientRect();
+  return [(a.left + a.width / 2 - (b.left + b.width / 2)) / scale, (a.top + a.height / 2 - (b.top + b.height / 2)) / scale];
+}
+async function openDialog(html, from) {
+  await closeOverlay();
+  const ovl = document.createElement('div');
+  ovl.className = 'ovl';
+  ovl.innerHTML = `<div class="bd" data-act="close"></div><div class="dlg" role="dialog">${html}</div>`;
+  stage.append(ovl);
+  overlay = { el: ovl, from, kind: 'dlg' };
+  if (!on(11)) return;
+  const k = K(), dlg = $('.dlg', ovl), [dx, dy] = delta(from, dlg);
+  $('.bd', ovl).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280 * k, easing: 'ease' });
+  dlg.animate([{ transform: `translate(${dx}px,${dy}px) scale(.12)`, opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 560 * k, easing: SPRING() });
+}
+async function openDrawer(u) {
+  await closeOverlay();
+  const ovl = document.createElement('div');
+  ovl.className = 'ovl side';
+  ovl.innerHTML = `<div class="bd" data-act="close"></div><div class="drw" role="dialog">
+    <div class="who st"><span class="av" style="width:52px;height:52px;font-size:20px;background:${u.bg}">${u.name[0]}</span><div><b>${u.name}</b><span>${u.user} · ${u.role}</span></div></div>
+    <div class="fl st">Megjelenített név<div class="in">${u.name}</div></div>
+    <div class="fl st">Szerep<div class="in">${u.role}</div></div>
+    <h4 class="st">Eszközök</h4>
+    ${['Windows · Nappali', 'Android · telefon', 'Böngésző'].slice(0, u.dev).map((d) => `<div class="m-row st first"><span class="dot" style="background:var(--ok)"></span><span class="grow">${d}</span><span class="mt">${u.seen}</span></div>`).join('')}
+    <div class="ft st" style="margin-top:auto"><button class="m-btn" data-act="close">Bezárás</button><button class="m-btn pri" data-act="close">Mentés</button></div></div>`;
+  stage.append(ovl);
+  overlay = { el: ovl, kind: 'drw' };
+  if (!on(11)) return;
+  const k = K(), drw = $('.drw', ovl);
+  $$('.st', drw).forEach((el, i) => el.style.setProperty('--n', i + 2));
+  drw.classList.add('stg');
+  $('.bd', ovl).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280 * k, easing: 'ease' });
+  drw.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 560 * k, easing: SPRING() });
+}
+async function closeOverlay() {
+  const o = overlay;
+  if (!o) return;
+  overlay = null;
+  if (on(11) && !rm()) {
+    const k = K();
+    $('.bd', o.el).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220 * k, fill: 'forwards' });
+    if (o.kind === 'dlg') {
+      const d = $('.dlg', o.el), [dx, dy] = delta(o.from, d);
+      await d.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(.12)`, opacity: 0 }], { duration: 260 * k, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished;
+    } else {
+      await $('.drw', o.el).animate([{ transform: 'none' }, { transform: 'translateX(105%)' }], { duration: 300 * k, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).finished;
+    }
+  }
+  o.el.remove();
+}
+
+// ---------- 12: eltűnő sorok, számlálók ----------
+// A számláló értéke a data-v-ben van, mert pörgés közben a szövege a régi és az új szám együtt.
+function tick(el, to) {
+  const from = el.dataset.v !== undefined ? +el.dataset.v : +el.textContent;
+  el.dataset.v = to;
+  if (from === to) return;
+  clearTimeout(el.odoTimer);
+  if (!on(12) || rm()) { el.textContent = to; return; }
+  el.innerHTML = `<span class="odo ${to > from ? 'up' : ''}"><span class="o-old">${from}</span><span class="o-new">${to}</span></span>`;
+  el.odoTimer = setTimeout(() => { el.textContent = to; }, 460 * K() + 40);
+}
+function counts() {
+  $$('.cnt-dup', stage).forEach((el) => tick(el, dupLeft().length));
+  tick($('#navcnt'), issueTotal());
+}
+async function collapse(card) {
+  if (on(12) && !rm()) {
+    const k = K(), cs = getComputedStyle(card), h = card.offsetHeight;
+    await card.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-28px) scale(.98)' }], { duration: 240 * k, easing: 'ease-in', fill: 'forwards' }).finished;
+    await card.animate([
+      { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderWidth: '1px', marginBottom: '0px' },
+      { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderWidth: '0px', marginBottom: '-16px' },
+    ], { duration: 300 * k, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
+  }
+  card.remove();
+}
+function expand(card) {
+  if (!on(12) || rm()) return;
+  const k = K(), cs = getComputedStyle(card), h = card.offsetHeight;
+  card.animate([
+    { height: '0px', paddingTop: '0px', paddingBottom: '0px', borderWidth: '0px', marginBottom: '-16px', opacity: 0 },
+    { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderWidth: '1px', marginBottom: '0px', opacity: 0, offset: 0.6 },
+    { height: h + 'px', paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, borderWidth: '1px', marginBottom: '0px', opacity: 1 },
+  ], { duration: 520 * k, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+function openMerge(id, from) {
+  const d = DUPS.find((x) => x.id === id);
+  openDialog(`<h3>2 példány összevonása</h3><p>A <b>${d.title}</b> két példánya egy albummá válik. A lejátszóban válthatsz a verziók között; a fájlok a helyükön maradnak.</p>
+    ${d.v.map((v) => `<div class="m-row first"><span class="q ${v[1]}">${v[0]}</span><span style="font-family:var(--mono);font-size:11.5px">${v[2]}</span></div>`).join('')}
+    <div class="ft"><button class="m-btn" data-act="close">Mégse</button><button class="m-btn pri" data-act="do-merge" data-id="${id}" data-busy="Összevonás…"><span class="lb">Összevonás</span>${BUSY}</button></div>`, from);
+}
+async function doMerge(id, btn) {
+  if (merged.has(id)) return;
+  if (btn) await busy(btn, 800);
+  await closeOverlay();
+  merged.add(id);
+  const card = $(`.dup[data-id="${id}"]`, stage);
+  if (card) {
+    await collapse(card);
+    if (!dupLeft().length && $('#duplist')) $('#duplist').innerHTML = emptyHtml();
+  }
+  counts();
+  const d = DUPS.find((x) => x.id === id);
+  island({ text: `Összevonva: ${d.title}`, detail: '2 verzió', action: { label: 'Visszavonás', run: () => undo(id) } });
+}
+function undo(id) {
+  merged.delete(id);
+  const list = $('#duplist');
+  if (list) {
+    list.innerHTML = dupLeft().map(dupHtml).join('');
+    const c = $(`.dup[data-id="${id}"]`, list);
+    if (c) expand(c);
+  }
+  counts();
+  island({ text: 'Visszavonva', detail: 'a példányok újra külön albumok' });
+}
+
+// ---------- Felugró üzenet („sziget”) ----------
+function island(o) {
+  const box = $('#isles');
+  [...box.children].forEach(leaveIsle);
+  const el = document.createElement('div');
+  const ms = o.action ? 10000 : 5000;
+  el.className = 'isle';
+  el.innerHTML = `<span class="ring run" style="--ms:${ms}ms">${ICON.check}</span><b>${o.text}</b>${o.detail ? `<span class="s">· ${o.detail}</span>` : ''}${o.action ? `<button class="act">${ICON.undo}${o.action.label}</button>` : ''}`;
+  el.addEventListener('animationend', (e) => { if (e.animationName === 'isle-ring') leaveIsle(el); });
+  const a = $('.act', el);
+  if (a) a.addEventListener('click', () => { leaveIsle(el); o.action.run(); });
+  box.append(el);
+}
+function leaveIsle(el) {
+  if (el.dataset.out) return;
+  el.dataset.out = '1';
+  el.classList.add('out');
+  const w = el.offsetWidth;
+  el.animate(rm() ? [{ opacity: 1 }, { opacity: 0 }] : [
+    { maxWidth: w + 'px', opacity: 1, transform: 'none' },
+    { maxWidth: '46px', opacity: 1, transform: 'none', offset: 0.55 },
+    { maxWidth: '46px', opacity: 0, transform: 'translateY(-24px) scale(.5)' },
+  ], { duration: rm() ? 150 : 520, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(() => el.remove());
+}
+
+// ---------- Kattintások a színpadon ----------
+stage.addEventListener('click', (e) => {
+  const nv = e.target.closest('.m-nv');
+  if (nv) { go(nv.dataset.p); return; }
+  const a = e.target.closest('[data-act]');
+  if (!a || a.disabled) return;
+  const id = +a.dataset.id;
+  ({
+    scan: () => startScan(a),
+    merge: () => openMerge(id, a),
+    'do-merge': () => doMerge(id, a),
+    close: () => closeOverlay(),
+    newuser: () => openDialog(`<h3>Új felhasználó</h3><p>A belépéshez ideiglenes jelszót kap, amit az első belépéskor lecserél.</p>
+      <div class="fl">Felhasználónév<div class="in">pl. kata</div></div><div class="fl">Megjelenített név <span class="mt">(nem kötelező)</span><div class="in"></div></div>
+      <div class="ft"><button class="m-btn" data-act="close">Mégse</button><button class="m-btn pri" data-act="close">Létrehozás</button></div>`, a),
+    user: () => openDrawer(USERS.find((u) => u.id === id)),
+  })[a.dataset.act]?.();
+});
+
+// ---------- Ötletlista ----------
+const IDEAS = [
+  ['Navigáció és oldalak', [
+    [1, 'Csúszó menüjelölő', 'A menü kiemelése rugózva átcsúszik az új menüpontra, nem ugrik.'],
+    [2, 'Oldalváltás', 'A régi tartalom egy pillanat alatt elhalványul, az új alulról finoman felúszik.'],
+    [3, 'Lépcsőzetes beúszás', 'A kártyák és sorok kis késéssel, egymás után jelennek meg, így a szem követi, ahogy az oldal felépül.'],
+    [4, 'Logó-hullám', 'Betöltéskor és belépés után a logó négy sávja kivezérlésjelzőként felugrik, kileng, majd beáll.'],
+  ]],
+  ['Adatok', [
+    [5, 'Felpörgő számok', 'Az Áttekintés számai nulláról futnak fel a valódi értékig.'],
+    [6, 'Növekvő sávok', 'A minőség szerinti megoszlás (Hi-Res, CD, DSD) sávjai balról, egymás után nőnek ki.'],
+    [7, 'Csillogó vázlat betöltéskor', 'Ha az adatok lassabban jönnek, a helyükön szürke vázlat látszik, rajta a Vela színeivel átfutó fény. Kikapcsolva a mostani „Betöltés…” felirat.'],
+    [8, 'Élő szkennelés', 'A folyamatjelző spektrumszínű, fény fut át rajta, a kártya dereng, a menüben a logó sávjai mozognak; a végén pipa rajzolódik.'],
+  ]],
+  ['Visszajelzés és ablakok', [
+    [9, 'Gombok', 'Kattintáskor a gomb kicsit benyomódik; amíg a szerver dolgozik, a felirat helyén kis hangsáv mozog.'],
+    [10, 'Kártyák fénye', 'Az egér alatt a kártya kicsit megemelkedik, és a kurzort halvány borostyán fény követi.'],
+    [11, 'Ablakok', 'A párbeszédablak abból a gombból nyílik ki, amelyikkel megnyitottad, és oda is zárul vissza; a háttér elmosódik. Az oldalsó panel rugózva csúszik be.'],
+    [12, 'Eltűnő kártyák, pörgő számlálók', 'Összevonás vagy törlés után a kártya félrecsúszik és összecsukódik, a számlálók átpörögnek. Visszavonáskor minden visszanyílik.'],
+  ]],
+];
+const DEMO = {
+  1: async () => { for (const p of ['lib', 'iss', 'usr', 'ov']) { await go(p); await wait(800); } },
+  2: () => go(ORDER[(ORDER.indexOf(cur) + 1) % 4]),
+  3: () => render($('#main'), cur),
+  4: () => playLogo(),
+  5: async () => (cur === 'ov' ? countUp($('#main')) : go('ov')),
+  6: async () => (cur === 'ov' ? growBars($('#main')) : go('ov')),
+  7: () => reload(),
+  8: async () => { await go('lib'); await wait(350); startScan($('[data-act=scan]', stage)); },
+  9: async () => { await go('lib'); await wait(350); const b = $('[data-act=scan]', stage); b.classList.add('press'); await wait(150); b.classList.remove('press'); startScan(b); },
+  10: async () => { await go('ov'); await wait(700); sweep(); },
+  11: async () => { await go('iss'); await wait(450); restoreIfEmpty(); const b = $('.dup [data-act=merge]', stage); openMerge(+b.dataset.id, b); },
+  12: async () => { await go('iss'); await wait(450); restoreIfEmpty(); doMerge(dupLeft()[0].id); },
+};
+function restoreIfEmpty() {
+  if (dupLeft().length) return;
+  merged.clear();
+  $('#duplist').innerHTML = DUPS.map(dupHtml).join('');
+  counts();
+}
+$('#list').innerHTML = IDEAS.map(([g, items]) => `<div class="grp"><h4>${g}</h4>${items.map(([i, name, d]) => `
+  <div class="idea" data-i="${i}"><label class="sw"><input type="checkbox" aria-label="${name}"><span></span></label>
+  <div class="tx"><b><span class="no">${i}</span>${name}${REC.has(i) ? '<span class="tag">Javasolt</span>' : ''}</b><span class="d">${d}</span></div>
+  <button class="play" data-demo="${i}">▶ Mutasd</button></div>`).join('')}</div>`).join('');
+$('#list').addEventListener('change', (e) => {
+  const i = +e.target.closest('.idea').dataset.i;
+  e.target.checked ? ON.add(i) : ON.delete(i);
+  sync();
+});
+$('#list').addEventListener('click', (e) => {
+  const b = e.target.closest('.play');
+  if (b) DEMO[b.dataset.demo]();
+});
+$('#tempo').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  tempo = b.dataset.k;
+  $$('#tempo button').forEach((x) => x.classList.toggle('on', x === b));
+  sync();
+});
+const setAll = (ids) => { ON.clear(); ids.forEach((i) => ON.add(i)); sync(); };
+$('#rec').addEventListener('click', () => setAll(REC));
+$('#all').addEventListener('click', () => setAll(Array.from({ length: 12 }, (_, i) => i + 1)));
+$('#none').addEventListener('click', () => setAll([]));
+$('#rm').addEventListener('change', (e) => { stage.classList.toggle('rm', e.target.checked); sync(); });
+
+// A színpad a szélességhez igazodik.
+const wrap = $('#wrap');
+new ResizeObserver(() => { scale = Math.min(1, wrap.clientWidth / 1200); stage.style.transform = `scale(${scale})`; wrap.style.height = 740 * scale + 'px'; }).observe(wrap);
+
+sync();
+// #lib, #iss, #usr: ezzel az oldallal indul; #demo8: rögtön lejátssza a 8. ötletet; #panel: a felhasználó oldalsó panelje.
+const start = location.hash.slice(1);
+go(ORDER.includes(start) ? start : 'ov');
+playLogo();
+const demo = /^demo(\d+)$/.exec(start);
+if (demo && DEMO[demo[1]]) setTimeout(DEMO[demo[1]], 900);
+if (start === 'panel') setTimeout(async () => { await go('usr'); await wait(400); openDrawer(USERS[0]); }, 900);
+</script>
+</body>
+</html>
