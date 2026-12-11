@@ -1,0 +1,215 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+/// A szerver hibája (`{"error": {"code", "message"}}`), vagy hálózati hiba.
+final class ApiException implements Exception {
+  const ApiException(this.status, this.code, this.message);
+
+  /// 0: nem jött válasz (hálózati hiba, időtúllépés).
+  final int status;
+  final String code;
+
+  /// Magyar, a felületen megjeleníthető üzenet.
+  final String message;
+
+  bool get isNetwork => status == 0;
+  bool get isUnauthorized => status == 401;
+
+  @override
+  String toString() => message;
+}
+
+/// A szerver címe a felhasználó beírásából: `vela-01`, `192.168.1.20:8080`,
+/// `http://vela.local:8080/` → `http://…:8080`. Port nélkül a 8080-at feltételezi.
+Uri? parseServerAddress(String input) {
+  var s = input.trim();
+  if (s.isEmpty) return null;
+  if (!s.contains('://')) s = 'http://$s';
+  final u = Uri.tryParse(s);
+  if (u == null || u.host.isEmpty || !(u.scheme == 'http' || u.scheme == 'https')) return null;
+  return Uri(scheme: u.scheme, host: u.host, port: u.hasPort ? u.port : (u.scheme == 'https' ? 443 : 8080));
+}
+
+/// A Vela-szerver API kliense.
+class VelaClient {
+  VelaClient(this.baseUrl, {this.token, http.Client? httpClient, this.timeout = const Duration(seconds: 15)})
+      : _http = httpClient ?? http.Client();
+
+  /// A szerver címe (`http://gép:8080`).
+  final Uri baseUrl;
+
+  /// Az app-munkamenet tokenje (`Authorization: Bearer …`).
+  String? token;
+  final Duration timeout;
+  final http.Client _http;
+
+  void close() => _http.close();
+
+  Uri _uri(String path, [Map<String, Object?>? query]) {
+    final q = <String, String>{
+      for (final e in (query ?? const <String, Object?>{}).entries)
+        if (e.value != null) e.key: '${e.value}',
+    };
+    return baseUrl.replace(path: path, queryParameters: q.isEmpty ? null : q);
+  }
+
+  /// A szám hangja (a lejátszónak). `format`: `flac`, `opus256`, `opus128` (átkódolva).
+  Uri streamUri(int trackId, {String? format}) => _uri('/api/tracks/$trackId/stream', {'format': format});
+
+  /// Borítókép; `size`: 128, 256, 512 vagy 1024 (felfelé kerekítve). Token nélkül is elérhető.
+  Uri coverUri(String id, {int? size}) => _uri('/api/covers/$id', {'size': size});
+
+  Future<http.Response> _send(String method, String path, {Map<String, Object?>? query, Object? body}) async {
+    final req = http.Request(method, _uri(path, query));
+    req.headers['accept'] = 'application/json';
+    if (token != null) req.headers['authorization'] = 'Bearer $token';
+    if (body != null) {
+      req.headers['content-type'] = 'application/json';
+      req.body = jsonEncode(body);
+    }
+    try {
+      final streamed = await _http.send(req).timeout(timeout);
+      return await http.Response.fromStream(streamed).timeout(timeout);
+    } on TimeoutException {
+      throw const ApiException(0, 'timeout', 'A szerver nem válaszol.');
+    } on http.ClientException catch (e) {
+      throw ApiException(0, 'network', 'A szerver nem érhető el (${e.message}).');
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(0, 'network', 'A szerver nem érhető el ($e).');
+    }
+  }
+
+  static ApiException _error(http.Response r) {
+    try {
+      final e = (jsonDecode(utf8.decode(r.bodyBytes)) as Json)['error'] as Json;
+      return ApiException(r.statusCode, e['code'] as String? ?? 'error', e['message'] as String? ?? 'Hiba (${r.statusCode}).');
+    } catch (_) {
+      return ApiException(r.statusCode, 'error', 'A szerver hibát adott (${r.statusCode}).');
+    }
+  }
+
+  Future<Json> _json(String method, String path, {Map<String, Object?>? query, Object? body}) async {
+    final r = await _send(method, path, query: query, body: body);
+    if (r.statusCode >= 400) throw _error(r);
+    return jsonDecode(utf8.decode(r.bodyBytes)) as Json;
+  }
+
+  Future<List<dynamic>> _jsonList(String path, {Map<String, Object?>? query}) async {
+    final r = await _send('GET', path, query: query);
+    if (r.statusCode >= 400) throw _error(r);
+    return jsonDecode(utf8.decode(r.bodyBytes)) as List<dynamic>;
+  }
+
+  Future<void> _empty(String method, String path, {Object? body}) async {
+    final r = await _send(method, path, body: body);
+    if (r.statusCode >= 400) throw _error(r);
+  }
+
+  // Szerver és fiók
+
+  Future<Health> health() async => Health.fromJson(await _json('GET', '/api/health'));
+
+  /// Belépés jelszóval; az app-munkamenet tokenjét a [token]-be is beírja.
+  Future<LoginResult> login(String username, String password, {required String deviceName}) async {
+    final r = LoginResult.fromJson(
+        await _json('POST', '/api/auth/login', body: {'username': username, 'password': password, 'deviceName': deviceName, 'kind': 'app'}));
+    token = r.token;
+    return r;
+  }
+
+  Future<void> logout() => _empty('POST', '/api/auth/logout');
+
+  Future<Me> me() async => Me.fromJson(await _json('GET', '/api/me'));
+
+  Future<void> changePassword(String current, String next) =>
+      _empty('POST', '/api/me/password', body: {'currentPassword': current, 'newPassword': next});
+
+  Future<List<Session>> mySessions() async => [for (final s in await _jsonList('/api/me/sessions')) Session.fromJson(s as Json)];
+  Future<void> revokeSession(int id) => _empty('DELETE', '/api/me/sessions/$id');
+
+  Future<ServerInfo> serverInfo() async => ServerInfo.fromJson(await _json('GET', '/api/server'));
+
+  // Kód egy másik eszköznek (bejelentkezve): azzal jelszó nélkül beléphet.
+
+  Future<PairCode> createPairGrant() async => PairCode.fromJson(await _json('POST', '/api/pair/grants'));
+  Future<PairGrantStatus> pairGrantStatus(String code) async => PairGrantStatus.fromJson(await _json('GET', '/api/pair/grants/$code'));
+
+  /// Belépés egy másik eszközön kiadott kóddal.
+  Future<LoginResult> redeemPairCode(String code, {required String deviceName}) async {
+    final r = LoginResult.fromJson(await _json('POST', '/api/pair/redeem', body: {'code': code, 'deviceName': deviceName}));
+    token = r.token;
+    return r;
+  }
+
+  // Egy másik eszköz kérésének jóváhagyása (bejelentkezve)
+
+  Future<PairRequestInfo> pairRequestInfo(String code) async => PairRequestInfo.fromJson(await _json('GET', '/api/pair/requests/$code'));
+  Future<void> decidePairRequest(String code, {required bool approve}) => _empty('POST', '/api/pair/requests/$code/${approve ? 'approve' : 'reject'}');
+
+  // Párosítás (ez az eszköz kér kódot, egy bejelentkezett eszköz hagyja jóvá)
+
+  Future<PairRequest> createPairRequest({required String deviceName}) async =>
+      PairRequest.fromJson(await _json('POST', '/api/pair/requests', body: {'deviceName': deviceName}));
+
+  Future<PairClaim> claimPairRequest(PairRequest request) async {
+    final r = await _send('POST', '/api/pair/requests/claim', body: {'code': request.code, 'secret': request.secret});
+    switch (r.statusCode) {
+      case 200:
+        final login = LoginResult.fromJson(jsonDecode(utf8.decode(r.bodyBytes)) as Json);
+        token = login.token;
+        return PairApproved(login);
+      case 202:
+        return const PairPending();
+      case 403:
+        return const PairRejected();
+      case 404:
+        return const PairExpired();
+      default:
+        throw _error(r);
+    }
+  }
+
+  // Zenetár
+
+  Future<Home> home({int? limit}) async => Home.fromJson(await _json('GET', '/api/home', query: {'limit': limit}));
+
+  Future<Page<AlbumSummary>> albums({String? q, Quality? quality, String? sort, int? artistId, int limit = 50, int offset = 0}) async {
+    final j = await _json('GET', '/api/albums',
+        query: {'q': q, 'quality': quality?.name, 'sort': sort, 'artistId': artistId, 'limit': limit, 'offset': offset});
+    return Page([for (final a in j['items'] as List) AlbumSummary.fromJson(a as Json)], (j['total'] as num).toInt());
+  }
+
+  Future<AlbumDetail> album(int id, {int? versionId}) async => AlbumDetail.fromJson(await _json('GET', '/api/albums/$id', query: {'version': versionId}));
+
+  Future<Page<ArtistSummary>> artists({String? q, String? sort, int limit = 50, int offset = 0}) async {
+    final j = await _json('GET', '/api/artists', query: {'q': q, 'sort': sort, 'limit': limit, 'offset': offset});
+    return Page([for (final a in j['items'] as List) ArtistSummary.fromJson(a as Json)], (j['total'] as num).toInt());
+  }
+
+  Future<ArtistDetail> artist(int id) async => ArtistDetail.fromJson(await _json('GET', '/api/artists/$id'));
+
+  Future<Page<Track>> tracks({String? q, Quality? quality, int? artistId, String? sort, int limit = 50, int offset = 0}) async {
+    final j = await _json('GET', '/api/tracks',
+        query: {'q': q, 'quality': quality?.name, 'artistId': artistId, 'sort': sort, 'limit': limit, 'offset': offset});
+    return Page([for (final t in j['items'] as List) Track.fromJson(t as Json)], (j['total'] as num).toInt());
+  }
+
+  Future<Track> track(int id) async => Track.fromJson(await _json('GET', '/api/tracks/$id'));
+
+  Future<SearchResult> search(String q, {int? limit}) async => SearchResult.fromJson(await _json('GET', '/api/search', query: {'q': q, 'limit': limit}));
+
+  // Kedvencek, előzmények, listák
+
+  Future<FavoriteIds> favorites() async => FavoriteIds.fromJson(await _json('GET', '/api/favorites'));
+  Future<void> setFavoriteTrack(int id, bool favorite) => _empty(favorite ? 'PUT' : 'DELETE', '/api/favorites/tracks/$id');
+  Future<void> setFavoriteAlbum(int id, bool favorite) => _empty(favorite ? 'PUT' : 'DELETE', '/api/favorites/albums/$id');
+
+  Future<void> reportPlay(int trackId, {int? playedMs}) => _empty('POST', '/api/plays', body: {'trackId': trackId, 'playedMs': playedMs});
+
+  Future<List<PlaylistSummary>> playlists() async => [for (final p in await _jsonList('/api/playlists')) PlaylistSummary.fromJson(p as Json)];
+}

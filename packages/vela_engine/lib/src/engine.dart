@@ -57,7 +57,8 @@ final class _Forever extends HoldPolicy {
 abstract interface class PlaybackEngine {
   Stream<EngineEvent> get events;
 
-  /// Új lejátszási sor; a [start]-adik számtól azonnal játszik.
+  /// Új lejátszási sor; a [start]-adik számtól azonnal játszik. Egy elem helyi fájl útja
+  /// vagy a szerver stream címe (`http://…/api/tracks/{id}/stream`).
   void load(List<String> paths, {int start = 0});
   void append(List<String> paths);
   void play();
@@ -72,6 +73,10 @@ abstract interface class PlaybackEngine {
   void jump(int index);
   void stop();
   set hold(HoldPolicy policy);
+
+  /// A szerverről játszott számokhoz: a bejelentkezés tokenje és az ideiglenes letöltések
+  /// mappája. A következő megnyitásoktól érvényes.
+  void setServerAuth(String? token, {String? cacheDir});
 
   /// Leállítja a lejátszót és elengedi az eszközt.
   Future<void> dispose();
@@ -124,6 +129,8 @@ final class RustPlaybackEngine implements PlaybackEngine {
   void stop() => _player.stop();
   @override
   set hold(HoldPolicy policy) => _player.setHoldMs(holdMs: policy.millis);
+  @override
+  void setServerAuth(String? token, {String? cacheDir}) => _player.setHttpAuth(token: token, cacheDir: cacheDir);
 
   @override
   Future<void> dispose() async => _player.dispose();

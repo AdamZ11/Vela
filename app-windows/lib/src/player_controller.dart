@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vela_api/vela_api.dart' as api;
 import 'package:vela_engine/vela_engine.dart';
 
+import 'server/session.dart';
 import 'settings.dart';
 
 /// Új lejátszó a megadott eszközön (tesztben helyettesíthető).
@@ -24,6 +26,35 @@ final trackMetaProvider = FutureProvider.autoDispose.family<TrackMeta, String>(
 final devicesProvider = FutureProvider.autoDispose<List<AudioDevice>>(
   (ref) => ref.watch(mediaLibraryProvider).listDevices(),
 );
+
+/// Egy szám a sorban: helyi fájl, vagy a szerver száma (ekkor a [location] a stream címe).
+@immutable
+final class QueueItem {
+  const QueueItem.file(this.location) : track = null;
+  const QueueItem.server(this.location, api.Track this.track);
+
+  final String location;
+  final api.Track? track;
+
+  bool get isServer => track != null;
+
+  @override
+  bool operator ==(Object other) => other is QueueItem && other.location == location && other.track?.id == track?.id;
+
+  @override
+  int get hashCode => Object.hash(location, track?.id);
+}
+
+/// Honnan szól a sor („Lejátszás innen: Csendes órák · album”).
+@immutable
+final class PlayingFrom {
+  const PlayingFrom(this.name, this.kind, {this.albumId});
+  final String name;
+
+  /// `album`, `mappa`, `dalok`, `keresés`, `kezdőlap`.
+  final String kind;
+  final int? albumId;
+}
 
 /// Rövid üzenet a felületnek (hibás fájl, hozzáadott számok…). Az [id] miatt az azonos
 /// szövegű, egymás utáni üzenetek is megjelennek.
@@ -49,9 +80,10 @@ final class PlayerViewState {
     this.deviceOpen = false,
     this.outputError,
     this.notice,
+    this.from,
   });
 
-  final List<String> queue;
+  final List<QueueItem> queue;
 
   /// A szóló (vagy épp induló) szám helye a sorban.
   final int? index;
@@ -70,17 +102,21 @@ final class PlayerViewState {
   /// A kimenet hibája (pl. kihúzták a DAC-ot); ilyenkor a lejátszás szünetel.
   final String? outputError;
   final Notice? notice;
+  final PlayingFrom? from;
 
   bool get playing => state == PlaybackState.playing;
   bool get hasQueue => queue.isNotEmpty;
-  String? get currentPath => index != null && index! < queue.length ? queue[index!] : null;
+  QueueItem? get current => index != null && index! < queue.length ? queue[index!] : null;
+
+  /// A szóló helyi fájl útja (szerverszámnál `null`).
+  String? get currentPath => current?.isServer == false ? current!.location : null;
   Duration? get duration {
     final secs = source?.durationSecs;
     return secs == null ? null : Duration(microseconds: (secs * 1e6).round());
   }
 
   PlayerViewState copyWith({
-    List<String>? queue,
+    List<QueueItem>? queue,
     int? Function()? index,
     PlaybackState? state,
     Duration? position,
@@ -91,6 +127,7 @@ final class PlayerViewState {
     bool? deviceOpen,
     String? Function()? outputError,
     Notice? notice,
+    PlayingFrom? Function()? from,
   }) =>
       PlayerViewState(
         queue: queue ?? this.queue,
@@ -104,6 +141,7 @@ final class PlayerViewState {
         deviceOpen: deviceOpen ?? this.deviceOpen,
         outputError: outputError != null ? outputError() : this.outputError,
         notice: notice ?? this.notice,
+        from: from != null ? from() : this.from,
       );
 }
 
@@ -115,10 +153,14 @@ class PlayerController extends Notifier<PlayerViewState> {
   StreamSubscription<EngineEvent>? _events;
   var _noticeId = 0;
 
+  /// A jelenlegi sorból már jelentett számok helye (a szerver „előzményei”).
+  final _reported = <int>{};
+
   @override
   PlayerViewState build() {
     ref.onDispose(_closeEngine);
     _openEngine(ref.read(outputSettingsProvider));
+    ref.listen(sessionProvider, (_, next) => _applyAuth(next.value));
     ref.listen(outputSettingsProvider, (prev, next) {
       if (prev?.deviceId != next.deviceId) {
         _switchDevice(next);
@@ -133,6 +175,18 @@ class PlayerController extends Notifier<PlayerViewState> {
     final engine = ref.read(engineFactoryProvider)(deviceId: settings.deviceId, hold: settings.hold);
     _engine = engine;
     _events = engine.events.listen(_onEvent);
+    _applyAuth(ref.read(sessionProvider).value);
+  }
+
+  /// A szerverről játszott számokhoz a bejelentkezés tokenje.
+  void _applyAuth(SessionState? session) {
+    _engine?.setServerAuth(session is LoggedIn ? session.token : null);
+    // Kijelentkezéskor a szerver számai nem szólhatnak tovább.
+    if (session is LoggedOut && state.queue.any((q) => q.isServer)) {
+      _engine?.stop();
+      _reported.clear();
+      state = PlayerViewState(device: state.device, deviceOpen: state.deviceOpen);
+    }
   }
 
   void _closeEngine() {
@@ -152,7 +206,7 @@ class PlayerController extends Notifier<PlayerViewState> {
     final index = s.index;
     if (s.queue.isEmpty || index == null || s.state == PlaybackState.stopped || s.state == PlaybackState.ended) return;
     final engine = _engine!;
-    engine.load(s.queue, start: index);
+    engine.load([for (final q in s.queue) q.location], start: index);
     if (s.position > const Duration(seconds: 1)) engine.seek(s.position);
     if (s.state == PlaybackState.paused) engine.pause();
   }
@@ -171,6 +225,7 @@ class PlayerController extends Notifier<PlayerViewState> {
         state = state.copyWith(index: () => e.index, position: _dur(e.secs));
       case PositionChanged():
         state = state.copyWith(index: () => e.index, position: _dur(e.secs));
+        _maybeReport(e.index);
       case StateChanged():
         state = state.copyWith(state: e.state, outputError: e.state == PlaybackState.playing ? () => null : null);
       case DeviceOpened():
@@ -178,7 +233,8 @@ class PlayerController extends Notifier<PlayerViewState> {
       case DeviceReleased():
         state = state.copyWith(deviceOpen: false);
       case TrackFailed():
-        _notify('Nem játszható: ${_name(e.path)} – ${e.message}');
+        final item = e.index < state.queue.length ? state.queue[e.index] : null;
+        _notify('Nem játszható: ${item?.track?.title ?? _name(e.path)} – ${e.message}');
       case OutputFailed():
         state = state.copyWith(outputError: () => e.message, deviceOpen: false);
     }
@@ -199,23 +255,75 @@ class PlayerController extends Notifier<PlayerViewState> {
       _notify('Nincs benne lejátszható fájl (FLAC, ALAC, WAV, AIFF, DSF, DFF).');
       return;
     }
-    final engine = _engine;
-    if (engine == null) return;
+    final items = [for (final f in files) QueueItem.file(f)];
     if (append && state.hasQueue) {
-      engine.append(files);
-      state = state.copyWith(queue: [...state.queue, ...files]);
-      _notify(files.length == 1 ? '1 szám a sor végére került.' : '${files.length} szám a sor végére került.');
+      _append(items);
     } else {
-      engine.load(files);
-      state = state.copyWith(
-        queue: files,
-        index: () => 0,
-        position: Duration.zero,
-        source: () => null,
-        verdict: () => null,
-        outputError: () => null,
-      );
+      _load(items, 0, from: null);
     }
+  }
+
+  /// Szerverszámok lejátszása a [start]-adiktól (új sor).
+  void playTracks(List<api.Track> tracks, {int start = 0, PlayingFrom? from}) {
+    if (tracks.isEmpty) return;
+    _load(_serverItems(tracks), start.clamp(0, tracks.length - 1), from: from);
+  }
+
+  /// Szerverszámok a sor végére (ha nincs sor, lejátszás).
+  void appendTracks(List<api.Track> tracks) {
+    if (tracks.isEmpty) return;
+    if (!state.hasQueue) {
+      playTracks(tracks);
+      return;
+    }
+    _append(_serverItems(tracks));
+  }
+
+  List<QueueItem> _serverItems(List<api.Track> tracks) {
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn) return const [];
+    final client = session.client;
+    final format = isHomeNetwork(client.baseUrl) ? null : ref.read(streamQualityProvider).format;
+    return [for (final t in tracks) QueueItem.server(client.streamUri(t.id, format: format).toString(), t)];
+  }
+
+  void _load(List<QueueItem> items, int start, {required PlayingFrom? from}) {
+    final engine = _engine;
+    if (engine == null || items.isEmpty) return;
+    _reported.clear();
+    engine.load([for (final q in items) q.location], start: start);
+    state = state.copyWith(
+      queue: items,
+      index: () => start,
+      position: Duration.zero,
+      source: () => null,
+      verdict: () => null,
+      outputError: () => null,
+      from: () => from,
+    );
+  }
+
+  void _append(List<QueueItem> items) {
+    final engine = _engine;
+    if (engine == null || items.isEmpty) return;
+    engine.append([for (final q in items) q.location]);
+    state = state.copyWith(queue: [...state.queue, ...items]);
+    _notify(items.length == 1 ? '1 szám a sor végére került.' : '${items.length} szám a sor végére került.');
+  }
+
+  /// Egy szerverszám „meghallgatva”, ha legalább a fele (de 30 mp-nél nem több) szólt.
+  void _maybeReport(int index) {
+    if (_reported.contains(index) || index >= state.queue.length) return;
+    final track = state.queue[index].track;
+    if (track == null) return;
+    final total = track.duration ?? state.duration;
+    var threshold = const Duration(seconds: 30);
+    if (total != null && total ~/ 2 < threshold) threshold = total ~/ 2;
+    if (state.position < threshold) return;
+    _reported.add(index);
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn) return;
+    unawaited(session.client.reportPlay(track.id, playedMs: state.position.inMilliseconds).then((_) {}, onError: (_) {}));
   }
 
   void togglePlay() {

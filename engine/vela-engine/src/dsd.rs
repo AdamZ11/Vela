@@ -9,11 +9,11 @@
 //! - **DFF:** nagy-endian „FRM8” konténer; a `DSD ` darab bájtonként összefésült, MSB-elsős.
 //!   A DST-tömörített DFF nem támogatott.
 
-use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::format::{SampleKind, StreamInfo};
+use crate::input::{ByteSource, FileBytes};
 use crate::source::{AudioSource, Chunk};
 use crate::{Error, Result};
 
@@ -27,7 +27,7 @@ enum Layout {
 }
 
 pub struct DsdSource {
-    reader: BufReader<File>,
+    reader: BufReader<Box<dyn ByteSource>>,
     info: StreamInfo,
     layout: Layout,
     /// Még kiolvasandó hasznos bájtok csatornánként.
@@ -44,8 +44,12 @@ pub struct DsdSource {
 
 impl DsdSource {
     pub fn open_dsf(path: &Path) -> Result<Self> {
-        let file = File::open(path).map_err(|e| Error::io(path, e))?;
-        let mut r = BufReader::new(file);
+        Self::dsf(Box::new(FileBytes::open(path)?))
+    }
+
+    /// DSF tetszőleges bájtforrásból.
+    pub fn dsf(bytes: Box<dyn ByteSource>) -> Result<Self> {
+        let mut r = BufReader::new(bytes);
 
         expect_id(&mut r, b"DSD ", "DSF")?;
         let _header_size = read_u64_le(&mut r)?;
@@ -114,8 +118,12 @@ impl DsdSource {
     }
 
     pub fn open_dff(path: &Path) -> Result<Self> {
-        let file = File::open(path).map_err(|e| Error::io(path, e))?;
-        let mut r = BufReader::new(file);
+        Self::dff(Box::new(FileBytes::open(path)?))
+    }
+
+    /// DFF tetszőleges bájtforrásból.
+    pub fn dff(bytes: Box<dyn ByteSource>) -> Result<Self> {
+        let mut r = BufReader::new(bytes);
 
         expect_id(&mut r, b"FRM8", "DFF")?;
         let _form_size = read_u64_be(&mut r)?;
