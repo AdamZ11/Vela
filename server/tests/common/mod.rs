@@ -90,19 +90,28 @@ pub struct TestApp {
 impl TestApp {
     /// Alkalmazás egy admin felhasználóval (`ADMIN`) és annak egy munkamenetével.
     pub async fn new() -> Option<Self> {
-        let mut t = Self::with_setup(None).await?;
+        Self::with_options(vela_server::Options::default()).await
+    }
+
+    /// Alkalmazás felhasználó nélkül; `code`: az első admin beállítókódja.
+    pub async fn with_setup(code: Option<&str>) -> Option<Self> {
+        let setup = code.map(|c| Setup { code: c.to_owned(), file: None });
+        Self::build(vela_server::Options { setup, ..Default::default() }).await
+    }
+
+    /// Alkalmazás egy admin felhasználóval, a megadott beállításokkal.
+    pub async fn with_options(opts: vela_server::Options) -> Option<Self> {
+        let mut t = Self::build(opts).await?;
         let id = auth::create_user(&t.db.pool, ADMIN, ADMIN_PASSWORD, Role::Admin, false).await.unwrap();
         t.token = auth::create_session(&t.db.pool, id, SessionKind::App, "teszt", None, None).await.unwrap().1;
         Some(t)
     }
 
-    /// Alkalmazás felhasználó nélkül; `code`: az első admin beállítókódja.
-    pub async fn with_setup(code: Option<&str>) -> Option<Self> {
+    async fn build(opts: vela_server::Options) -> Option<Self> {
         let db = TestDb::new().await?;
         let covers_dir = tempfile::tempdir().unwrap();
         let covers = Arc::new(CoverStore::new(covers_dir.path().join("covers")).unwrap());
-        let setup = code.map(|c| Setup { code: c.to_owned(), file: None });
-        let (app, scanner) = vela_server::app(db.pool.clone(), covers, 2, setup);
+        let (app, scanner) = vela_server::app(db.pool.clone(), covers, opts);
         Some(Self { db, app, scanner, covers_dir, token: String::new() })
     }
 

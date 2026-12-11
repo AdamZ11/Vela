@@ -6,9 +6,11 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use chrono::{Local, TimeZone, Utc};
+
 use super::AppState;
 use super::error::{ApiError, ApiResult, ErrorBody};
-use crate::scan::{ScanStatus, StartError};
+use crate::scan::{ScanStatus, ScanSummary, StartError, next_daily_run};
 
 #[derive(Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -31,11 +33,36 @@ pub struct ScanStopped {
     pub stopped: bool,
 }
 
-/// A szkennelés állapota.
+/// A szkennelés állapota: a futó szkennelés, az utolsó befejezett, és a napi ütemezés.
 #[utoipa::path(get, path = "/api/scan", tag = "Szkennelés",
     responses((status = 200, body = ScanStatus)), security(("token" = []), ("cookie" = [])))]
-pub async fn status(State(s): State<AppState>) -> Json<ScanStatus> {
-    Json(s.scanner.status())
+pub async fn status(State(s): State<AppState>) -> ApiResult<Json<ScanStatus>> {
+    let mut status = s.scanner.status();
+    if status.last.is_none() {
+        // A szerver újraindulása után az adatbázisból.
+        status.last = sqlx::query!(
+            "SELECT id, status, files_seen, files_read, files_failed, started_at, finished_at AS \"finished_at!\", error
+             FROM scans WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1"
+        )
+        .fetch_optional(&s.pool)
+        .await?
+        .map(|r| ScanSummary {
+            id: r.id,
+            status: r.status,
+            files_seen: u64::try_from(r.files_seen).unwrap_or(0),
+            files_read: u64::try_from(r.files_read).unwrap_or(0),
+            files_failed: u64::try_from(r.files_failed).unwrap_or(0),
+            started_at: r.started_at,
+            finished_at: r.finished_at,
+            error: r.error,
+        });
+    }
+    if let Some(at) = s.scan_at {
+        status.daily_at = Some(at.format("%H:%M").to_string());
+        let next = next_daily_run(at, Local::now().naive_local());
+        status.next_run_at = Local.from_local_datetime(&next).earliest().map(|t| t.with_timezone(&Utc));
+    }
+    Ok(Json(status))
 }
 
 /// Szkennelés indítása a háttérben. A törzs elhagyható.

@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – webes admin terve (első változat)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Színek és betűk: design/tokens/vela.tokens.json szerint */
+:root{
+  --bg:#0A0A0C;--side:#0C0C0E;--card:#111114;--pop:#1B1B1F;--elev:#2A2A2F;
+  --t1:#F4F4F5;--t2:#A1A1AA;--t3:#8A8A93;--t4:#52525B;
+  --b1:rgba(255,255,255,.06);--b2:rgba(255,255,255,.08);--b3:rgba(255,255,255,.16);
+  --amber:#F0C46A;--coral:#F5906B;--pink:#EC6F9B;--violet:#A78BFA;--dsd:#C4B5FD;--cd:#D4D4D8;
+  --ok:#4ADE80;--okt:#86EFAC;--warn:#FBBF77;--bad:#F87171;--info:#60A5FA;
+  --spec:linear-gradient(90deg,#F0C46A 0%,#F5906B 35%,#EC6F9B 70%,#A78BFA 100%);
+  --ui:'Inter','Segoe UI Variable Text',system-ui,sans-serif;--mono:'JetBrains Mono',Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#050506;color:var(--t1);font-family:var(--ui);display:grid;grid-template-columns:290px 1fr;overflow:hidden}
+
+/* ---------- Tervböngésző ---------- */
+#list{overflow:auto;border-right:1px solid var(--b2);padding:22px 14px 40px;background:#08080A}
+#list .ttl{padding:0 10px 16px;font-size:13px;color:var(--t2);line-height:1.5}
+#list .ttl b{display:block;color:var(--t1);font-size:15px;margin-bottom:2px}
+#list .grp{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--t3);padding:16px 10px 6px}
+#list a{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;color:var(--t2);text-decoration:none;font-size:13px;line-height:1.3}
+#list a:hover{background:#141418;color:var(--t1)}
+#list a.on{background:#1B1B1F;color:var(--t1)}
+#list a .nw{margin-left:auto;font:500 10px var(--mono);color:var(--amber);border:1px solid rgba(240,196,106,.35);border-radius:4px;padding:2px 5px}
+#list .hint{padding:18px 10px 0;font-size:12px;color:var(--t3);line-height:1.5}
+#view{overflow:auto;padding:24px 28px 60px}
+#notes{max-width:1440px;margin-bottom:18px}
+#notes h2{margin:0;font-size:22px;letter-spacing:-.4px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#notes .tag{font:500 11px var(--mono);padding:3px 8px;border-radius:5px;border:1px solid}
+#notes .tag.new{color:var(--amber);border-color:rgba(240,196,106,.4);background:rgba(240,196,106,.08)}
+#notes .tag.base{color:var(--t2);border-color:var(--b3)}
+#notes .cols{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;margin-top:12px;font-size:13px;color:var(--t2);line-height:1.55}
+#notes h4{margin:0 0 4px;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--t3);font-weight:500}
+#notes ul{margin:0;padding-left:18px}
+#notes code{font:500 12px var(--mono);color:var(--t1);background:#141418;border:1px solid var(--b2);border-radius:4px;padding:1px 5px;white-space:nowrap}
+#stage{position:relative;max-width:1440px}
+#frame{width:1440px;transform-origin:top left;position:absolute;left:0;top:0;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--b2),0 20px 60px rgba(0,0,0,.5)}
+#mnav{display:none;width:100%;height:42px;margin-bottom:16px;border-radius:8px;border:1px solid var(--b3);background:#141418;color:var(--t1);font:14px var(--ui);padding:0 10px}
+@media (max-width:900px){
+  body{display:block;overflow:auto}
+  #list{display:none}
+  #mnav{display:block}
+  #view{overflow:visible;padding:16px}
+  #notes .cols{grid-template-columns:1fr;gap:12px}
+  #notes code{white-space:normal;word-break:break-all;display:inline-block;margin:2px 0}
+  #notes h2{font-size:19px}
+  #stage{overflow:hidden}
+  html,body{overflow-x:hidden}
+  #frame .doc .two{grid-template-columns:1fr}
+}
+/* ?kep: csak a képernyő, 1:1 méretben (képernyőképekhez) */
+body.raw{display:block;overflow:visible;background:#0A0A0C}
+body.raw #list,body.raw #notes,body.raw #mnav{display:none}
+body.raw #view{padding:0;overflow:visible}
+body.raw #frame{position:static;transform:none!important;border-radius:0;box-shadow:none}
+
+/* Összefoglaló oldal */
+.doc{max-width:980px;font-size:14px;line-height:1.6;color:var(--t2)}
+.doc h1{color:var(--t1);font-size:30px;letter-spacing:-.8px;margin:0 0 8px}
+.doc h3{color:var(--t1);font-size:16px;margin:28px 0 8px}
+.doc p{margin:0 0 10px}
+.doc ul{margin:0;padding-left:20px}.doc li{margin:3px 0}
+.doc b{color:var(--t1);font-weight:600}
+.doc code{font:500 12.5px var(--mono);color:var(--t1);background:#141418;border:1px solid var(--b2);border-radius:4px;padding:1px 5px}
+.doc .box{background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:16px 20px;margin-top:10px}
+.doc .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* ---------- Admin felület ---------- */
+svg.i{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.app{width:1440px;min-height:900px;display:flex;background:var(--bg);font-family:var(--ui);color:var(--t1);font-size:14px;position:relative}
+.side{width:248px;flex:none;padding:22px 12px 16px;border-right:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;background:var(--side)}
+.side .logo{padding:0 12px 20px}
+.nv{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;color:var(--t2);font-size:14px;text-decoration:none;cursor:pointer}
+.nv:hover{background:#16161A;color:var(--t1)}
+.nv.on{background:var(--pop);color:var(--t1)}
+.nb{margin-left:auto;font:500 11px var(--mono);padding:2px 7px;border-radius:999px;background:rgba(251,191,119,.12);color:var(--warn);border:1px solid rgba(251,191,119,.3)}
+.sh{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);padding:18px 12px 6px}
+.acct{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer}
+.acct:hover,.acct.on{background:var(--pop)}
+.acct .who{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.acct .who b{font-size:13px;font-weight:600}.acct .who span{font-size:12px;color:var(--t3)}
+.acct .out{margin-left:auto;color:var(--t2);width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.acct .out:hover{background:var(--elev);color:var(--t1)}
+.srv{margin-top:10px;border:1px solid var(--b2);border-radius:10px;padding:10px 14px;font-size:13px}
+.srv .m{color:var(--t3);margin-top:3px}
+.main{flex:1;min-width:0;padding:36px 40px 48px;display:flex;flex-direction:column;gap:20px}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:4px}
+.ph h1{margin:0;font-size:32px;font-weight:700;letter-spacing:-1px;line-height:1.15}
+.ph p{margin:6px 0 0;color:var(--t2);font-size:14px}
+.acts{display:flex;gap:12px;align-items:center;flex:none;padding-top:4px}
+.btn{height:38px;padding:0 16px;border-radius:8px;border:1px solid var(--b3);background:transparent;color:var(--t1);font:500 13px var(--ui);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;cursor:pointer}
+.btn.pri{background:var(--t1);color:#0A0A0C;border-color:var(--t1)}
+.btn.dng{color:var(--bad);border-color:rgba(248,113,113,.45)}
+.btn.dngp{background:var(--bad);color:#0A0A0C;border-color:var(--bad)}
+.btn.sm{height:30px;padding:0 12px;font-size:12px;border-radius:7px}
+.btn.wide{width:100%;height:44px;font-size:14px}
+.btn.off{opacity:.38;cursor:default}
+.ib{width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--t2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.ib:hover{background:var(--pop);color:var(--t1)}
+.lnk{color:var(--amber);text-decoration:underline;text-underline-offset:3px;font-size:13px;cursor:pointer;white-space:nowrap}
+.card{background:var(--card);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:20px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.ch h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.2px}
+.ch .r{font-size:13px;color:var(--t2)}
+.k{font-size:13px;color:var(--t2)}
+.v{font-size:30px;font-weight:700;letter-spacing:-1px;margin-top:8px;line-height:1.1}
+.v small{font-size:16px;color:var(--t2);font-weight:600;letter-spacing:0;margin-left:4px}
+.s{font:500 12px var(--mono);color:var(--t3);margin-top:10px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g2>*,.g3>*,.g4>*{min-width:0}
+.row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--b1);font-size:13px}
+.row .r{margin-left:auto}
+.m{font:500 12px var(--mono)}
+.mt{color:var(--t3)}.t2{color:var(--t2)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-weight:500;color:var(--t3);font-size:12px;padding:10px 12px;border-bottom:1px solid var(--b2);white-space:nowrap}
+.tbl td{padding:12px;border-bottom:1px solid var(--b1);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.m{white-space:nowrap}
+.tbl .num{text-align:right}
+.q{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:4px;font:500 11px/1 var(--mono);border:1px solid;white-space:nowrap}
+.hr{color:var(--amber);background:rgba(240,196,106,.10);border-color:rgba(240,196,106,.35)}
+.dsdq{color:var(--dsd);background:rgba(196,181,253,.10);border-color:rgba(196,181,253,.35)}
+.cdq{color:var(--cd);background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)}
+.ok{color:var(--okt);background:rgba(74,222,128,.10);border-color:rgba(74,222,128,.35)}
+.warn{color:var(--warn);background:rgba(251,191,119,.10);border-color:rgba(251,191,119,.35)}
+.bad{color:#FCA5A5;background:rgba(248,113,113,.10);border-color:rgba(248,113,113,.35)}
+.mute{color:var(--t2);background:rgba(255,255,255,.04);border-color:var(--b3)}
+.chip{height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--cd);font:500 13px var(--ui);display:inline-flex;align-items:center;gap:8px;white-space:nowrap;cursor:pointer}
+.chip.on{background:var(--t1);color:#0A0A0C;border-color:var(--t1)}
+.chip .c{font:500 11px var(--mono);opacity:.75}
+.pill{height:38px;padding:0 14px;border-radius:8px;border:1px dashed var(--b3);color:var(--t2);font-size:13px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.fl{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--t2)}
+.in{height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#0C0C0E;color:var(--t1);font:14px var(--ui);padding:0 12px;width:100%;display:flex;align-items:center}
+.in.mono{font:500 13px var(--mono)}
+.in.ph{color:var(--t4)}
+.in.foc{border-color:rgba(240,196,106,.7);box-shadow:0 0 0 3px rgba(240,196,106,.12)}
+.in.err{border-color:rgba(248,113,113,.7)}
+.in.ro{background:transparent;color:var(--t2)}
+.help{font-size:12px;color:var(--t3);line-height:1.45}
+.help.e{color:#FCA5A5}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{border:1px solid var(--b2);border-radius:10px;padding:12px 14px;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+.opt.on{border-color:rgba(244,244,245,.7);background:rgba(255,255,255,.03)}
+.opt.dis{opacity:.4}
+.opt b{display:block;font-size:14px;font-weight:600;color:var(--t1)}
+.opt span{font-size:12px;color:var(--t2);line-height:1.4}
+.rd{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--t3);flex:none;margin-top:2px;position:relative}
+.on>.rd{border-color:var(--t1)}
+.on>.rd::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--t1)}
+.tg{width:36px;height:20px;border-radius:999px;background:#3F3F46;position:relative;display:inline-block;flex:none}
+.tg span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--t1)}
+.tg.on{background:var(--ok)}.tg.on span{left:18px}
+.tg.dis{opacity:.35}
+.al{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;border:1px solid;font-size:13px;line-height:1.45}
+.al.w{color:var(--warn);background:rgba(251,191,119,.07);border-color:rgba(251,191,119,.3)}
+.al.e{color:#FCA5A5;background:rgba(248,113,113,.07);border-color:rgba(248,113,113,.3)}
+.al.i{color:var(--t2);background:rgba(255,255,255,.025);border-color:var(--b2)}
+.al.s{color:var(--okt);background:rgba(74,222,128,.07);border-color:rgba(74,222,128,.3)}
+.al b{color:var(--t1);font-weight:600}
+.cv{width:44px;height:44px;border-radius:6px;flex:none}
+.cv.none{background:#1B1B1F;border:1px dashed var(--b3);display:flex;align-items:center;justify-content:center;color:var(--t4)}
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:#0A0A0C;flex:none}
+.bar{height:8px;border-radius:999px;background:#26262B;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--spec);border-radius:999px}
+.stack{display:flex;height:12px;border-radius:999px;overflow:hidden;gap:3px}
+.lgd{display:flex;gap:22px;margin-top:14px;font-size:13px;color:var(--t2);flex-wrap:wrap}
+.lgd span{display:inline-flex;align-items:center;gap:8px}
+.sq{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.code{font:500 13px var(--mono);background:#0C0C0E;border:1px solid var(--b2);border-radius:8px;padding:10px 12px;color:var(--t1);line-height:1.6}
+.bars{display:flex;gap:3px;align-items:flex-end;height:22px}
+.bars i{width:4px;border-radius:2px;display:block}
+.ovl{position:absolute;inset:0;background:rgba(5,5,7,.66);display:flex;align-items:flex-start;justify-content:center;padding-top:120px;z-index:5}
+.dlg{width:540px;background:#141418;border:1px solid var(--b3);border-radius:14px;padding:26px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:16px}
+.dlg h3{margin:0;font-size:20px;font-weight:700;letter-spacing:-.4px}
+.dlg .lead{margin:-8px 0 0;color:var(--t2);font-size:14px;line-height:1.5}
+.dlg .ft{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+.drw{position:absolute;top:0;right:0;bottom:0;width:500px;background:#111114;border-left:1px solid var(--b3);box-shadow:-30px 0 80px rgba(0,0,0,.55);padding:28px;display:flex;flex-direction:column;gap:20px;z-index:6}
+.drw .sec{border-top:1px solid var(--b1);padding-top:18px;display:flex;flex-direction:column;gap:12px}
+.drw .sec>h4{margin:0;font-size:13px;font-weight:600}
+.toast{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);background:#1F1F24;border:1px solid var(--b3);border-radius:10px;padding:12px 16px;display:flex;gap:14px;align-items:center;font-size:13px;box-shadow:0 16px 40px rgba(0,0,0,.5);z-index:7;white-space:nowrap}
+.steps{display:flex;flex-direction:column}
+.step{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--b1)}
+.step:first-child{border-top:0}
+.step .ico{width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:600 12px var(--mono)}
+.step b{display:block;font-size:14px;font-weight:600}
+.step span{font-size:13px;color:var(--t2)}
+
+/* Belépés, első beállítás */
+.auth{width:1440px;min-height:900px;display:flex;align-items:center;justify-content:center;font-family:var(--ui);color:var(--t1);position:relative;
+  background:radial-gradient(ellipse 900px 600px at 28% 18%,rgba(240,196,106,.07),transparent 60%),radial-gradient(ellipse 900px 600px at 78% 88%,rgba(167,139,250,.08),transparent 60%),#0A0A0C}
+.ac{width:420px;background:#111114;border:1px solid var(--b2);border-radius:16px;padding:36px 36px 28px;display:flex;flex-direction:column;gap:16px}
+.ac.wide{width:480px}
+.ac .lg{display:flex;justify-content:center;margin-bottom:4px}
+.ac h1{font-size:22px;text-align:center;margin:6px 0 0;letter-spacing:-.4px}
+.ac .sub{text-align:center;color:var(--t2);font-size:13px;margin-top:-8px;line-height:1.5}
+.ac .foot{font-size:12px;color:var(--t3);text-align:center;line-height:1.5}
+.ac .fl{gap:6px}
+</style>
+</head>
+<body>
+<nav id="list"></nav>
+<main id="view">
+  <select id="mnav" aria-label="Nézet"></select>
+  <header id="notes"></header>
+  <div id="stage"><div id="frame"></div></div>
+</main>
+<script>
+// ---------------- Ikonok és logó ----------------
+const I = {
+  grid:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  alert:'<path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+  users:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  out:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/>',
+  scan:'<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16.5 6.5l3 3"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  phone:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  browser:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6 6.5h.01M8.5 6.5h.01"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  check:'<path d="m5 12 5 5L20 7"/>',
+  merge:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 9c0 3 4 3 10 3"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+  filex:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M10 12l4 4M14 12l-4 4"/>',
+  tag:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.3"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>',
+  music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+};
+const ic = (n, s = 18, st = '') => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" style="${st}">${I[n]}</svg>`;
+const LOGO = (w = 150) => `<svg width="${w}" height="${Math.round(w * 64 / 292)}" viewBox="0 0 292 64" role="img" aria-label="Vela admin"><path d="M8.75 10 L29.75 54 L29.75 18 Z" fill="#F4F4F5" stroke="#F4F4F5" stroke-width="2" stroke-linejoin="round"/><rect x="35.75" y="17.2" width="4" height="32.6" rx="2" fill="#F0C46A"/><rect x="41.25" y="15.1" width="4" height="23.2" rx="2" fill="#F5906B"/><rect x="46.75" y="13.1" width="4" height="13.7" rx="2" fill="#EC6F9B"/><rect x="52.25" y="11" width="4" height="4.3" rx="2" fill="#A78BFA"/><g transform="translate(76 14.4) scale(0.82)"><g fill="none" stroke="#F4F4F5" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 L14 40 L25 12"/><path d="M35.5 26 H62.5 A13.5 13.5 0 1 0 58.5 35.5"/><path d="M74.5 3 V40"/><path d="M86.5 26 A13.5 13.5 0 1 0 113.5 26 A13.5 13.5 0 1 0 86.5 26"/><path d="M113.5 12.5 V40"/></g></g><path d="M186 20 V48" stroke="#3F3F46" stroke-width="1.5" stroke-linecap="round"/><g transform="translate(198 25.2) scale(0.55)"><g fill="none" stroke="#A1A1AA" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 26 A13.5 13.5 0 1 0 30 26 A13.5 13.5 0 1 0 3 26"/><path d="M30 12.5 V40"/><path d="M38.5 26 A13.5 13.5 0 1 0 65.5 26 A13.5 13.5 0 1 0 38.5 26"/><path d="M65.5 3 V40"/><path d="M76 12.5 V40"/><path d="M76 22 A9 9 0 0 1 94 22 V40"/><path d="M94 22 A9 9 0 0 1 112 22 V40"/><path d="M123 12.5 V40"/><path d="M134 12.5 V40"/><path d="M134 24 A11 11 0 0 1 156 24 V40"/></g><circle cx="123" cy="3.2" r="3.2" fill="#A1A1AA"/></g></svg>`;
+const BARS = `<div class="bars"><i style="height:22px;background:#F0C46A"></i><i style="height:16px;background:#F5906B"></i><i style="height:11px;background:#EC6F9B"></i><i style="height:5px;background:#A78BFA"></i></div>`;
+
+// ---------------- Mintaadatok ----------------
+const COV = {
+  tenger:'linear-gradient(160deg,#1E3A5F,#0B1626)', ora:'repeating-linear-gradient(90deg,#1D4ED8 0 6px,#1E3A8A 6px 12px)',
+  porvihar:'linear-gradient(180deg,#F5906B,#7C2D12)', erdei:'radial-gradient(circle at 50% 40%,#FDE68A 0 14%,#14532D 15%)',
+  hajnal:'linear-gradient(135deg,#DB2777,#1E1035)', kamara:'linear-gradient(135deg,#7C3AED,#1E1B4B)', fokusz:'linear-gradient(135deg,#0E7490,#0B1F3A)',
+};
+const AV = { P:'linear-gradient(135deg,#A1A1AA,#52525B)', A:'linear-gradient(135deg,#F5906B,#EC6F9B)', B:'linear-gradient(135deg,#60A5FA,#A78BFA)', K:'linear-gradient(135deg,#C4B5FD,#7C3AED)' };
+const av = (l, s = 32) => `<div class="av" style="background:${AV[l]};width:${s}px;height:${s}px;font-size:${Math.round(s * .4)}px">${l}</div>`;
+const q = (t, c) => `<span class="q ${c}">${t}</span>`;
+
+// ---------------- Keret: oldalsáv + tartalom ----------------
+function side(active) {
+  const nv = (id, label, icon, extra = '') => `<a class="nv ${active === id ? 'on' : ''}">${ic(icon)}${label}${extra}</a>`;
+  return `<aside class="side">
+    <div class="logo">${LOGO()}</div>
+    ${nv('attekintes', 'Áttekintés', 'grid')}
+    <div class="sh">Tartalom</div>
+    ${nv('zenetar', 'Zenetár és szkennelés', 'folder')}
+    ${nv('javitas', 'Javításra vár', 'alert', '<span class="nb">31</span>')}
+    <div class="sh">Rendszer</div>
+    ${nv('felhasznalok', 'Felhasználók és eszközök', 'users')}
+    <div class="acct ${active === 'fiok' ? 'on' : ''}" title="Saját fiók">
+      ${av('P')}<div class="who"><b>Péter</b><span>admin · saját fiók</span></div>
+      <span class="out" title="Kilépés">${ic('out')}</span>
+    </div>
+    <div class="srv"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:var(--ok)"></span>vela-01 · online</div><div class="m">v0.1.0 · 23 napja fut</div></div>
+  </aside>`;
+}
+const shell = (active, content, overlay = '') => `<div class="app">${side(active)}<div class="main">${content}</div>${overlay}</div>`;
+const head = (title, sub, acts = '') => `<div class="ph"><div><h1>${title}</h1><p>${sub}</p></div><div class="acts">${acts}</div></div>`;
+const dlg = (body, w = 540) => `<div class="ovl"><div class="dlg" style="width:${w}px">${body}</div></div>`;
+
+// ---------------- Áttekintés ----------------
+function overview() {
+  return shell('attekintes', `
+    ${head('Áttekintés', 'A szerver és a zenetár állapota egy helyen.', `<button class="btn">${ic('scan', 16)}Szkennelés indítása</button><button class="btn pri">${ic('plus', 16)}Mappa hozzáadása</button>`)}
+    <div class="g4">
+      <div class="card"><div class="k">Albumok</div><div class="v">1 284</div><div class="s">1 301 verzió</div></div>
+      <div class="card"><div class="k">Dalok</div><div class="v">16 902</div><div class="s">1 312 óra zene</div></div>
+      <div class="card"><div class="k">Zenetár mérete</div><div class="v">3,7<small>TB</small></div><div class="s">4 figyelt mappában</div></div>
+      <div class="card"><div class="k">Felhasználók</div><div class="v">4</div><div class="s">5 bejelentkezett eszköz</div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><h2>Formátumok megoszlása</h2><span class="r">dalok száma szerint</span></div>
+      <div class="stack"><i style="flex:52;background:var(--amber)"></i><i style="flex:39;background:var(--cd)"></i><i style="flex:9;background:var(--violet)"></i></div>
+      <div class="lgd"><span><i class="sq" style="background:var(--amber)"></i>Hi-Res (24 bit vagy 48 kHz felett) · 52%</span><span><i class="sq" style="background:var(--cd)"></i>CD-minőség (16/44,1) · 39%</span><span><i class="sq" style="background:var(--violet)"></i>DSD (DSF, DFF) · 9%</span></div>
+    </div>
+    <div class="g3">
+      <div class="card">
+        <div class="ch"><h2>Szkennelés</h2><button class="btn sm">${ic('scan', 14)}Szkennelés most</button></div>
+        <div class="row"><span class="t2">Utolsó</span><span class="r m">ma 04:00 · 18 mp</span></div>
+        <div class="row"><span class="t2">Átnézett fájlok</span><span class="r m">16 905</span></div>
+        <div class="row"><span class="t2">Új vagy változott</span><span class="r m">148</span></div>
+        <div class="row"><span class="t2">Olvashatatlan</span><span class="r m" style="color:var(--warn)">3</span></div>
+        <div class="row"><span class="t2">Következő</span><span class="r m">holnap 04:00</span></div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Javításra vár</h2>${q('31 tétel', 'warn')}</div>
+        <div class="row">${ic('merge', 16, 'color:var(--t2)')}Duplikátum (összevonható)<span class="r m">4</span></div>
+        <div class="row">${ic('image', 16, 'color:var(--t2)')}Hiányzó borító<span class="r m">13</span></div>
+        <div class="row">${ic('tag', 16, 'color:var(--t2)')}Címke nélküli album<span class="r m">2</span></div>
+        <div class="row">${ic('music', 16, 'color:var(--t2)')}Hiányzó előadó vagy évszám<span class="r m">9</span></div>
+        <div class="row">${ic('filex', 16, 'color:var(--t2)')}Olvashatatlan fájl<span class="r m">3</span></div>
+        <div style="margin-top:12px"><span class="lnk">Javításra vár megnyitása</span></div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Legutóbb aktív eszközök</h2></div>
+        <div class="row">${ic('browser', 16, 'color:var(--t2)')}<span>Péter · Firefox</span><span class="r m" style="color:var(--okt)">most</span></div>
+        <div class="row">${ic('monitor', 16, 'color:var(--t2)')}<span>Péter · Nappali PC</span><span class="r m">3 perce</span></div>
+        <div class="row">${ic('phone', 16, 'color:var(--t2)')}<span>Anna · Anna telefonja</span><span class="r m">ma 08:12</span></div>
+        <div class="row">${ic('phone', 16, 'color:var(--t2)')}<span>Péter · Pixel telefon</span><span class="r m">tegnap 22:41</span></div>
+        <div class="row">${ic('key', 16, 'color:var(--warn)')}<span>Bence még nem lépett be</span><span class="r">${q('ideiglenes jelszó', 'warn')}</span></div>
+        <div style="margin-top:12px"><span class="lnk">Felhasználók és eszközök</span></div>
+      </div>
+    </div>`);
+}
+function overviewFirst() {
+  return shell('attekintes', `
+    ${head('Üdv a Velában, Péter!', 'A szerver most olvassa be a zenetárat. Közben létrehozhatod a többi felhasználót.')}
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:14px">${BARS}
+        <div style="flex:1"><div style="font-size:16px;font-weight:600">Első szkennelés folyamatban</div><div class="m mt" style="margin-top:4px">/zene · 2 418 / 3 960 fájl · metaadatok és borítók olvasása</div></div>
+        <div style="font-size:22px;font-weight:600">61%</div><button class="btn">${ic('stop', 15)}Leállítás</button></div>
+      <div class="bar"><i style="width:61%"></i></div>
+    </div>
+    <div class="g4">
+      <div class="card"><div class="k">Albumok</div><div class="v">214</div><div class="s">szkennelés közben nő</div></div>
+      <div class="card"><div class="k">Dalok</div><div class="v">2 418</div><div class="s">168 óra zene</div></div>
+      <div class="card"><div class="k">Zenetár mérete</div><div class="v">412<small>GB</small></div><div class="s">1 figyelt mappában</div></div>
+      <div class="card"><div class="k">Felhasználók</div><div class="v">1</div><div class="s">csak te</div></div>
+    </div>
+    <div class="card" style="max-width:760px">
+      <div class="ch"><h2>Első lépések</h2></div>
+      <div class="steps">
+        <div class="step"><div class="ico" style="background:rgba(74,222,128,.14);color:var(--okt)">${ic('check', 14)}</div><div><b>Admin fiók létrehozva</b><span>A beállítókód megszűnt; ezentúl a jelszavaddal lépsz be.</span></div></div>
+        <div class="step"><div class="ico" style="background:rgba(240,196,106,.14);color:var(--amber)">2</div><div style="flex:1"><b>Zenetár beolvasása</b><span>Folyamatban. Ha más mappa is kell (pl. a NAS-ról), add hozzá a Zenetár oldalon.</span></div><span class="lnk">Zenetár</span></div>
+        <div class="step"><div class="ico" style="background:#1B1B1F;color:var(--t2)">3</div><div style="flex:1"><b>Felhasználók létrehozása</b><span>A családtagoknak hallgatói fiók kell; az ideiglenes jelszót add át nekik.</span></div><button class="btn sm">${ic('plus', 14)}Új felhasználó</button></div>
+        <div class="step"><div class="ico" style="background:#1B1B1F;color:var(--t2)">4</div><div><b>Lejátszás az appban</b><span>A Windows és az Android appban a szerver címével és a fiókkal lehet belépni.</span></div></div>
+      </div>
+    </div>`);
+}
+
+// ---------------- Zenetár és szkennelés ----------------
+function libraryPage(overlay = '') {
+  const tr = (path, a, t, size, last, st, act = true) => `<tr><td class="m">${path}</td><td class="num m">${a}</td><td class="num m">${t}</td><td class="num m">${size}</td><td class="m">${last}</td><td>${st}</td>
+    <td style="text-align:right;white-space:nowrap">${act ? '<span class="lnk" style="margin-right:12px">Szkennelés</span>' : ''}<span class="ib" title="Mappa levétele">${ic('trash', 16)}</span></td></tr>`;
+  return shell('zenetar', `
+    ${head('Zenetár és szkennelés', 'A figyelt mappák és a szkennelés állapota.', `<span class="pill">${ic('clock', 15)}Napi szkennelés: 04:00</span><button class="btn off">${ic('scan', 16)}Szkennelés indítása</button><button class="btn pri">${ic('plus', 16)}Mappa hozzáadása</button>`)}
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:14px">${BARS}
+        <div style="flex:1"><div style="font-size:16px;font-weight:600">Szkennelés folyamatban</div><div class="m mt" style="margin-top:4px">/zene/Klasszikus · 2 418 / 3 960 fájl · metaadatok és borítók olvasása · 2 hibás</div></div>
+        <div style="font-size:22px;font-weight:600">61%</div><button class="btn">${ic('stop', 15)}Leállítás</button></div>
+      <div class="bar"><i style="width:61%"></i></div>
+    </div>
+    <div class="card" style="padding:20px 8px 8px">
+      <div class="ch" style="padding:0 12px"><h2>Figyelt mappák</h2><span class="r">a szerver csak olvassa őket</span></div>
+      <table class="tbl"><thead><tr><th>Mappa</th><th class="num">Albumok</th><th class="num">Dalok</th><th class="num">Méret</th><th>Utolsó szkennelés</th><th>Állapot</th><th></th></tr></thead><tbody>
+        ${tr('/zene/Hi-Res', '512', '6 120', '2,1 TB', 'ma 04:12', q('Rendben', 'ok'))}
+        ${tr('/zene/CD-rip', '598', '7 410', '612 GB', 'ma 04:09', `${q('3 olvashatatlan fájl', 'warn')}`)}
+        ${tr('/zene/DSD', '96', '1 204', '688 GB', 'ma 04:06', q('Rendben', 'ok'))}
+        ${tr('/zene/Klasszikus', '78', '2 168', '344 GB', 'most', q('Szkennelés · 61%', 'warn'), false)}
+        <tr><td class="m">/nas/Bakelit</td><td class="num m mt">–</td><td class="num m mt">–</td><td class="num m mt">–</td><td class="m">ma 04:00</td><td>${q('Nem érhető el', 'bad')}<div class="help e" style="margin-top:6px">A mappa nem olvasható. Csatolva van a NAS?</div></td><td style="text-align:right;white-space:nowrap"><span class="lnk" style="margin-right:12px">Újrapróbálás</span><span class="ib">${ic('trash', 16)}</span></td></tr>
+      </tbody></table>
+    </div>
+    <div class="g2" style="grid-template-columns:1.25fr 1fr">
+      <div class="card">
+        <div class="ch"><h2>Legutóbbi befejezett szkennelés</h2><span class="r m">ma 04:00 → 04:00:18</span></div>
+        <div class="row"><span class="t2">Átnézett fájlok</span><span class="r m">16 905</span></div>
+        <div class="row"><span class="t2">Új vagy változott, beolvasva</span><span class="r m">148</span></div>
+        <div class="row"><span class="t2">Olvashatatlan</span><span class="r"><span class="m" style="color:var(--warn);margin-right:12px">3</span><span class="lnk">Javításra vár</span></span></div>
+        <div class="row"><span class="t2">Eredmény</span><span class="r">${q('sikeres', 'ok')}</span></div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>Támogatott formátumok</h2></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${q('FLAC', 'hr')}${q('MKA', 'hr')}${q('DSF', 'dsdq')}${q('DFF', 'dsdq')}${q('WAV', 'cdq')}${q('AIFF', 'cdq')}${q('M4A · ALAC', 'cdq')}</div>
+        <p class="help" style="font-size:13px;margin:14px 0 0;color:var(--t2)">Borító: a fájlba ágyazott kép, vagy egy <span class="m">folder.jpg</span> / <span class="m">cover.jpg</span> az album mappájában. A szerver semmit nem ír a zenei mappákba.</p>
+      </div>
+    </div>`, overlay);
+}
+const addFolder = () => libraryPage(dlg(`
+  <h3>Mappa hozzáadása</h3>
+  <p class="lead">A szerver felveszi a figyelt mappák közé, és rögtön beolvassa.</p>
+  <label class="fl">Útvonal a szerveren<div class="in mono foc">/zene/Koncertek<span style="width:1px;height:18px;background:var(--t1);margin-left:1px"></span></div></label>
+  <div class="al i">${ic('info', 16)}<div>Dockerben ez a tárolón belüli útvonal: a <span class="m">compose.yaml</span>-ban felcsatolt mappa (alapból <span class="m">/zene</span>) vagy annak egy almappája. Új lemezt vagy NAS-t előbb a compose fájlban kell felcsatolni.</div></div>
+  <div class="ft"><button class="btn">Mégse</button><button class="btn pri">Hozzáadás és szkennelés</button></div>`));
+const removeFolder = () => libraryPage(dlg(`
+  <h3>Leveszed a /zene/CD-rip mappát?</h3>
+  <p class="lead">A benne lévő 598 album kikerül a zenetárból. A fájlokhoz a szerver nem nyúl: ha később újra felveszed, visszakerülnek.</p>
+  <div class="ft"><button class="btn">Mégse</button><button class="btn dngp">Mappa levétele</button></div>`, 500));
+
+// ---------------- Javításra vár ----------------
+function issuesTabs(on) {
+  const t = (id, label, n) => `<button class="chip ${on === id ? 'on' : ''}">${label}<span class="c">${n}</span></button>`;
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap">${t('dup', 'Duplikátumok', 4)}${t('cover', 'Hiányzó borító', 13)}${t('untagged', 'Címke nélküli album', 2)}${t('info', 'Hiányzó előadó vagy évszám', 9)}${t('unread', 'Olvashatatlan fájl', 3)}</div>`;
+}
+function dupGroup(cover, title, artist, year, rows) {
+  return `<div class="card" style="padding:18px 20px 8px">
+    <div class="ch"><div style="display:flex;align-items:center;gap:14px"><div class="cv" style="background:${cover}"></div><div><div style="font-size:15px;font-weight:600">${title}</div><div class="t2" style="font-size:13px;margin-top:2px">${artist} · ${year} · ${rows.length} példány</div></div></div>
+      <div style="display:flex;gap:10px"><button class="btn pri sm">${ic('merge', 14)}Összevonás</button></div></div>
+    ${rows.map(([badge, cls, path, n, size]) => `<div class="row">${q(badge, cls)}<span class="m t2" style="flex:1">${path}</span><span class="m mt">${n} szám · ${size}</span></div>`).join('')}
+  </div>`;
+}
+function issuesDup(overlay = '', toast = '') {
+  const groups = [
+    dupGroup(COV.tenger, 'Fekete tenger', 'Lidia Mare', 2021, [['FLAC 24/96', 'hr', '/zene/Hi-Res/Lidia Mare/2021 - Fekete tenger', 10, '1,9 GB'], ['FLAC 16/44,1', 'cdq', '/zene/CD-rip/Lidia Mare - Fekete tenger', 10, '412 MB']]),
+    dupGroup(COV.ora, 'Kék óra', 'Szabó Quartet', 1998, [['DSD64', 'dsdq', '/zene/DSD/Szabó Quartet - Kék óra (SACD)', 8, '1,6 GB'], ['FLAC 16/44,1', 'cdq', '/zene/CD-rip/Szabó Quartet/Kék óra', 8, '298 MB']]),
+    toast ? '' : dupGroup(COV.porvihar, 'Porvihar', 'The Drift Line', 2019, [['FLAC 24/48', 'hr', '/zene/Hi-Res/The Drift Line - Porvihar [24-48]', 11, '980 MB'], ['FLAC 16/44,1', 'cdq', '/zene/CD-rip/The Drift Line - Porvihar', 11, '388 MB']]),
+  ].join('');
+  return shell('javitas', `
+    ${head('Javításra vár', 'Amit a szkennelés talált: duplikátumok, hiányzó borítók és adatok, olvashatatlan fájlok.')}
+    ${issuesTabs('dup')}
+    <div class="al i">${ic('info', 16)}<div><b>Ugyanaz az album több példányban.</b> Összevonás után egy album marad, a példányai A/B verzióként választhatók a lejátszóban. Bármikor szétválasztható; a fájlokhoz a szerver nem nyúl.</div></div>
+    ${groups}
+    <div class="help" style="padding-left:4px">+ még 1 csoport</div>`, overlay + toast);
+}
+const mergeDlg = () => issuesDup(dlg(`
+  <h3>Összevonod a két példányt?</h3>
+  <p class="lead">Egy album lesz belőlük: <b style="color:var(--t1)">Fekete tenger · Lidia Mare · 2021</b>. A lejátszóban a verziók között lehet váltani.</p>
+  <div class="card" style="padding:6px 16px;background:#0F0F12">
+    <div class="row" style="border-top:0"><span class="m mt" style="width:64px">A verzió</span>${q('FLAC 24/96', 'hr')}<span class="m t2">/zene/Hi-Res/Lidia Mare/2021 - Fekete tenger</span></div>
+    <div class="row"><span class="m mt" style="width:64px">B verzió</span>${q('FLAC 16/44,1', 'cdq')}<span class="m t2">/zene/CD-rip/Lidia Mare - Fekete tenger</span></div>
+  </div>
+  <p class="help" style="margin:0;font-size:13px">Az album adatai és borítója a korábban felvett példányé maradnak.</p>
+  <div class="ft"><button class="btn">Mégse</button><button class="btn pri">${ic('merge', 15)}Összevonás</button></div>`, 620));
+const mergedToast = () => issuesDup('', `<div class="toast">${ic('check', 16, 'color:var(--okt)')}Összevonva: <b>Porvihar</b> · 2 verzió<span class="lnk" style="display:inline-flex;align-items:center;gap:6px">${ic('undo', 14)}Visszavonás</span><span class="ib" style="width:24px;height:24px">${ic('x', 14)}</span></div>`);
+function issuesCover() {
+  const a = (t, ar, p) => `<div class="card" style="display:flex;gap:14px;align-items:center;padding:14px 16px"><div class="cv none" style="width:56px;height:56px">${ic('image', 20)}</div><div style="min-width:0"><div style="font-weight:600;font-size:14px">${t}</div><div class="t2" style="font-size:13px;margin-top:2px">${ar}</div><div class="m mt" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p}</div></div></div>`;
+  return shell('javitas', `
+    ${head('Javításra vár', 'Amit a szkennelés talált: duplikátumok, hiányzó borítók és adatok, olvashatatlan fájlok.')}
+    ${issuesTabs('cover')}
+    <div class="al i">${ic('info', 16)}<div><b>Ezeknél az albumoknál nincs borító</b> a fájlokban, és a mappában sem talált képet a szerver. Tegyél egy <span class="m">folder.jpg</span> vagy <span class="m">cover.jpg</span> képet az album mappájába; a következő szkennelés felveszi.</div></div>
+    <div class="g3">
+      ${a('Erdei felvételek', 'Ismeretlen előadó', '/zene/CD-rip/Erdei felvételek')}
+      ${a('Kamaraművek II.', 'Városi Kamarazenekar', '/zene/Klasszikus/Városi Kamarazenekar/Kamaraművek II')}
+      ${a('Hajnal', 'Esti Fények', '/zene/CD-rip/Esti Fények - Hajnal')}
+      ${a('Live at Kapolcs', 'The Drift Line', '/zene/Hi-Res/The Drift Line/2022 - Live at Kapolcs')}
+      ${a('Demók 2004', 'Lidia Mare', '/zene/CD-rip/Lidia Mare - Demók 2004')}
+      ${a('Szonáták', 'Kovács Eszter', '/zene/Klasszikus/Kovács Eszter/Szonáták')}
+    </div>
+    <div class="help" style="padding-left:4px">+ még 7 album</div>`);
+}
+function issuesUnread() {
+  const r = (p, e, t) => `<tr><td class="m">${p}</td><td style="color:#FCA5A5">${e}</td><td class="m mt">${t}</td></tr>`;
+  return shell('javitas', `
+    ${head('Javításra vár', 'Amit a szkennelés talált: duplikátumok, hiányzó borítók és adatok, olvashatatlan fájlok.')}
+    ${issuesTabs('unread')}
+    <div class="al i">${ic('info', 16)}<div><b>Ezeket a fájlokat a szerver nem tudta beolvasni.</b> Gyakran félbemaradt letöltés vagy sérült másolat. Cseréld vagy töröld őket a lemezen; a következő szkennelés újra megnézi.</div></div>
+    <div class="card" style="padding:12px 8px 8px">
+      <table class="tbl"><thead><tr><th>Fájl</th><th>Hiba</th><th>Észlelve</th></tr></thead><tbody>
+        ${r('/zene/CD-rip/Esti Fények - Hajnal/03 - Köd.flac', 'Hibás FLAC-fejléc: a fájl sérült vagy nem teljes', 'ma 04:09')}
+        ${r('/zene/CD-rip/Esti Fények - Hajnal/04 - Part.flac', 'Hibás FLAC-fejléc: a fájl sérült vagy nem teljes', 'ma 04:09')}
+        ${r('/zene/CD-rip/Vegyes/07.flac', 'Üres fájl (0 bájt)', 'dec. 9.')}
+      </tbody></table>
+    </div>`);
+}
+
+// ---------------- Felhasználók és eszközök ----------------
+function usersPage(overlay = '') {
+  const u = (l, name, uname, me, role, dev, last, st) => `<tr><td><div style="display:flex;align-items:center;gap:12px">${av(l)}<div><div style="font-weight:600">${name}${me ? ' <span class="mt" style="font-weight:400;font-size:12px">(te)</span>' : ''}</div><div class="m mt" style="margin-top:2px">${uname}</div></div></div></td>
+    <td>${role === 'admin' ? q('Admin', 'hr') : q('Hallgató', 'mute')}</td><td class="m">${dev}</td><td class="m">${last}</td><td>${st}</td><td style="text-align:right"><span class="lnk">Szerkesztés</span></td></tr>`;
+  const d = (icon, name, user, kind, client, last, ip, cur) => `<tr><td><div style="display:flex;align-items:center;gap:10px">${ic(icon, 17, 'color:var(--t2)')}<span>${name}</span></div></td><td>${user}</td><td>${kind}</td><td class="m t2">${client}</td><td class="m" ${last === 'most' ? 'style="color:var(--okt)"' : ''}>${last}</td><td class="m mt">${ip}</td>
+    <td style="text-align:right">${cur ? q('ez a böngésző', 'mute') : '<span class="lnk">Kiléptetés</span>'}</td></tr>`;
+  return shell('felhasznalok', `
+    ${head('Felhasználók és eszközök', 'Ki férhet hozzá a zenetárhoz, és milyen eszközökről.', `<button class="btn pri">${ic('plus', 16)}Új felhasználó</button>`)}
+    <div class="card" style="padding:20px 8px 8px">
+      <div class="ch" style="padding:0 12px"><h2>Felhasználók</h2><span class="r">4 fiók</span></div>
+      <table class="tbl"><thead><tr><th>Név</th><th>Szerep</th><th>Eszközök</th><th>Utolsó belépés</th><th>Állapot</th><th></th></tr></thead><tbody>
+        ${u('P', 'Péter', 'peter', true, 'admin', 3, 'ma 07:55', q('Aktív', 'ok'))}
+        ${u('A', 'Anna', 'anna', false, 'listener', 2, 'ma 08:12', q('Aktív', 'ok'))}
+        ${u('B', 'Bence', 'bence', false, 'listener', 0, '–', q('Ideiglenes jelszó', 'warn'))}
+        ${u('K', 'Kati', 'kati', false, 'listener', 0, 'nov. 2.', q('Letiltva', 'bad'))}
+      </tbody></table>
+    </div>
+    <div class="card" style="padding:20px 8px 8px">
+      <div class="ch" style="padding:0 12px"><h2>Bejelentkezett eszközök</h2><span class="r">5 eszköz</span></div>
+      <table class="tbl"><thead><tr><th>Eszköz</th><th>Felhasználó</th><th>Fajta</th><th>Kliens</th><th>Utoljára aktív</th><th>IP-cím</th><th></th></tr></thead><tbody>
+        ${d('browser', 'Böngésző', 'Péter', 'Web', 'Firefox 146 · Windows', 'most', '192.168.1.20', true)}
+        ${d('monitor', 'Nappali PC', 'Péter', 'App', 'Vela Windows 0.1', '3 perce', '192.168.1.20')}
+        ${d('phone', 'Anna telefonja', 'Anna', 'App', 'Vela Android 0.1', 'ma 08:12', '192.168.1.34')}
+        ${d('phone', 'Pixel telefon', 'Péter', 'App', 'Vela Android 0.1', 'tegnap 22:41', '100.64.0.7')}
+        ${d('monitor', 'Laptop', 'Anna', 'App', 'Vela Windows 0.1', 'dec. 8.', '192.168.1.41')}
+      </tbody></table>
+    </div>
+    <div class="al i">${ic('info', 16)}<div><b>Új felhasználó:</b> létrehozod itt → a szerver ideiglenes jelszót ad → átadod neki → belép az appban, és saját jelszót választ. <b>Elfelejtett jelszó:</b> Szerkesztés → Új ideiglenes jelszó.</div></div>
+    </div>`, overlay);
+}
+const newUser = () => usersPage(dlg(`
+  <h3>Új felhasználó</h3>
+  <div class="g2" style="gap:14px">
+    <label class="fl">Felhasználónév<div class="in mono foc">dani<span style="width:1px;height:18px;background:var(--t1);margin-left:1px"></span></div><span class="help">Ezzel lép be. Betű, szám, pont, kötőjel; a kis- és nagybetű nem számít.</span></label>
+    <label class="fl"><span>Megjelenített név <span class="mt">(nem kötelező)</span></span><div class="in">Dani</div></label>
+  </div>
+  <div class="fl">Szerep
+    <div class="opts"><div class="opt on"><span class="rd"></span><div><b>Hallgató</b><span>Böngészik és lejátszik az appokban.</span></div></div>
+    <div class="opt"><span class="rd"></span><div><b>Admin</b><span>Ezt a felületet is eléri: zenetár, felhasználók.</span></div></div></div>
+  </div>
+  <div class="fl">Jelszó
+    <div class="opts"><div class="opt on"><span class="rd"></span><div><b>A szerver generál egyet</b><span>Ideiglenes; az első belépéskor újat kell választani.</span></div></div>
+    <div class="opt"><span class="rd"></span><div><b>Megadom</b><span>Ez is ideiglenes: első belépéskor cserélni kell.</span></div></div></div>
+  </div>
+  <div class="ft"><button class="btn">Mégse</button><button class="btn pri">Létrehozás</button></div>`, 620));
+const tempPassword = () => usersPage(dlg(`
+  <div style="display:flex;align-items:center;gap:12px"><div class="ico" style="width:32px;height:32px;border-radius:50%;background:rgba(74,222,128,.14);color:var(--okt);display:flex;align-items:center;justify-content:center">${ic('check', 16)}</div><h3>Dani fiókja elkészült</h3></div>
+  <p class="lead" style="margin:0">Add át neki a felhasználónevet és az ideiglenes jelszót. Az első belépéskor saját jelszót kell választania.</p>
+  <div class="g2" style="grid-template-columns:1fr 1.4fr;gap:12px">
+    <label class="fl">Felhasználónév<div class="code">dani</div></label>
+    <label class="fl">Ideiglenes jelszó<div class="code" style="display:flex;align-items:center;justify-content:space-between;font-size:16px;letter-spacing:.5px">k7mq-x3pa-9rtn<button class="btn sm">${ic('copy', 14)}Másolás</button></div></label>
+  </div>
+  <div class="al w">${ic('lock', 16)}<div>A jelszót csak most látod: a szerver nem tárolja olvasható formában. Ha elveszik, adj újat a Szerkesztésben.</div></div>
+  <div class="ft"><button class="btn pri">Kész</button></div>`, 580));
+function editUser(self) {
+  const name = self ? 'Péter' : 'Anna', uname = self ? 'peter' : 'anna', L = self ? 'P' : 'A';
+  const dis = self ? ' dis' : '';
+  return usersPage(`<div class="ovl" style="background:rgba(5,5,7,.5)"></div><div class="drw">
+    <div style="display:flex;align-items:center;gap:14px">${av(L, 44)}<div style="flex:1"><div style="font-size:20px;font-weight:700;letter-spacing:-.4px">${name}${self ? ' <span class="mt" style="font-size:14px;font-weight:400">(te)</span>' : ''}</div><div class="m mt" style="margin-top:3px">${uname} · létrehozva: dec. 1.</div></div><span class="ib">${ic('x', 18)}</span></div>
+    ${self ? `<div class="al i">${ic('shield', 16)}<div>A saját fiókodat nem fokozhatod le, nem tilthatod le és nem törölheted: ehhez egy másik admin kell. A jelszavadat a <span class="lnk">Saját fiók</span> oldalon cserélheted.</div></div>` : ''}
+    <label class="fl">Megjelenített név<div class="in">${name}</div></label>
+    <div class="fl">Szerep<div class="opts">
+      <div class="opt${self ? dis : ' on'}"><span class="rd"></span><div><b>Hallgató</b><span>Böngészik és lejátszik.</span></div></div>
+      <div class="opt${self ? ' on' : ''}"><span class="rd"></span><div><b>Admin</b><span>Ezt a felületet is eléri.</span></div></div></div></div>
+    <div class="sec"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><h4 style="margin:0;font-size:13px;font-weight:600">Letiltás</h4><div class="help" style="margin-top:3px">A letiltott felhasználó nem léphet be, és minden eszköze azonnal kilép.</div></div><span class="tg${dis}"><span></span></span></div></div>
+    ${self ? '' : `<div class="sec"><h4>Jelszó</h4><div style="display:flex;align-items:center;gap:14px"><button class="btn sm">${ic('key', 14)}Új ideiglenes jelszó</button><span class="help">Elfelejtett jelszóhoz. Minden eszköze kilép, és első belépéskor újat kell választania.</span></div></div>`}
+    <div class="sec"><h4>Eszközei</h4>
+      ${self ? `<div class="row" style="border-top:0">${ic('browser', 16, 'color:var(--t2)')}Böngésző<span class="m mt">most</span><span class="r">${q('ez a böngésző', 'mute')}</span></div><div class="row">${ic('monitor', 16, 'color:var(--t2)')}Nappali PC<span class="m mt">3 perce</span><span class="r lnk">Kiléptetés</span></div><div class="row">${ic('phone', 16, 'color:var(--t2)')}Pixel telefon<span class="m mt">tegnap 22:41</span><span class="r lnk">Kiléptetés</span></div>`
+             : `<div class="row" style="border-top:0">${ic('phone', 16, 'color:var(--t2)')}Anna telefonja<span class="m mt">ma 08:12</span><span class="r lnk">Kiléptetés</span></div><div class="row">${ic('monitor', 16, 'color:var(--t2)')}Laptop<span class="m mt">dec. 8.</span><span class="r lnk">Kiléptetés</span></div>`}
+    </div>
+    <div style="margin-top:auto;display:flex;align-items:center;gap:10px;border-top:1px solid var(--b1);padding-top:18px">
+      <button class="btn dng${self ? ' off' : ''}">${ic('trash', 15)}Felhasználó törlése</button><span style="flex:1"></span><button class="btn">Mégse</button><button class="btn pri">Mentés</button></div>
+  </div>`);
+}
+const deleteUser = () => usersPage(dlg(`
+  <h3>Törlöd Anna fiókját?</h3>
+  <p class="lead">A fiókja megszűnik, és mindkét eszköze kilép. Ez nem vonható vissza. Ha csak szüneteltetnéd a hozzáférését, inkább tiltsd le.</p>
+  <div class="ft"><button class="btn">Mégse</button><button class="btn">Letiltás helyette</button><button class="btn dngp">Végleges törlés</button></div>`, 540));
+
+// ---------------- Saját fiók ----------------
+function account() {
+  return shell('fiok', `
+    ${head('Saját fiók', 'A fiókod adatai, jelszava és bejelentkezett eszközei.', `<button class="btn">${ic('out', 16)}Kilépés</button>`)}
+    <div class="g2" style="align-items:start">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card" style="display:flex;flex-direction:column;gap:14px">
+          <div class="ch" style="margin:0"><h2>Profil</h2>${q('Admin', 'hr')}</div>
+          <label class="fl">Felhasználónév<div class="in mono ro">peter</div><span class="help">A felhasználónév nem változtatható.</span></label>
+          <label class="fl">Megjelenített név<div class="in">Péter</div></label>
+          <div><button class="btn">Mentés</button></div>
+        </div>
+        <div class="card" style="padding:20px 20px 8px">
+          <div class="ch"><h2>Eszközeim</h2><span class="r">3 eszköz</span></div>
+          <div class="row">${ic('browser', 16, 'color:var(--t2)')}<div><div>Böngésző</div><div class="m mt" style="margin-top:2px">Firefox 146 · Windows · 192.168.1.20</div></div><span class="r">${q('ez a böngésző', 'mute')}</span></div>
+          <div class="row">${ic('monitor', 16, 'color:var(--t2)')}<div><div>Nappali PC</div><div class="m mt" style="margin-top:2px">Vela Windows 0.1 · 3 perce</div></div><span class="r lnk">Kiléptetés</span></div>
+          <div class="row">${ic('phone', 16, 'color:var(--t2)')}<div><div>Pixel telefon</div><div class="m mt" style="margin-top:2px">Vela Android 0.1 · tegnap 22:41</div></div><span class="r lnk">Kiléptetés</span></div>
+        </div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <div class="ch" style="margin:0"><h2>Jelszócsere</h2></div>
+        <label class="fl">Jelenlegi jelszó<div class="in">••••••••••••</div></label>
+        <label class="fl">Új jelszó<div class="in foc">••••••••••••••••<span style="width:1px;height:18px;background:var(--t1);margin-left:1px"></span></div><span class="help">Legalább 8 karakter, és nem lehet a felhasználóneved. Egy hosszú, könnyen megjegyezhető mondat is jó.</span></label>
+        <label class="fl">Új jelszó még egyszer<div class="in"></div></label>
+        <div class="al i">${ic('info', 16)}<div>Csere után a többi eszközöd kilép; ez a böngésző bejelentkezve marad.</div></div>
+        <div><button class="btn pri">Jelszó cseréje</button></div>
+      </div>
+    </div>`);
+}
+
+// ---------------- Belépés, első beállítás, jelszócsere ----------------
+const authPage = (card) => `<div class="auth">${card}</div>`;
+function login(state) {
+  const err = state === 'hibas';
+  return authPage(`<div class="ac">
+    <div class="lg">${LOGO(200)}</div>
+    <h1>Belépés az admin felületre</h1>
+    <div class="sub">vela-01 · vela.otthon.lan:8080</div>
+    ${err ? `<div class="al e">${ic('alert', 16)}<div>Hibás felhasználónév vagy jelszó.</div></div>` : ''}
+    <label class="fl">Felhasználónév<div class="in">peter</div></label>
+    <label class="fl">Jelszó<div class="in ${err ? 'err' : ''}">••••••••••••</div></label>
+    <button class="btn pri wide">Belépés</button>
+    ${err ? `<div class="al i" style="font-size:12px">${ic('key', 15)}<div><b>Elfelejtetted a jelszavad?</b> Egy másik admin adhat új ideiglenes jelszót. Ha te vagy az egyetlen admin, a szerver gépén:<div class="code" style="margin-top:8px;font-size:11.5px;padding:8px 10px">docker compose exec server vela-server reset-password peter</div></div></div>`
+          : `<div style="text-align:center"><span class="lnk" style="font-size:12px;color:var(--t2)">Elfelejtetted a jelszavad?</span></div>`}
+    <div class="foot">Csak admin szerepkörű felhasználók léphetnek be.<br>A lejátszás a Windows és az Android appban érhető el.</div>
+  </div>`);
+}
+function loginListener() {
+  return authPage(`<div class="ac" style="text-align:center">
+    <div class="lg">${LOGO(200)}</div>
+    <div style="display:flex;justify-content:center;margin-top:8px">${av('A', 56)}</div>
+    <h1 style="margin-top:0">Szia, Anna!</h1>
+    <div class="sub" style="margin-top:-6px;font-size:14px">Ez a felület csak adminoknak szól. A zenét a Windows vagy az Android appban hallgathatod ugyanezzel a fiókkal.</div>
+    <div class="al i" style="text-align:left">${ic('info', 16)}<div>A jelszavad cseréje és az eszközeid kezelése is az appban van. Ha elfelejtetted a jelszavad, az admin adhat újat.</div></div>
+    <button class="btn wide">Vissza a belépéshez</button>
+  </div>`);
+}
+function setup() {
+  return authPage(`<div class="ac wide">
+    <div class="lg">${LOGO(200)}</div>
+    <h1>A Vela beállítása</h1>
+    <div class="sub">Még nincs felhasználó. Hozd létre az első admint.</div>
+    <label class="fl">Beállítókód<div class="in mono foc" style="font-size:15px;letter-spacing:1px">h4tw-q8nc-3fza</div></label>
+    <div class="al i" style="font-size:12px">${ic('info', 15)}<div style="min-width:0">A kódot a szerver induláskor kiírta a naplójába. Dockerben így nézheted meg:<div class="code" style="margin-top:8px;font-size:11.5px;padding:8px 10px">docker compose exec server cat /data/setup-code</div></div></div>
+    <div class="g2" style="gap:12px">
+      <label class="fl">Felhasználónév<div class="in">peter</div></label>
+      <label class="fl"><span>Megjelenített név <span class="mt">(nem kötelező)</span></span><div class="in">Péter</div></label>
+    </div>
+    <label class="fl">Jelszó<div class="in">••••••••••••••</div><span class="help">Legalább 8 karakter, és nem lehet a felhasználóneved.</span></label>
+    <label class="fl">Jelszó még egyszer<div class="in">••••••••••••••</div></label>
+    <button class="btn pri wide">Admin létrehozása és belépés</button>
+    <div class="foot">A kód egyszer használható: az első admin létrehozása után megszűnik.</div>
+  </div>`);
+}
+function changeTemp() {
+  return authPage(`<div class="ac">
+    <div class="lg">${LOGO(200)}</div>
+    <h1>Új jelszó kell</h1>
+    <div class="sub">Szia, Péter! Ideiglenes jelszóval léptél be.<br>Válassz sajátot a folytatáshoz.</div>
+    <label class="fl">Új jelszó<div class="in foc">••••••••••••<span style="width:1px;height:18px;background:var(--t1);margin-left:1px"></span></div><span class="help">Legalább 8 karakter, és nem lehet a felhasználóneved. Egy hosszú, könnyen megjegyezhető mondat is jó.</span></label>
+    <label class="fl">Új jelszó még egyszer<div class="in"></div></label>
+    <button class="btn pri wide">Jelszó mentése és tovább</button>
+    <div style="text-align:center"><span class="lnk" style="font-size:12px;color:var(--t2)">Kilépés</span></div>
+  </div>`);
+}
+
+// ---------------- Összefoglaló ----------------
+const SUMMARY = `<div class="doc">
+  <h1>Webes admin – első változat</h1>
+  <p>A Vela webes felülete csak adminoknak szól. Az első változatba az kerül, ami mögött már van szerverfunkció. A képernyők az arculati csomag admin-terveit követik (<code>design/arculat/08-kepernyotervek/webes-admin</code>); amihez ott nincs terv, az <b>új</b>, és a bal oldali listában meg van jelölve.</p>
+  <div class="two">
+    <div class="box"><b>Döntéseid</b><ul style="margin-top:6px">
+      <li>Terjedelem: <b>ami már működik</b>. A többi menüpont rejtve marad, amíg nincs mögötte funkció.</li>
+      <li>Kétlépcsős belépés: <b>később</b>. Most felhasználónév és jelszó.</li>
+      <li>Belépés: <b>csak admin</b>. A hallgató udvarias üzenetet kap, a munkamenete azonnal megszűnik.</li></ul></div>
+    <div class="box"><b>Menü</b><ul style="margin-top:6px">
+      <li>Áttekintés</li>
+      <li>Tartalom: Zenetár és szkennelés · Javításra vár</li>
+      <li>Rendszer: Felhasználók és eszközök</li>
+      <li>Lent: saját fiók, kilépés, a szerver állapota</li></ul>
+      <p style="margin:8px 0 0">Rejtve, amíg nincs funkció: Metaadatok, Videoklipek, Átkódolás, Naplók, Beállítások, Zeneelemzés.</p></div>
+  </div>
+  <h3>Eltérések a csomag terveitől</h3>
+  <ul>
+    <li><b>Javításra vár</b> saját menüpontot kap. A csomagban a Zenetár oldal egyik kártyája volt, de az összevonásnak és a hibalistáknak hely kell.</li>
+    <li><b>Felhasználók</b>: nincs „Meghívó link”, mert az admin hozza létre a fiókokat. Nincsenek minőségoszlopok és az „Új felhasználó alapértelmezései” kártya sem, mert átkódolás még nincs.</li>
+    <li><b>Áttekintés</b>: a CPU, a memória, az aktív lejátszások és az eseménynapló kimarad, amíg a szerver nem méri őket.</li>
+    <li><b>Zenetár</b>: nincs „Figyelés” kapcsoló, mert fájlfigyelés még nincs; a változást a napi vagy a kézi szkennelés veszi észre. „Szüneteltetés” helyett „Leállítás” van, mert ezt tudja a szerver.</li>
+    <li><b>Belépés</b>: kétlépcsős kód nélkül, „Elfelejtetted a jelszavad?” segítséggel.</li>
+  </ul>
+  <h3>A szerveren kell hozzá (kis bővítések, ugyanebben a PR-ben)</h3>
+  <ul>
+    <li>A szerver <b>ugyanarról a címről</b> szolgálja ki a felületet (<code>/</code>) és az API-t (<code>/api</code>). A süti és az eredet-ellenőrzés így működik, és nem kell külön webszerver.</li>
+    <li>Formátum-megoszlás az Áttekintéshez (a <code>/api/server</code> válaszában).</li>
+    <li>A napi szkennelés időpontja a Zenetár oldalhoz (a <code>/api/scan</code> válaszában).</li>
+  </ul>
+  <h3>Technika</h3>
+  <ul>
+    <li>React, Vite és TypeScript; a színek és betűk a design tokenekből jönnek (<code>vela-tokens.css</code>).</li>
+    <li>A betűket (Inter, JetBrains Mono) a Vela szerver adja, nem a Google: a felület internet nélkül is teljes. (Ez a terv a Google-ről tölti őket.)</li>
+    <li>Laptoptól (1280 px) felfelé a terv szerinti elrendezés; keskenyebb ablakban a menü ikonsávvá szűkül. Telefonra nem optimalizáljuk.</li>
+    <li>A felület magyar; a szövegek egy helyen vannak, így később fordítható.</li>
+  </ul>
+  <h3>Később, nem ebben a változatban</h3>
+  <ul>
+    <li>Metaadat-szerkesztés és online borító- és adatkeresés (MusicBrainz).</li>
+    <li>„Nem ugyanaz” jelölés a téves duplikátumokhoz.</li>
+    <li>Szerverbeállítások a felületen (most a <code>.env</code> fájlban), napló, kétlépcsős belépés.</li>
+  </ul>
+  <p style="margin-top:22px;color:var(--t3)">A számok, nevek és mappák mintaadatok. A bal oldali listában a fel/le nyíllal is lehet lapozni.</p>
+</div>`;
+
+// ---------------- Képernyők listája ----------------
+const SCREENS = [
+  { g: 'Terv', id: 'osszefoglalo', t: 'Összefoglaló', doc: true },
+  { g: 'Belépés', id: 'belepes', t: 'Belépés', base: '05', r: () => login(),
+    ch: ['Kétlépcsős kód nélkül (döntésed szerint később jön).', 'A cím alatt a szerver neve és címe.', '„Elfelejtetted a jelszavad?” segítség.'],
+    api: ['POST /api/auth/login (kind: web)'] },
+  { g: 'Belépés', id: 'belepes-hibas', t: 'Hibás jelszó', base: '05', r: () => login('hibas'),
+    ch: ['Hibaüzenet a kártyán belül; a jelszómező kiürül.', 'Kibontva a jelszó-visszaállítás módja.', 'Túl sok hibás próbálkozás után: „Próbáld újra 15 perc múlva.”'],
+    api: ['401 invalid_credentials', '429 too_many_attempts'] },
+  { g: 'Belépés', id: 'belepes-hallgato', t: 'Hallgató próbál belépni', nw: true, r: loginListener,
+    ch: ['Helyes jelszó, de nem admin: üzenet, és a felület rögtön kilépteti (a munkamenete megszűnik).'],
+    api: ['POST /api/auth/login', 'POST /api/auth/logout'] },
+  { g: 'Belépés', id: 'elso-beallitas', t: 'Első beállítás', nw: true, r: setup,
+    ch: ['Csak akkor jelenik meg, ha még nincs felhasználó.', 'A beállítókód helyét is megmutatja.', 'Siker után rögtön belép, és az Áttekintés „első indulás” állapota nyílik meg.'],
+    api: ['GET /api/setup', 'POST /api/setup (kind: web)'] },
+  { g: 'Belépés', id: 'ideiglenes-jelszo-csere', t: 'Ideiglenes jelszó cseréje', nw: true, r: changeTemp,
+    ch: ['Ideiglenes jelszóval belépett adminnál (pl. jelszó-visszaállítás után), mielőtt bármi mást látna.', 'A jelenlegi jelszót nem kéri újra: a belépésnél megadta.'],
+    api: ['POST /api/me/password'] },
+  { g: 'Áttekintés', id: 'attekintes', t: 'Áttekintés', base: '01', r: overview,
+    ch: ['Kártyák: albumok, dalok, zenetár mérete, felhasználók.', 'Kimarad: CPU, memória, lemezek, aktív lejátszások, eseménynapló.', 'Új kártyák: a szkennelés, a „Javításra vár” és a legutóbb aktív eszközök összefoglalója.'],
+    api: ['GET /api/server', 'GET /api/scan', 'GET /api/library/issues', 'GET /api/sessions'] },
+  { g: 'Áttekintés', id: 'attekintes-elso', t: 'Első indulás', nw: true, r: overviewFirst,
+    ch: ['Az első belépés után, amíg az első szkennelés fut.', '„Első lépések” lista: a szkennelés után a felhasználók létrehozása.', 'A számok szkennelés közben frissülnek.'],
+    api: ['GET /api/scan (2 mp-enként, amíg fut)'] },
+  { g: 'Zenetár', id: 'zenetar', t: 'Zenetár és szkennelés', base: '02', r: () => libraryPage(),
+    ch: ['Nincs „Figyelés” kapcsoló, a „Szüneteltetés” helyett „Leállítás”.', 'A mappánkénti állapotban a hibák is látszanak (pl. nem elérhető NAS).', 'A „Javításra vár” kártya helyén a legutóbbi szkennelés összefoglalója; a lista külön oldalra került.', 'A napi szkennelés időpontja csak kijelzés (a .env-ben állítható).'],
+    api: ['GET /api/folders', 'GET /api/scan', 'POST /api/scan', 'POST /api/scan/stop'] },
+  { g: 'Zenetár', id: 'mappa-hozzaadasa', t: 'Mappa hozzáadása', nw: true, r: addFolder,
+    ch: ['Útvonal a szerveren, Docker-magyarázattal.', 'Ha a mappa nem létezik vagy nem olvasható, a mező alatt jelenik meg a hiba.'],
+    api: ['POST /api/folders'] },
+  { g: 'Zenetár', id: 'mappa-levetele', t: 'Mappa levétele', nw: true, r: removeFolder,
+    ch: ['Megerősítés: mi tűnik el, és hogy a fájlok maradnak.'],
+    api: ['DELETE /api/folders/{id}'] },
+  { g: 'Javításra vár', id: 'duplikatumok', t: 'Duplikátumok', nw: true, r: () => issuesDup(),
+    ch: ['Csoportonként a példányok minőséggel és mappával; egy kattintás az összevonás.', 'A fülek száma a menüben is látszik (31).'],
+    api: ['GET /api/library/issues'] },
+  { g: 'Javításra vár', id: 'osszevonas', t: 'Összevonás', nw: true, r: mergeDlg,
+    ch: ['Megerősítés: melyik lesz az A és a B verzió.'],
+    api: ['POST /api/albums/{id}/merge'] },
+  { g: 'Javításra vár', id: 'osszevonas-utan', t: 'Összevonás után', nw: true, r: mergedToast,
+    ch: ['Értesítés „Visszavonás” gombbal: ez a verziókat újra szétválasztja.'],
+    api: ['POST /api/versions/{id}/detach'] },
+  { g: 'Javításra vár', id: 'hianyzo-borito', t: 'Hiányzó borító', nw: true, r: issuesCover,
+    ch: ['Az albumok mappával, és hogy mit tegyél, hogy legyen borító.', 'A „Címke nélküli album” és a „Hiányzó előadó vagy évszám” fül ugyanilyen lista.'],
+    api: ['GET /api/library/issues'] },
+  { g: 'Javításra vár', id: 'olvashatatlan', t: 'Olvashatatlan fájlok', nw: true, r: issuesUnread,
+    ch: ['Fájl, hiba, észlelés ideje.'],
+    api: ['GET /api/library/issues'] },
+  { g: 'Felhasználók', id: 'felhasznalok', t: 'Felhasználók és eszközök', base: '04', r: () => usersPage(),
+    ch: ['Nincs „Meghívó link” és nincsenek minőségoszlopok.', 'Állapot: aktív, ideiglenes jelszó, letiltva.', 'Eszközöknél: fajta (app vagy web), kliens, IP-cím; a saját böngésződ innen nem kiléptethető (arra a Kilépés való).', 'Az „alapértelmezések” kártya helyén egysoros leírás az új felhasználó belépéséről.'],
+    api: ['GET /api/users', 'GET /api/sessions', 'DELETE /api/sessions/{id}'] },
+  { g: 'Felhasználók', id: 'uj-felhasznalo', t: 'Új felhasználó', nw: true, r: newUser,
+    ch: ['Alapból hallgató, generált ideiglenes jelszóval.'],
+    api: ['POST /api/users'] },
+  { g: 'Felhasználók', id: 'ideiglenes-jelszo', t: 'Ideiglenes jelszó átadása', nw: true, r: tempPassword,
+    ch: ['A jelszó csak itt, egyszer látszik; másolás gombbal.', 'Ugyanez jelenik meg az „Új ideiglenes jelszó” után is.'],
+    api: ['201 CreatedUser.temporaryPassword'] },
+  { g: 'Felhasználók', id: 'szerkesztes', t: 'Felhasználó szerkesztése', nw: true, r: () => editUser(false),
+    ch: ['Oldalpanel: név, szerep, letiltás, új ideiglenes jelszó, eszközei, törlés.'],
+    api: ['PATCH /api/users/{id}', 'POST /api/users/{id}/password', 'DELETE /api/sessions/{id}'] },
+  { g: 'Felhasználók', id: 'szerkesztes-sajat', t: 'Saját fiók a listában', nw: true, r: () => editUser(true),
+    ch: ['A szerver önvédelmi szabályai a felületen is látszanak: a szerep, a letiltás és a törlés nem elérhető.'],
+    api: ['409 cannot_change_self'] },
+  { g: 'Felhasználók', id: 'torles', t: 'Felhasználó törlése', nw: true, r: deleteUser,
+    ch: ['Megerősítés; a letiltást kínálja kíméletesebb lehetőségként.'],
+    api: ['DELETE /api/users/{id}'] },
+  { g: 'Saját fiók', id: 'sajat-fiok', t: 'Saját fiók', nw: true, r: account,
+    ch: ['Az oldalsáv alján a nevedre kattintva nyílik; mellette a kilépés gomb.', 'Profil, jelszócsere, saját eszközök.'],
+    api: ['GET/PATCH /api/me', 'POST /api/me/password', 'GET /api/me/sessions', 'DELETE /api/me/sessions/{id}'] },
+];
+
+// ---------------- Böngésző logika ----------------
+const list = document.getElementById('list'), notes = document.getElementById('notes'), stage = document.getElementById('stage'), frame = document.getElementById('frame');
+let cur = 0;
+function buildList() {
+  let html = `<div class="ttl"><b>Webes admin – terv</b>Első változat · ${SCREENS.length - 1} nézet</div>`, g = '';
+  SCREENS.forEach((s, i) => {
+    if (s.g !== g) { g = s.g; html += `<div class="grp">${g}</div>`; }
+    html += `<a href="#${s.id}" data-i="${i}">${s.t}${s.nw ? '<span class="nw">új</span>' : ''}</a>`;
+  });
+  html += `<div class="hint">„új”: a csomagban nincs rá terv.<br>Fel/le nyíllal is lapozhatsz.</div>`;
+  list.innerHTML = html;
+  const mnav = document.getElementById('mnav');
+  mnav.innerHTML = SCREENS.map((s, i) => `<option value="${i}">${s.g} – ${s.t}</option>`).join('');
+  mnav.addEventListener('change', () => show(+mnav.value));
+}
+const RAW = new URLSearchParams(location.search).has('kep');
+if (RAW) document.body.classList.add('raw');
+function fit() {
+  if (SCREENS[cur].doc || RAW) return;
+  const s = Math.min(1, stage.clientWidth / 1440);
+  frame.style.transform = `scale(${s})`;
+  stage.style.height = Math.ceil(frame.offsetHeight * s) + 'px';
+}
+function show(i) {
+  cur = Math.max(0, Math.min(SCREENS.length - 1, i));
+  const s = SCREENS[cur];
+  list.querySelectorAll('a').forEach(a => a.classList.toggle('on', +a.dataset.i === cur));
+  document.getElementById('mnav').value = cur;
+  if (s.doc) {
+    notes.innerHTML = '';
+    stage.style.height = 'auto';
+    frame.style.cssText = 'position:static;transform:none;width:auto;box-shadow:none';
+    frame.innerHTML = SUMMARY;
+  } else {
+    const tag = s.nw ? '<span class="tag new">új képernyő</span>' : `<span class="tag base">a csomag ${s.base}-ös terve alapján</span>`;
+    notes.innerHTML = `<h2>${s.t}${tag}</h2><div class="cols"><div><h4>${s.nw ? 'Mit mutat' : 'Mi változott'}</h4><ul>${s.ch.map(x => `<li>${x}</li>`).join('')}</ul></div><div><h4>Szerver</h4>${s.api.map(x => `<code>${x}</code>`).join(' ')}</div></div>`;
+    frame.style.cssText = '';
+    frame.innerHTML = s.r();
+    fit();
+  }
+  if (location.hash !== '#' + s.id) history.replaceState(null, '', '#' + s.id);
+  document.getElementById('view').scrollTop = 0;
+}
+buildList();
+list.addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) { e.preventDefault(); show(+a.dataset.i); } });
+addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); show(cur + 1); } if (e.key === 'ArrowUp') { e.preventDefault(); show(cur - 1); } });
+addEventListener('resize', fit);
+document.fonts && document.fonts.ready.then(fit);
+const start = SCREENS.findIndex(s => '#' + s.id === location.hash);
+show(start < 0 ? 0 : start);
+</script>
+</body>
+</html>

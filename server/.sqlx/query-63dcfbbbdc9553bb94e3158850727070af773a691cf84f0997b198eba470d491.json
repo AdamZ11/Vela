@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, status, files_seen, files_read, files_failed, started_at, finished_at AS \"finished_at!\", error\n             FROM scans WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "files_seen",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "files_read",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "files_failed",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "finished_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "error",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "63dcfbbbdc9553bb94e3158850727070af773a691cf84f0997b198eba470d491"
+}

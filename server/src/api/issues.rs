@@ -15,10 +15,24 @@ use crate::scan::store;
 /// Kategóriánként ennyi tételt ad vissza (a darabszám mindig a teljes).
 const ITEMS: i64 = 50;
 
+/// Egy album a javítási listákon: a mappájával (ahol a fájlok vannak) és a verzióival.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueAlbum {
+    #[serde(flatten)]
+    pub album: AlbumSummary,
+    /// A legjobb verzió mappája.
+    pub dir: String,
+    /// Az album összes verziójának mérete.
+    pub total_bytes: i64,
+    /// Az album verzióinak azonosítói (az összevonás visszavonásához).
+    pub version_ids: Vec<i64>,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct AlbumIssues {
     pub count: i64,
-    pub items: Vec<AlbumSummary>,
+    pub items: Vec<IssueAlbum>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -44,7 +58,31 @@ pub struct FileIssues {
 /// Azonos című és előadójú, külön albumként szereplő kiadások (pl. CD-rip és 24/96).
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DuplicateGroup {
-    pub albums: Vec<AlbumSummary>,
+    pub albums: Vec<IssueAlbum>,
+}
+
+/// Az albumok összefoglalója a mappájukkal és verzióikkal, a megadott sorrendben.
+async fn issue_albums(pool: &sqlx::PgPool, ids: &[i64]) -> sqlx::Result<Vec<IssueAlbum>> {
+    let rows = sqlx::query!(
+        r#"SELECT o.id AS "id!", b.dir,
+                  (SELECT COALESCE(sum(v.total_bytes), 0)::bigint FROM album_versions v WHERE v.album_id = o.id) AS "total_bytes!",
+                  (SELECT array_agg(v.id ORDER BY v.id) FROM album_versions v WHERE v.album_id = o.id) AS "version_ids!"
+           FROM album_overview o JOIN album_versions b ON b.id = o.best_version_id
+           WHERE o.id = ANY($1)"#,
+        ids
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut extra: std::collections::HashMap<i64, _> = rows.into_iter().map(|r| (r.id, (r.dir, r.total_bytes, r.version_ids))).collect();
+    let albums = album_summaries(pool, ids)
+        .await?
+        .into_iter()
+        .filter_map(|album| {
+            let (dir, total_bytes, version_ids) = extra.remove(&album.id)?;
+            Some(IssueAlbum { album, dir, total_bytes, version_ids })
+        })
+        .collect();
+    Ok(albums)
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -63,7 +101,7 @@ pub struct LibraryIssues {
 }
 
 /// A javításra váró tételek.
-#[utoipa::path(get, path = "/api/library/issues", tag = "Javítás",
+#[utoipa::path(get, path = "/api/library/issues", tag = "Javítás", operation_id = "library_issues",
     responses((status = 200, body = LibraryIssues)), security(("token" = []), ("cookie" = [])))]
 pub async fn list(State(s): State<AppState>) -> ApiResult<Json<LibraryIssues>> {
     let pool = &s.pool;
@@ -101,7 +139,7 @@ pub async fn list(State(s): State<AppState>) -> ApiResult<Json<LibraryIssues>> {
     .await?;
     let mut duplicates = Vec::with_capacity(groups.len());
     for ids in groups {
-        duplicates.push(DuplicateGroup { albums: album_summaries(pool, &ids).await? });
+        duplicates.push(DuplicateGroup { albums: issue_albums(pool, &ids).await? });
     }
 
     let unreadable_count = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM scan_problems"#).fetch_one(pool).await?;
@@ -110,9 +148,9 @@ pub async fn list(State(s): State<AppState>) -> ApiResult<Json<LibraryIssues>> {
         .await?;
 
     Ok(Json(LibraryIssues {
-        missing_cover: AlbumIssues { count: no_cover_count, items: album_summaries(pool, &no_cover).await? },
+        missing_cover: AlbumIssues { count: no_cover_count, items: issue_albums(pool, &no_cover).await? },
         missing_info: TrackIssues { count: info_count, items: track_details(pool, &info).await? },
-        untagged: AlbumIssues { count: untagged_count, items: album_summaries(pool, &untagged).await? },
+        untagged: AlbumIssues { count: untagged_count, items: issue_albums(pool, &untagged).await? },
         duplicates,
         unreadable: FileIssues { count: unreadable_count, items: unreadable },
     }))

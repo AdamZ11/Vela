@@ -1,7 +1,8 @@
 # API
 
-A szerver API-jának leírása: [`openapi.json`](openapi.json) (OpenAPI 3.1). Ebből készül majd a
-Dart- és a TypeScript-kliens.
+A szerver API-jának leírása: [`openapi.json`](openapi.json) (OpenAPI 3.1). Ebből készülnek a
+webes admin TypeScript-típusai (`admin-web/src/api/schema.ts`, `npm run gen:api`; a CI
+ellenőrzi, hogy naprakészek), később a Dart-kliens is.
 
 A fájl a szerver kódjából generálódik (utoipa), kézzel ne szerkeszd. Egy teszt figyeli, hogy
 naprakész legyen; API-változás után így frissíthető:

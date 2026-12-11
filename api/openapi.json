@@ -43,7 +43,12 @@
             "description": "Csak az ilyen minőségben is meglévő albumok.",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/QualityFilter"
+              "type": "string",
+              "enum": [
+                "dsd",
+                "hires",
+                "cd"
+              ]
             }
           },
           {
@@ -59,7 +64,13 @@
             "in": "query",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/AlbumSort"
+              "type": "string",
+              "enum": [
+                "added",
+                "title",
+                "artist",
+                "year"
+              ]
             }
           },
           {
@@ -260,7 +271,12 @@
             "in": "query",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/ArtistSort"
+              "type": "string",
+              "enum": [
+                "name",
+                "albums",
+                "added"
+              ]
             }
           },
           {
@@ -495,7 +511,7 @@
           "Szkennelés"
         ],
         "summary": "A figyelt mappák állapota.",
-        "operationId": "list",
+        "operationId": "list_folders",
         "responses": {
           "200": {
             "content": {
@@ -653,7 +669,7 @@
           "Javítás"
         ],
         "summary": "A javításra váró tételek.",
-        "operationId": "list",
+        "operationId": "library_issues",
         "responses": {
           "200": {
             "content": {
@@ -883,7 +899,7 @@
         "tags": [
           "Szkennelés"
         ],
-        "summary": "A szkennelés állapota.",
+        "summary": "A szkennelés állapota: a futó szkennelés, az utolsó befejezett, és a napi ütemezés.",
         "operationId": "status",
         "responses": {
           "200": {
@@ -1338,7 +1354,7 @@
           "Felhasználók"
         ],
         "summary": "A felhasználók.",
-        "operationId": "list",
+        "operationId": "list_users",
         "responses": {
           "200": {
             "content": {
@@ -1731,7 +1747,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AlbumSummary"
+              "$ref": "#/components/schemas/IssueAlbum"
             }
           }
         }
@@ -2130,7 +2146,7 @@
           "albums": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AlbumSummary"
+              "$ref": "#/components/schemas/IssueAlbum"
             }
           }
         }
@@ -2243,9 +2259,14 @@
         "type": "object",
         "required": [
           "status",
-          "version"
+          "version",
+          "name"
         ],
         "properties": {
+          "name": {
+            "type": "string",
+            "description": "A szerver neve (`VELA_NAME`), a belépőképernyőkhöz."
+          },
           "status": {
             "type": "string",
             "description": "Mindig `ok`, ha a szerver válaszol."
@@ -2254,6 +2275,41 @@
             "type": "string"
           }
         }
+      },
+      "IssueAlbum": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AlbumSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "dir",
+              "totalBytes",
+              "versionIds"
+            ],
+            "properties": {
+              "dir": {
+                "type": "string",
+                "description": "A legjobb verzió mappája."
+              },
+              "totalBytes": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Az album összes verziójának mérete."
+              },
+              "versionIds": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "description": "Az album verzióinak azonosítói (az összevonás visszavonásához)."
+              }
+            }
+          }
+        ],
+        "description": "Egy album a javítási listákon: a mappájával (ahol a fájlok vannak) és a verzióival."
       },
       "LibraryIssues": {
         "type": "object",
@@ -2486,6 +2542,24 @@
           }
         }
       },
+      "QualityShare": {
+        "type": "object",
+        "description": "Hány szám van egy minőségi osztályban.",
+        "required": [
+          "quality",
+          "tracks"
+        ],
+        "properties": {
+          "quality": {
+            "type": "string",
+            "description": "`hires` | `cd` | `dsd`"
+          },
+          "tracks": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Role": {
         "type": "string",
         "description": "A felhasználó szerepe.",
@@ -2582,16 +2656,31 @@
       "ScanStatus": {
         "type": "object",
         "properties": {
+          "dailyAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A napi szkennelés ideje (szerveridő, `óó:pp`), ha be van kapcsolva."
+          },
           "last": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ScanSummary",
-                "description": "Az utolsó befejezett szkennelés (a szerver indulása óta)."
+                "description": "Az utolsó befejezett szkennelés."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "nextRunAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "A következő ütemezett szkennelés."
           },
           "running": {
             "oneOf": [
@@ -2704,14 +2793,23 @@
           "name",
           "version",
           "uptimeSecs",
-          "library"
+          "library",
+          "qualities"
         ],
         "properties": {
           "library": {
             "$ref": "#/components/schemas/LibraryStats"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "A szerver neve (`VELA_NAME`)."
+          },
+          "qualities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualityShare"
+            },
+            "description": "A számok megoszlása minőség szerint, a leggyakoribbal kezdve."
           },
           "uptimeSecs": {
             "type": "integer",
@@ -2985,6 +3083,14 @@
           "versionId": {
             "type": "integer",
             "format": "int64"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Az évszám, ahogy a címkében van."
           }
         }
       },

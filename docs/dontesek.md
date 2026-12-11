@@ -115,3 +115,17 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Önvédelem | magát senki nem tilthatja le, nem fokozhatja le, nem törölheti; az utolsó aktív admin nem szűnhet meg | ne lehessen kizárni minden admint |
 | Hibaválaszok | az axum saját elutasításai (hibás JSON, rossz paraméter, rossz metódus) is a szokásos JSON-hibaformában jönnek | a kliensek egyféle hibát kezelnek |
 | Postgres Dockerben | `init: true`, shell nélküli egészségellenőrzés hosszabb időkorláttal | a Postgres 18 az árván maradt `pg_isready` kilépését összeomlásnak vette, és újraindult |
+
+## 2026. december 11. – Webes admin
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Keret | React 19 + Vite + TypeScript, adatok: **TanStack Query**; útválasztó-könyvtár és UI-készlet nincs (kis saját útválasztó, saját CSS a design tokenekkel) | néhány oldal, kevés függőség; a tervek egyedi kinézetét egy UI-készlet csak akadályozná |
+| Kiszolgálás | a Rust-szerver adja ugyanarról a címről, mint az API (`VELA_WEB_DIR`); a Docker-képbe külön Node-lépésben fordul | a `SameSite=Strict` süti és az eredet-ellenőrzés külön beállítás nélkül működik; egy kép, egy port |
+| API-típusok | az `api/openapi.json`-ból generálva (openapi-typescript); a CI ellenőrzi, hogy naprakészek | a szerver és a felület ne csússzon el egymástól |
+| Hallgató a weben | belépés után üzenetet kap (az appokban hallgathat), és a felület azonnal kilépteti | a webes felület csak adminoknak szól; a hallgató ne maradjon félig bent |
+| Kétlépcsős belépés | később | előbb a meglévő funkciók |
+| Felugró üzenetek | **„sziget”** fent középen, egyszerre egy; az időzítést a kör mutatja (rámutatva megáll); siker 5 s, info 6 s, figyelmeztetés 8 s, visszavonható művelet 10 s, a hiba bezárásig marad. A belépő oldalak szerverhibái is ide kerülnek | egy helyen, mindig ugyanúgy jelenik meg minden visszajelzés; a hibát ne lehessen elszalasztani |
+| Mezőhibák | saját üzenet a böngészőé helyett („elnémuló hullám”), a fókusz az első hibás mezőre ugrik | a böngésző buboréka nyelvtől és böngészőtől függően más, és nem illik a felülethez |
+| Animációk | csúszó menüjelölő, oldalváltás, lépcsőzetes beúszás, felpörgő számok, kinövő sávok, csillogó vázlat, élő szkennelés, gombok, ablakok, kártyák fénye, eltűnő kártyák és pörgő számlálók; **visszafogott tempó** (rövid, rugózás nélkül); a logó-hullám kimaradt | „jól animált” felület, ami nem lassítja a munkát; csökkentett mozgásnál minden azonnali |
+| Node | fejlesztéshez Node 24 LTS (hordozható, a rendszer Node-jától függetlenül); `engines`: 22.12+ | a Vitest 5 a 22.12-t kéri (a Vite 8 a 20.19-et); a Docker-kép és a CI is a 24-est használja |

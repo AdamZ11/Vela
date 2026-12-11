@@ -74,7 +74,7 @@ fn last_admin() -> ApiError {
 }
 
 /// A felhasználók.
-#[utoipa::path(get, path = "/api/users", tag = "Felhasználók",
+#[utoipa::path(get, path = "/api/users", tag = "Felhasználók", operation_id = "list_users",
     responses((status = 200, body = Vec<User>)), security(("token" = []), ("cookie" = [])))]
 pub async fn list(State(s): State<AppState>) -> ApiResult<Json<Vec<User>>> {
     Ok(Json(load_users(&s.pool, None).await?))

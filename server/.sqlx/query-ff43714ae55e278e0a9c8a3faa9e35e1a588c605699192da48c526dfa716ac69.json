@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id AS \"id!\", b.dir,\n                  (SELECT COALESCE(sum(v.total_bytes), 0)::bigint FROM album_versions v WHERE v.album_id = o.id) AS \"total_bytes!\",\n                  (SELECT array_agg(v.id ORDER BY v.id) FROM album_versions v WHERE v.album_id = o.id) AS \"version_ids!\"\n           FROM album_overview o JOIN album_versions b ON b.id = o.best_version_id\n           WHERE o.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "dir",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "total_bytes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "version_ids!",
+        "type_info": "Int8Array"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "ff43714ae55e278e0a9c8a3faa9e35e1a588c605699192da48c526dfa716ac69"
+}
