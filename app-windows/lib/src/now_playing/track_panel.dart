@@ -4,6 +4,7 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../player_controller.dart';
+import '../settings.dart';
 import '../track_view.dart';
 import 'top_bar.dart';
 
@@ -127,7 +128,7 @@ class _TrackInfo extends ConsumerWidget {
             children: [for (final (text, tone) in view.chips) FormatTag(text, tone: tone)],
           ),
         const SizedBox(height: 22),
-        _SignalPath(source: source, state: s),
+        _SignalPath(source: source, state: s, asio: ref.watch(outputSettingsProvider.select((o) => o.asio))),
         const SizedBox(height: 22),
         VelaSeekBar(position: s.position, duration: duration, onSeek: s.hasQueue ? player.seek : null, timeLabel: formatTime),
         const SizedBox(height: VelaSpace.s3),
@@ -147,9 +148,12 @@ class _TrackInfo extends ConsumerWidget {
 }
 
 class _SignalPath extends StatelessWidget {
-  const _SignalPath({required this.source, required this.state});
+  const _SignalPath({required this.source, required this.state, required this.asio});
   final SourceFormat? source;
   final PlayerViewState state;
+
+  /// ASIO-meghajtón szól (különben WASAPI kizárólagos mód).
+  final bool asio;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +174,7 @@ class _SignalPath extends StatelessWidget {
         SignalStep('Forrás', source == null ? '–' : sourceLine(source)),
         SignalStep('Lejátszó', source == null ? '–' : decoderLine(source)),
         SignalStep('Átvitel', output == null ? '–' : transportLine(output)),
-        SignalStep('Kimenet', device == null ? '–' : outputLine(shortDeviceName(device))),
+        SignalStep('Kimenet', device == null ? '–' : outputLine(shortDeviceName(device), asio: asio)),
       ],
     );
   }

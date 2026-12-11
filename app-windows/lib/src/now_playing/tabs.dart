@@ -4,6 +4,7 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../player_controller.dart';
+import '../settings.dart';
 import '../track_view.dart';
 import 'track_panel.dart';
 
@@ -199,6 +200,7 @@ class FileDetails extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
     final s = ref.watch(playerProvider);
+    final asio = ref.watch(outputSettingsProvider.select((o) => o.asio));
     final item = s.current;
     if (item == null) return const SizedBox();
     final view = ref.watch(trackViewProvider(item));
@@ -208,7 +210,7 @@ class FileDetails extends ConsumerWidget {
       if (source != null) ('Formátum', sourceLine(source)),
       if (source != null) ('Csatornák', channelsLabel(source.channels)),
       if (s.output != null) ('Kimenet formátuma', transportLine(s.output!)),
-      if (s.device != null) ('Eszköz', '${s.device} · kizárólagos mód (WASAPI)'),
+      if (s.device != null) ('Eszköz', '${s.device} · ${asio ? 'ASIO' : 'kizárólagos mód (WASAPI)'}'),
       if (s.verdict != null) ('Jelút', s.verdict!.bitPerfect ? 'Bit-perfect – a minták változatlanul jutnak a DAC-ig' : s.verdict!.reasons.join(' · ')),
       ...view.details.skip(2),
     ];

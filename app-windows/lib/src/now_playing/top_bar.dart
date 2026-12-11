@@ -187,7 +187,7 @@ class _OutputMenu extends ConsumerWidget {
         : chosen != null
             ? shortDeviceName(chosen.name)
             : 'Alapértelmezett kimenet';
-    final label = open ? '$name · kizárólagos mód' : name;
+    final label = open ? '$name · ${settings.asio ? 'ASIO' : 'kizárólagos mód'}' : name;
 
     return MenuAnchor(
       style: _menuStyle(context),
@@ -199,12 +199,19 @@ class _OutputMenu extends ConsumerWidget {
             label: 'A Windows alapértelmezettje', checked: settings.deviceId == null, onPressed: () => notifier.setDevice(null)),
         ...switch (devices) {
           AsyncData(:final value) => [
-              for (final d in value)
+              for (final d in value.where((d) => !d.asio))
                 _menuItem(context,
                     label: shortDeviceName(d.name),
                     hint: d.isDefault ? 'alapértelmezett' : null,
                     checked: d.id == settings.deviceId,
                     onPressed: () => notifier.setDevice(d.id)),
+              if (value.any((d) => d.asio)) ...[
+                const Divider(),
+                _menuHeader(context, 'ASIO'),
+                for (final d in value.where((d) => d.asio))
+                  _menuItem(context,
+                      label: d.name, checked: d.id == settings.deviceId, onPressed: () => notifier.setDevice(d.id)),
+              ],
             ],
           AsyncError(:final error) => [_menuItem(context, label: 'Az eszközök nem olvashatók: $error')],
           _ => [_menuItem(context, label: 'Eszközök keresése…')],

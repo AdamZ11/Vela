@@ -21,5 +21,9 @@ workspace = true
 [target."cfg(windows)".dependencies]
 wasapi = "0.28"
 
+[build-dependencies]
+# Az ASIO-réteg fordítása (csak ha meg van adva a VELA_ASIO_SDK).
+cc = "1.2"
+
 [dev-dependencies]
 flacenc = "0.5.1"
