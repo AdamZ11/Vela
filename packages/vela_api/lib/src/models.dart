@@ -482,6 +482,91 @@ final class PlaylistSummary {
   final bool? containsTrack;
 }
 
+/// Egy szám egy listán (ugyanaz a szám többször is szerepelhet, ezért külön azonosítója van).
+final class PlaylistItem {
+  const PlaylistItem({required this.itemId, required this.track, this.addedAt});
+  factory PlaylistItem.fromJson(Json j) =>
+      PlaylistItem(itemId: _int(j['itemId'])!, track: Track.fromJson(j['track'] as Json), addedAt: _date(j['addedAt']));
+  final int itemId;
+  final Track track;
+  final DateTime? addedAt;
+}
+
+final class PlaylistDetail {
+  const PlaylistDetail({required this.playlist, required this.items});
+  factory PlaylistDetail.fromJson(Json j) =>
+      PlaylistDetail(playlist: PlaylistSummary.fromJson(j['playlist'] as Json), items: _list(j['items'], PlaylistItem.fromJson));
+  final PlaylistSummary playlist;
+  final List<PlaylistItem> items;
+}
+
+/// Egy mappa a szerveren (a Mappák nézethez).
+final class FolderEntry {
+  const FolderEntry({required this.name, required this.path, required this.trackCount, required this.totalBytes, this.format, this.quality, this.cover});
+  factory FolderEntry.fromJson(Json j) => FolderEntry(
+        name: j['name'] as String? ?? '',
+        path: j['path'] as String? ?? '',
+        trackCount: _int(j['trackCount']) ?? 0,
+        totalBytes: _int(j['totalBytes']) ?? 0,
+        format: j['format'] as String?,
+        quality: j['quality'] == null ? null : Quality.parse(j['quality'] as String),
+        cover: j['cover'] as String?,
+      );
+  final String name;
+  final String path;
+
+  /// A számok száma a mappában és az almappáiban.
+  final int trackCount;
+  final int totalBytes;
+
+  /// A legjobb minőségű szám formátuma, pl. „DSD128”, „FLAC 24/96”.
+  final String? format;
+  final Quality? quality;
+  final String? cover;
+}
+
+final class FolderCrumb {
+  const FolderCrumb(this.name, this.path);
+  factory FolderCrumb.fromJson(Json j) => FolderCrumb(j['name'] as String? ?? '', j['path'] as String? ?? '');
+  final String name;
+  final String path;
+}
+
+/// Egy mappa tartalma; a [path] nélküli a figyelt mappák listája.
+final class BrowseResult {
+  const BrowseResult({this.path, this.parent, this.root, required this.breadcrumbs, required this.folders, required this.tracks});
+  factory BrowseResult.fromJson(Json j) => BrowseResult(
+        path: j['path'] as String?,
+        parent: j['parent'] as String?,
+        root: j['root'] as String?,
+        breadcrumbs: _list(j['breadcrumbs'], FolderCrumb.fromJson),
+        folders: _list(j['folders'], FolderEntry.fromJson),
+        tracks: _list(j['tracks'], Track.fromJson),
+      );
+  final String? path;
+
+  /// A szülőmappa; a figyelt mappánál nincs (onnan a figyelt mappák listája jön).
+  final String? parent;
+  final String? root;
+  final List<FolderCrumb> breadcrumbs;
+  final List<FolderEntry> folders;
+
+  /// A közvetlenül ebben a mappában lévő számok, fájlnév szerint.
+  final List<Track> tracks;
+}
+
+/// Egy kezdőbetű az előadók név szerinti listájában (a betű szerinti ugráshoz).
+final class ArtistLetter {
+  const ArtistLetter({required this.letter, required this.count, required this.offset});
+  factory ArtistLetter.fromJson(Json j) =>
+      ArtistLetter(letter: j['letter'] as String? ?? '#', count: _int(j['count']) ?? 0, offset: _int(j['offset']) ?? 0);
+  final String letter;
+  final int count;
+
+  /// Az első ilyen betűs előadó helye a név szerinti listában.
+  final int offset;
+}
+
 final class LibraryStats {
   const LibraryStats({required this.artists, required this.albums, required this.tracks, required this.totalBytes});
   factory LibraryStats.fromJson(Json j) => LibraryStats(

@@ -43,7 +43,13 @@ enum VelaIcons {
   logout('<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>'),
   queue('<path d="M4 6h12M4 11h12M4 16h7M15 15.5V21l4.5-2.8z"/>'),
   info('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01" stroke-width="2"/>'),
-  warning('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01" stroke-width="2"/>');
+  warning('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01" stroke-width="2"/>'),
+  trash('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  pen('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+  user('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  music('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  chevronUp('<path d="m6 15 6-6 6 6"/>'),
+  dragHandle('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>');
 
   const VelaIcons(this.body);
 
