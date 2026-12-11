@@ -4,6 +4,10 @@
 //! hézagmentes váltáshoz időben megérkezik.
 //!
 //! Csak sima HTTP (otthoni háló vagy VPN); a hang bitre pontosan az, ami a szerveren van.
+//!
+//! **Átkódolt folyam** (mobilnet, `format=` paraméterrel): a szerver nem ad `Range`-et és
+//! előre méretet sem, ezért ez sorban töltődik le ([`StreamBytes`]); a tekerést a
+//! [`crate::transcoded`] oldja meg új kéréssel.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -56,13 +60,13 @@ struct State {
     last_progress: Instant,
 }
 
-struct Shared {
-    state: Mutex<State>,
+struct Shared<S> {
+    state: Mutex<S>,
     cond: Condvar,
 }
 
-impl Shared {
-    fn lock(&self) -> MutexGuard<'_, State> {
+impl<S> Shared<S> {
+    fn lock(&self) -> MutexGuard<'_, S> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
@@ -72,10 +76,33 @@ pub struct HttpBytes {
     // A mezők sorrendje számít: előbb a fájlkezelő záródik, utána törölhető a fájl.
     file: File,
     cache: Arc<CacheFile>,
-    shared: Arc<Shared>,
+    shared: Arc<Shared<State>>,
     pos: u64,
     len: u64,
     timeout: Duration,
+}
+
+/// Egy megnyitott cím: kereshető fájl, vagy átkódolt folyam.
+pub enum Remote {
+    File(HttpBytes),
+    Stream(StreamBytes),
+}
+
+/// Egy cím megnyitása: a szerver válasza dönti el, fájl-e vagy átkódolt folyam.
+pub fn open(url: &str, opts: &HttpOptions) -> Result<Remote> {
+    let agent = agent();
+    match request(&agent, url, opts, 0).map_err(|e| Error::Network(format!("{url}: {e}")))? {
+        Body::File { total, reader } => Ok(Remote::File(HttpBytes::start(agent, url, opts, total, reader)?)),
+        Body::Stream { duration_ms, reader } => Ok(Remote::Stream(StreamBytes::start(url, opts, duration_ms, reader)?)),
+    }
+}
+
+/// A szerver válasza.
+enum Body {
+    /// A fájl (vagy egy része) ismert teljes mérettel.
+    File { total: u64, reader: ureq::BodyReader<'static> },
+    /// Átkódolt folyam: nincs `Range`, a méret nem ismert; a hossza a szerver szerint (ms).
+    Stream { duration_ms: Option<u64>, reader: ureq::BodyReader<'static> },
 }
 
 fn agent() -> ureq::Agent {
@@ -88,8 +115,8 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
-/// Egy kérés `start`-tól a végéig. Visszaadja a teljes hosszt és a választ.
-fn request(agent: &ureq::Agent, url: &str, opts: &HttpOptions, start: u64) -> std::result::Result<(u64, ureq::BodyReader<'static>), String> {
+/// Egy kérés `start`-tól a végéig.
+fn request(agent: &ureq::Agent, url: &str, opts: &HttpOptions, start: u64) -> std::result::Result<Body, String> {
     let mut req = agent.get(url).header("Range", format!("bytes={start}-"));
     for (k, v) in &opts.headers {
         req = req.header(k.as_str(), v.as_str());
@@ -97,6 +124,11 @@ fn request(agent: &ureq::Agent, url: &str, opts: &HttpOptions, start: u64) -> st
     let res = req.call().map_err(|e| format!("a szerver nem érhető el: {e}"))?;
     let status = res.status().as_u16();
     let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let streamed = header("accept-ranges").is_some_and(|v| v.trim().eq_ignore_ascii_case("none")) || header("x-vela-format").is_some();
+    if status == 200 && start == 0 && streamed {
+        let duration_ms = header("x-vela-duration-ms").and_then(|d| d.trim().parse().ok());
+        return Ok(Body::Stream { duration_ms, reader: res.into_body().into_reader() });
+    }
     let total = match status {
         206 => header("content-range")
             .and_then(|r| r.rsplit('/').next().and_then(|t| t.trim().parse::<u64>().ok()))
@@ -108,7 +140,7 @@ fn request(agent: &ureq::Agent, url: &str, opts: &HttpOptions, start: u64) -> st
         410 => return Err("a fájl már nincs meg a szerveren (410)".into()),
         s => return Err(format!("a szerver hibát adott ({s})")),
     };
-    Ok((total, res.into_body().into_reader()))
+    Ok(Body::File { total, reader: res.into_body().into_reader() })
 }
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -129,18 +161,16 @@ impl HttpBytes {
     /// Megnyitás: az első kérés kiderül, elérhető-e a fájl és mekkora; a letöltés utána a
     /// háttérben folytatódik.
     pub fn open(url: &str, opts: &HttpOptions) -> Result<Self> {
-        let agent = agent();
-        let (len, body) = request(&agent, url, opts, 0).map_err(|e| Error::Network(format!("{url}: {e}")))?;
-        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-        if n == 0 {
-            clean_stale(&opts.cache_dir);
+        match open(url, opts)? {
+            Remote::File(f) => Ok(f),
+            Remote::Stream(_) => Err(Error::Network(format!("{url}: átkódolt folyam, nem fájl"))),
         }
-        std::fs::create_dir_all(&opts.cache_dir).map_err(|e| Error::io(&opts.cache_dir, e))?;
-        let path = opts.cache_dir.join(format!("{}-{n}.part", std::process::id()));
-        let writer = OpenOptions::new().create(true).truncate(true).read(true).write(true).open(&path).map_err(|e| Error::io(&path, e))?;
-        writer.set_len(len).map_err(|e| Error::io(&path, e))?;
-        let cache = Arc::new(CacheFile(path.clone()));
-        let file = File::open(&path).map_err(|e| Error::io(&path, e))?;
+    }
+
+    fn start(agent: ureq::Agent, url: &str, opts: &HttpOptions, len: u64, body: ureq::BodyReader<'static>) -> Result<Self> {
+        let (writer, cache, file) = cache_file(opts)?;
+        let path = &cache.0;
+        writer.set_len(len).map_err(|e| Error::io(path, e))?;
         let blocks = usize::try_from(len.div_ceil(BLOCK)).map_err(|_| Error::Unsupported("túl nagy fájl".into()))?;
         let shared = Arc::new(Shared {
             state: Mutex::new(State { present: vec![false; blocks], want: None, error: None, closed: false, last_progress: Instant::now() }),
@@ -233,12 +263,171 @@ impl ByteSource for HttpBytes {
     }
 }
 
+/// Új ideiglenes fájl: az író, a törlő őr és egy olvasó kezelő.
+fn cache_file(opts: &HttpOptions) -> Result<(File, Arc<CacheFile>, File)> {
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    if n == 0 {
+        clean_stale(&opts.cache_dir);
+    }
+    std::fs::create_dir_all(&opts.cache_dir).map_err(|e| Error::io(&opts.cache_dir, e))?;
+    let path = opts.cache_dir.join(format!("{}-{n}.part", std::process::id()));
+    let writer = OpenOptions::new().create(true).truncate(true).read(true).write(true).open(&path).map_err(|e| Error::io(&path, e))?;
+    let cache = Arc::new(CacheFile(path.clone()));
+    let file = File::open(&path).map_err(|e| Error::io(&path, e))?;
+    Ok((writer, cache, file))
+}
+
+struct StreamState {
+    /// Ennyi bájt van már a fájlban.
+    downloaded: u64,
+    done: bool,
+    error: Option<String>,
+    closed: bool,
+    last_progress: Instant,
+}
+
+/// Átkódolt folyam a szerverről: sorban töltődik le egy ideiglenes fájlba. A letöltött részen
+/// belül szabadon lehet mozogni (a felismeréshez visszaolvasás), előrébb az olvasó vár.
+pub struct StreamBytes {
+    // A mezők sorrendje számít: előbb a fájlkezelő záródik, utána törölhető a fájl.
+    file: File,
+    cache: Arc<CacheFile>,
+    shared: Arc<Shared<StreamState>>,
+    pos: u64,
+    timeout: Duration,
+    duration_ms: Option<u64>,
+}
+
+impl StreamBytes {
+    fn start(url: &str, opts: &HttpOptions, duration_ms: Option<u64>, mut body: ureq::BodyReader<'static>) -> Result<Self> {
+        let (mut writer, cache, file) = cache_file(opts)?;
+        let shared = Arc::new(Shared {
+            state: Mutex::new(StreamState { downloaded: 0, done: false, error: None, closed: false, last_progress: Instant::now() }),
+            cond: Condvar::new(),
+        });
+        let (sh, keep, name) = (shared.clone(), cache.clone(), url.to_owned());
+        std::thread::Builder::new()
+            .name("vela-http-folyam".into())
+            .spawn(move || {
+                let _keep = keep;
+                let mut buf = vec![0u8; 64 * 1024];
+                loop {
+                    let got = body.read(&mut buf);
+                    let mut st = sh.lock();
+                    if st.closed {
+                        return;
+                    }
+                    match got {
+                        Ok(0) => st.done = true,
+                        Ok(n) => {
+                            drop(st);
+                            let written = writer.write_all(&buf[..n]);
+                            st = sh.lock();
+                            match written {
+                                Ok(()) => {
+                                    st.downloaded += n as u64;
+                                    st.last_progress = Instant::now();
+                                }
+                                Err(_) => st.error = Some("az ideiglenes fájl nem írható (betelt a lemez?)".into()),
+                            }
+                        }
+                        Err(e) => {
+                            log::warn!("{name}: {e}");
+                            st.error = Some("megszakadt a kapcsolat a szerverrel".into());
+                        }
+                    }
+                    let stop = st.done || st.error.is_some();
+                    sh.cond.notify_all();
+                    if stop {
+                        return;
+                    }
+                }
+            })
+            .map_err(|e| Error::Network(format!("a letöltés nem indult: {e}")))?;
+        Ok(Self { file, cache, shared, pos: 0, timeout: opts.timeout, duration_ms })
+    }
+
+    /// A szám (hátralévő) hossza a szerver szerint, ha megadta.
+    pub fn duration_ms(&self) -> Option<u64> {
+        self.duration_ms
+    }
+
+    /// Megvárja, hogy a `pos` utáni bájt megérkezzen (vagy kiderüljön, hogy vége). Visszaadja,
+    /// mennyi van meg.
+    fn wait_past(&self, pos: u64) -> std::io::Result<u64> {
+        let mut st = self.shared.lock();
+        loop {
+            if st.downloaded > pos || st.done {
+                return Ok(st.downloaded);
+            }
+            if let Some(e) = &st.error {
+                return Err(std::io::Error::other(e.clone()));
+            }
+            if st.last_progress.elapsed() > self.timeout {
+                return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "a szerver nem küld adatot"));
+            }
+            st = self.shared.cond.wait_timeout(st, Duration::from_millis(500)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+}
+
+impl Drop for StreamBytes {
+    fn drop(&mut self) {
+        self.shared.lock().closed = true;
+        self.shared.cond.notify_all();
+        let _ = &self.cache;
+    }
+}
+
+impl Read for StreamBytes {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let have = self.wait_past(self.pos)?;
+        if have <= self.pos {
+            return Ok(0);
+        }
+        let n = usize::try_from(have - self.pos).unwrap_or(usize::MAX).min(buf.len());
+        self.file.seek(SeekFrom::Start(self.pos))?;
+        let got = self.file.read(&mut buf[..n])?;
+        self.pos += got as u64;
+        Ok(got)
+    }
+}
+
+impl Seek for StreamBytes {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        let target = match to {
+            SeekFrom::Start(p) => i128::from(p),
+            SeekFrom::Current(d) => i128::from(self.pos) + i128::from(d),
+            SeekFrom::End(_) => return Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "átkódolt folyam: a vége nem ismert")),
+        };
+        if target < 0 {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "negatív pozíció"));
+        }
+        self.pos = u64::try_from(target).unwrap_or(u64::MAX);
+        Ok(self.pos)
+    }
+}
+
+impl ByteSource for StreamBytes {
+    /// Nem ismert: a lehető legnagyobb (a vége az olvasáskor derül ki).
+    fn len(&self) -> u64 {
+        u64::MAX
+    }
+
+    fn seekable(&self) -> bool {
+        false
+    }
+}
+
 /// A háttérben futó letöltő.
 struct Worker {
     agent: ureq::Agent,
     url: String,
     opts: HttpOptions,
-    shared: Arc<Shared>,
+    shared: Arc<Shared<State>>,
     file: File,
     cache: Arc<CacheFile>,
     len: u64,
@@ -261,7 +450,7 @@ impl Worker {
                 None => match self.next_block(cursor) {
                     Next::Closed | Next::Done => break,
                     Next::Fetch(b) => match request(&self.agent, &self.url, &self.opts, b as u64 * BLOCK) {
-                        Ok((total, r)) if total == self.len => (b, r),
+                        Ok(Body::File { total, reader }) if total == self.len => (b, reader),
                         Ok(_) => {
                             self.fail("a fájl megváltozott a szerveren lejátszás közben");
                             break;

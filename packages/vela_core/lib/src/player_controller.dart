@@ -387,7 +387,7 @@ class PlayerController extends Notifier<PlayerViewState> {
     final session = ref.read(sessionProvider).value;
     if (session is! LoggedIn) return const [];
     final client = session.client;
-    final format = isHomeNetwork(client.baseUrl) ? null : ref.read(streamQualityProvider).format;
+    final format = ref.read(streamFormatProvider)(client.baseUrl);
     return [for (final t in tracks) QueueItem.server(client.streamUri(t.id, format: format).toString(), t)];
   }
 
