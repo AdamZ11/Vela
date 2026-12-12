@@ -34,17 +34,19 @@ class TrackPanel extends ConsumerWidget {
     final reserve = ref.watch(automixSettingsProvider.select((a) => a.on)) || remote != null ? 370 : 300;
     return LayoutBuilder(builder: (context, box) {
       final byHeight = box.maxHeight.isFinite ? box.maxHeight - reserve : 470.0;
-      final size = math.max(150.0, math.min(470.0, math.min(byHeight, (box.maxWidth - 40) / 1.5)));
+      // Kinagyított ablakban a borító, a cím és a vezérlősáv is nő (legfeljebb másfélszeresére).
+      final size = math.max(150.0, math.min(700.0, math.min(byHeight, (box.maxWidth - 40) / 1.5)));
+      final scale = (size / 470).clamp(1.0, 1.5);
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Record(item: item, cover: view.cover, size: size),
         const SizedBox(height: 20),
-        Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.hero.copyWith(fontSize: 44, color: c.textPrimary)),
+        Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.hero.copyWith(fontSize: 44 * (1 + (scale - 1) / 2), color: c.textPrimary)),
         if (subtitle.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.bodyLg.copyWith(fontSize: 17, color: const Color(0xFFE4E4E7))),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.bodyLg.copyWith(fontSize: 17 * (1 + (scale - 1) / 2), color: const Color(0xFFE4E4E7))),
         ],
         const SizedBox(height: 22),
-        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: _ControlBar(item: item)),
+        ConstrainedBox(constraints: BoxConstraints(maxWidth: 820 * scale), child: _ControlBar(item: item)),
         const AutomixStrip(),
         if (remote != null) _RemoteStrip(remote: remote),
       ]);

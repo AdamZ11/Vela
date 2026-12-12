@@ -73,11 +73,14 @@ class _Playing extends ConsumerWidget {
       _ => (c.textMuted, s.playing && s.remote == null ? 'Megnyitás…' : ''),
     };
 
-    return Row(
+    // Széles (kinagyított) ablakban a két szél is szélesebb, hogy kevesebb szöveg vágódjon le.
+    return LayoutBuilder(builder: (context, box) {
+      final side = (box.maxWidth * 0.22).clamp(300.0, 440.0);
+      return Row(
       children: [
         // Balra: a szám (kattintásra a Most szól).
         SizedBox(
-          width: 300,
+          width: side,
           child: Row(children: [
             Semantics(
               button: true,
@@ -117,10 +120,12 @@ class _Playing extends ConsumerWidget {
           ]),
         ),
         const SizedBox(width: VelaSpace.s4),
-        // Középen: vezérlők és idősáv.
+        // Középen: vezérlők és idősáv. A Center kell: az Expanded szoros korlátja mellett a
+        // maxWidth nem hatna, és kinagyítva az idősáv az egész képernyőn átnyúlna.
         Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
+          child: Center(
+            child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -165,11 +170,12 @@ class _Playing extends ConsumerWidget {
               ],
             ),
           ),
+          ),
         ),
         const SizedBox(width: VelaSpace.s4),
         // Jobbra: minőség, jelút, eszköz, sor (távvezérléskor a szóló eszköz neve is).
         SizedBox(
-          width: s.remote == null ? 300 : 360,
+          width: s.remote == null ? side : side + 60,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -202,6 +208,7 @@ class _Playing extends ConsumerWidget {
         ),
       ],
     );
+    });
   }
 
   static TagTone toneOf(SourceFormat f) => switch (qualityOf(f)) {

@@ -13,6 +13,7 @@ import 'package:vela/src/library/artists_page.dart';
 import 'package:vela/src/library/discover_page.dart';
 import 'package:vela/src/library/lists_page.dart';
 import 'package:vela/src/lyrics/lyrics_page.dart';
+import 'package:vela/src/now_playing/now_playing_page.dart';
 import 'package:vela/src/shell/nav.dart';
 import 'package:vela/src/shell/player_bar.dart';
 import 'package:vela/src/shell/shell.dart';
@@ -565,6 +566,14 @@ void main() {
     await settle(tester);
     expect(find.text('Átúsztatás'), findsNothing);
     expect(find.text('Automix · PCM'), findsNothing);
+
+    // Bezárás: a Most szól lecsúszik, nem marad ott állóképként a zenetár fölött.
+    container.read(nowPlayingOpenProvider.notifier).close();
+    await settle(tester);
+    expect(tester.getTopLeft(find.byType(NowPlayingPage)).dy, greaterThanOrEqualTo(1000));
+    container.read(nowPlayingOpenProvider.notifier).open();
+    await settle(tester);
+    expect(tester.getTopLeft(find.byType(NowPlayingPage)).dy, 0);
     expect(tester.takeException(), isNull);
   });
 
