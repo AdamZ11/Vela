@@ -93,9 +93,9 @@ pub struct QueueItem {
     pub name: Option<String>,
 }
 
-/// Parancs egy lejátszó eszköznek. A `move` és a `remove` helye a „Következik” listán belül
-/// értendő (0: a szóló szám utáni első).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+/// Parancs egy lejátszó eszköznek. A `move` helyei a „Következik” listán belül értendők (0: a
+/// szóló szám utáni első), a `remove` helye a sorban.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "action", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
     Play,
@@ -113,7 +113,11 @@ pub enum Command {
     PlayNext { tracks: Vec<i64> },
     Move { from: u32, to: u32 },
     Remove { index: u32 },
+    /// A „Következik” ürítése (a szóló szám szól tovább).
+    Clear,
     Shuffle { on: bool },
+    /// Automix be/ki; a `length` az átmenet hossza másodpercben (2–16).
+    Automix { on: bool, length: Option<f32> },
 }
 
 impl Command {

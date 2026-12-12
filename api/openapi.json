@@ -6002,6 +6002,21 @@
           },
           {
             "type": "object",
+            "description": "A „Következik” ürítése (a szóló szám szól tovább).",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "clear"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "required": [
               "on",
               "action"
@@ -6017,9 +6032,35 @@
                 "type": "boolean"
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Automix be/ki; a `length` az átmenet hossza másodpercben (2–16).",
+            "required": [
+              "on",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "automix"
+                ]
+              },
+              "length": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "float"
+              },
+              "on": {
+                "type": "boolean"
+              }
+            }
           }
         ],
-        "description": "Parancs egy lejátszó eszköznek. A `move` és a `remove` helye a „Következik” listán belül\nértendő (0: a szóló szám utáni első)."
+        "description": "Parancs egy lejátszó eszköznek. A `move` helyei a „Következik” listán belül értendők (0: a\nszóló szám utáni első), a `remove` helye a sorban."
       },
       "ConnectDevices": {
         "type": "object",

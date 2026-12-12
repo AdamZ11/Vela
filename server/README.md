@@ -281,8 +281,9 @@ a szerverről szól azon az eszközön, amelyik játssza, így a minőség nem r
     - `released` (átadás után itt meg kell állni);
     - `error`.
 - Parancsok (`action`): `play`, `pause`, `stop`, `next`, `previous`, `jump` (`index`), `seek`
-  (`positionMs`), `load` (`tracks`, `start`), `append`, `playNext` (`tracks`), `move` (`from`, `to`)
-  és `remove` (`index`) a „Következik” listán belül, `shuffle` (`on`).
+  (`positionMs`), `load` (`tracks`, `start`), `append`, `playNext` (`tracks`), `move` (`from`, `to`:
+  a „Következik” listán belül), `remove` (`index`: a sorban), `clear` (a „Következik” ürítése),
+  `shuffle` (`on`), `automix` (`on`, `length`).
 - `GET /api/connect/devices` – a saját eszközeim: az app munkamenetei, a csatlakozottak
   állapotával és szóló számával. Az offline eszköz az utolsó használat idejével jön.
 - `POST /api/connect/devices/{id}/command` – parancs REST-en. A saját eszközödnek küldheted;
