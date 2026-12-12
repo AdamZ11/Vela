@@ -1,7 +1,7 @@
 // Zeneelemzés: hol tart az elemző, mit tud már a szerver a számokról, a zenetár térképe és az
 // erőforrások (szüneteltetés, csak éjszaka, lejátszás közben).
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { errorText } from '../api/client';
 import { useAnalysis, useLibraryMap, useReanalyze, useSettings, useUpdateSettings } from '../api/queries';
@@ -214,6 +214,126 @@ function Resources({ settings }: { settings: Settings }) {
   );
 }
 
+type RecKey = 'recommendDiscovery' | 'recommendStrictness' | 'recommendArtistSpacing';
+
+/** A szerver ugyanígy számolja: 1 + round(érték / 100 · 5). */
+const spacingWindow = (v: number) => 1 + Math.round((v / 100) * 5);
+
+function Slider({ id, label, lo, hi, value, valueText, onChange }: {
+  id: string;
+  label: string;
+  lo: string;
+  hi: string;
+  value: number;
+  valueText: string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="an-slider">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="an-range"
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={value}
+        aria-valuetext={valueText}
+        style={{ ['--v' as string]: `${value}%` }}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <div className="an-ends" aria-hidden="true">
+        <span>{lo}</span>
+        <span>{hi}</span>
+      </div>
+    </div>
+  );
+}
+
+function Recommender({ settings }: { settings: Settings }) {
+  const update = useUpdateSettings();
+  const toast = useToast();
+  const errorToast = useErrorToast();
+  const saved: Record<RecKey, number> = {
+    recommendDiscovery: settings.recommendDiscovery,
+    recommendStrictness: settings.recommendStrictness,
+    recommendArtistSpacing: settings.recommendArtistSpacing,
+  };
+  const [draft, setDraft] = useState<Partial<Record<RecKey, number>>>({});
+  const timer = useRef<number>(undefined);
+  const value = (k: RecKey) => draft[k] ?? saved[k];
+
+  // Húzás közben nem ment; fél másodperccel az utolsó mozdulat után egyben.
+  useEffect(() => {
+    const patch = Object.fromEntries(Object.entries(draft).filter(([k, v]) => saved[k as RecKey] !== v)) as SettingsPatch;
+    if (Object.keys(patch).length === 0) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      update.mutate(patch, {
+        onSuccess: () => {
+          setDraft({});
+          toast({ text: t.analysis.recommenderSaved });
+        },
+        onError: (e) => {
+          setDraft({});
+          errorToast.show(errorText(e));
+        },
+      });
+    }, 500);
+    return () => window.clearTimeout(timer.current);
+  }, [draft]);
+
+  const set = (k: RecKey) => (v: number) => setDraft((d) => ({ ...d, [k]: v }));
+  const discovery = value('recommendDiscovery');
+  const strictness = value('recommendStrictness');
+  const spacing = value('recommendArtistSpacing');
+  return (
+    <div className="card an-rec">
+      <div className="ch">
+        <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M10 18 L27 32 L10 46 Z" fill="var(--t1)" stroke="var(--t1)" strokeWidth="3" strokeLinejoin="round" />
+          <rect x="33" y="20" width="4.5" height="24" rx="2.25" fill="var(--amber)" />
+          <rect x="40.5" y="23" width="4.5" height="18" rx="2.25" fill="var(--coral)" opacity=".85" />
+          <rect x="48" y="26" width="4.5" height="12" rx="2.25" fill="var(--pink)" opacity=".7" />
+          <rect x="55.5" y="29" width="4.5" height="6" rx="2.25" fill="var(--violet)" opacity=".55" />
+        </svg>
+        <h2>{t.analysis.recommender}</h2>
+      </div>
+      <p className="mt" style={{ margin: '-8px 0 0', fontSize: 13 }}>
+        {t.analysis.recommenderInfo}
+      </p>
+      <Slider
+        id="rec-discovery"
+        label={t.analysis.discovery}
+        lo={t.analysis.discoveryLo}
+        hi={t.analysis.discoveryHi}
+        value={discovery}
+        valueText={`${discovery}% · ${discovery < 50 ? t.analysis.discoveryLo : t.analysis.discoveryHi}`}
+        onChange={set('recommendDiscovery')}
+      />
+      <Slider
+        id="rec-strictness"
+        label={t.analysis.strictness}
+        lo={t.analysis.strictnessLo}
+        hi={t.analysis.strictnessHi}
+        value={strictness}
+        valueText={`${strictness}% · ${strictness < 50 ? t.analysis.strictnessLo : t.analysis.strictnessHi}`}
+        onChange={set('recommendStrictness')}
+      />
+      <Slider
+        id="rec-spacing"
+        label={t.analysis.spacing}
+        lo={t.analysis.spacingLo}
+        hi={t.analysis.spacingHi}
+        value={spacing}
+        valueText={t.analysis.spacingValue(spacingWindow(spacing))}
+        onChange={set('recommendArtistSpacing')}
+      />
+    </div>
+  );
+}
+
 function ReanalyzeDialog({ tracks, onClose }: { tracks: number; onClose: () => void }) {
   const reanalyze = useReanalyze();
   const toast = useToast();
@@ -286,7 +406,12 @@ export function Analysis() {
       <div className="g2 wl" style={{ alignItems: 'start' }}>
         <LibraryMapCard live={st?.state === 'running'} />
         {settings.isError && <LoadError error={settings.error} onRetry={() => void settings.refetch()} />}
-        {settings.data && <Resources settings={settings.data} />}
+        {settings.data && (
+          <div className="an-side">
+            <Recommender settings={settings.data} />
+            <Resources settings={settings.data} />
+          </div>
+        )}
       </div>
       {confirm && st && <ReanalyzeDialog tracks={st.tracks} onClose={() => setConfirm(false)} />}
     </>
