@@ -4,6 +4,7 @@ library;
 export 'src/icons.dart';
 export 'src/theme.dart';
 export 'src/vela_tokens.g.dart';
+export 'src/widgets/automix.dart';
 export 'src/widgets/buttons.dart';
 export 'src/widgets/common.dart';
 export 'src/widgets/format_tag.dart';

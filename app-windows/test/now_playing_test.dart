@@ -32,6 +32,7 @@ void main() {
     engines = [];
     container = ProviderContainer(overrides: [
       outputSettingsProvider.overrideWith(MemorySettings.new),
+      automixSettingsProvider.overrideWith(MemoryAutomix.new),
       sessionProvider.overrideWith(() => FixedSession(const LoggedOut())),
       connectionProvider.overrideWith(QuietMonitor.new),
       mediaLibraryProvider.overrideWithValue(FakeLibrary({

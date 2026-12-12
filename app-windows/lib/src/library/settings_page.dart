@@ -11,18 +11,30 @@ import 'package:vela_ui/vela_ui.dart';
 import '../login/login_page.dart' show digitsOnly;
 import '../now_playing/top_bar.dart' show shortDeviceName;
 
-enum _Section { playback, account, about }
+enum _Section { playback, automix, account, about }
 
-/// Beállítások: Lejátszás, Fiók és szerver, Névjegy.
+/// Beállítások: Lejátszás, Automix és keverés, Fiók és szerver, Névjegy.
 class SettingsPage extends ConsumerStatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.section});
+
+  /// A megnyitandó rész neve (pl. `automix`).
+  final String? section;
 
   @override
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  _Section _section = _Section.playback;
+  late _Section _section = _named(widget.section) ?? _Section.playback;
+
+  static _Section? _named(String? name) => _Section.values.where((s) => s.name == name).firstOrNull;
+
+  @override
+  void didUpdateWidget(SettingsPage old) {
+    super.didUpdateWidget(old);
+    final s = _named(widget.section);
+    if (widget.section != old.section && s != null) _section = s;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +46,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final (s, icon, label) in const [
             (_Section.playback, VelaIcons.monitor, 'Lejátszás'),
+            (_Section.automix, VelaIcons.shuffle, 'Automix és keverés'),
             (_Section.account, VelaIcons.artist, 'Fiók és szerver'),
             (_Section.about, VelaIcons.info, 'Névjegy'),
           ])
@@ -43,6 +56,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     final body = switch (_section) {
       _Section.playback => const _Playback(),
+      _Section.automix => const _Automix(),
       _Section.account => const _Account(),
       _Section.about => const _About(),
     };
@@ -288,6 +302,86 @@ class _Playback extends ConsumerWidget {
             ),
           ]),
         ),
+    ]);
+  }
+}
+
+/// Automix: ki/be és az átmenet hossza ezen a gépen; a tempó- és hangnem-illesztést a
+/// szerver adminja állítja.
+class _Automix extends ConsumerWidget {
+  const _Automix();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final settings = ref.watch(automixSettingsProvider);
+    final notifier = ref.read(automixSettingsProvider.notifier);
+    final view = ref.watch(playerProvider.select((s) => s.automix));
+    final known = settings.on && view.steps.isNotEmpty;
+    Widget chip(String label, bool on) => FormatTag(on ? label : '$label: ki', tone: on ? TagTone.success : TagTone.neutral);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Group('Automix', [
+        _Row(
+          leading: AutomixGlyph(size: 28, muted: !settings.on),
+          title: 'Automix',
+          text: 'DJ-szerű átmenetek a szerver számai között: ütemre igazítva, tempó és hangnem szerint.',
+          trailing: VelaToggle(on: settings.on, label: settings.on ? 'Automix kikapcsolása' : 'Automix bekapcsolása', onChanged: notifier.setOn),
+        ),
+        _Row(
+          title: 'Átmenet',
+          text: 'Ilyen hosszan szól együtt a két szám (2–16 mp). Rövid számoknál rövidebb lehet.',
+          trailing: SizedBox(
+            width: 260,
+            child: Row(children: [
+              Expanded(child: AutomixLengthSlider(seconds: settings.length, onChanged: notifier.setLength)),
+              SizedBox(width: 44, child: Text('${settings.length} mp', textAlign: TextAlign.right, style: VelaTypography.mono.copyWith(fontSize: 13, color: c.textPrimary))),
+            ]),
+          ),
+        ),
+        _Row(
+          title: 'Illesztés',
+          text: known
+              ? 'A szerver beállítása (a webes felületen az admin állítja).'
+              : 'A tempó- és hangnem-illesztést, és hogy albumon belül kikapcsol-e, a szerver adminja állítja.',
+          trailing: known
+              ? Wrap(spacing: 6, runSpacing: 6, children: [
+                  chip('Tempó', view.tempoMatch),
+                  chip('Hangnem', view.keyMatch),
+                  chip('Albumon belül ki', view.skipAlbums),
+                ])
+              : null,
+        ),
+        const _Row(
+          title: 'Keverési görbe',
+          text: 'Egyenletes teljesítményű: a két szám együtt sem szól hangosabban, mint külön.',
+          trailing: Segmented<int>(options: [(0, 'Egyenletes')], selected: 0),
+        ),
+      ]),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s4, vertical: VelaSpace.s3),
+        decoration: BoxDecoration(
+          color: c.brandAmber.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(VelaRadius.card),
+          border: Border.all(color: c.brandAmber.withValues(alpha: 0.3)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 2), child: VelaSvgIcon(VelaIcons.info, size: 16, color: c.brandAmber)),
+          const SizedBox(width: VelaSpace.s3),
+          Expanded(
+            child: Text.rich(
+              const TextSpan(children: [
+                TextSpan(text: 'Csak az átmenet keveredik. ', style: TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(
+                  text: 'Az átúsztatás idején a jelút „Automix · PCM”, előtte és utána újra bit-perfect. '
+                      'DSD-nél és eltérő mintavételnél nincs átmenet: ott a váltás hézagmentes és bit-perfect marad, '
+                      'ahogy egy album egymást követő számainál is.',
+                ),
+              ]),
+              style: VelaTypography.bodySm.copyWith(color: c.textSecondary),
+            ),
+          ),
+        ]),
+      ),
     ]);
   }
 }

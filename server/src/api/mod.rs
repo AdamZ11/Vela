@@ -12,6 +12,7 @@
 
 pub mod account;
 pub mod analysis;
+pub mod automix;
 pub mod browse;
 pub mod error;
 pub mod favorites;
@@ -112,6 +113,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/favorites/albums/{id}", put(favorites::add_album).delete(favorites::remove_album))
         .route("/api/plays", post(history::report))
         .route("/api/history", get(history::list))
+        .route("/api/automix/plan", post(automix::plan))
         .route("/api/discover", get(recommend::discover))
         .route("/api/mixes", post(recommend::mood_mix))
         .route("/api/mixes/{mood}", get(recommend::daily_mix))
@@ -211,6 +213,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         history::report, history::list,
         recommend::discover, recommend::daily_mix, recommend::mood_mix, recommend::radio, recommend::continue_queue,
         recommend::similar, recommend::feedback, recommend::undo_feedback,
+        automix::plan,
         media::stream, media::cover,
         issues::list, issues::merge, issues::detach,
         metadata::metadata_albums, metadata::album_metadata, metadata::update_album_metadata, metadata::reset_album_metadata,
@@ -229,6 +232,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         (name = "Kedvencek", description = "Kedvenc számok és albumok"),
         (name = "Előzmények", description = "Lejátszási előzmények és a kezdőlap"),
         (name = "Ajánló", description = "Napi mixek, végtelen rádió, automatikus folytatás, hasonló számok, hangulat-mix"),
+        (name = "Automix", description = "DJ-szerű átmenetek a lejátszási sorhoz: ütemre igazítva, tempó- és hangnem-illesztéssel"),
         (name = "Lejátszás", description = "Hangfájlok (eredeti vagy átkódolt) és borítók"),
         (name = "Szkennelés", description = "Figyelt mappák és szkennelés (admin)"),
         (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)"),

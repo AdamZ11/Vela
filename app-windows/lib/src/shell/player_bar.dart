@@ -6,6 +6,7 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/signal_popup.dart';
+import 'automix_pill.dart';
 import 'nav.dart';
 import 'queue_panel.dart';
 
@@ -56,6 +57,7 @@ class _Playing extends ConsumerWidget {
     final favs = ref.watch(favoritesProvider).value;
     final fav = track != null && (favs?.tracks.contains(track.id) ?? false);
 
+    final automix = ref.watch(automixSettingsProvider.select((a) => a.on)) ? automixHighlight(s) : null;
     final source = s.source ?? view.format;
     final (chip, tone) = source != null
         ? (shortResolution(source), toneOf(source))
@@ -139,6 +141,8 @@ class _Playing extends ConsumerWidget {
                     VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 36, iconSize: 18, onPressed: player.next),
                     const SizedBox(width: VelaSpace.s2),
                     const VelaIconButton(icon: VelaIcons.repeat, label: 'Ismétlés – hamarosan', size: 34, iconSize: 17),
+                    const SizedBox(width: VelaSpace.s3),
+                    const AutomixPill(),
                   ],
                 ),
                 SizedBox(
@@ -146,7 +150,14 @@ class _Playing extends ConsumerWidget {
                   child: OverflowBox(
                     maxHeight: 40,
                     alignment: Alignment.topCenter,
-                    child: VelaSeekBar(position: s.position, duration: s.duration ?? view.duration, onSeek: player.seek, timeLabel: formatTime),
+                    child: VelaSeekBar(
+                      position: s.position,
+                      duration: s.duration ?? view.duration,
+                      onSeek: player.seek,
+                      timeLabel: formatTime,
+                      highlight: automix?.$1,
+                      highlightStrong: automix?.$2 ?? false,
+                    ),
                   ),
                 ),
               ],

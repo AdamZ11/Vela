@@ -21,6 +21,8 @@ sealed class EngineEvent {
         PlayerEventKind.deviceReleased => const DeviceReleased(),
         PlayerEventKind.trackError => TrackFailed(index: e.index!, path: e.path!, message: e.message!),
         PlayerEventKind.outputError => OutputFailed(e.message!),
+        PlayerEventKind.transition => TransitionStarted(from: e.from, to: e.index!, secs: e.secs!),
+        PlayerEventKind.pathChanged => PathChanged(index: e.index!, verdict: e.verdict!),
       };
 }
 
@@ -79,6 +81,22 @@ final class TrackFailed extends EngineEvent {
   final int index;
   final String path;
   final String message;
+}
+
+/// Automix-átmenet kezdődött: a [from] szám a következő [secs] másodpercben elhalkul, a [to]
+/// szám már szól (a rá vonatkozó [TrackStarted] közvetlenül utána jön).
+final class TransitionStarted extends EngineEvent {
+  const TransitionStarted({required this.from, required this.to, required this.secs});
+  final int? from;
+  final int to;
+  final double secs;
+}
+
+/// Megváltozott a szóló szám jelútja (pl. véget ért az átmenet, újra bit-perfect).
+final class PathChanged extends EngineEvent {
+  const PathChanged({required this.index, required this.verdict});
+  final int index;
+  final PathVerdict verdict;
 }
 
 /// A kimenet hibája (pl. kihúzták a DAC-ot); a lejátszó szünetel.

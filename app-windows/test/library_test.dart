@@ -118,6 +118,15 @@ FakeServer library() => FakeServer({
       'POST /api/mixes': (_) => {'tracks': [for (final t in tracks) suggestionJson(t, ['mood:energy'])]},
       'POST /api/radio': (_) => {'tracks': [suggestionJson(tracks[0], ['seed']), suggestionJson(tracks[1], ['tempo', 'key'])]},
       'POST /api/recommendations/continue': (_) => {'tracks': []},
+      'POST /api/automix/plan': (_) => {
+            'tempoMatch': true,
+            'keyMatch': true,
+            'skipAlbums': false,
+            'length': 8,
+            'transitions': [
+              {'from': 11, 'to': 12, 'kind': 'mix', 'outAt': 900.5, 'inAt': 0.25, 'length': 8.0, 'fromBpm': 92.0, 'toBpm': 94.0, 'syncBpm': 94.0, 'fromKey': '8A', 'toKey': '9A'},
+            ],
+          },
       '/api/search': (_) => {'artists': [], 'albums': [], 'tracks': [tracks[0]]},
       '/api/tracks/11/lyrics': (_) => {
             'source': 'file',
@@ -488,6 +497,80 @@ void main() {
     expect((jsonDecode(add.body) as Map)['trackIds'], [12]);
     expect(container.read(toastProvider)?.text, 'Hozzáadva a listához');
     expect(find.textContaining('Hozzáadva a listához'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Automix: gomb a lejátszósávon (Ctrl+A), átmenetek a sorban, átúsztatás a Most szólban', (tester) async {
+    await pumpShell(tester);
+    container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
+    const output = OutputFormat(rate: 96000, channels: 2, containerBits: 32, validBits: 24, dop: false, nativeDsd: false, shared: false);
+    engine.emit(const TrackStarted(index: 0, path: 'x', source: flac2496, output: output, verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: [])));
+    await settle(tester);
+    final pill = find.descendant(of: find.byType(PlayerBar), matching: find.text('Automix'));
+    expect(pill, findsOneWidget);
+    expect(server.requests.where((r) => r.url.path == '/api/automix/plan'), isEmpty, reason: 'alapból ki');
+
+    await tester.tap(pill);
+    await settle(tester);
+    expect(container.read(automixSettingsProvider).on, isTrue);
+    expect(container.read(preferencesProvider).getBool('player.automix'), isTrue);
+    expect(container.read(toastProvider)?.text, 'Automix bekapcsolva');
+    expect(engine.transitions.single.outAt, 900.5);
+
+    // Ctrl+A ki, majd újra be.
+    Future<void> ctrlA() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settle(tester);
+    }
+
+    await ctrlA();
+    expect(container.read(automixSettingsProvider).on, isFalse);
+    expect(engine.calls.last, 'transitions 0');
+    await ctrlA();
+    expect(container.read(automixSettingsProvider).on, isTrue);
+
+    // A sor: Automix-kártya és az átmenet a következő számra.
+    await tester.tap(find.descendant(of: find.byType(PlayerBar), matching: find.byTooltip('Lejátszási sor')));
+    await settle(tester);
+    expect(find.text('DJ-szerű átmenetek tempó és hangnem szerint'), findsOneWidget);
+    expect(find.text('8 mp átúsztatás · 92 → 94 BPM · 8A → 9A'), findsOneWidget);
+    expect(find.text('Albumon belül kikapcsol: ki'), findsOneWidget);
+    expect(find.text('92 BPM · 8A'), findsOneWidget);
+    await tester.tap(find.byTooltip('Bezárás (Esc)'));
+    await settle(tester);
+
+    // A Most szól: mikor úsztat át, majd az átmenet maga.
+    container.read(nowPlayingOpenProvider.notifier).open();
+    await settle(tester);
+    expect(find.text('Automix 15:00-kor átúsztat · Só és szél', findRichText: true), findsOneWidget);
+    engine.emit(const TransitionStarted(from: 0, to: 1, secs: 8));
+    engine.emit(const TrackStarted(index: 1, path: 'x', source: flac2496, output: output, verdict: PathVerdict(bitPerfect: false, chipText: 'Automix · PCM', reasons: ['Automix · PCM'])));
+    engine.emit(const PositionChanged(index: 1, secs: 4.25));
+    await settle(tester);
+    expect(find.text('Átúsztatás'), findsOneWidget);
+    expect(find.text('4 / 8 mp · 92 → 94 BPM · 8A → 9A'), findsOneWidget);
+    expect(find.text('Automix · PCM'), findsWidgets);
+    await tester.tap(find.text('Átmenet kihagyása'));
+    expect(engine.calls.last, 'seek 4');
+    engine.emit(const PathChanged(index: 1, verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: [])));
+    await settle(tester);
+    expect(find.text('Átúsztatás'), findsNothing);
+    expect(find.text('Automix · PCM'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Automix beállításai: ki/be, átmenet hossza, őszinte jelút-leírás', (tester) async {
+    await pumpShell(tester, prefs: {'player.automix': true, 'player.automixLength': 12});
+    await openSettings(tester);
+    await tapAndSettle(tester, find.text('Automix és keverés'));
+    expect(find.text('12 mp'), findsOneWidget);
+    expect(find.textContaining('Automix · PCM', findRichText: true), findsOneWidget);
+    await tester.tap(find.byTooltip('Automix kikapcsolása'));
+    await settle(tester);
+    expect(container.read(automixSettingsProvider).on, isFalse);
+    expect(container.read(preferencesProvider).getBool('player.automix'), isFalse);
     expect(tester.takeException(), isNull);
   });
 }

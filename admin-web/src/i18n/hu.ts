@@ -556,6 +556,16 @@ export const hu = {
     spacingHi: 'ritkán',
     spacingValue: (n: number) => (n <= 1 ? 'bármikor jöhet újra' : `${n} dalon belül nem jön újra`),
     recommenderSaved: 'Az ajánló beállításai mentve.',
+    automix: 'Automix alapértékek',
+    automixInfo:
+      'Az appok Automix-átmenetei ezek szerint készülnek. Az átmenet hosszát és a be- vagy kikapcsolást mindenki a saját appjában állítja. Az átmenet idején a jel nem bit-perfect, előtte és utána igen.',
+    tempoMatch: 'Tempóillesztés',
+    tempoMatchHelp: 'A következő dal tempóját finoman közelíti (legfeljebb 6%, a hangmagasság nem változik)',
+    keyMatch: 'Hangnem-illesztés',
+    keyMatchHelp: 'Hosszú átmenet csak harmonikusan illeszkedő hangnemeknél (Camelot-kerék), különben rövid átúsztatás',
+    skipAlbums: 'Albumon belül kikapcsol',
+    skipAlbumsHelp: 'Albumot mindig az eredeti, hézagmentes átmeneteivel játszik',
+    automixSaved: 'Az Automix alapértékei mentve.',
   },
   notFound: {
     title: 'Nincs ilyen oldal',

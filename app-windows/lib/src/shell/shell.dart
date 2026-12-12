@@ -20,6 +20,7 @@ import '../library/tracks_page.dart';
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/cover_background.dart';
 import '../now_playing/now_playing_page.dart';
+import 'automix_pill.dart';
 import 'nav.dart';
 import 'player_bar.dart';
 import 'queue_panel.dart';
@@ -54,6 +55,14 @@ class Shell extends ConsumerWidget {
       },
       child: Focus(
         autofocus: true,
+        // Ctrl+A: Automix ki/be – szövegmezőben marad a „mindent kijelöl”.
+        onKeyEvent: (node, e) {
+          final ctrl = HardwareKeyboard.instance.isControlPressed;
+          if (e is! KeyDownEvent || !ctrl || e.logicalKey != LogicalKeyboardKey.keyA) return KeyEventResult.ignored;
+          if (FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) return KeyEventResult.ignored;
+          toggleAutomix(ref);
+          return KeyEventResult.handled;
+        },
         child: Listener(
           // Az egér oldalsó gombjai: vissza / előre.
           onPointerDown: (e) {
@@ -140,7 +149,7 @@ class Shell extends ConsumerWidget {
         FoldersDest() => FoldersPage(dest: d),
         PlaylistsDest() => const PlaylistsPage(),
         PlaylistDest() => PlaylistPage(dest: d),
-        SettingsDest() => const SettingsPage(),
+        SettingsDest(:final section) => SettingsPage(section: section),
         LyricsDest() => const LyricsPage(),
       };
 }
