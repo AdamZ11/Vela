@@ -821,6 +821,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A szerver beállításai. */
+        get: operations["get_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Beállítások módosítása; a válasz az új állapot. */
+        patch: operations["update_settings"];
+        trace?: never;
+    };
     "/api/setup": {
         parameters: {
             query?: never;
@@ -876,6 +894,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tracks/{id}/lyrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A szám dalszövege.
+         * @description Sorrend: a szám melletti `.lrc` fájl, a fájl címkéje, végül (ha a beállításokban be van
+         *     kapcsolva) az LRCLIB. Az online eredményt a szerver megjegyzi. 404 `no_lyrics`, ha nincs.
+         */
+        get: operations["track_lyrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tracks/{id}/stream": {
         parameters: {
             query?: never;
@@ -886,7 +925,8 @@ export interface paths {
         /**
          * A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).
          *     A `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a
-         *     `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát.
+         *     `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát, az
+         *     `X-Vela-Duration-Ms` pedig a hátralévő hosszt (a folyamból ez előre nem derül ki).
          */
         get: operations["stream"];
         put?: never;
@@ -1294,6 +1334,34 @@ export interface components {
             token?: string | null;
             user: components["schemas"]["User"];
         };
+        /** @description A dalszöveg egy sora. */
+        LyricLine: {
+            /**
+             * Format: int32
+             * @description A sor kezdete ezredmásodpercben a szám elejétől; sima szövegnél `null`.
+             */
+            ms?: number | null;
+            text: string;
+        };
+        /** @description Egy szám dalszövege. */
+        Lyrics: {
+            /** @description Az LRCLIB szerint instrumentális szám: nincs szövege (a `lines` üres). */
+            instrumental: boolean;
+            /**
+             * @description A sorok sorrendben. Időzített szövegnél az üres sor zenei szünet; sima szövegnél
+             *     versszakhatár.
+             */
+            lines: components["schemas"]["LyricLine"][];
+            /** @description Honnan van a szöveg. */
+            source: components["schemas"]["LyricsSource"];
+            /** @description Időzített (szinkronizált) szöveg: ekkor minden sornak van kezdőideje. */
+            synced: boolean;
+        };
+        /**
+         * @description A dalszöveg forrása.
+         * @enum {string}
+         */
+        LyricsSource: "file" | "embedded" | "lrclib";
         Me: {
             session: components["schemas"]["Session"];
             user: components["schemas"]["User"];
@@ -1581,6 +1649,20 @@ export interface components {
          * @enum {string}
          */
         SessionKind: "app" | "web";
+        /** @description A szerver beállításai. */
+        Settings: {
+            /**
+             * @description Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott
+             *     szöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.
+             *     Alapból ki van kapcsolva.
+             * @default false
+             */
+            onlineLyrics: boolean;
+        };
+        /** @description A módosítandó beállítások; ami hiányzik, az marad. */
+        SettingsPatch: {
+            onlineLyrics?: boolean | null;
+        };
         SetupRequest: {
             /** @description A beállítókód a szerver naplójából vagy az adatmappa `setup-code` fájljából. */
             code: string;
@@ -3309,6 +3391,64 @@ export interface operations {
             };
         };
     };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     setup_status: {
         parameters: {
             query?: never;
@@ -3437,6 +3577,37 @@ export interface operations {
                     "application/json": components["schemas"]["Track"];
                 };
             };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    track_lyrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A szám azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lyrics"];
+                };
+            };
+            /** @description Nincs ilyen szám (`not_found`) vagy nincs dalszöveg (`no_lyrics`) */
             404: {
                 headers: {
                     [name: string]: unknown;

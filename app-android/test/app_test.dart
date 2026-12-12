@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:vela_api/vela_api.dart' as api;
 import 'package:vela_core/testing.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
+import 'package:vela_mobile/src/now/lyrics_page.dart';
 import 'package:vela_mobile/src/now/now_playing.dart';
 import 'package:vela_mobile/src/platform.dart';
 import 'package:vela_mobile/src/shell/shell.dart';
@@ -37,6 +39,15 @@ FakeServer library() => FakeServer({
       '/api/playlists': (_) => [listJson(5, 'Esti válogatás')],
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac']},
       'POST /api/plays': (_) => null,
+      '/api/tracks/11/lyrics': (_) => {
+            'source': 'lrclib',
+            'synced': true,
+            'instrumental': false,
+            'lines': [
+              {'ms': 0, 'text': 'Lassan süllyed a part'},
+              {'ms': 8000, 'text': 'a hullámok alatt'},
+            ],
+          },
     });
 
 late ProviderContainer container;
@@ -141,6 +152,28 @@ void main() {
     expect(find.text('Lejátszási sor'), findsOneWidget);
     expect(find.text('Sorrendben'), findsOneWidget);
     expect(find.text('KÖVETKEZIK'), findsOneWidget);
+  });
+
+  testWidgets('dalszöveg: a Most szólból nyílik; késleltetés a beállításokban', (tester) async {
+    await pumpShell(tester);
+    container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Dalszöveg'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LyricsPage), findsOneWidget);
+    expect(find.text('Szinkronizált'), findsOneWidget);
+    expect(find.text('a hullámok alatt'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Dalszöveg beállításai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Szinkronizált · LRCLIB'), findsOneWidget);
+    await tester.tap(find.byTooltip('A szöveg fél másodperccel később'));
+    await tester.pumpAndSettle();
+    expect(find.text('+0,5 s'), findsNWidgets(2));
+    expect(container.read(preferencesProvider).getInt('lyrics.offset.11'), 500);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Zenetár: albumrács és listák', (tester) async {

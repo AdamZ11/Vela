@@ -55,6 +55,7 @@ export const hu = {
     issues: 'Javításra vár',
     system: 'Rendszer',
     users: 'Felhasználók és eszközök',
+    settings: 'Beállítások',
     account: 'Saját fiók',
     accountRole: (role: 'admin' | 'listener') => `${role === 'admin' ? 'admin' : 'hallgató'} · saját fiók`,
     online: 'online',
@@ -349,6 +350,17 @@ export const hu = {
     change: 'Jelszó cseréje',
     changing: 'Csere…',
     changed: 'A jelszavad megváltozott. A többi eszközöd kilépett.',
+  },
+  settings: {
+    title: 'Beállítások',
+    sub: 'A szerver működése, ami minden felhasználóra érvényes.',
+    online: 'Online források',
+    onlineInfo: 'Alapból a szerver semmit nem küld ki a zenetárról. Itt kapcsolhatod be, mit kérdezhet le az internetről.',
+    lyrics: 'Dalszövegek az LRCLIB-ről',
+    lyricsHelp:
+      'Ha egy számhoz nincs .lrc fájl vagy beágyazott szöveg, a szerver a szám címét, előadóját, albumát és hosszát elküldi az lrclib.net-nek.',
+    lyricsOn: 'Az online dalszövegek bekapcsolva.',
+    lyricsOff: 'Az online dalszövegek kikapcsolva. Mostantól csak a helyi szövegek jelennek meg.',
   },
   notFound: {
     title: 'Nincs ilyen oldal',

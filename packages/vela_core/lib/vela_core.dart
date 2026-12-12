@@ -6,6 +6,7 @@ export 'src/connection.dart';
 export 'src/cover_color.dart';
 export 'src/covers.dart';
 export 'src/library_data.dart';
+export 'src/lyrics.dart';
 export 'src/password_page.dart';
 export 'src/paths.dart';
 export 'src/player_controller.dart';

@@ -117,6 +117,7 @@ export function Shell({ me, onLogout, children }: { me: Me; onLogout: () => void
           <NavItem to="/javitas" icon="alert" label={t.nav.issues} badge={pending} active={section === '/javitas'} />
           <div className="sh">{t.nav.system}</div>
           <NavItem to="/felhasznalok" icon="users" label={t.nav.users} active={section === '/felhasznalok'} />
+          <NavItem to="/beallitasok" icon="settings" label={t.nav.settings} active={section === '/beallitasok'} />
         </nav>
         <div className="acct-row">
           <Link to="/fiok" className={section === '/fiok' ? 'acct on' : 'acct'} title={t.nav.account} aria-current={section === '/fiok' ? 'page' : undefined}>

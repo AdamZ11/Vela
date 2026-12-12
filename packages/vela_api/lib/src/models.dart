@@ -622,3 +622,46 @@ final class PairRequestInfo {
 
 /// A párosítási kód szövege tagolva: `482913` → `482 913`.
 String formatPairCode(String code) => code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
+
+/// A dalszöveg forrása.
+enum LyricsSource {
+  /// `.lrc` fájl a szám mellett.
+  file,
+
+  /// A hangfájl címkéjében.
+  embedded,
+
+  /// Az LRCLIB online adatbázisából.
+  lrclib;
+
+  static LyricsSource parse(String? s) => values.where((v) => v.name == s).firstOrNull ?? file;
+}
+
+/// A dalszöveg egy sora; [ms]: a kezdete (csak időzített szövegnél).
+final class LyricLine {
+  const LyricLine(this.text, {this.ms});
+  final String text;
+  final int? ms;
+
+  factory LyricLine.fromJson(Json j) => LyricLine(j['text'] as String? ?? '', ms: _int(j['ms']));
+}
+
+/// Egy szám dalszövege.
+final class Lyrics {
+  const Lyrics({required this.source, required this.synced, this.instrumental = false, required this.lines});
+  final LyricsSource source;
+
+  /// Időzített (szinkronizált): minden sornak van kezdőideje.
+  final bool synced;
+
+  /// Instrumentális szám: nincs szövege.
+  final bool instrumental;
+  final List<LyricLine> lines;
+
+  factory Lyrics.fromJson(Json j) => Lyrics(
+        source: LyricsSource.parse(j['source'] as String?),
+        synced: j['synced'] as bool? ?? false,
+        instrumental: j['instrumental'] as bool? ?? false,
+        lines: [for (final l in j['lines'] as List? ?? const []) LyricLine.fromJson(l as Json)],
+      );
+}

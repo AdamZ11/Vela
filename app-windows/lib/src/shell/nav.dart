@@ -110,6 +110,15 @@ final class SettingsDest extends Dest {
   int get hashCode => 3;
 }
 
+/// A szóló szám dalszövege.
+final class LyricsDest extends Dest {
+  const LyricsDest();
+  @override
+  bool operator ==(Object other) => other is LyricsDest;
+  @override
+  int get hashCode => 6;
+}
+
 /// Az oldalak története (vissza / előre, mint a böngészőben).
 @immutable
 final class NavState {

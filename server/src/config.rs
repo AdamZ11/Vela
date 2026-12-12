@@ -33,7 +33,12 @@ pub struct Config {
     pub ffmpeg: Option<PathBuf>,
     /// `VELA_MDNS`: hirdesse-e magát a helyi hálózaton (`igen`/`nem`), alapból igen.
     pub mdns: bool,
+    /// `VELA_LRCLIB_URL`: az online dalszövegek forrása, alapból az lrclib.net. Csak akkor
+    /// kérdezi, ha a webes adminban be van kapcsolva.
+    pub lrclib_url: String,
 }
+
+pub const DEFAULT_LRCLIB_URL: &str = "https://lrclib.net";
 
 fn yes_no(name: &str, value: Option<String>, default: bool) -> anyhow::Result<bool> {
     match value.map(|v| v.trim().to_lowercase()) {
@@ -89,6 +94,7 @@ impl Config {
             web_dir: get("VELA_WEB_DIR").map(PathBuf::from),
             ffmpeg,
             mdns: yes_no("VELA_MDNS", get("VELA_MDNS"), true)?,
+            lrclib_url: get("VELA_LRCLIB_URL").map_or_else(|| DEFAULT_LRCLIB_URL.to_owned(), |u| u.trim().to_owned()),
         })
     }
 }
