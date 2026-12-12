@@ -18,7 +18,7 @@ use crate::covers::CoverStore;
 use crate::transcode::{Profile, Source};
 
 /// A hangfájl MIME típusa a kiterjesztés alapján.
-fn audio_mime(path: &str) -> &'static str {
+pub(crate) fn audio_mime(path: &str) -> &'static str {
     let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
         "flac" => "audio/flac",
@@ -32,7 +32,7 @@ fn audio_mime(path: &str) -> &'static str {
     }
 }
 
-async fn serve(path: impl AsRef<std::path::Path>, mime: &'static str, req: Request) -> ApiResult<Response> {
+pub(crate) async fn serve(path: impl AsRef<std::path::Path>, mime: &'static str, req: Request) -> ApiResult<Response> {
     let mut res = ServeFile::new(path).oneshot(req).await.map_err(ApiError::internal)?.into_response();
     if res.status().is_success() {
         res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));
@@ -72,6 +72,8 @@ pub async fn stream(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Query(
     if !std::path::Path::new(&t.path).is_file() {
         return Err(ApiError::new(StatusCode::GONE, "file_missing", "A fájl már nincs meg a szerveren; szkennelés után eltűnik a zenetárból."));
     }
+    // A zeneelemzés lejátszás közben alapból szünetel.
+    s.analyzer.playback();
     let format = q.format.as_deref().map(str::trim).filter(|f| !f.is_empty() && !f.eq_ignore_ascii_case("original"));
     let Some(format) = format else {
         return serve(&t.path, audio_mime(&t.path), req).await;

@@ -14,6 +14,7 @@
 //! - [`api`] – a HTTP API (axum) és az OpenAPI leírása
 //! - [`text`] – normalizálás (ékezetfüggetlen keresés) és formátumfeliratok
 
+pub mod analysis;
 pub mod api;
 pub mod auth;
 pub mod config;
@@ -75,6 +76,8 @@ pub struct Options {
     pub musicbrainz_url: String,
     /// A Cover Art Archive címe a borítókhoz (`VELA_COVERART_URL`).
     pub coverart_url: String,
+    /// Az elemző tokenje ([`analysis::prepare_token`]); `None`: az elemző végpontjai zárva.
+    pub analyzer_token: Option<String>,
 }
 
 impl Default for Options {
@@ -89,6 +92,7 @@ impl Default for Options {
             lrclib_url: config::DEFAULT_LRCLIB_URL.into(),
             musicbrainz_url: config::DEFAULT_MUSICBRAINZ_URL.into(),
             coverart_url: config::DEFAULT_COVERART_URL.into(),
+            analyzer_token: None,
         }
     }
 }
@@ -109,6 +113,7 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         transcoder: opts.transcoder,
         lrclib: Arc::new(lyrics::Lrclib::new(&opts.lrclib_url)),
         musicbrainz: Arc::new(metadata::MusicBrainz::new(&opts.musicbrainz_url, &opts.coverart_url)),
+        analyzer: Arc::new(analysis::Analyzer::new(opts.analyzer_token)),
     };
     (api::router(state), scanner)
 }

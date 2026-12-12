@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM analysis_claims",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "138293b03d238a56e83967a495e70b6e270f136d9d7222454d0ed4b3c795b945"
+}

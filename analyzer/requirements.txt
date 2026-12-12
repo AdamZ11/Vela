@@ -1,0 +1,2 @@
+# Essentia TensorFlow-támogatással (AGPL-3.0, MTG – UPF). Csak linux/amd64 és Python 3.14 kerékkel.
+essentia-tensorflow==2.1b6.dev1438
