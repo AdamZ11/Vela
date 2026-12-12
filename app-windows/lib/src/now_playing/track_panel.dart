@@ -256,7 +256,7 @@ class _ControlBar extends ConsumerWidget {
           const SizedBox(width: 18),
           VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 48, iconSize: 24, onPressed: player.previous),
           const SizedBox(width: 18),
-          VelaPlayButton(playing: s.playing, size: 58, onPressed: player.togglePlay),
+          VelaPlayButton(playing: s.playing, size: 58, loading: s.loading, onPressed: player.togglePlay),
           const SizedBox(width: 18),
           VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 48, iconSize: 24, onPressed: player.next),
           const SizedBox(width: 18),

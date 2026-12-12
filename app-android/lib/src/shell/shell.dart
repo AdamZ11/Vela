@@ -202,9 +202,11 @@ class MiniPlayer extends ConsumerWidget {
                           ),
                         ),
                       IconButton(
-                        tooltip: s.playing ? 'Szünet' : 'Lejátszás',
-                        onPressed: ref.read(playerProvider.notifier).togglePlay,
-                        icon: VelaSvgIcon(s.playing ? VelaIcons.pause : VelaIcons.play, size: 26, color: c.textPrimary),
+                        tooltip: s.loading ? 'Töltés…' : (s.playing ? 'Szünet' : 'Lejátszás'),
+                        onPressed: s.loading ? null : ref.read(playerProvider.notifier).togglePlay,
+                        icon: s.loading
+                            ? LoadingArc(size: 22, color: c.textPrimary)
+                            : VelaSvgIcon(s.playing ? VelaIcons.pause : VelaIcons.play, size: 26, color: c.textPrimary),
                       ),
                       const SizedBox(width: 4),
                     ],

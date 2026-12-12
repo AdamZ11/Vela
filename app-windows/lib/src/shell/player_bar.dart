@@ -142,7 +142,7 @@ class _Playing extends ConsumerWidget {
                     const SizedBox(width: VelaSpace.s2),
                     VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 36, iconSize: 18, onPressed: player.previous),
                     const SizedBox(width: VelaSpace.s2),
-                    VelaPlayButton(playing: s.playing, size: 40, onPressed: player.togglePlay),
+                    VelaPlayButton(playing: s.playing, size: 40, loading: s.loading, onPressed: player.togglePlay),
                     const SizedBox(width: VelaSpace.s2),
                     VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 36, iconSize: 18, onPressed: player.next),
                     const SizedBox(width: VelaSpace.s2),

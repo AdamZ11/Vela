@@ -383,7 +383,7 @@ class NowPlayingPage extends ConsumerWidget {
               Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                 VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverés', active: s.shuffle, size: 48, iconSize: 22, onPressed: () => player.setShuffle(!s.shuffle)),
                 VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 56, iconSize: 30, onPressed: player.previous),
-                VelaPlayButton(playing: s.playing, size: 66, onPressed: player.togglePlay),
+                VelaPlayButton(playing: s.playing, size: 66, loading: s.loading, onPressed: player.togglePlay),
                 VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 56, iconSize: 30, onPressed: player.next),
                 _AutomixButton(on: automix.on, progress: s.automix.active == null ? null : transitionProgress(s.automix.active!, s.position)),
               ]),

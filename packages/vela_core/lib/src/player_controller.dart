@@ -185,6 +185,7 @@ final class PlayerViewState {
     this.shuffle = false,
     this.automix = const AutomixView(),
     this.remote,
+    this.loading = false,
   });
 
   final List<QueueItem> queue;
@@ -216,6 +217,10 @@ final class PlayerViewState {
   /// az övé, a parancsok oda mennek.
   final RemotePlayback? remote;
   bool get isRemote => remote != null;
+
+  /// Töltődik: ugrás vagy tekerés után, amíg meg nem szólal, és ha lejátszás közben elfogy
+  /// az adat (lassú kapcsolat). A lejátszógomb ilyenkor forog, és nem nyomható.
+  final bool loading;
 
   /// Az átmenet a szóló szám után, ha keverés lesz.
   api.AutomixStep? get nextTransition {
@@ -260,6 +265,7 @@ final class PlayerViewState {
     bool? shuffle,
     AutomixView? automix,
     RemotePlayback? Function()? remote,
+    bool? loading,
   }) =>
       PlayerViewState(
         queue: queue ?? this.queue,
@@ -277,6 +283,7 @@ final class PlayerViewState {
         shuffle: shuffle ?? this.shuffle,
         automix: automix ?? this.automix,
         remote: remote != null ? remote() : this.remote,
+        loading: loading ?? this.loading,
       );
 }
 
@@ -290,6 +297,33 @@ class PlayerController extends Notifier<PlayerViewState> {
 
   /// A jelenlegi sorból már jelentett számok helye (a szerver „előzményei”).
   final _reported = <int>{};
+
+  /// A töltés jelzése: a hallgató ugrott vagy tekert, és még nem szólal (a pozíció nem lépett).
+  var _awaiting = false;
+
+  /// Tekerés után a motor még a régi helyről jelezhet (amíg a letöltés várat): addig a
+  /// pozíciója nem írja felül a kért helyet, különben a sáv visszaugrana.
+  DateTime? _seekSent;
+  DateTime _lastAdvance = DateTime.now();
+
+  /// Ennyi ideig nem lépő pozíció lejátszás közben: elfogyott az adat.
+  static const _stallAfter = Duration(milliseconds: 1200);
+  static const _seekGuard = Duration(seconds: 15);
+
+  void _await({bool seek = false}) {
+    if (state.remote != null) return;
+    _awaiting = true;
+    _lastAdvance = DateTime.now();
+    if (seek) _seekSent = _lastAdvance;
+    _updateLoading();
+  }
+
+  void _updateLoading() {
+    final s = state;
+    final stalled = s.playing && DateTime.now().difference(_lastAdvance) > _stallAfter;
+    final loading = s.remote == null && s.playing && (_awaiting || stalled);
+    if (loading != s.loading) state = s.copyWith(loading: loading);
+  }
 
   /// Véletlen sorrendnél a „Következik” eredeti sorrendje (a kikapcsoláshoz).
   List<QueueItem>? _ordered;
@@ -400,6 +434,8 @@ class PlayerController extends Notifier<PlayerViewState> {
           position: active?.to == e.index ? active!.start : Duration.zero,
           automix: active != null && active.to != e.index ? state.automix.withActive(null) : null,
         );
+        _lastAdvance = DateTime.now();
+        _updateLoading();
         _maybeContinue();
         _refreshAutomix();
       case TransitionStarted():
@@ -411,12 +447,31 @@ class PlayerController extends Notifier<PlayerViewState> {
       case PathChanged():
         state = state.copyWith(verdict: () => e.verdict, automix: state.automix.withActive(null));
       case Seeked():
+        _seekSent = null;
+        // Szünetben nincs mire várni: folytatáskor azonnal szól.
+        if (!state.playing) _awaiting = false;
         state = state.copyWith(index: () => e.index, position: _dur(e.secs));
+        _updateLoading();
       case PositionChanged():
-        state = state.copyWith(index: () => e.index, position: _dur(e.secs));
+        final sent = _seekSent;
+        if (sent != null && DateTime.now().difference(sent) < _seekGuard && e.index == state.index) {
+          // A tekerés még nem érkezett meg a motorhoz: a régi helyet nem mutatjuk.
+          break;
+        }
+        _seekSent = null;
+        final position = _dur(e.secs);
+        if (e.index == state.index && position > state.position) {
+          _awaiting = false;
+          _lastAdvance = DateTime.now();
+        }
+        state = state.copyWith(index: () => e.index, position: position);
         _maybeReport(e.index);
+        _updateLoading();
       case StateChanged():
+        if (e.state == PlaybackState.playing && !state.playing) _lastAdvance = DateTime.now();
+        if (e.state != PlaybackState.playing) _awaiting = false;
         state = state.copyWith(state: e.state, outputError: e.state == PlaybackState.playing ? () => null : null);
+        _updateLoading();
       case DeviceOpened():
         state = state.copyWith(device: () => e.device, output: () => e.output, deviceOpen: true, outputError: () => null);
       case DeviceReleased():
@@ -425,7 +480,8 @@ class PlayerController extends Notifier<PlayerViewState> {
         final item = e.index < state.queue.length ? state.queue[e.index] : null;
         _notify('Nem játszható: ${item?.track?.title ?? _name(e.path)} – ${e.message}');
       case OutputFailed():
-        state = state.copyWith(outputError: () => e.message, deviceOpen: false);
+        _awaiting = false;
+        state = state.copyWith(outputError: () => e.message, deviceOpen: false, loading: false);
     }
   }
 
@@ -696,6 +752,7 @@ class PlayerController extends Notifier<PlayerViewState> {
       _ordered = null;
     }
     engine.load([for (final q in items) q.location], start: start);
+    _await();
     state = state.copyWith(
       queue: items,
       index: () => start,
@@ -868,14 +925,19 @@ class PlayerController extends Notifier<PlayerViewState> {
       final session = ref.read(sessionProvider).value;
       if (session is LoggedIn) unawaited(session.client.reportSkip(track.id).then((_) {}, onError: (_) {}));
     }
+    _await();
     _engine?.next();
   }
   void previous() {
-    if (!_toRemote(const api.ConnectCommand.previous())) _engine?.previous();
+    if (_toRemote(const api.ConnectCommand.previous())) return;
+    _await();
+    _engine?.previous();
   }
 
   void jump(int index) {
-    if (!_toRemote(api.ConnectCommand.jump(index))) _engine?.jump(index);
+    if (_toRemote(api.ConnectCommand.jump(index))) return;
+    _await();
+    _engine?.jump(index);
   }
 
   void stop() {
@@ -908,6 +970,7 @@ class PlayerController extends Notifier<PlayerViewState> {
       }
       return;
     }
+    _await(seek: true);
     _engine?.seek(position);
   }
 
@@ -917,6 +980,7 @@ class PlayerController extends Notifier<PlayerViewState> {
       seek(to < Duration.zero ? Duration.zero : to);
       return;
     }
+    _await();
     _engine?.seekRelative(delta);
   }
 

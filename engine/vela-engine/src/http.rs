@@ -21,8 +21,22 @@ use crate::{Error, Result};
 
 /// A letöltés egysége.
 pub const BLOCK: u64 = 256 * 1024;
-/// Ha a kért rész ennyi blokkon belül van a letöltés előtt, nem ugrik, megvárja.
+/// Ha a kért rész ennyi blokkon belül van a letöltés előtt, nem ugrik, megvárja (gyors
+/// kapcsolaton; lassún kevesebbet, lásd [`jump_window`]).
 const JUMP_WINDOW: usize = 16;
+/// Legfeljebb ennyit érdemes várni a sorban érkező letöltésre ugrás helyett (egy új kérés
+/// indítása ennél többe nem kerül).
+const WAIT_BUDGET: Duration = Duration::from_millis(750);
+
+/// Hány blokknyit vár a letöltésre, mielőtt a kért helyre ugrana: a mért sebességből annyit,
+/// amennyi [`WAIT_BUDGET`] alatt megérkezik. Lassú kapcsolaton így tekeréskor nem kell
+/// megvárni megabájtokat.
+fn jump_window(per_block: Option<Duration>) -> usize {
+    match per_block {
+        Some(d) if !d.is_zero() => ((WAIT_BUDGET.as_secs_f64() / d.as_secs_f64()) as usize).clamp(1, JUMP_WINDOW),
+        _ => JUMP_WINDOW,
+    }
+}
 /// Ennyiszer próbálja újra egymás után a megszakadt letöltést.
 const RETRIES: u32 = 5;
 
@@ -521,12 +535,17 @@ impl Worker {
         let blocks = usize::try_from(self.len.div_ceil(BLOCK)).unwrap_or(usize::MAX);
         let mut buf = vec![0u8; BLOCK as usize];
         let mut b = start;
+        // Egy blokk letöltési ideje, simítva.
+        let mut per_block: Option<Duration> = None;
         while b < blocks {
             let offset = b as u64 * BLOCK;
             let n = usize::try_from(BLOCK.min(self.len - offset)).unwrap_or(0);
+            let started = Instant::now();
             if reader.read_exact(&mut buf[..n]).is_err() {
                 return Err(Some(b));
             }
+            let took = started.elapsed();
+            per_block = Some(per_block.map_or(took, |p| (p * 3 + took) / 4));
             if self.file.seek(SeekFrom::Start(offset)).and_then(|_| self.file.write_all(&buf[..n])).is_err() {
                 self.fail("az ideiglenes fájl nem írható (betelt a lemez?)");
                 return Err(None);
@@ -542,7 +561,7 @@ impl Worker {
             // Az olvasó máshová ugrott: ha messze van, oda ugrunk.
             if let Some(w) = st.want
                 && !st.present[w]
-                && (w < b || w > b + JUMP_WINDOW)
+                && (w < b || w > b + jump_window(per_block))
             {
                 return Ok(w);
             }
@@ -625,6 +644,14 @@ pub(crate) mod tests {
     pub(crate) fn opts() -> HttpOptions {
         let dir = std::env::temp_dir().join(format!("vela-http-test-{}", std::process::id()));
         HttpOptions { headers: vec![("Authorization".into(), "Bearer titok".into())], cache_dir: dir, timeout: Duration::from_secs(5) }
+    }
+
+    #[test]
+    fn waits_less_on_a_slow_connection() {
+        assert_eq!(jump_window(None), JUMP_WINDOW);
+        assert_eq!(jump_window(Some(Duration::from_millis(5))), JUMP_WINDOW, "gyors: 16 blokkot is megvár");
+        assert_eq!(jump_window(Some(Duration::from_millis(250))), 3);
+        assert_eq!(jump_window(Some(Duration::from_secs(2))), 1, "nagyon lassú: azonnal ugrik");
     }
 
     #[test]

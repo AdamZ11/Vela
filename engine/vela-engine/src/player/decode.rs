@@ -169,11 +169,30 @@ pub(super) fn run(
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         };
-        if let Some(cmd) = cmd {
+        if let Some(mut cmd) = cmd {
             if matches!(cmd, Cmd::Quit) {
                 return;
             }
+            // Egymás utáni tekerésekből (gyors kattintások, miközben a letöltés várat) csak az
+            // utolsó számít: a többi fölösleges újranyitás és letöltés lenne.
+            let mut after = None;
+            while matches!(cmd, Cmd::Seek(_)) {
+                match cmds.try_recv() {
+                    Ok(Cmd::Seek(secs)) => cmd = Cmd::Seek(secs),
+                    Ok(other) => {
+                        after = Some(other);
+                        break;
+                    }
+                    Err(_) => break,
+                }
+            }
             d.handle(cmd);
+            if let Some(c) = after {
+                if matches!(c, Cmd::Quit) {
+                    return;
+                }
+                d.handle(c);
+            }
             continue;
         }
         if d.shared.quit.load(Ordering::Acquire) {

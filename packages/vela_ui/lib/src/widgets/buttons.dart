@@ -94,11 +94,14 @@ class _VelaIconButtonState extends State<VelaIconButton> {
 
 /// A nagy, fehér lejátszás/szünet gomb; nyomásra a rugós görbével kicsit összehúzódik.
 class VelaPlayButton extends StatefulWidget {
-  const VelaPlayButton({super.key, required this.playing, this.onPressed, this.size = 72});
+  const VelaPlayButton({super.key, required this.playing, this.onPressed, this.size = 72, this.loading = false});
 
   final bool playing;
   final VoidCallback? onPressed;
   final double size;
+
+  /// Töltés (ugrás, tekerés után, vagy ha elfogyott az adat): forgó jel, és addig nem nyomható.
+  final bool loading;
 
   @override
   State<VelaPlayButton> createState() => _VelaPlayButtonState();
@@ -110,19 +113,22 @@ class _VelaPlayButtonState extends State<VelaPlayButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
-    final label = widget.playing ? 'Szünet' : 'Lejátszás';
+    final loading = widget.loading;
+    final onPressed = loading ? null : widget.onPressed;
+    final label = loading ? 'Töltés…' : (widget.playing ? 'Szünet' : 'Lejátszás');
     return Tooltip(
       message: label,
       child: Semantics(
         button: true,
+        enabled: onPressed != null,
         label: label,
         child: MouseRegion(
-          cursor: widget.onPressed != null ? SystemMouseCursors.click : MouseCursor.defer,
+          cursor: onPressed != null ? SystemMouseCursors.click : MouseCursor.defer,
           child: GestureDetector(
-            onTapDown: (_) => setState(() => _down = true),
-            onTapUp: (_) => setState(() => _down = false),
+            onTapDown: onPressed == null ? null : (_) => setState(() => _down = true),
+            onTapUp: onPressed == null ? null : (_) => setState(() => _down = false),
             onTapCancel: () => setState(() => _down = false),
-            onTap: widget.onPressed,
+            onTap: onPressed,
             child: AnimatedScale(
               scale: _down ? VelaMotion.scalePress : 1,
               duration: VelaMotion.fast,
@@ -130,16 +136,18 @@ class _VelaPlayButtonState extends State<VelaPlayButton> {
               child: Container(
                 width: widget.size,
                 height: widget.size,
-                decoration: BoxDecoration(color: widget.onPressed != null ? c.actionPrimary : c.textDisabled, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: widget.onPressed != null || loading ? c.actionPrimary : c.textDisabled, shape: BoxShape.circle),
                 alignment: Alignment.center,
                 child: AnimatedSwitcher(
                   duration: VelaMotion.fast,
-                  child: VelaSvgIcon(
-                    widget.playing ? VelaIcons.pause : VelaIcons.play,
-                    key: ValueKey(widget.playing),
-                    size: 28,
-                    color: c.actionOnPrimary,
-                  ),
+                  child: loading
+                      ? LoadingArc(key: const ValueKey('töltés'), size: (widget.size * 0.42).clamp(16.0, 30.0), color: c.actionOnPrimary)
+                      : VelaSvgIcon(
+                          widget.playing ? VelaIcons.pause : VelaIcons.play,
+                          key: ValueKey(widget.playing),
+                          size: 28,
+                          color: c.actionOnPrimary,
+                        ),
                 ),
               ),
             ),
@@ -148,6 +156,68 @@ class _VelaPlayButtonState extends State<VelaPlayButton> {
       ),
     );
   }
+}
+
+/// Forgó ív (töltés jele): a lejátszógombban és a mini lejátszóban.
+class LoadingArc extends StatefulWidget {
+  const LoadingArc({super.key, this.size = 22, this.color, this.stroke});
+  final double size;
+  final Color? color;
+  final double? stroke;
+
+  @override
+  State<LoadingArc> createState() => _LoadingArcState();
+}
+
+class _LoadingArcState extends State<LoadingArc> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Töltés',
+        child: SizedBox.square(
+          dimension: widget.size,
+          child: CustomPaint(
+            painter: _ArcPainter(_c, widget.color ?? context.vela.textPrimary, widget.stroke ?? (widget.size / 8).clamp(2.0, 3.5)),
+          ),
+        ),
+      );
+}
+
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.t, this.color, this.stroke) : super(repaint: t);
+  final Animation<double> t;
+  final Color color;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    // Az ív hossza lélegzik (rövid → hosszú → rövid), közben körbefordul.
+    final phase = t.value;
+    final sweep = 0.6 + 3.2 * Curves.easeInOut.transform(phase < 0.5 ? phase * 2 : 2 - phase * 2);
+    final start = phase * 2 * 3.141592653589793 * 1.5;
+    canvas.drawArc(
+      rect,
+      start,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter old) => old.color != color || old.stroke != stroke;
 }
 
 /// Szív ikon: kedvencnek jelöléskor „dobban”, és egy halvány gyűrű tágul körülötte;
