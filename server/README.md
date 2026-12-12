@@ -36,6 +36,8 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
   előadóból, a lejátszási sor automatikus folytatása, hasonló számok és hangulat- és
   tempó-mix, mind az elemzés hasonlósági ujjlenyomatára és a hallgató előzményeire építve,
   felhasználónként külön (lásd lent).
+- **Vela Connect**: egy felhasználó appjai látják egymást, és vezérlik egymás lejátszását, vagy
+  átadják egymásnak (lásd lent).
 - **Párosítás**: új eszköz belépése jelszó nélkül, egy bejelentkezett eszköz 6 jegyű kódjával
   vagy QR-kódjával (lásd lent).
 - **Felismerés a helyi hálózaton**: a szerver mDNS-en hirdeti magát (`_vela._tcp`), az appok
@@ -253,6 +255,45 @@ A válasz a szerver beállításait is visszaadja; ezeket a webes admin Zeneelem
 | `automixTempoMatch` | be | a bejövő tempóját a kimenőéhez igazítja (legfeljebb 6%, a hangmagasság nem változik) |
 | `automixKeyMatch` | be | hosszú átmenet csak harmonikusan illeszkedő hangnemeknél (Camelot-kerék) |
 | `automixSkipAlbums` | be | albumon belül nincs átmenet |
+
+## Connect
+
+Egy felhasználó appjai (Windows, Android) látják egymást, és vezérlik egymás lejátszását: a
+telefon távirányító lehet a nappaliban, ahol a PC a DAC-on szól. Átadáskor a lejátszás másik
+eszközön folytatódik ugyanott (sor, pozíció, véletlen sorrend, Automix). A zene mindig közvetlenül
+a szerverről szól azon az eszközön, amelyik játssza, így a minőség nem romlik.
+
+- `GET /api/connect` – WebSocket, csak az app munkamenetével (`Bearer` token). A webes admin
+  nem csatlakozhat eszközként. Az üzenetek JSON-ok, a `type` mező szerint:
+  - az app küldi:
+    - `hello` (`platform`: `windows` | `android`, `output`: a kimenet neve);
+    - `queue` (`revision`, `items`: `{id}` a szerver számainál, `{name}` helyi fájlnál);
+    - `state` (`revision`, `index`, `positionMs`, `playing`, `shuffle`, `automix`, `automixLength`,
+      `format`), változáskor és lejátszás közben néhány másodpercenként;
+    - `command` (`target`, `command`);
+    - `transfer` (`from`, alapból a most szóló eszköz; `to`);
+  - a szerver küldi:
+    - `welcome` (saját azonosító, eszközök, a most szóló eszköz);
+    - `devices`;
+    - `state` és `queue` (a másik eszköz sora a számok adataival);
+    - `command` (a parancs számainak adataival);
+    - `takeover` (ezt a sort kell folytatni);
+    - `released` (átadás után itt meg kell állni);
+    - `error`.
+- Parancsok (`action`): `play`, `pause`, `stop`, `next`, `previous`, `jump` (`index`), `seek`
+  (`positionMs`), `load` (`tracks`, `start`), `append`, `playNext` (`tracks`), `move` (`from`, `to`)
+  és `remove` (`index`) a „Következik” listán belül, `shuffle` (`on`).
+- `GET /api/connect/devices` – a saját eszközeim: az app munkamenetei, a csatlakozottak
+  állapotával és szóló számával. Az offline eszköz az utolsó használat idejével jön.
+- `POST /api/connect/devices/{id}/command` – parancs REST-en. A saját eszközödnek küldheted;
+  az admin bárkiének.
+- `GET /api/connect/sessions` – az admin listája: minden most csatlakozott eszköz.
+- A szerver a memóriában tartja az állapotot. Az app újracsatlakozáskor újra elküldi.
+  Kijelentkezéskor vagy visszavont munkamenetnél a kapcsolat bezárul.
+- Helyi fájl (a Windows-app „Megnyitás” menüjéből) nem adható át, csak a szerver számai.
+- A hangerőt a DAC kezeli: a Connect nem állít hangerőt, a lejátszás bit-perfect marad.
+- A `connectEnabled` beállítással (alapból be) az admin kikapcsolhatja; ilyenkor minden
+  kapcsolat bezárul.
 
 ## Beállítások (környezeti változók)
 

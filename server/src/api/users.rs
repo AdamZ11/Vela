@@ -226,5 +226,6 @@ pub async fn revoke_session(State(s): State<AppState>, Path(id): Path<i64>) -> A
     if deleted == 0 {
         return Err(ApiError::not_found("munkamenet"));
     }
+    s.connect.kick(id);
     Ok(StatusCode::NO_CONTENT)
 }
