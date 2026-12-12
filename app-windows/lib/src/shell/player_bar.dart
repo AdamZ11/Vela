@@ -7,6 +7,7 @@ import 'package:vela_ui/vela_ui.dart';
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/signal_popup.dart';
 import 'automix_pill.dart';
+import 'connect_pill.dart';
 import 'nav.dart';
 import 'queue_panel.dart';
 
@@ -37,7 +38,8 @@ class _Idle extends StatelessWidget {
     return Row(children: [
       CoverBox(image: null, size: 48),
       const SizedBox(width: VelaSpace.s3),
-      Text('Válassz egy albumot vagy dalt a lejátszáshoz.', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
+      Expanded(child: Text('Válassz egy albumot vagy dalt a lejátszáshoz.', style: VelaTypography.bodySm.copyWith(color: c.textMuted))),
+      const ConnectPill(),
     ]);
   }
 }
@@ -68,7 +70,7 @@ class _Playing extends ConsumerWidget {
     final (dot, verdictText) = switch ((s.outputError, verdict)) {
       (final String _, _) => (c.statusWarning, 'Kimeneti hiba'),
       (null, final PathVerdict v) => (v.bitPerfect ? c.statusSuccess : c.statusWarning, v.chipText),
-      _ => (c.textMuted, s.playing ? 'Megnyitás…' : ''),
+      _ => (c.textMuted, s.playing && s.remote == null ? 'Megnyitás…' : ''),
     };
 
     return Row(
@@ -172,11 +174,13 @@ class _Playing extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (chip.isNotEmpty) FormatTag(chip, tone: tone),
-              if (verdictText.isNotEmpty) ...[
+              if (verdictText.isNotEmpty || s.remote?.format != null) ...[
                 const SizedBox(width: VelaSpace.s2),
                 const Flexible(child: VerdictChip()),
               ],
               const SizedBox(width: VelaSpace.s2),
+              const Flexible(child: ConnectPill()),
+              const SizedBox(width: VelaSpace.s1),
               VelaIconButton(
                 icon: VelaIcons.lyrics,
                 label: 'Dalszöveg',

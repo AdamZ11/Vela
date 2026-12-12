@@ -17,6 +17,7 @@ import '../library/artist_page.dart';
 import '../shell/nav.dart';
 import '../settings/automix_page.dart';
 import '../widgets.dart';
+import 'connect_sheet.dart';
 import 'lyrics_page.dart';
 import 'queue_sheet.dart';
 import 'signal_sheet.dart';
@@ -37,6 +38,8 @@ void openNowPlaying(BuildContext context) => Navigator.of(context, rootNavigator
 
 /// A minőség rövid felirata a lejátszósávban: „24/96 · bit-perfect”, „Opus 256 · átkódolva”.
 String qualityLine(PlayerViewState s, TrackView view) {
+  final remote = s.remote;
+  if (remote != null) return [remote.name, ?remote.format].join(' · ');
   final active = s.automix.active;
   if (active != null) return 'Átúsztatás · ${transitionProgressText(active, s.position)}';
   final transcoded = transcodedAs(s.current);
@@ -70,8 +73,11 @@ class NowPlayingPage extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final coverSize = (width - 2 * 26).clamp(200.0, 330.0);
     final bitPerfect = s.verdict?.bitPerfect ?? false;
-    final automix = ref.watch(automixSettingsProvider);
-    final mixing = s.automix.active != null && s.outputError == null;
+    final local = ref.watch(automixSettingsProvider);
+    // Távvezérléskor a lejátszó eszköz Automixa.
+    final automix = s.remote == null ? local : AutomixSettings(on: s.remote!.automix, length: s.remote!.automixLength.round());
+    final remote = s.remote;
+    final mixing = (s.automix.active != null && s.outputError == null) || remote != null;
 
     void close() => Navigator.of(context).maybePop();
 
@@ -178,7 +184,7 @@ class NowPlayingPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 6),
                     GestureDetector(
-                      onTap: () => showSignalSheet(context),
+                      onTap: remote != null ? () => showConnectSheet(context) : () => showSignalSheet(context),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                         StatusDot(
                             color: s.outputError != null
@@ -222,6 +228,27 @@ class NowPlayingPage extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 0, 14, 10),
                 child: Row(children: [
+                  if (remote != null)
+                    GestureDetector(
+                      onTap: () => showConnectSheet(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: c.brandAmber.withValues(alpha: 0.1),
+                          border: Border.all(color: c.brandAmber.withValues(alpha: 0.45)),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const ConnectGlyph(size: 16),
+                          const SizedBox(width: 7),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: width * 0.5),
+                            child: Text(remote.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.brandAmber)),
+                          ),
+                        ]),
+                      ),
+                    )
+                  else
                   GestureDetector(
                     onTap: () => showSignalSheet(context),
                     child: Container(
@@ -242,6 +269,7 @@ class NowPlayingPage extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
+                  const ConnectButton(),
                   if (track != null) TopIcon(VelaIcons.lyrics, tooltip: 'Dalszöveg', onPressed: () => openLyrics(context)),
                   TopIcon(VelaIcons.queue, tooltip: 'Lejátszási sor', onPressed: () => showQueueSheet(context)),
                 ]),

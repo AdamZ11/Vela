@@ -58,6 +58,7 @@ FakeServer library() => FakeServer({
       '/api/playlists': (_) => [listJson(5, 'Esti válogatás')],
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac']},
       'POST /api/plays': (_) => null,
+      '/api/connect/devices': (_) => {'enabled': connectOn, 'devices': [], 'active': null},
       '/api/tracks/11/lyrics': (_) => {
             'source': 'lrclib',
             'synced': true,
@@ -71,6 +72,10 @@ FakeServer library() => FakeServer({
 
 late ProviderContainer container;
 late List<FakeEngine> engines;
+
+/// A Connect: be van-e kapcsolva a szerveren (alapból nem), és a hamis kapcsolat.
+var connectOn = false;
+late FakeConnectChannel channel;
 
 Future<void> setPhone(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1170, 2532);
@@ -97,9 +102,12 @@ Future<void> pumpShell(WidgetTester tester, {String? wifiQuality}) async {
   final p = await prefs(tester);
   engines = [];
   final server = library();
+  channel = FakeConnectChannel();
   final client = server.connect(serverUrl, token: 'tok-1');
   container = ProviderContainer(overrides: [
     preferencesProvider.overrideWithValue(p),
+    connectChannelProvider.overrideWithValue((_) async => channel),
+    connectPlatformProvider.overrideWithValue(api.DevicePlatform.android),
     outputSettingsProvider.overrideWith(MemorySettings.new),
     sessionProvider.overrideWith(() => FixedSession(LoggedIn(client: client, user: user, serverName: 'vela-01', sessionId: 7))),
     connectionProvider.overrideWith(QuietMonitor.new),
@@ -312,6 +320,50 @@ void main() {
     expect(find.byType(AutomixPage), findsOneWidget);
     expect(find.text('Tempóillesztés'), findsOneWidget);
     expect(find.textContaining('Automix · PCM', findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Connect: a PC távirányítója, eszközválasztó lap, átvétel a telefonra', (tester) async {
+    connectOn = true;
+    addTearDown(() => connectOn = false);
+    await pumpShell(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    Map<String, Object?> dev(int id, String name, String platform) =>
+        {'id': id, 'name': name, 'platform': platform, 'online': true, 'output': id == 9 ? 'Topping G5 · USB' : null, 'lastSeenAt': '2026-12-12T10:00:00Z'};
+    channel.receive({'type': 'welcome', 'device': 7, 'active': 9, 'devices': [dev(7, 'Anna telefonja', 'android'), dev(9, 'Nappali PC', 'windows')]});
+    channel.receive({'type': 'queue', 'device': 9, 'revision': 1, 'items': [for (final t in tracks) {'track': t}]});
+    channel.receive({'type': 'state', 'device': 9, 'state': {'revision': 1, 'index': 1, 'positionMs': 2000, 'playing': true, 'format': 'DSF DSD128 · Bit-perfect'}});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(channel.sent.first, {'type': 'hello', 'platform': 'android', 'output': null});
+
+    // Itt nem szól semmi: a mini lejátszó a PC-n szóló számot mutatja.
+    expect(find.text('Itt szól: Nappali PC'), findsOneWidget);
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Nappali PC · DSF DSD128 · Bit-perfect'), findsOneWidget);
+    await tester.tap(find.byType(VelaPlayButton).last);
+    await tester.pump();
+    final command = channel.last('command')!;
+    expect((command['target'], (command['command'] as Map)['action']), (9, 'pause'));
+
+    // Eszközválasztó: a telefonra veszi át.
+    await tester.tap(find.bySemanticsLabel('Eszköz választása').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Lejátszás itt'), findsOneWidget);
+    expect(find.text('Vela Windows · Topping G5 · USB · DSF DSD128'), findsOneWidget);
+    await tester.tap(find.text('Ez a telefon'));
+    await tester.pump();
+    expect(channel.last('transfer'), {'type': 'transfer', 'from': 9, 'to': 7});
+    channel.receive({'type': 'takeover', 'from': 9, 'tracks': tracks, 'index': 1, 'positionMs': 2500, 'playing': true, 'automix': false});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(engines.last.calls, containsAllInOrder(['load 2 1', 'seek 2']));
+    expect(container.read(playerProvider).remote, isNull);
+    expect(container.read(toastProvider)?.text, 'Most ezen az eszközön szól.');
     expect(tester.takeException(), isNull);
   });
 }

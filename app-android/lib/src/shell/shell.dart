@@ -13,6 +13,7 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../home/home_page.dart';
 import '../library/library_page.dart';
+import '../now/connect_sheet.dart';
 import '../now/now_playing.dart';
 import '../search/search_page.dart';
 import '../widgets.dart';
@@ -27,6 +28,8 @@ class Shell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(shellTabProvider);
     final hasQueue = ref.watch(playerProvider.select((s) => s.hasQueue));
+    // A Connect kapcsolata az app életéig él (az értesítései a lejátszó üzenetei között jönnek).
+    ref.listen(connectProvider, (_, _) {});
     ref.listen(playerProvider.select((s) => s.notice), (_, n) {
       if (n != null) ref.read(toastProvider.notifier).show(n.text, tone: ToastTone.info);
     });
@@ -179,15 +182,19 @@ class MiniPlayer extends ConsumerWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              [if (view.artist != null) view.artist!, if (format.isNotEmpty) format].join(' · '),
+                              s.remote != null
+                                  ? 'Itt szól: ${s.remote!.name}'
+                                  : [if (view.artist != null) view.artist!, if (format.isNotEmpty) format].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: VelaTypography.bodySm.copyWith(color: c.textSecondary),
+                              style: VelaTypography.bodySm.copyWith(color: s.remote != null ? c.brandAmber : c.textSecondary),
                             ),
                           ],
                         ),
                       ),
-                      if (usb)
+                      if (s.remote != null)
+                        const ConnectButton(size: 20)
+                      else if (usb)
                         Tooltip(
                           message: 'Bit-perfect USB DAC',
                           child: Padding(

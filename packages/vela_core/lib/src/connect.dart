@@ -518,3 +518,51 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
   /// Hány sikertelen kapcsolódás volt sorban (a felület „újrakapcsolódás” jelzéséhez).
   int get failures => _failures;
 }
+
+// ---- Feliratok ----
+
+/// Az eszköz neve a választóban: ez az app „Ez a gép” vagy „Ez a telefon”.
+String connectDeviceName(api.ConnectDevice d, {required int? self}) =>
+    d.id == self ? (d.platform == api.DevicePlatform.android ? 'Ez a telefon' : 'Ez a gép') : d.name;
+
+String _platformLabel(api.DevicePlatform? p) => switch (p) {
+      api.DevicePlatform.windows => 'Vela Windows',
+      api.DevicePlatform.android => 'Vela Android',
+      null => 'Vela',
+    };
+
+/// Mennyi ideje („2 napja”, „tegnap”, „5 perce”).
+String agoLabel(DateTime at, {DateTime? now}) {
+  final d = (now ?? DateTime.now()).difference(at);
+  if (d.inMinutes < 1) return 'az imént';
+  if (d.inMinutes < 60) return '${d.inMinutes} perce';
+  if (d.inHours < 24) return '${d.inHours} órája';
+  if (d.inHours < 48) return 'tegnap';
+  return '${d.inDays} napja';
+}
+
+/// Az eszköz alcíme: milyen app, milyen kimenetre szól, mit játszik; offline eszköznél mikor
+/// látszott utoljára.
+String connectDeviceSubtitle(api.ConnectDevice d, {required int? self, DateTime? now}) {
+  if (d.id == self) return [d.name, ?d.output].join(' · ');
+  if (!d.online) {
+    final seen = d.lastSeenAt;
+    return seen == null ? _platformLabel(d.platform) : '${_platformLabel(d.platform)} · utoljára ${agoLabel(seen.toLocal(), now: now)}';
+  }
+  final format = d.state?.format?.split(' · ').first;
+  return [_platformLabel(d.platform), ?d.output, if (format != null && format.isNotEmpty) format].join(' · ');
+}
+
+/// A választó fejléce: „Vela Connect · 3 eszköz a hálózaton”.
+String connectHeader(ConnectState s) {
+  final n = s.devices.where((d) => d.online).length;
+  return 'Vela Connect · $n eszköz a hálózaton';
+}
+
+/// Hol szól a zene: a vezérelt eszköz neve, vagy ennek az eszköznek a neve.
+String? playingOnLabel(ConnectState s) {
+  if (!s.online) return null;
+  final target = s.device(s.target);
+  if (target != null) return target.name;
+  return s.device(s.self)?.name;
+}

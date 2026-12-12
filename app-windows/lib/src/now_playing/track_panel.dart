@@ -30,7 +30,8 @@ class TrackPanel extends ConsumerWidget {
     final album = view.album == null ? null : (year == null ? view.album! : '${view.album!} ($year)');
     final subtitle = [view.artist, album].whereType<String>().join(' · ');
     // Az Automix sávjának is kell hely a vezérlők alatt.
-    final reserve = ref.watch(automixSettingsProvider.select((a) => a.on)) ? 370 : 300;
+    final remote = ref.watch(playerProvider.select((s) => s.remote));
+    final reserve = ref.watch(automixSettingsProvider.select((a) => a.on)) || remote != null ? 370 : 300;
     return LayoutBuilder(builder: (context, box) {
       final byHeight = box.maxHeight.isFinite ? box.maxHeight - reserve : 470.0;
       final size = math.max(150.0, math.min(470.0, math.min(byHeight, (box.maxWidth - 40) / 1.5)));
@@ -45,6 +46,7 @@ class TrackPanel extends ConsumerWidget {
         const SizedBox(height: 22),
         ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: _ControlBar(item: item)),
         const AutomixStrip(),
+        if (remote != null) _RemoteStrip(remote: remote),
       ]);
     });
   }
@@ -280,6 +282,36 @@ class _ControlBar extends ConsumerWidget {
 
 /// Az Automix a vezérlősáv alatt: mikor úsztat át a következőbe, átmenet közben a két
 /// borító, a haladás és az „Átmenet kihagyása”.
+/// Távvezérléskor: hol szól, milyen kimenetre, milyen jelúton.
+class _RemoteStrip extends StatelessWidget {
+  const _RemoteStrip({required this.remote});
+  final RemotePlayback remote;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final details = [?remote.output, ?remote.format].join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(top: VelaSpace.s3),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: const Color(0x8C0F0F12),
+        border: Border.all(color: c.brandAmber.withValues(alpha: 0.3)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const ConnectGlyph(size: 18),
+        const SizedBox(width: 8),
+        Text('Most itt szól: ${remote.name}', style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: c.brandAmber)),
+        if (details.isNotEmpty) ...[
+          const SizedBox(width: VelaSpace.s3),
+          Flexible(child: Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(fontFamily: 'JetBrains Mono', color: c.textSecondary))),
+        ],
+      ]),
+    );
+  }
+}
+
 class AutomixStrip extends ConsumerWidget {
   const AutomixStrip({super.key});
 

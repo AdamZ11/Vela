@@ -11,8 +11,9 @@ import '../widgets.dart';
 
 /// Ki/be kapcsolja az Automixot, visszajelzéssel.
 void toggleAutomix(WidgetRef ref) {
-  final on = !ref.read(automixSettingsProvider).on;
-  ref.read(automixSettingsProvider.notifier).setOn(on);
+  final remote = ref.read(playerProvider).remote;
+  final on = !(remote?.automix ?? ref.read(automixSettingsProvider).on);
+  ref.read(playerProvider.notifier).setAutomix(on: on);
   ref.read(toastProvider.notifier).show(
         on ? 'Automix bekapcsolva' : 'Automix kikapcsolva',
         detail: on ? 'Az átmeneteknél keveredik, máshol bit-perfect marad' : 'Minden váltás bit-perfect és hézagmentes',
