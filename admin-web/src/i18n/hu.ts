@@ -421,6 +421,8 @@ export const hu = {
     labelPh: 'Kiadó neve',
     catalog: 'Katalógusszám',
     catalogPh: 'nem kötelező',
+    releaseType: 'Típus',
+    releaseTypes: { album: 'Album', live: 'Koncertalbum', ep: 'EP', single: 'Kislemez' } as Record<string, string>,
     musicbrainz: 'MusicBrainz-kiadás',
     musicbrainzOpen: 'Megnyitás a MusicBrainzen',
     musicbrainzClear: 'Kapcsolat törlése',

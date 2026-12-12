@@ -72,7 +72,7 @@ class AlbumRow extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary)),
               const SizedBox(height: 2),
-              Text(['Album', a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
+              Text([a.releaseType.label, a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
             ]),
           ),

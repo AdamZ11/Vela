@@ -141,6 +141,23 @@ kérésére kérdez, legfeljebb másodpercenként egyszer (ez a MusicBrainz szab
 MusicBrainz épp foglalt, néhányszor újrapróbálja. A kérésben a keresett cím, előadó és a
 számok száma megy el, a `User-Agent` a Vela neve és a repó címe. Alapból ki van kapcsolva.
 
+### A kiadás típusa
+
+Minden album kap egy típust: `album`, `live` (koncertalbum), `ep` vagy `single` (kislemez). Az
+appok ez alapján külön szakaszban mutatják az előadó albumait, koncertalbumait, EP-it és
+kislemezeit, és az albumok listája szűrhető (`GET /api/albums?release=album|live|ep`, az `ep`
+a kislemezeket is hozza). A típus forrása sorban:
+
+1. a fájl címkéje (`RELEASETYPE`, `MUSICBRAINZ_ALBUMTYPE`, ID3-ban `MusicBrainz Album Type`),
+   ahogy a MusicBrainz Picard írja; az `album; live` koncertalbum;
+2. a cím vége („– Single”, „(EP)”, …);
+3. a hossz: fél óránál hosszabb kiadás album (koncertalbum, ha a címe „Live at…”,
+   „(Live)”, „Unplugged”, „koncert” és hasonlók); legfeljebb 3 szám, mind 10 percnél rövidebb:
+   kislemez; legfeljebb 6 szám: EP.
+
+A webes admin metaadat-szerkesztőjében a típus javítható, és az online egyeztetés a MusicBrainz
+kiadáscsoportjának típusát is átveszi.
+
 ## Parancsok
 
 | Parancs | Leírás |

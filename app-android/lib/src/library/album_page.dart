@@ -91,7 +91,7 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
             QualityTag(v ?? a, full: true),
-            Text('${d.tracks.length} szám · ${longDuration(duration)}', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
+            Text('${a.releaseType.label} · ${d.tracks.length} szám · ${longDuration(duration)}', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
           ]),
           if (d.versions.length > 1)
             Padding(

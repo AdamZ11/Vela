@@ -53,7 +53,14 @@ FakeServer library() => FakeServer({
             ],
             'tracks': tracks,
           },
-      '/api/albums': (_) => {'items': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió')], 'total': 2},
+      '/api/albums': (r) => r.url.queryParameters['release'] == 'ep'
+          ? {
+              'items': [
+                {...albumJson(3, title: 'Só és szél'), 'releaseType': 'single'},
+              ],
+              'total': 1,
+            }
+          : {'items': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió')], 'total': 2},
       '/api/favorites': (_) => {'tracks': [], 'albums': []},
       '/api/playlists': (_) => [listJson(5, 'Esti válogatás')],
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac']},
@@ -244,7 +251,20 @@ void main() {
     await pumpShell(tester);
     await tester.tap(find.text('Zenetár'));
     await tester.pumpAndSettle();
-    expect(find.text('Albumok'), findsOneWidget);
+    expect(find.text('Albumok'), findsNWidgets(2), reason: 'a fül és a kiadástípus szűrője');
+    expect(find.text('2 album'), findsOneWidget);
+
+    // A kiadás típusa szerinti szűrő: EP-k és kislemezek.
+    await tester.ensureVisible(find.text('EP-k és kislemezek'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EP-k és kislemezek'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 kiadás'), findsOneWidget);
+    expect(find.text('Só és szél'), findsOneWidget);
+    await tester.ensureVisible(find.text('Minden kiadás'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minden kiadás'));
+    await tester.pumpAndSettle();
     expect(find.text('2 album'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Listák'));

@@ -60,6 +60,21 @@
             }
           },
           {
+            "name": "release",
+            "in": "query",
+            "description": "Csak ilyen típusú kiadások.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "A kiadás típusa a szűrőben: `album`, `live` (koncertalbumok), `ep` (EP-k és kislemezek).",
+              "enum": [
+                "album",
+                "live",
+                "ep"
+              ]
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -4976,6 +4991,7 @@
           "id",
           "title",
           "artist",
+          "releaseType",
           "dir",
           "fileCount",
           "totalBytes",
@@ -5044,7 +5060,7 @@
             "items": {
               "type": "string"
             },
-            "description": "A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, cover."
+            "description": "A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, releaseType, cover."
           },
           "fileCount": {
             "type": "integer",
@@ -5077,6 +5093,10 @@
               "string",
               "null"
             ]
+          },
+          "releaseType": {
+            "type": "string",
+            "description": "album | live (koncertalbum) | ep | single (kislemez)"
           },
           "title": {
             "type": "string"
@@ -5158,6 +5178,13 @@
               "null"
             ]
           },
+          "releaseType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "album | live | ep | single; ha nincs megadva, marad."
+          },
           "title": {
             "type": "string"
           },
@@ -5211,7 +5238,8 @@
           "trackCount",
           "durationMs",
           "versionCount",
-          "addedAt"
+          "addedAt",
+          "releaseType"
         ],
         "properties": {
           "addedAt": {
@@ -5265,6 +5293,10 @@
           "quality": {
             "type": "string",
             "description": "dsd | hires | cd"
+          },
+          "releaseType": {
+            "type": "string",
+            "description": "album | live (koncertalbum) | ep | single (kislemez)"
           },
           "sampleRate": {
             "type": "integer",
@@ -8064,6 +8096,13 @@
               "null"
             ]
           },
+          "releaseType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "album | live | ep | single, ha a MusicBrainz tudja."
+          },
           "score": {
             "type": "integer",
             "format": "int32",
@@ -8129,6 +8168,13 @@
               "null"
             ],
             "description": "A kiadáscsoport (az album összes kiadása); a borítónál tartalék."
+          },
+          "releaseType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "album | live | ep | single, ha a MusicBrainz tudja."
           },
           "title": {
             "type": "string"

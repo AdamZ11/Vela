@@ -247,7 +247,7 @@ async fn save_version(
                  label = $8, catalog_number = $9, musicbrainz_release_id = $10, codec = $11, sample_rate = $12, bits = $13,
                  dsd = $14, channels = $15, quality = $16, track_count = $17, duration_ms = $18, total_bytes = $19,
                  cover_hash = $20, cover_source = $21, cover_file = $22, cover_width = $23, cover_height = $24,
-                 fingerprint = $25, seen_scan = $26, search_key = $27, updated_at = now()
+                 fingerprint = $25, seen_scan = $26, search_key = $27, release_type = $28, updated_at = now()
              WHERE id = $1",
             id,
             folder_id,
@@ -276,6 +276,7 @@ async fn save_version(
             fingerprint,
             scan_id,
             search,
+            release.release_type.as_str(),
         )
         .execute(&mut *conn)
         .await?;
@@ -287,9 +288,9 @@ async fn save_version(
         "INSERT INTO album_versions (album_id, folder_id, dir, group_key, title, title_key, artist_id, year, genre, label,
              catalog_number, musicbrainz_release_id, codec, sample_rate, bits, dsd, channels, quality, track_count,
              duration_ms, total_bytes, cover_hash, cover_source, cover_file, cover_width, cover_height, fingerprint,
-             seen_scan, search_key)
+             seen_scan, search_key, release_type)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23,
-             $24, $25, $26, $27, $28, $29)
+             $24, $25, $26, $27, $28, $29, $30)
          RETURNING id",
         album_id,
         folder_id,
@@ -320,6 +321,7 @@ async fn save_version(
         fingerprint,
         scan_id,
         search,
+        release.release_type.as_str(),
     )
     .fetch_one(&mut *conn)
     .await

@@ -179,9 +179,9 @@ class VelaClient {
 
   Future<Home> home({int? limit}) async => Home.fromJson(await _json('GET', '/api/home', query: {'limit': limit}));
 
-  Future<Page<AlbumSummary>> albums({String? q, Quality? quality, String? sort, int? artistId, int limit = 50, int offset = 0}) async {
+  Future<Page<AlbumSummary>> albums({String? q, Quality? quality, ReleaseGroup? release, String? sort, int? artistId, int limit = 50, int offset = 0}) async {
     final j = await _json('GET', '/api/albums',
-        query: {'q': q, 'quality': quality?.name, 'sort': sort, 'artistId': artistId, 'limit': limit, 'offset': offset});
+        query: {'q': q, 'quality': quality?.name, 'release': release?.apiName, 'sort': sort, 'artistId': artistId, 'limit': limit, 'offset': offset});
     return Page([for (final a in j['items'] as List) AlbumSummary.fromJson(a as Json)], (j['total'] as num).toInt());
   }
 

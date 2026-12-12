@@ -342,7 +342,7 @@ class _Dropdown extends ConsumerWidget {
         hit('l${a.id}', (_) => _HitContent(
               cover: ref.watch(coverImageProvider((a.cover, 128))),
               title: Highlighted(a.title, query, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
-              subtitle: ['Album', a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
+              subtitle: [a.releaseType.label, a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
               tag: FormatTag(a.resolution, tone: toneOfServer(a.quality)),
             ), () {
           np.close();

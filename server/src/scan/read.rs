@@ -257,6 +257,7 @@ mod tests {
             label: None,
             catalog_number: None,
             musicbrainz_release_id: None,
+            release_type: super::super::group::ReleaseType::Album,
             tracks: vec![],
         };
         let found: Vec<_> = folder_images(&dir, &release, &[]).into_iter().map(|(s, p)| (s, p.strip_prefix(&dir).unwrap().to_string_lossy().replace('\\', "/"))).collect();

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id!\", title AS \"title!\", artist_id AS \"artist_id!\", artist_name AS \"artist_name!\", year, genre,\n                  codec AS \"codec!\", sample_rate AS \"sample_rate!\", bits, dsd AS \"dsd!\", channels AS \"channels!\",\n                  quality AS \"quality!\", track_count AS \"track_count!\", duration_ms AS \"duration_ms!\",\n                  version_count AS \"version_count!\", cover, created_at AS \"created_at!\"\n           FROM album_overview WHERE id = ANY($1)",
+  "query": "SELECT id AS \"id!\", title AS \"title!\", artist_id AS \"artist_id!\", artist_name AS \"artist_name!\", year, genre,\n                  codec AS \"codec!\", sample_rate AS \"sample_rate!\", bits, dsd AS \"dsd!\", channels AS \"channels!\",\n                  quality AS \"quality!\", track_count AS \"track_count!\", duration_ms AS \"duration_ms!\",\n                  version_count AS \"version_count!\", cover, created_at AS \"created_at!\", release_type AS \"release_type!\"\n           FROM album_overview WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -87,6 +87,11 @@
         "ordinal": 16,
         "name": "created_at!",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "release_type!",
+        "type_info": "Text"
       }
     ],
     "parameters": {
@@ -111,8 +116,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "f2f3318bc1a290c4b4e96b1964c87d8ced1f4ad3f9e4889d645b4e523f89b4e1"
+  "hash": "149c225687826c2c42520a8892a3ec5793281b24f111708e6bc51c77de87af73"
 }

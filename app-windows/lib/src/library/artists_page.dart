@@ -378,9 +378,14 @@ class _ArtistState extends ConsumerState<_Artist> {
               ),
           ]),
         ]);
+    // Külön szakaszban az albumok, a koncertalbumok, az EP-k és kislemezek, végül amin közreműködik.
+    final sections = [
+      for (final g in ReleaseGroup.values)
+        if (widget.detail.albums.where((a) => a.releaseType.group == g).toList() case final list when list.isNotEmpty) albumsOf(g.title, list),
+      if (widget.detail.appearsOn.isNotEmpty) albumsOf('Közreműködik', widget.detail.appearsOn),
+    ];
     final albums = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (widget.detail.albums.isNotEmpty) albumsOf('Albumok', widget.detail.albums),
-      if (widget.detail.appearsOn.isNotEmpty) ...[const SizedBox(height: VelaSpace.s6), albumsOf('Közreműködik', widget.detail.appearsOn)],
+      for (final (i, s) in sections.indexed) ...[if (i > 0) const SizedBox(height: VelaSpace.s6), s],
     ]);
 
     return LayoutBuilder(builder: (context, box) {

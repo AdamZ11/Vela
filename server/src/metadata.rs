@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::scan::group::ReleaseType;
+
 /// A MusicBrainz legfeljebb másodpercenként egy kérést enged egy kliensnek.
 const MIN_GAP: Duration = Duration::from_millis(1100);
 /// „Foglalt” (503) válasz után ennyit várunk, mielőtt újra próbáljuk. A MusicBrainznek közös,
@@ -79,6 +81,8 @@ pub struct ReleaseCandidate {
     pub track_count: u32,
     /// A MusicBrainz pontszáma (0–100).
     pub score: u32,
+    /// album | live | ep | single, ha a MusicBrainz tudja.
+    pub release_type: Option<String>,
 }
 
 /// Egy kiadás részletei: ezekkel tölti ki az admin a szerkesztőt.
@@ -96,6 +100,8 @@ pub struct ReleaseDetails {
     pub genre: Option<String>,
     pub label: Option<String>,
     pub catalog_number: Option<String>,
+    /// album | live | ep | single, ha a MusicBrainz tudja.
+    pub release_type: Option<String>,
     pub tracks: Vec<ReleaseTrack>,
 }
 
@@ -373,6 +379,16 @@ struct ReleaseGroup {
     first_release_date: Option<String>,
     #[serde(default)]
     genres: Vec<Genre>,
+    primary_type: Option<String>,
+    #[serde(default)]
+    secondary_types: Vec<String>,
+}
+
+/// A kiadáscsoport típusa a Vela szerint: az élő album koncertalbum.
+fn release_type(group: Option<&ReleaseGroup>) -> Option<String> {
+    let g = group?;
+    let all = std::iter::once(g.primary_type.as_deref()?).chain(g.secondary_types.iter().map(String::as_str)).collect::<Vec<_>>().join("; ");
+    ReleaseType::parse(&all).map(|t| t.as_str().to_owned())
 }
 
 #[derive(Deserialize)]
@@ -449,6 +465,7 @@ fn candidate(r: MbRelease) -> ReleaseCandidate {
         catalog_number,
         track_count,
         score: r.score.unwrap_or(0),
+        release_type: release_type(r.release_group.as_ref()),
     }
 }
 
@@ -472,8 +489,10 @@ fn details(r: MbRelease) -> ReleaseDetails {
             });
         }
     }
+    let release_type = release_type(r.release_group.as_ref());
     ReleaseDetails {
         year: year(r.date.as_deref()).or_else(|| year(first)),
+        release_type,
         release_group_id: r.release_group.map(|g| g.id),
         id: r.id,
         title: r.title,
@@ -528,14 +547,17 @@ mod tests {
             {"id":"11111111-1111-4111-8111-111111111111","score":100,"title":"Fekete tenger","date":"2021-03-05","country":"HU",
              "artist-credit":[{"name":"Lidia Mare","joinphrase":" & "},{"name":"Kovács Trió"}],
              "label-info":[{"catalog-number":null,"label":{"name":"[no label]"}},{"catalog-number":"MT-021","label":{"name":"Mélytenger Records"}}],
-             "track-count":10,"media":[{"format":"CD","track-count":5},{"format":"CD","track-count":5},{"format":"DVD","track-count":0}]},
-            {"id":"22222222-2222-4222-8222-222222222222","score":90,"title":"Fekete tenger","media":[]}]}"#;
+             "track-count":10,"media":[{"format":"CD","track-count":5},{"format":"CD","track-count":5},{"format":"DVD","track-count":0}],
+             "release-group":{"id":"33333333-3333-4333-8333-333333333333","primary-type":"Album","secondary-types":["Live"]}},
+            {"id":"22222222-2222-4222-8222-222222222222","score":90,"title":"Fekete tenger","media":[],
+             "release-group":{"id":"44444444-4444-4444-8444-444444444444","primary-type":"EP"}}]}"#;
         let result: SearchResult = serde_json::from_str(body).unwrap();
         let found: Vec<ReleaseCandidate> = result.releases.into_iter().map(candidate).collect();
         assert_eq!(found[0].artist, "Lidia Mare & Kovács Trió");
         assert_eq!((found[0].year, found[0].label.as_deref(), found[0].catalog_number.as_deref()), (Some(2021), Some("Mélytenger Records"), Some("MT-021")));
         assert_eq!(found[0].format.as_deref(), Some("2×CD + DVD"));
         assert_eq!((found[1].format.clone(), found[1].track_count, found[1].year), (None, 0, None));
+        assert_eq!((found[0].release_type.as_deref(), found[1].release_type.as_deref()), (Some("live"), Some("ep")));
     }
 
     #[test]
@@ -551,6 +573,7 @@ mod tests {
         let d = details(r);
         assert_eq!((d.year, d.genre.as_deref()), (Some(2019), Some("Jazz, Ambient")));
         assert_eq!(d.release_group_id.as_deref(), Some("33333333-3333-4333-8333-333333333333"));
+        assert_eq!(d.release_type, None, "a kiadáscsoport típusa nélkül");
         let tracks: Vec<(u32, u32, &str, &str)> = d.tracks.iter().map(|t| (t.disc, t.number, t.title.as_str(), t.artist.as_str())).collect();
         assert_eq!(tracks, [(1, 1, "Partvonal", "Lidia Mare"), (1, 2, "Só és szél", "Kovács Trió"), (2, 1, "Hazaút", "Lidia Mare")]);
     }

@@ -132,6 +132,7 @@ async fn metadata_edits_survive_rescans() {
     let detail = t.get(&format!("/api/metadata/albums/{album}")).await;
     assert_eq!((detail["title"].as_str(), detail["artist"].as_str(), detail["year"].as_i64()), (Some("Fekete tenger"), Some("Lidia Mare"), None));
     assert_eq!((detail["fileCount"].as_i64(), detail["versionCount"].as_i64(), detail["editedFields"].clone()), (Some(2), Some(1), json!([])));
+    assert_eq!(detail["releaseType"], "single", "két rövid szám: kislemez");
     let tracks: Vec<(&str, &str)> = detail["tracks"].as_array().unwrap().iter().map(|t| (t["title"].as_str().unwrap(), t["format"].as_str().unwrap())).collect();
     assert_eq!(tracks, [("Partvonal", "WAV 16/44,1"), ("So es szel", "WAV 16/44,1")]);
     let second = detail["tracks"][1]["id"].as_i64().unwrap();
@@ -177,13 +178,15 @@ async fn metadata_edits_survive_rescans() {
     // Mentés: év, műfaj, kiadó, borító a kiadáscsoporttól, és egy szám címe.
     let save = json!({
         "title": "Fekete tenger", "artist": "Lidia Mare", "year": 2021, "genre": "Jazz, Ambient", "label": " Mélytenger Records ",
-        "catalogNumber": "MT-021", "musicbrainzReleaseId": RELEASE,
+        "catalogNumber": "MT-021", "musicbrainzReleaseId": RELEASE, "releaseType": "live",
         "coverMusicbrainz": { "releaseId": RELEASE, "releaseGroupId": GROUP },
         "tracks": [{ "id": second, "title": "Só és szél", "artist": "" }]
     });
     let (status, saved) = t.call(Method::PUT, &format!("/api/metadata/albums/{album}"), Some(save.clone())).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["editedFields"], json!(["year", "genre", "label", "catalogNumber", "musicbrainzReleaseId", "cover"]));
+    assert_eq!(saved["editedFields"], json!(["year", "genre", "label", "catalogNumber", "musicbrainzReleaseId", "releaseType", "cover"]));
+    let (status, body) = t.call(Method::PUT, &format!("/api/metadata/albums/{album}"), Some(json!({ "title": "Fekete tenger", "artist": "Lidia Mare", "releaseType": "kislemez" }))).await;
+    assert_eq!((status, body["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("invalid_metadata")));
     assert_eq!((saved["label"].as_str(), saved["missing"].clone()), (Some("Mélytenger Records"), json!([])));
     assert_eq!((saved["coverSource"].as_str(), saved["coverWidth"].as_i64(), saved["coverFile"].clone()), (Some("musicbrainz"), Some(600), Value::Null));
     assert_eq!((saved["tracks"][1]["title"].as_str(), saved["tracks"][1]["edited"].as_bool(), saved["tracks"][0]["edited"].as_bool()), (Some("Só és szél"), Some(true), Some(false)));
@@ -192,6 +195,10 @@ async fn metadata_edits_survive_rescans() {
     let a = t.get(&format!("/api/albums/{album}")).await;
     assert_eq!((a["album"]["year"].as_i64(), a["album"]["genre"].as_str()), (Some(2021), Some("Jazz, Ambient")));
     assert_eq!(a["album"]["cover"], saved["cover"]);
+    assert_eq!(a["album"]["releaseType"], "live");
+    let live = t.get("/api/albums?release=live").await;
+    assert_eq!((live["total"].as_i64(), live["items"][0]["id"].as_i64()), (Some(1), Some(album)));
+    assert_eq!(t.get("/api/albums?release=album").await["total"], 0);
     let found = t.get("/api/tracks?q=so%20es%20szel").await;
     assert_eq!(found["items"][0]["title"], "Só és szél");
 
@@ -200,7 +207,7 @@ async fn metadata_edits_survive_rescans() {
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(t.wait_scan().await["status"], "done");
     let again = t.get(&format!("/api/metadata/albums/{album}")).await;
-    for field in ["year", "genre", "label", "catalogNumber", "cover", "coverSource", "editedFields"] {
+    for field in ["year", "genre", "label", "catalogNumber", "releaseType", "cover", "coverSource", "editedFields"] {
         assert_eq!(again[field], saved[field], "{field}");
     }
     assert_eq!(again["tracks"][1]["title"], "Só és szél");

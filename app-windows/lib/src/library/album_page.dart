@@ -53,7 +53,7 @@ class _Album extends ConsumerWidget {
         const SizedBox(width: VelaSpace.s8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ALBUM', style: VelaTypography.labelCaps.copyWith(color: c.textSecondary)),
+            Text(a.releaseType.label.toUpperCase(), style: VelaTypography.labelCaps.copyWith(color: c.textSecondary)),
             const SizedBox(height: VelaSpace.s2),
             Text(a.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.hero.copyWith(color: c.textPrimary, fontSize: box.maxWidth >= 900 ? 56 : 40)),
             const SizedBox(height: VelaSpace.s2),

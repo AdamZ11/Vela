@@ -1521,7 +1521,7 @@ export interface components {
             dir: string;
             /** Format: date-time */
             editedAt?: string | null;
-            /** @description A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, cover. */
+            /** @description A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, releaseType, cover. */
             editedFields: string[];
             /** Format: int64 */
             fileCount: number;
@@ -1531,6 +1531,8 @@ export interface components {
             label?: string | null;
             missing: components["schemas"]["MissingField"][];
             musicbrainzReleaseId?: string | null;
+            /** @description album | live (koncertalbum) | ep | single (kislemez) */
+            releaseType: string;
             title: string;
             /** Format: int64 */
             totalBytes: number;
@@ -1556,6 +1558,8 @@ export interface components {
             genre?: string | null;
             label?: string | null;
             musicbrainzReleaseId?: string | null;
+            /** @description album | live | ep | single; ha nincs megadva, marad. */
+            releaseType?: string | null;
             title: string;
             /** @description A módosítandó számok; amelyik nincs itt, az marad. */
             tracks?: components["schemas"]["TrackUpdate"][];
@@ -1588,6 +1592,8 @@ export interface components {
             id: number;
             /** @description dsd | hires | cd */
             quality: string;
+            /** @description album | live (koncertalbum) | ep | single (kislemez) */
+            releaseType: string;
             /** Format: int32 */
             sampleRate: number;
             title: string;
@@ -2564,6 +2570,8 @@ export interface components {
             /** @description A MusicBrainz-azonosító. */
             id: string;
             label?: string | null;
+            /** @description album | live | ep | single, ha a MusicBrainz tudja. */
+            releaseType?: string | null;
             /**
              * Format: int32
              * @description A MusicBrainz pontszáma (0–100).
@@ -2585,6 +2593,8 @@ export interface components {
             label?: string | null;
             /** @description A kiadáscsoport (az album összes kiadása); a borítónál tartalék. */
             releaseGroupId?: string | null;
+            /** @description album | live | ep | single, ha a MusicBrainz tudja. */
+            releaseType?: string | null;
             title: string;
             tracks: components["schemas"]["ReleaseTrack"][];
             /**
@@ -3166,6 +3176,8 @@ export interface operations {
                 /** @description Csak az ilyen minőségben is meglévő albumok. */
                 quality?: "dsd" | "hires" | "cd";
                 genre?: string;
+                /** @description Csak ilyen típusú kiadások. */
+                release?: "album" | "live" | "ep";
                 sort?: "added" | "title" | "artist" | "year";
                 /** @description 1–500, alapból 50. */
                 limit?: number;

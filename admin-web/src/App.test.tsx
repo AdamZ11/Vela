@@ -258,6 +258,7 @@ describe('metaadatok', () => {
     label: null,
     catalogNumber: null,
     musicbrainzReleaseId: null,
+    releaseType: 'album',
     cover: null,
     coverWidth: null,
     coverHeight: null,
@@ -300,6 +301,8 @@ describe('metaadatok', () => {
     await userEvent.clear(screen.getByLabelText('Év'));
     await userEvent.type(screen.getByLabelText('Év'), '2021');
     await userEvent.type(screen.getByLabelText('Műfaj'), 'Jazz');
+    expect(screen.getByRole('radio', { name: 'Album' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Koncertalbum' }));
     await userEvent.click(screen.getByRole('button', { name: 'Mentés' }));
     expect(await screen.findByText('Elmentve.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
@@ -310,6 +313,7 @@ describe('metaadatok', () => {
       label: null,
       catalogNumber: null,
       musicbrainzReleaseId: null,
+      releaseType: 'live',
       coverUpload: null,
       coverMusicbrainz: null,
       tracks: [],
@@ -320,7 +324,7 @@ describe('metaadatok', () => {
     const calls = mockApi({
       ...routes(true),
       'GET /api/metadata/albums/5/matches?title=Fekete+tenger&artist=Lidia+Mare': [
-        { id: RELEASE, title: 'Fekete tenger', artist: 'Lidia Mare', date: '2021-03-05', year: 2021, country: 'HU', label: 'Mélytenger Records', catalogNumber: 'MT-021', format: 'CD', trackCount: 2, score: 100 },
+        { id: RELEASE, title: 'Fekete tenger', artist: 'Lidia Mare', date: '2021-03-05', year: 2021, country: 'HU', label: 'Mélytenger Records', catalogNumber: 'MT-021', format: 'CD', trackCount: 2, score: 100, releaseType: 'ep' },
       ],
       [`GET /api/metadata/releases/${RELEASE}`]: {
         id: RELEASE,
@@ -331,6 +335,7 @@ describe('metaadatok', () => {
         genre: 'Jazz, Ambient',
         label: 'Mélytenger Records',
         catalogNumber: 'MT-021',
+        releaseType: 'ep',
         tracks: [
           { disc: 1, number: 1, title: 'Partvonal', artist: 'Lidia Mare', lengthMs: 298000 },
           { disc: 1, number: 2, title: 'Só és szél', artist: 'Lidia Mare', lengthMs: 241000 },
@@ -340,7 +345,7 @@ describe('metaadatok', () => {
     history.replaceState(null, '', '/metaadatok/5');
     renderApp();
     await userEvent.click(await screen.findByRole('button', { name: 'Online egyeztetés' }));
-    expect(await screen.findByText(/HU · CD · Mélytenger Records/)).toBeInTheDocument();
+    expect(await screen.findByText(/EP · 2021-03-05 · HU · CD · Mélytenger Records/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Kiválasztás' }));
     expect(await screen.findByText('Kitöltve a MusicBrainz alapján.')).toBeInTheDocument();
     expect(screen.getByLabelText('Műfaj')).toHaveValue('Jazz, Ambient');
@@ -356,6 +361,7 @@ describe('metaadatok', () => {
       label: 'Mélytenger Records',
       catalogNumber: 'MT-021',
       musicbrainzReleaseId: RELEASE,
+      releaseType: 'ep',
       coverMusicbrainz: { releaseId: RELEASE, releaseGroupId: GROUP },
       tracks: [{ id: 52, title: 'Só és szél', artist: 'Lidia Mare' }],
     });

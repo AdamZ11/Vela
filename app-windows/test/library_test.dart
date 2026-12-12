@@ -71,7 +71,15 @@ FakeServer library() => FakeServer({
             {'letter': 'K', 'count': 1, 'offset': 0},
             {'letter': 'L', 'count': 1, 'offset': 1},
           ],
-      '/api/artists/31': (_) => {'artist': artistJson(31, 'Lidia Mare'), 'albums': [albumJson(1)], 'appearsOn': []},
+      '/api/artists/31': (_) => {
+            'artist': artistJson(31, 'Lidia Mare'),
+            'albums': [
+              albumJson(1),
+              {...albumJson(2, title: 'Partvonal'), 'releaseType': 'single'},
+              {...albumJson(3, title: 'Élő a Müpában'), 'releaseType': 'live'},
+            ],
+            'appearsOn': [],
+          },
       '/api/tracks': (_) => {'items': tracks, 'total': tracks.length},
       '/api/browse': (r) => switch (r.url.queryParameters['path']) {
             null => {'breadcrumbs': [], 'folders': [folderJson('zene', '/zene')], 'tracks': []},
@@ -386,7 +394,12 @@ void main() {
     expect(find.byType(ArtistPage), findsOneWidget);
     expect(find.text('ELŐADÓ'), findsOneWidget);
     expect(find.text('Számok'), findsOneWidget);
-    expect(find.text('Albumok'), findsWidgets);
+    // Külön szakaszban az albumok, a koncertalbumok, az EP-k és kislemezek.
+    expect(find.descendant(of: find.byType(ArtistPage), matching: find.text('Albumok')), findsOneWidget);
+    expect(find.text('Koncertalbumok'), findsOneWidget);
+    expect(find.text('EP-k és kislemezek'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Koncertalbumok')).dy, lessThan(tester.getTopLeft(find.text('EP-k és kislemezek')).dy));
+    expect(tester.getTopLeft(find.text('Élő a Müpában')).dy, greaterThan(tester.getTopLeft(find.text('Koncertalbumok')).dy));
     await tester.tap(find.descendant(of: find.byType(ArtistPage), matching: find.byType(VelaPlayButton)).first);
     await tester.pump();
     expect(engine.loaded, hasLength(2));
