@@ -76,11 +76,10 @@ class _Album extends ConsumerWidget {
               const SizedBox(width: VelaSpace.s3),
               VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverve', size: 42, onPressed: detail.tracks.isEmpty ? null : () => _play(ref, shuffle: true)),
               const SizedBox(width: VelaSpace.s1),
-              VelaIconButton(
-                icon: fav ? VelaIcons.heartFilled : VelaIcons.heart,
+              VelaIconButton.heart(
+                filled: fav,
                 label: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
                 size: 42,
-                active: fav,
                 onPressed: () => ref.read(favoritesProvider.notifier).toggleAlbum(a.id).catchError((Object _) {}),
               ),
               const SizedBox(width: VelaSpace.s1),

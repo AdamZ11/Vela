@@ -266,12 +266,11 @@ class _ControlBar extends ConsumerWidget {
               alignment: Alignment.centerRight,
               child: track == null
                   ? const SizedBox()
-                  : VelaIconButton(
-                      icon: fav ? VelaIcons.heartFilled : VelaIcons.heart,
+                  : VelaIconButton.heart(
+                      filled: fav,
                       label: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
                       size: 40,
                       iconSize: 20,
-                      active: fav,
                       onPressed: () => ref.read(favoritesProvider.notifier).toggleTrack(track.id).catchError((Object _) {}),
                     ),
             ),

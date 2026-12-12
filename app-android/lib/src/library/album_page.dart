@@ -61,10 +61,9 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
     return CustomScrollView(slivers: [
       SliverToBoxAdapter(
         child: BackRow(actions: [
-          TopIcon(
-            fav ? VelaIcons.heartFilled : VelaIcons.heart,
+          IconButton(
             tooltip: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
-            color: fav ? c.brandPink : null,
+            icon: HeartIcon(filled: fav, size: 22),
             onPressed: () {
               final container = ProviderScope.containerOf(context, listen: false);
               container.read(favoritesProvider.notifier).toggleAlbum(a.id).catchError((Object e) => showErrorIn(container, 'A kedvenc nem változott', e));

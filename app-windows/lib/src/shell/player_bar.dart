@@ -109,12 +109,11 @@ class _Playing extends ConsumerWidget {
               ),
             ),
             if (track != null)
-              VelaIconButton(
-                icon: fav ? VelaIcons.heartFilled : VelaIcons.heart,
+              VelaIconButton.heart(
+                filled: fav,
                 label: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
                 size: 36,
                 iconSize: 18,
-                active: fav,
                 onPressed: () => ref.read(favoritesProvider.notifier).toggleTrack(track.id).catchError((Object _) {}),
               ),
           ]),

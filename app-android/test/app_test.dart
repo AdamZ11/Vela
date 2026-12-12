@@ -62,6 +62,7 @@ FakeServer library() => FakeServer({
             }
           : {'items': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió')], 'total': 2},
       '/api/favorites': (_) => {'tracks': [], 'albums': []},
+      'PUT /api/favorites/tracks/11': (_) => null,
       '/api/playlists': (_) => [listJson(5, 'Esti válogatás')],
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac']},
       'POST /api/plays': (_) => null,
@@ -300,6 +301,52 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Hibás felhasználónév vagy jelszó.'), findsOneWidget);
+  });
+
+  testWidgets('Most szól: ujjal húzva nyílik és zárul, a borító lapozható, a szív dobban', (tester) async {
+    await pumpShell(tester);
+    container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
+    const output = OutputFormat(rate: 48000, channels: 2, containerBits: 32, validBits: 24, dop: false, nativeDsd: false, shared: false);
+    engines.single.emit(const TrackStarted(index: 0, path: 'x', source: flac2496, output: output, verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: [])));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Lassan felfelé húzva a lejátszósávot: a Most szól az ujjat követi, elengedve kinyílik.
+    final up = await tester.startGesture(tester.getCenter(find.byType(MiniPlayer)));
+    for (var i = 0; i < 10; i++) {
+      await up.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(NowPlayingPage), findsOneWidget);
+    final top = tester.getTopLeft(find.byType(NowPlayingPage)).dy;
+    expect(top, inExclusiveRange(100, 700), reason: 'félúton jár, az ujjal együtt');
+    await up.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(NowPlayingPage)).dy, 0);
+
+    // A szív dobban (nagyobb lesz), aztán visszaáll.
+    await tester.tap(find.byType(HeartIcon));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final heart = tester.widget<Transform>(find.descendant(of: find.byType(HeartIcon), matching: find.byType(Transform)));
+    expect(heart.transform.getMaxScaleOnAxis(), greaterThan(1.05));
+    await tester.pumpAndSettle();
+    expect(container.read(favoritesProvider).value?.tracks, contains(11));
+
+    // A borítót balra húzva a következő szám jön.
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(engines.single.calls, contains('next'));
+
+    // Lassan lefelé húzva bezárul.
+    final down = await tester.startGesture(tester.getCenter(find.text('LEJÁTSZÁS INNEN')));
+    for (var i = 0; i < 12; i++) {
+      await down.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    await down.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(NowPlayingPage), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Automix: gomb a Most szólban, kártya és átmenet a sorban, átúsztatás, beállítások', (tester) async {

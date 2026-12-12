@@ -147,11 +147,9 @@ class MiniPlayer extends ConsumerWidget {
     final format = miniFormat(s, view);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
-      child: GestureDetector(
+      child: NowPlayingDragArea(
+        opening: true,
         onTap: () => openNowPlaying(context),
-        onVerticalDragEnd: (d) {
-          if ((d.primaryVelocity ?? 0) < -300) openNowPlaying(context);
-        },
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: BackdropFilter(
@@ -166,6 +164,7 @@ class MiniPlayer extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Hero(
                         tag: 'now-cover',
+                        transitionOnUserGestures: true,
                         child: t != null ? Cover(t.cover, size: 48, radius: 9) : CoverBox(image: view.cover, size: 48, radius: 9),
                       ),
                       const SizedBox(width: 12),

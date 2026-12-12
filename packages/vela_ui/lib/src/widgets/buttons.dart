@@ -16,8 +16,22 @@ class VelaIconButton extends StatefulWidget {
     this.iconSize = VelaIcon.sizeButton,
     this.active = false,
     this.background,
-  });
+  }) : _heart = false;
 
+  /// Kedvenc gomb: a szív kedvencnek jelöléskor dobban ([HeartIcon]).
+  const VelaIconButton.heart({
+    super.key,
+    required bool filled,
+    required this.label,
+    this.onPressed,
+    this.size = 48,
+    this.iconSize = VelaIcon.sizeButton,
+    this.background,
+  })  : icon = filled ? VelaIcons.heartFilled : VelaIcons.heart,
+        active = filled,
+        _heart = true;
+
+  final bool _heart;
   final VelaIcons icon;
   final String label;
   final VoidCallback? onPressed;
@@ -67,7 +81,9 @@ class _VelaIconButtonState extends State<VelaIconButton> {
                 color: _hover && enabled ? c.borderDefault : widget.background ?? const Color(0x00000000),
               ),
               alignment: Alignment.center,
-              child: VelaSvgIcon(widget.icon, size: widget.iconSize, color: color),
+              child: widget._heart
+                  ? HeartIcon(filled: widget.active, size: widget.iconSize, color: color, filledColor: color)
+                  : VelaSvgIcon(widget.icon, size: widget.iconSize, color: color),
             ),
           ),
         ),
@@ -132,4 +148,105 @@ class _VelaPlayButtonState extends State<VelaPlayButton> {
       ),
     );
   }
+}
+
+/// Szív ikon: kedvencnek jelöléskor „dobban”, és egy halvány gyűrű tágul körülötte;
+/// visszavonáskor kicsit összehúzódik. Csökkentett mozgásnál csak vált.
+class HeartIcon extends StatefulWidget {
+  const HeartIcon({super.key, required this.filled, this.size = 24, this.color, this.filledColor});
+  final bool filled;
+  final double size;
+
+  /// Üresen (alapból az elsődleges szövegszín).
+  final Color? color;
+
+  /// Telten (alapból a márka rózsaszíne).
+  final Color? filledColor;
+
+  @override
+  State<HeartIcon> createState() => _HeartIconState();
+}
+
+class _HeartIconState extends State<HeartIcon> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520), value: 1);
+  bool _pop = false;
+
+  static final _beat = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.35).chain(CurveTween(curve: Curves.easeOut)), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 1.35, end: 0.9).chain(CurveTween(curve: Curves.easeInOut)), weight: 25),
+    TweenSequenceItem(tween: Tween(begin: 0.9, end: 1.0).chain(CurveTween(curve: Curves.easeOut)), weight: 45),
+  ]);
+  static final _shrink = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.78).chain(CurveTween(curve: Curves.easeOut)), weight: 40),
+    TweenSequenceItem(tween: Tween(begin: 0.78, end: 1.0).chain(CurveTween(curve: Curves.easeOut)), weight: 60),
+  ]);
+
+  @override
+  void didUpdateWidget(HeartIcon old) {
+    super.didUpdateWidget(old);
+    if (old.filled != widget.filled && MediaQuery.maybeDisableAnimationsOf(context) != true) {
+      _pop = widget.filled;
+      _c.duration = Duration(milliseconds: _pop ? 520 : 260);
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final pink = widget.filledColor ?? c.brandPink;
+    final size = widget.size;
+    final icon = VelaSvgIcon(widget.filled ? VelaIcons.heartFilled : VelaIcons.heart, size: size, color: widget.filled ? pink : (widget.color ?? c.textPrimary));
+    return AnimatedBuilder(
+      animation: _c,
+      child: icon,
+      builder: (context, child) {
+        final t = _c.value;
+        return SizedBox.square(
+          dimension: size,
+          child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            if (_pop && t < 1)
+              Positioned(
+                left: -size / 2,
+                top: -size / 2,
+                width: size * 2,
+                height: size * 2,
+                child: IgnorePointer(child: CustomPaint(painter: _HeartRing(t, pink))),
+              ),
+            Transform.scale(scale: (_pop ? _beat : _shrink).transform(t), child: child),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _HeartRing extends CustomPainter {
+  _HeartRing(this.t, this.color);
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Curves.easeOut.transform((t / 0.7).clamp(0.0, 1.0));
+    if (p >= 1) return;
+    final r = size.width / 2 * (0.35 + 0.6 * p);
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width * 0.05 * (1 - p) + 0.5
+        ..color = color.withValues(alpha: 0.6 * (1 - p)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HeartRing old) => old.t != t || old.color != color;
 }
