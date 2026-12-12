@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'connect.dart';
 import 'models.dart';
 
 /// A szerver hibája (`{"error": {"code", "message"}}`), vagy hálózati hiba.
@@ -286,6 +287,16 @@ class VelaClient {
   /// Automix: az átmenetek a sor egymást követő számai között (a lejátszás sorrendjében).
   Future<AutomixPlan> automixPlan(List<int> tracks, {double? length}) async =>
       AutomixPlan.fromJson(await _json('POST', '/api/automix/plan', body: {'tracks': tracks, 'length': length}));
+
+  /// A saját eszközeim a Connect listában, és be van-e kapcsolva a Connect.
+  Future<ConnectDevices> connectDevices() async => ConnectDevices.fromJson(await _json('GET', '/api/connect/devices'));
+
+  /// Parancs egy csatlakozott eszköznek.
+  Future<void> connectCommand(int device, ConnectCommand command) =>
+      _empty('POST', '/api/connect/devices/$device/command', body: command.toJson());
+
+  /// A Connect WebSocket-kapcsolata (csak bejelentkezve).
+  Future<ConnectChannel> openConnect({String? userAgent}) => WebSocketConnectChannel.open(baseUrl, token ?? '', userAgent: userAgent);
 
   /// Az elején átugrott javaslat (enyhe negatív jel).
   Future<void> reportSkip(int trackId) => _empty('POST', '/api/recommendations/feedback', body: {'trackId': trackId, 'kind': 'skip'});
