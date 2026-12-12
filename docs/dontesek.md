@@ -215,3 +215,15 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Token | `flutter_secure_storage` (az Android kulcstárolója) | a token ne legyen olvasható a telefon fájljai között |
 | QR | `mobile_scanner`; két tartalom: `vela://login` (belépés jelszó nélkül) és `vela://pair` (egy Windows gép kérésének jóváhagyása, a gép nevével); a kód kézzel is beírható | ugyanaz a párosítás, mint a Windows-appban és az adminban; kamera nélkül is használható |
 | Közös elemek | az indítóképernyő, a jelszócsere, a belépés háttere, a lejátszásjelző, az üres állapot és a kedvencek csempéje közös (`vela_core`, `vela_ui`) | a két app ugyanúgy néz ki és ugyanazt mondja |
+
+## 2026. december 12. – Dalszöveg
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Források sorrendje | a szám melletti `.lrc`, aztán a fájl címkéje, végül (ha engedélyezett) az LRCLIB | a hallgató saját, kézzel javított szövege mindig nyer; a hálózat csak pótol |
+| Online forrás | LRCLIB, alapból kikapcsolva; az admin kapcsolja be a webes admin Beállítások oldalán (`server_settings` tábla, `onlineLyrics`) | a szerver magától ne küldjön ki adatot a zenetárról; az LRCLIB ingyenes, kulcs nélküli, időzített szövegeket ad |
+| Gyorsítótár | a talált szöveg végleg, a „nincs” 30 napig marad a `track_lyrics` táblában; hálózati hiba nem kerül bele | egy szám szövegét elég egyszer lekérni; a később feltöltött szöveg egy hónap múlva előkerül |
+| Egyezés | `/api/get` címmel, előadóval, albummal és hosszal; ha nincs album vagy hossz, `/api/search`, és csak ±3 s-on belüli hosszú találat számít | ne jöjjön egy azonos című, de más felvétel szövege |
+| Késleltetés és betűméret | a készüléken marad: a késleltetés számonként (±0,5 s lépésben), a betűméret egyben | a csúszás egy-egy felvételnél jelentkezik; a szerver adata közös, ez a hallgató ízlése |
+| Kitöltés | az aktuális sor betűnként telik a következő sor kezdetéig, arányosan; a szónkénti LRC-jeleket egyelőre nem használjuk | a sorok többségében nincs szónkénti időzítés; az arányos kitöltés jól közelít |
+| Helyi fájlok | a Windows-app helyi fájljainál egyelőre nincs dalszöveg | a motor olvasná, de ehhez a hídon új hívás kell; a szerver számainál működik |

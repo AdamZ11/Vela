@@ -7,7 +7,7 @@
 //!   párosítás új eszköz felőli lépései;
 //! - saját fiók (ideiglenes jelszóval is elérhető, hogy le lehessen cserélni);
 //! - zenetár, lejátszás, listák, kedvencek, előzmények, párosítás: bármely felhasználó;
-//! - kezelés (mappák, szkennelés, javítás, felhasználók): csak admin.
+//! - kezelés (mappák, szkennelés, javítás, felhasználók, beállítások): csak admin.
 
 pub mod account;
 pub mod browse;
@@ -17,11 +17,13 @@ pub mod folders;
 pub mod history;
 pub mod issues;
 pub mod library;
+pub mod lyrics;
 pub mod media;
 pub mod pairing;
 pub mod playlists;
 pub mod scan;
 pub mod server;
+pub mod settings;
 pub mod users;
 pub mod web;
 
@@ -62,6 +64,8 @@ pub struct AppState {
     pub pairing: Arc<Pairing>,
     /// Az átkódoló, ha van megfelelő ffmpeg.
     pub transcoder: Option<Arc<Transcoder>>,
+    /// Az online dalszövegek forrása (csak akkor kérdezzük, ha a beállításokban be van kapcsolva).
+    pub lrclib: Arc<crate::lyrics::Lrclib>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -82,6 +86,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/tracks", get(library::tracks))
         .route("/api/tracks/{id}", get(library::track))
         .route("/api/tracks/{id}/stream", get(media::stream))
+        .route("/api/tracks/{id}/lyrics", get(lyrics::track_lyrics))
         .route("/api/search", get(library::search))
         .route("/api/browse", get(browse::browse))
         .route("/api/browse/tracks", get(browse::folder_tracks))
@@ -116,6 +121,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/users/{id}/password", post(users::reset_password))
         .route("/api/sessions", get(users::sessions))
         .route("/api/sessions/{id}", delete(users::revoke_session))
+        .route("/api/settings", get(settings::get_settings).patch(settings::update_settings))
         .route_layer(middleware::from_fn(account::require_admin));
     let protected = account.merge(listener).merge(admin).route_layer(middleware::from_fn_with_state(state.clone(), account::authenticate));
     Router::new()
@@ -149,7 +155,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
 #[openapi(
     info(title = "Vela API", description = "A Vela zeneszerver API-ja: fiókok, zenetár, szkennelés, lejátszás."),
     paths(
-        server::health, server::info,
+        server::health, server::info, settings::get_settings, settings::update_settings,
         account::setup_status, account::setup, account::login, account::logout,
         account::me, account::update_me, account::change_password, account::my_sessions, account::revoke_my_session,
         users::list, users::create, users::update, users::reset_password, users::delete, users::sessions, users::revoke_session,
@@ -159,7 +165,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         pairing::create_request, pairing::claim, pairing::request_info, pairing::approve, pairing::reject,
         history::home,
         library::albums, library::album, library::artists, library::artist_letters, library::artist,
-        library::tracks, library::track, library::search,
+        library::tracks, library::track, library::search, lyrics::track_lyrics,
         browse::browse, browse::folder_tracks,
         playlists::list, playlists::create, playlists::detail, playlists::update, playlists::delete,
         playlists::add_items, playlists::move_item, playlists::remove_item,

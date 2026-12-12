@@ -16,6 +16,7 @@ import '../library/album_page.dart';
 import '../library/artist_page.dart';
 import '../shell/nav.dart';
 import '../widgets.dart';
+import 'lyrics_page.dart';
 import 'queue_sheet.dart';
 import 'signal_sheet.dart';
 
@@ -62,7 +63,6 @@ class NowPlayingPage extends ConsumerWidget {
     final track = item.track;
     final player = ref.read(playerProvider.notifier);
     final fav = track != null && (ref.watch(favoritesProvider).value?.tracks.contains(track.id) ?? false);
-    final bg = track?.cover == null ? view.cover : ref.watch(coverImageProvider((track!.cover, 256)));
     final from = s.from;
     final width = MediaQuery.sizeOf(context).width;
     final coverSize = (width - 2 * 26).clamp(200.0, 330.0);
@@ -77,21 +77,7 @@ class NowPlayingPage extends ConsumerWidget {
           if ((d.primaryVelocity ?? 0) > 500) close();
         },
         child: Stack(fit: StackFit.expand, children: [
-          if (bg != null)
-            ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 50, sigmaY: 50, tileMode: TileMode.decal),
-              child: Opacity(opacity: 0.75, child: Image(image: bg, fit: BoxFit.cover, gaplessPlayback: true)),
-            ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x66060609), Color(0x99060609), Color(0xF2060609)],
-                stops: [0, 0.5, 1],
-              ),
-            ),
-          ),
+          NowBackground(item: item),
           SafeArea(
             child: Column(children: [
               SizedBox(
@@ -224,6 +210,7 @@ class NowPlayingPage extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
+                  if (track != null) TopIcon(VelaIcons.lyrics, tooltip: 'Dalszöveg', onPressed: () => openLyrics(context)),
                   TopIcon(VelaIcons.queue, tooltip: 'Lejátszási sor', onPressed: () => showQueueSheet(context)),
                 ]),
               ),
@@ -232,6 +219,35 @@ class NowPlayingPage extends ConsumerWidget {
         ]),
       ),
     );
+  }
+}
+
+/// A Most szól és a dalszöveg háttere: a borító elmosva, lefelé sötétedve.
+class NowBackground extends ConsumerWidget {
+  const NowBackground({super.key, required this.item});
+  final QueueItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final track = item.track;
+    final bg = track?.cover == null ? ref.watch(trackViewProvider(item)).cover : ref.watch(coverImageProvider((track!.cover, 256)));
+    return Stack(fit: StackFit.expand, children: [
+      if (bg != null)
+        ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 50, sigmaY: 50, tileMode: TileMode.decal),
+          child: Opacity(opacity: 0.75, child: Image(image: bg, fit: BoxFit.cover, gaplessPlayback: true)),
+        ),
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x66060609), Color(0x99060609), Color(0xF2060609)],
+            stops: [0, 0.5, 1],
+          ),
+        ),
+      ),
+    ]);
   }
 }
 

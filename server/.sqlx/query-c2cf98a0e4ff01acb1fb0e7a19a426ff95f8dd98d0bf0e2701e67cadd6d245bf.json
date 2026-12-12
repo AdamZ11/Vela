@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.path, t.title, t.artist, t.duration_ms, v.title AS album, a.name AS album_artist\n           FROM tracks t JOIN album_versions v ON v.id = t.version_id JOIN artists a ON a.id = v.artist_id\n           WHERE t.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "artist",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "duration_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "album",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "album_artist",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "c2cf98a0e4ff01acb1fb0e7a19a426ff95f8dd98d0bf0e2701e67cadd6d245bf"
+}

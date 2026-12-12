@@ -201,6 +201,17 @@ class VelaClient {
 
   Future<Track> track(int id) async => Track.fromJson(await _json('GET', '/api/tracks/$id'));
 
+  /// A szám dalszövege; `null`, ha nincs (a szerver `.lrc` fájlból, címkéből, vagy ha az admin
+  /// engedélyezte, az LRCLIB-ről adja).
+  Future<Lyrics?> lyrics(int trackId) async {
+    try {
+      return Lyrics.fromJson(await _json('GET', '/api/tracks/$trackId/lyrics'));
+    } on ApiException catch (e) {
+      if (e.status == 404 && e.code == 'no_lyrics') return null;
+      rethrow;
+    }
+  }
+
   Future<List<ArtistLetter>> artistLetters() async => [for (final l in await _jsonList('/api/artists/letters')) ArtistLetter.fromJson(l as Json)];
 
   /// Egy mappa tartalma; [path] nélkül a figyelt mappák.
