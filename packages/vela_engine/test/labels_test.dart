@@ -4,6 +4,7 @@ import 'package:vela_engine/vela_engine.dart';
 const dsd128 = SourceFormat(codec: 'dsf', label: 'DSD128', sampleRate: 5644800, dsd: true, channels: 2);
 const flac2496 = SourceFormat(codec: 'flac', label: 'FLAC 24/96', sampleRate: 96000, bits: 24, dsd: false, channels: 2);
 const cd = SourceFormat(codec: 'flac', label: 'FLAC 16/44,1', sampleRate: 44100, bits: 16, dsd: false, channels: 2);
+const opus = SourceFormat(codec: 'opus', label: 'Opus 48', sampleRate: 48000, bits: 24, dsd: false, channels: 2);
 
 void main() {
   test('mintavétel és DSD-bitráta', () {
@@ -16,6 +17,10 @@ void main() {
   });
 
   test('minőség', () {
+    expect(qualityOf(opus), Quality.lossy);
+    expect(qualityLabel(opus), 'Veszteséges');
+    expect(sourceChips(opus)[1].text, 'Opus · 48 kHz');
+    expect(sourceLine(opus), 'Opus · veszteséges · 48 kHz');
     expect(qualityOf(dsd128), Quality.dsd);
     expect(qualityOf(flac2496), Quality.hiRes);
     expect(qualityOf(cd), Quality.cd);

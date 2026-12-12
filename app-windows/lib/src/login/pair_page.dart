@@ -8,7 +8,6 @@ import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import 'login_background.dart';
 
 /// A QR-kód tartalma: a telefon ebből tudja, melyik szerver melyik kérését hagyja jóvá.
 String pairQrPayload(Uri server, String code) =>

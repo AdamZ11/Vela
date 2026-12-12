@@ -202,3 +202,16 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Platformfüggő részek | a token tárolója felület (`TokenStore`), az app adja meg (Windows: DPAPI, Android: a rendszer kulcstárolója); az eszköz neve felülírható provider | a mag ne függjön Windows-API-tól |
 | Teszt-segédek | `package:vela_core/testing.dart` (hamis motor, szerver, munkamenet) | mindkét app widget-tesztjei ezeket használják |
 | Közös felületi elemek | az üvegpanel, a mező és az elnémuló hullám, a gombok, chipek, a sziget-üzenet és a húzható lista a `vela_ui`-ba került (a `vela_ui` így a Riverpodot is használja) | az Android-app ugyanazt a kinézetet és ugyanazokat az üzeneteket kapja |
+
+## 2026. december 12. – Az Android-app
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Minimális Android | Android 10 (API 29); a bit-perfect USB Android 14-től | a motor AAudio-kimenete 10-től betölt; a régebbi telefonok a keverőn át szólnak |
+| Minőség hálózat szerint | Wi-Fi-n (és vezetéken) a Wi-Fi-s beállítás, alapból az eredeti fájl; mobilneten a mobilos, alapból FLAC 16/48. A döntés a hálózat típusán múlik, nem a szerver címén | VPN-en át mobilneten is magánhálózati a cím; a mobilnet adatforgalma számít |
+| Átkódolt folyam a motorban | a szerver átkódolt válaszát (200, `Accept-Ranges: none`) a motor sorban tölti egy ideiglenes fájlba; tekeréskor új kérés `start=ms`-sel, a hosszt az új `X-Vela-Duration-Ms` fejléc adja | eddig a motor csak Range-dzsel letölthető fájlt fogadott, így mobilneten nem szólt semmi |
+| Opus-dekóder | `symphonia-opus` (tisztán Rust, MPL-2.0), az Ogg előtöltését (pre-skip) a motor vágja le; a veszteséges kodekek 24 bites PCM-ként mennek tovább | nincs C-függőség és GPL; a 24 bit nem csonkítja a dekódolt lebegőpontos jelet |
+| Médiavezérlők | `audio_service` (előtérszolgáltatás, értesítés, zárolt képernyő, gombok) és `audio_session` (hangfókusz, kihúzott fejhallgató) | a lejátszás a háttérben is fusson, és viselkedjen úgy, ahogy egy zenelejátszótól várható |
+| Token | `flutter_secure_storage` (az Android kulcstárolója) | a token ne legyen olvasható a telefon fájljai között |
+| QR | `mobile_scanner`; két tartalom: `vela://login` (belépés jelszó nélkül) és `vela://pair` (egy Windows gép kérésének jóváhagyása, a gép nevével); a kód kézzel is beírható | ugyanaz a párosítás, mint a Windows-appban és az adminban; kamera nélkül is használható |
+| Közös elemek | az indítóképernyő, a jelszócsere, a belépés háttere, a lejátszásjelző, az üres állapot és a kedvencek csempéje közös (`vela_core`, `vela_ui`) | a két app ugyanúgy néz ki és ugyanazt mondja |

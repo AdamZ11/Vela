@@ -7,6 +7,7 @@ export 'src/vela_tokens.g.dart';
 export 'src/widgets/buttons.dart';
 export 'src/widgets/common.dart';
 export 'src/widgets/format_tag.dart';
+export 'src/widgets/glow_background.dart';
 export 'src/widgets/logo.dart';
 export 'src/widgets/reorder_list.dart';
 export 'src/widgets/seek_bar.dart';

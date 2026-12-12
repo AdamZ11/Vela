@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{Cmd, Event, Shared, TrackInfo};
-use crate::http::{HttpBytes, HttpOptions};
-use crate::input::{ByteSource, Location};
+use crate::http::{HttpOptions, Remote};
+use crate::input::Location;
 use crate::output::feeder::Feeder;
 use crate::output::{OpenFormat, OutputBackend, StreamSpec};
 use crate::{AudioSource, Error, Result};
@@ -50,7 +50,7 @@ impl Msg {
 /// A következő szám letöltése, előre elindítva (csak a szerver címeinél).
 struct Prefetch {
     location: Location,
-    result: Receiver<Result<HttpBytes>>,
+    result: Receiver<Result<Remote>>,
 }
 
 struct Decoder {
@@ -340,11 +340,10 @@ impl Decoder {
     fn open(&mut self, index: usize) -> Result<Box<dyn AudioSource>> {
         let location = &self.queue[index];
         if let Some(p) = self.prefetch.take_if(|p| &p.location == location) {
-            let bytes: Box<dyn ByteSource> = match p.result.recv() {
-                Ok(r) => Box::new(r?),
-                Err(_) => return Err(Error::Network(format!("{location}: a letöltés leállt"))),
+            return match p.result.recv() {
+                Ok(r) => crate::source::open_remote(r?, &location.to_string(), &self.http),
+                Err(_) => Err(Error::Network(format!("{location}: a letöltés leállt"))),
             };
-            return crate::source::open_bytes(bytes, location.extension().as_deref(), &location.to_string());
         }
         crate::source::open_location(location, &self.http)
     }
@@ -358,7 +357,7 @@ impl Decoder {
         let (tx, rx) = mpsc::channel();
         let (url, opts) = (url.clone(), self.http.clone());
         let spawned = std::thread::Builder::new().name("vela-elotoltes".into()).spawn(move || {
-            let _ = tx.send(HttpBytes::open(&url, &opts));
+            let _ = tx.send(crate::http::open(&url, &opts));
         });
         self.prefetch = spawned.is_ok().then(|| Prefetch { location: location.clone(), result: rx });
     }

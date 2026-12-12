@@ -387,7 +387,7 @@ class PlayerController extends Notifier<PlayerViewState> {
     final session = ref.read(sessionProvider).value;
     if (session is! LoggedIn) return const [];
     final client = session.client;
-    final format = isHomeNetwork(client.baseUrl) ? null : ref.read(streamQualityProvider).format;
+    final format = ref.read(streamFormatProvider)(client.baseUrl);
     return [for (final t in tracks) QueueItem.server(client.streamUri(t.id, format: format).toString(), t)];
   }
 
@@ -452,6 +452,16 @@ class PlayerController extends Notifier<PlayerViewState> {
       return;
     }
     _engine?.togglePause();
+  }
+
+  /// Indítás (ha szünetel vagy véget ért); a médiagombokhoz és az értesítéshez.
+  void play() {
+    if (!state.playing) togglePlay();
+  }
+
+  /// Szünet (ha szól); pl. hívás, vagy kihúzott fejhallgató.
+  void pause() {
+    if (state.playing) _engine?.pause();
   }
 
   void next() => _engine?.next();

@@ -49,7 +49,11 @@ enum VelaIcons {
   user('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
   music('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
   chevronUp('<path d="m6 15 6-6 6 6"/>'),
-  dragHandle('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>');
+  dragHandle('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/>'),
+  usb('<rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="15" r="2.5"/><path d="M10 7h4"/>'),
+  speaker('<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>'),
+  clock('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  wifi('<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01" stroke-width="3"/>');
 
   const VelaIcons(this.body);
 

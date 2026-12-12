@@ -4,8 +4,6 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import 'login/login_page.dart';
-import 'login/password_page.dart';
-import 'login/splash.dart';
 import 'shell/nav.dart';
 import 'shell/shell.dart';
 

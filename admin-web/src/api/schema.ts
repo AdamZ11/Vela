@@ -886,7 +886,8 @@ export interface paths {
         /**
          * A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).
          *     A `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a
-         *     `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát.
+         *     `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát, az
+         *     `X-Vela-Duration-Ms` pedig a hátralévő hosszt (a folyamból ez előre nem derül ki).
          */
         get: operations["stream"];
         put?: never;

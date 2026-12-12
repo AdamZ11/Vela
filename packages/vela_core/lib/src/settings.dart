@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vela_engine/vela_engine.dart';
 
+import 'session.dart';
+
 /// A kimenet beállításai: melyik eszközre szól, meddig tartsa meg szünetben, és ASIO-n hogyan
 /// menjen a DSD.
 final class OutputSettings {
@@ -75,7 +77,8 @@ class OutputSettingsNotifier extends Notifier<OutputSettings> {
 enum StreamQuality {
   original(null, 'Eredeti'),
   flac('flac', 'FLAC 16/48'),
-  opus256('opus256', 'Opus 256');
+  opus256('opus256', 'Opus 256'),
+  opus128('opus128', 'Opus 128');
 
   const StreamQuality(this.format, this.label);
 
@@ -84,20 +87,36 @@ enum StreamQuality {
   final String label;
 }
 
+/// A távoli (Windows) / Wi-Fi-s (Android) minőség; alapból az eredeti fájl.
 final streamQualityProvider = NotifierProvider<StreamQualityNotifier, StreamQuality>(StreamQualityNotifier.new);
 
+/// A minőség mobilneten (Android); alapból FLAC 16/48.
+final mobileQualityProvider = NotifierProvider<StreamQualityNotifier, StreamQuality>(
+  () => StreamQualityNotifier(key: 'stream.quality.mobile', fallback: StreamQuality.flac),
+);
+
+/// Az új szerverszámok `format` paramétere a szerver címe alapján (`null`: az eredeti fájl).
+/// Alapból: otthoni hálózaton az eredeti, különben a beállított minőség. Az Android-app a
+/// hálózat típusa (Wi-Fi vagy mobilnet) szerint felülírja.
+final streamFormatProvider = Provider<String? Function(Uri server)>((ref) {
+  return (server) => isHomeNetwork(server) ? null : ref.read(streamQualityProvider).format;
+});
+
 class StreamQualityNotifier extends Notifier<StreamQuality> {
-  static const _key = 'stream.quality';
+  StreamQualityNotifier({this.key = 'stream.quality', this.fallback = StreamQuality.original});
+
+  final String key;
+  final StreamQuality fallback;
 
   @override
   StreamQuality build() {
-    final name = ref.watch(preferencesProvider).getString(_key);
-    return StreamQuality.values.where((q) => q.name == name).firstOrNull ?? StreamQuality.original;
+    final name = ref.watch(preferencesProvider).getString(key);
+    return StreamQuality.values.where((q) => q.name == name).firstOrNull ?? fallback;
   }
 
   Future<void> set(StreamQuality q) async {
     state = q;
-    await ref.read(preferencesProvider).setString(_key, q.name);
+    await ref.read(preferencesProvider).setString(key, q.name);
   }
 }
 

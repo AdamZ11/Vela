@@ -32,25 +32,6 @@ class CoverMosaic extends ConsumerWidget {
   }
 }
 
-/// A „Kedvenc dalok” borítója: rózsaszín–lila színátmenet, szív.
-class HeartTile extends StatelessWidget {
-  const HeartTile({super.key, required this.size, this.radius = VelaRadius.card});
-  final double size;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFEC6F9B), Color(0xFFA78BFA)]),
-        ),
-        alignment: Alignment.center,
-        child: VelaSvgIcon(VelaIcons.heartFilled, size: (size * 0.38).roundToDouble(), color: Colors.white),
-      );
-}
-
 /// Üvegpanel párbeszédablakban (új lista, átnevezés, törlés megerősítése).
 Future<T?> showGlassDialog<T>(BuildContext context, Widget child) => showDialog<T>(
       context: context,
