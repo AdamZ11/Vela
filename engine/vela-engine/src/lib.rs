@@ -33,6 +33,7 @@ pub mod pack;
 pub mod pcm;
 pub mod player;
 pub mod source;
+pub mod stretch;
 pub mod transcoded;
 pub mod verify;
 

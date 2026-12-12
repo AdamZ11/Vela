@@ -366,6 +366,8 @@ fn play(
                     Event::DeviceReleased => println!("\n  [eszköz elengedve]"),
                     Event::TrackError { location, message, .. } => println!("\n  ! {}: {message}", location_name(&location)),
                     Event::OutputError(m) => println!("\n  ! kimenet: {m}"),
+                    Event::Transition { secs, .. } => println!("\n  [Automix-átmenet: {secs:.1} mp]"),
+                    Event::PathChanged { verdict, .. } => println!("\n  [jelút: {}]", verdict.chip_text()),
                 }
             }
         })

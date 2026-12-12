@@ -68,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -2069332934;
+  int get rustContentHash => 1014097942;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -133,6 +133,11 @@ abstract class RustLibApi extends BaseApi {
     required VelaPlayer that,
     String? token,
     String? cacheDir,
+  });
+
+  void crateApiPlayerVelaPlayerSetTransitions({
+    required VelaPlayer that,
+    required List<AutomixTransition> transitions,
   });
 
   void crateApiPlayerVelaPlayerSetUpcoming({
@@ -596,6 +601,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  void crateApiPlayerVelaPlayerSetTransitions({
+    required VelaPlayer that,
+    required List<AutomixTransition> transitions,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVelaPlayer(
+            that,
+            serializer,
+          );
+          sse_encode_list_automix_transition(transitions, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPlayerVelaPlayerSetTransitionsConstMeta,
+        argValues: [that, transitions],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPlayerVelaPlayerSetTransitionsConstMeta =>
+      const TaskConstMeta(
+        debugName: "VelaPlayer_set_transitions",
+        argNames: ["that", "transitions"],
+      );
+
+  @override
   void crateApiPlayerVelaPlayerSetUpcoming({
     required VelaPlayer that,
     required int after,
@@ -611,7 +649,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_u_32(after, serializer);
           sse_encode_list_String(paths, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -640,7 +678,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_player_status,
@@ -666,7 +704,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -692,7 +730,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -717,7 +755,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -745,7 +783,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 20,
             port: port_,
           );
         },
@@ -778,7 +816,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 21,
             port: port_,
           );
         },
@@ -808,7 +846,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 22,
             port: port_,
           );
         },
@@ -833,7 +871,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -858,7 +896,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 24,
             port: port_,
           );
         },
@@ -886,7 +924,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 25,
             port: port_,
           );
         },
@@ -974,6 +1012,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AutomixTransition dco_decode_automix_transition(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return AutomixTransition(
+      from: dco_decode_String(arr[0]),
+      to: dco_decode_String(arr[1]),
+      outAt: dco_decode_f_64(arr[2]),
+      inAt: dco_decode_f_64(arr[3]),
+      length: dco_decode_f_64(arr[4]),
+      fromBpm: dco_decode_opt_box_autoadd_f_64(arr[5]),
+      toBpm: dco_decode_opt_box_autoadd_f_64(arr[6]),
+    );
+  }
+
+  @protected
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
@@ -1057,6 +1112,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<AudioDevice> dco_decode_list_audio_device(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_audio_device).toList();
+  }
+
+  @protected
+  List<AutomixTransition> dco_decode_list_automix_transition(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_automix_transition).toList();
   }
 
   @protected
@@ -1159,19 +1220,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlayerEvent dco_decode_player_event(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return PlayerEvent(
       kind: dco_decode_player_event_kind(arr[0]),
       index: dco_decode_opt_box_autoadd_u_32(arr[1]),
-      secs: dco_decode_opt_box_autoadd_f_64(arr[2]),
-      path: dco_decode_opt_String(arr[3]),
-      source: dco_decode_opt_box_autoadd_source_format(arr[4]),
-      output: dco_decode_opt_box_autoadd_output_format(arr[5]),
-      verdict: dco_decode_opt_box_autoadd_path_verdict(arr[6]),
-      state: dco_decode_opt_box_autoadd_playback_state(arr[7]),
-      device: dco_decode_opt_String(arr[8]),
-      message: dco_decode_opt_String(arr[9]),
+      from: dco_decode_opt_box_autoadd_u_32(arr[2]),
+      secs: dco_decode_opt_box_autoadd_f_64(arr[3]),
+      path: dco_decode_opt_String(arr[4]),
+      source: dco_decode_opt_box_autoadd_source_format(arr[5]),
+      output: dco_decode_opt_box_autoadd_output_format(arr[6]),
+      verdict: dco_decode_opt_box_autoadd_path_verdict(arr[7]),
+      state: dco_decode_opt_box_autoadd_playback_state(arr[8]),
+      device: dco_decode_opt_String(arr[9]),
+      message: dco_decode_opt_String(arr[10]),
     );
   }
 
@@ -1336,6 +1398,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AutomixTransition sse_decode_automix_transition(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_from = sse_decode_String(deserializer);
+    var var_to = sse_decode_String(deserializer);
+    var var_outAt = sse_decode_f_64(deserializer);
+    var var_inAt = sse_decode_f_64(deserializer);
+    var var_length = sse_decode_f_64(deserializer);
+    var var_fromBpm = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_toBpm = sse_decode_opt_box_autoadd_f_64(deserializer);
+    return AutomixTransition(
+      from: var_from,
+      to: var_to,
+      outAt: var_outAt,
+      inAt: var_inAt,
+      length: var_length,
+      fromBpm: var_fromBpm,
+      toBpm: var_toBpm,
+    );
+  }
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
@@ -1438,6 +1523,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <AudioDevice>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_audio_device(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<AutomixTransition> sse_decode_list_automix_transition(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <AutomixTransition>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_automix_transition(deserializer));
     }
     return ans_;
   }
@@ -1603,6 +1702,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_kind = sse_decode_player_event_kind(deserializer);
     var var_index = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_from = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_secs = sse_decode_opt_box_autoadd_f_64(deserializer);
     var var_path = sse_decode_opt_String(deserializer);
     var var_source = sse_decode_opt_box_autoadd_source_format(deserializer);
@@ -1614,6 +1714,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return PlayerEvent(
       kind: var_kind,
       index: var_index,
+      from: var_from,
       secs: var_secs,
       path: var_path,
       source: var_source,
@@ -1805,6 +1906,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_automix_transition(
+    AutomixTransition self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.from, serializer);
+    sse_encode_String(self.to, serializer);
+    sse_encode_f_64(self.outAt, serializer);
+    sse_encode_f_64(self.inAt, serializer);
+    sse_encode_f_64(self.length, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.fromBpm, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.toBpm, serializer);
+  }
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
@@ -1903,6 +2019,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_audio_device(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_automix_transition(
+    List<AutomixTransition> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_automix_transition(item, serializer);
     }
   }
 
@@ -2054,6 +2182,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_player_event_kind(self.kind, serializer);
     sse_encode_opt_box_autoadd_u_32(self.index, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.from, serializer);
     sse_encode_opt_box_autoadd_f_64(self.secs, serializer);
     sse_encode_opt_String(self.path, serializer);
     sse_encode_opt_box_autoadd_source_format(self.source, serializer);
@@ -2207,6 +2336,15 @@ class VelaPlayerImpl extends RustOpaque implements VelaPlayer {
         that: this,
         token: token,
         cacheDir: cacheDir,
+      );
+
+  /// Az Automix-átmenetek (az eddigieket lecseréli; üres lista: nincs Automix). Csak ott
+  /// keveredik, ahol a két szám ugyanazon a kimeneten mehet (DSD-nél, eltérő mintavételnél
+  /// hézagmentes váltás marad); az átmenet előtt és után a jel bit-perfect.
+  void setTransitions({required List<AutomixTransition> transitions}) =>
+      RustLib.instance.api.crateApiPlayerVelaPlayerSetTransitions(
+        that: this,
+        transitions: transitions,
       );
 
   /// A sor `after` utáni részének cseréje (a „Következik” szerkesztése); a szóló szám nem
