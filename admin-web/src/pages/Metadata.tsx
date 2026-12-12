@@ -12,7 +12,7 @@ import { useErrorToast, useToast } from '../components/toast';
 import { Alert, Button, Cover, Dialog, Field, LoadError, QualityTag, Tag, useTitle } from '../components/ui';
 import { t } from '../i18n';
 import { bytes, when } from '../lib/format';
-import { Link } from '../lib/router';
+import { Link, navigate } from '../lib/router';
 
 const FILTERS: MetadataFilter[] = ['incomplete', 'all', 'edited'];
 const PAGE = 100;
@@ -201,15 +201,59 @@ function fillFrom(a: AlbumMetadata, f: Form, d: ReleaseDetails): { form: Form; t
   return { form, tracksFilled };
 }
 
+// Egyszerre legfeljebb két bélyegkép töltődik: a lassan válaszoló Cover Art Archive ne foglalja
+// le a böngésző összes kapcsolatát a szerver felé (a többi kérés addig várna).
+const THUMB_SLOTS = 2;
+let thumbsLoading = 0;
+const thumbQueue: (() => void)[] = [];
+
+/** Sorba áll egy bélyegképhelyért; a visszakapott függvény elengedi (többször is hívható). */
+function thumbSlot(start: () => void): () => void {
+  let state: 'waiting' | 'loading' | 'done' = 'waiting';
+  const run = () => {
+    state = 'loading';
+    thumbsLoading++;
+    start();
+  };
+  if (thumbsLoading < THUMB_SLOTS) run();
+  else thumbQueue.push(run);
+  return () => {
+    if (state === 'waiting') thumbQueue.splice(thumbQueue.indexOf(run), 1);
+    if (state === 'loading') {
+      thumbsLoading--;
+      thumbQueue.shift()?.();
+    }
+    state = 'done';
+  };
+}
+
 function CandidateCover({ id }: { id: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed)
+  const [state, setState] = useState<'waiting' | 'loading' | 'failed'>('waiting');
+  const release = useRef<() => void>(() => {});
+  useEffect(() => {
+    release.current = thumbSlot(() => setState('loading'));
+    return () => release.current();
+  }, []);
+  if (state !== 'loading')
     return (
       <div className="art none" aria-hidden="true">
-        <Icon name="image" size={16} />
+        {state === 'failed' && <Icon name="image" size={16} />}
       </div>
     );
-  return <img className="art" src={`/api/metadata/releases/${encodeURIComponent(id)}/cover`} alt="" width={48} height={48} loading="lazy" onError={() => setFailed(true)} />;
+  return (
+    <img
+      className="art"
+      src={`/api/metadata/releases/${encodeURIComponent(id)}/cover?size=thumb`}
+      alt=""
+      width={48}
+      height={48}
+      onLoad={() => release.current()}
+      onError={() => {
+        release.current();
+        setState('failed');
+      }}
+    />
+  );
 }
 
 function MatchDialog({ album, form, onPick, onClose }: { album: AlbumMetadata; form: Form; onPick: (d: ReleaseDetails) => void; onClose: () => void }) {
@@ -306,7 +350,10 @@ function ResetDialog({ album, onClose }: { album: AlbumMetadata; onClose: () => 
     reset.mutate(album.id, {
       onSuccess: (r) => {
         onClose();
-        toast({ text: t.metadata.resetDone, detail: r.scanStarted ? t.metadata.resetScan : t.metadata.resetLater });
+        if (r.albumId !== null && r.albumId !== undefined) {
+          toast({ text: t.metadata.resetDone, detail: t.metadata.resetRead });
+          if (r.albumId !== album.id) navigate(`/metaadatok/${r.albumId}`, { replace: true });
+        } else toast({ text: t.metadata.resetDone, detail: r.scanStarted ? t.metadata.resetScan : t.metadata.resetLater });
       },
     });
   return (

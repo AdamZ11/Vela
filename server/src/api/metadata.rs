@@ -504,18 +504,31 @@ pub async fn update_album_metadata(
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MetadataReset {
-    /// Elindult-e a fájlok újraolvasása (ha már fut egy szkennelés, a következő olvassa újra).
+    /// Az album a visszaállítás után: a fájlok adatai szerint másik albumba is kerülhetett.
+    /// Üres, ha a mappát nem sikerült azonnal újraolvasni.
+    pub album_id: Option<i64>,
+    /// Ha nem sikerült azonnal újraolvasni: elindult-e helyette a szkennelés (ha már fut egy,
+    /// a következő olvassa újra).
     pub scan_started: bool,
 }
 
-/// A javítások törlése: az album (és a számai) újra a fájlok szerint. A mappát újraolvassa.
+/// A javítások törlése: az album (és a számai) újra a fájlok szerint. A mappát azonnal
+/// újraolvassa; ha ez nem megy (fut egy szkennelés, nem érhető el), szkennelést indít.
 #[utoipa::path(delete, path = "/api/metadata/albums/{id}", tag = "Metaadatok", params(("id" = i64, Path)),
     responses((status = 200, body = MetadataReset), (status = 404, body = ErrorBody)), security(("token" = []), ("cookie" = [])))]
 pub async fn reset_album_metadata(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> ApiResult<Json<MetadataReset>> {
-    let folders: Vec<i64> = sqlx::query_scalar!("SELECT DISTINCT folder_id FROM album_versions WHERE album_id = $1", id).fetch_all(&s.pool).await?;
-    if folders.is_empty() {
+    let dirs: Vec<(i64, String, i64)> = sqlx::query!(
+        r#"SELECT folder_id, dir, max(seen_scan) AS "seen_scan!" FROM album_versions WHERE album_id = $1 GROUP BY folder_id, dir ORDER BY dir"#,
+        id
+    )
+    .fetch_all(&s.pool)
+    .await?
+    .into_iter()
+    .map(|r| (r.folder_id, r.dir, r.seen_scan))
+    .collect();
+    let Some((_, first_dir, _)) = dirs.first().cloned() else {
         return Err(ApiError::not_found("album"));
-    }
+    };
     let mut tx = s.pool.begin().await?;
     sqlx::query!(
         "DELETE FROM track_edits WHERE track_id IN (SELECT t.id FROM tracks t JOIN album_versions v ON v.id = t.version_id WHERE v.album_id = $1)",
@@ -524,19 +537,25 @@ pub async fn reset_album_metadata(State(s): State<AppState>, UrlPath(id): UrlPat
     .execute(&mut *tx)
     .await?;
     sqlx::query!("DELETE FROM album_edits WHERE album_id = $1", id).execute(&mut *tx).await?;
-    // A mappák a következő szkenneléskor biztosan újra beolvasódnak.
+    // Ha az azonnali újraolvasás nem sikerül, a következő szkennelés biztosan beolvassa.
     sqlx::query!("UPDATE album_versions SET fingerprint = '' WHERE dir IN (SELECT dir FROM album_versions WHERE album_id = $1)", id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    let folder = (folders.len() == 1).then(|| folders[0]);
+    let folders: Vec<i64> = dirs.iter().map(|d| d.0).collect();
+    if s.scanner.reread(dirs).await? {
+        let album_id = sqlx::query_scalar!("SELECT album_id FROM album_versions WHERE dir = $1 ORDER BY id LIMIT 1", first_dir).fetch_optional(&s.pool).await?;
+        tracing::info!(album = id, now = album_id, "metaadat-javítások törölve, a mappa újraolvasva");
+        return Ok(Json(MetadataReset { album_id, scan_started: false }));
+    }
+    let folder = folders.iter().all(|&f| f == folders[0]).then(|| folders[0]);
     let scan_started = match s.scanner.start(folder, false).await {
         Ok(_) => true,
         Err(StartError::AlreadyRunning | StartError::UnknownFolder) => false,
         Err(StartError::Db(e)) => return Err(e.into()),
     };
     tracing::info!(album = id, scan_started, "metaadat-javítások törölve");
-    Ok(Json(MetadataReset { scan_started }))
+    Ok(Json(MetadataReset { album_id: None, scan_started }))
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -618,9 +637,12 @@ pub async fn musicbrainz_release(State(s): State<AppState>, UrlPath(mbid): UrlPa
 pub struct ReleaseCoverQuery {
     /// A kiadáscsoport: ha a kiadásnak nincs borítója, ezé.
     pub group: Option<String>,
+    /// `thumb`: 250 px-es bélyegkép (a találatlistához); alapból 500 px-es előnézet.
+    pub size: Option<String>,
 }
 
-/// A kiadás borítójának előnézete (500 px) a Cover Art Archive-ból.
+/// A kiadás borítójának előnézete (500 vagy 250 px) a Cover Art Archive-ból. A „nincs borító”
+/// választ is egy óráig tárolhatja a böngésző.
 #[utoipa::path(get, path = "/api/metadata/releases/{mbid}/cover", tag = "Metaadatok", params(("mbid" = String, Path), ReleaseCoverQuery),
     responses((status = 200, description = "JPEG vagy PNG kép", content_type = "image/jpeg"), (status = 404, body = ErrorBody),
         (status = 409, body = ErrorBody), (status = 502, body = ErrorBody)),
@@ -628,10 +650,13 @@ pub struct ReleaseCoverQuery {
 pub async fn release_cover(State(s): State<AppState>, UrlPath(mbid): UrlPath<String>, Query(q): Query<ReleaseCoverQuery>) -> ApiResult<Response> {
     ensure_online(&s).await?;
     let mb = s.musicbrainz.clone();
-    let data = tokio::task::spawn_blocking(move || mb.front_cover(&mbid, q.group.as_deref(), CoverSize::Preview))
-        .await?
-        .map_err(unavailable)?
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no_cover", "Ehhez a kiadáshoz nincs borító a Cover Art Archive-ban."))?;
+    let size = if q.size.as_deref() == Some("thumb") { CoverSize::Thumb } else { CoverSize::Preview };
+    let found = tokio::task::spawn_blocking(move || mb.front_cover(&mbid, q.group.as_deref(), size)).await?.map_err(unavailable)?;
+    let Some(data) = found else {
+        let mut res = ApiError::new(StatusCode::NOT_FOUND, "no_cover", "Ehhez a kiadáshoz nincs borító a Cover Art Archive-ban.").into_response();
+        res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=3600"));
+        return Ok(res);
+    };
     let mime = if data.starts_with(b"\x89PNG") { "image/png" } else { "image/jpeg" };
     let mut res = data.into_response();
     res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));

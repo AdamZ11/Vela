@@ -491,7 +491,10 @@ export interface paths {
         /** Az album adatainak mentése. A választ a javított állapot. */
         put: operations["update_album_metadata"];
         post?: never;
-        /** A javítások törlése: az album (és a számai) újra a fájlok szerint. A mappát újraolvassa. */
+        /**
+         * A javítások törlése: az album (és a számai) újra a fájlok szerint. A mappát azonnal
+         *     újraolvassa; ha ez nem megy (fut egy szkennelés, nem érhető el), szkennelést indít.
+         */
         delete: operations["reset_album_metadata"];
         options?: never;
         head?: never;
@@ -559,7 +562,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A kiadás borítójának előnézete (500 px) a Cover Art Archive-ból. */
+        /**
+         * A kiadás borítójának előnézete (500 vagy 250 px) a Cover Art Archive-ból. A „nincs borító”
+         *     választ is egy óráig tárolhatja a böngésző.
+         */
         get: operations["release_cover"];
         put?: never;
         post?: never;
@@ -1566,7 +1572,16 @@ export interface components {
             total: number;
         };
         MetadataReset: {
-            /** @description Elindult-e a fájlok újraolvasása (ha már fut egy szkennelés, a következő olvassa újra). */
+            /**
+             * Format: int64
+             * @description Az album a visszaállítás után: a fájlok adatai szerint másik albumba is kerülhetett.
+             *     Üres, ha a mappát nem sikerült azonnal újraolvasni.
+             */
+            albumId?: number | null;
+            /**
+             * @description Ha nem sikerült azonnal újraolvasni: elindult-e helyette a szkennelés (ha már fut egy,
+             *     a következő olvassa újra).
+             */
             scanStarted: boolean;
         };
         /** @description Egy szám a szerkesztőben. */
@@ -3216,6 +3231,8 @@ export interface operations {
             query?: {
                 /** @description A kiadáscsoport: ha a kiadásnak nincs borítója, ezé. */
                 group?: string;
+                /** @description `thumb`: 250 px-es bélyegkép (a találatlistához); alapból 500 px-es előnézet. */
+                size?: string;
             };
             header?: never;
             path: {

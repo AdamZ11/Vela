@@ -20,6 +20,8 @@ const MAX_IMAGE: u64 = 25 * 1024 * 1024;
 /// A borító mérete a Cover Art Archive-ban (a hosszabbik oldal).
 #[derive(Debug, Clone, Copy)]
 pub enum CoverSize {
+    /// Bélyegkép a találatlistában.
+    Thumb,
     /// Előnézet az adminban.
     Preview,
     /// Ezt mentjük el.
@@ -29,8 +31,17 @@ pub enum CoverSize {
 impl CoverSize {
     fn path(self) -> &'static str {
         match self {
+            Self::Thumb => "front-250",
             Self::Preview => "front-500",
             Self::Large => "front-1200",
+        }
+    }
+
+    /// Az előnézetekre nem érdemes sokáig várni: a lassú válasz a böngésző kapcsolatait foglalja.
+    fn timeout(self) -> Duration {
+        match self {
+            Self::Thumb | Self::Preview => Duration::from_secs(8),
+            Self::Large => Duration::from_secs(20),
         }
     }
 }
@@ -154,7 +165,8 @@ impl MusicBrainz {
     pub fn front_cover(&self, release: &str, group: Option<&str>, size: CoverSize) -> Result<Option<Vec<u8>>, String> {
         let candidates = [Some(("release", release)), group.map(|g| ("release-group", g))];
         for (kind, id) in candidates.into_iter().flatten().filter(|(_, id)| is_mbid(id)) {
-            let mut res = self.agent.get(format!("{}/{kind}/{id}/{}", self.caa, size.path())).call().map_err(|e| format!("Cover Art Archive: {e}"))?;
+            let req = self.agent.get(format!("{}/{kind}/{id}/{}", self.caa, size.path())).config().timeout_global(Some(size.timeout())).build();
+            let mut res = req.call().map_err(|e| format!("Cover Art Archive: {e}"))?;
             match res.status().as_u16() {
                 200 => return res.body_mut().with_config().limit(MAX_IMAGE).read_to_vec().map(Some).map_err(|e| format!("Cover Art Archive: {e}")),
                 404 => continue,

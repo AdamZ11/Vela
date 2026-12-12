@@ -121,7 +121,8 @@ rákerülnek a fájlokból olvasott adatokra. Egy album javítása az összes ve
 - `GET` / `PUT /api/metadata/albums/{id}` – az album adatai, számai, borítója; mentéskor csak az
   lesz javítás, ami eltér a mostanitól;
 - `POST /api/metadata/covers` – borítókép feltöltése (JPEG vagy PNG, legfeljebb 20 MB);
-- `DELETE /api/metadata/albums/{id}` – a javítások törlése és a mappa újraolvasása.
+- `DELETE /api/metadata/albums/{id}` – a javítások törlése és a mappa azonnali újraolvasása (ha
+  épp fut egy szkennelés, vagy a mappa nem érhető el, szkennelést indít helyette).
 
 Ha az admin bekapcsolja az **online metaadatokat** (Beállítások → Online források), az
 „Online egyeztetés” a [MusicBrainzen](https://musicbrainz.org) keres

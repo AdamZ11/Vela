@@ -318,6 +318,27 @@ describe('metaadatok', () => {
     });
   });
 
+  it('a visszaállítás után a fájlok adatai látszanak', async () => {
+    let edited = true;
+    const calls = mockApi({
+      ...routes(false),
+      'GET /api/metadata/albums/5': () =>
+        edited ? { ...album, year: 2021, missing: ['cover', 'genre'], editedFields: ['year'], editedAt: new Date().toISOString() } : album,
+      'DELETE /api/metadata/albums/5': () => {
+        edited = false;
+        return { albumId: 5, scanStarted: false };
+      },
+    });
+    history.replaceState(null, '', '/metaadatok/5');
+    renderApp();
+    expect(await screen.findByLabelText('Év')).toHaveValue('2021');
+    await userEvent.click(screen.getByRole('button', { name: 'Visszaállítás a fájlok szerint' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Visszaállítás a fájlok szerint' }));
+    expect(await screen.findByText(/újraolvasta a mappát/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Év')).toHaveValue(''));
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+  });
+
   it('kikapcsolt online forrásnál a szerver nem kérdez, a beállításokhoz visz', async () => {
     const calls = mockApi(routes(false));
     history.replaceState(null, '', '/metaadatok/5');

@@ -437,6 +437,7 @@ export const hu = {
     resetLead: 'Az albumnál és a számainál javított adatok törlődnek, és a szerver újraolvassa a mappát. A zenei fájlok nem változnak.',
     resetBusy: 'Visszaállítás…',
     resetDone: 'A javítások törölve.',
+    resetRead: 'A szerver újraolvasta a mappát: a fájlok adatai látszanak.',
     resetScan: 'A mappa újraolvasása elindult; pár másodperc múlva a fájlok adatai látszanak.',
     resetLater: 'A mappa a következő szkenneléskor olvasódik újra.',
     match: {

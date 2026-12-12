@@ -70,6 +70,7 @@ async fn mock_cover(UrlPath((kind, id, size)): UrlPath<(String, String, String)>
     match (kind.as_str(), id.as_str(), size.as_str()) {
         ("release-group", GROUP, "front-1200") => ([(header::CONTENT_TYPE, "image/png")], png(600, 600)).into_response(),
         ("release-group", GROUP, "front-500") => ([(header::CONTENT_TYPE, "image/png")], png(500, 500)).into_response(),
+        ("release-group", GROUP, "front-250") => ([(header::CONTENT_TYPE, "image/png")], png(250, 250)).into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -163,8 +164,11 @@ async fn metadata_edits_survive_rescans() {
     let (status, headers, bytes) = t.raw(Method::GET, &format!("/api/metadata/releases/{RELEASE}/cover?group={GROUP}"), None, &[("authorization", &format!("Bearer {}", t.token))]).await;
     assert_eq!((status, headers[header::CONTENT_TYPE].to_str().unwrap()), (StatusCode::OK, "image/png"));
     assert!(bytes.starts_with(b"\x89PNG"));
-    let (status, _, _) = t.raw(Method::GET, &format!("/api/metadata/releases/{RELEASE}/cover"), None, &[("authorization", &format!("Bearer {}", t.token))]).await;
+    let (status, _, bytes) = t.raw(Method::GET, &format!("/api/metadata/releases/{RELEASE}/cover?group={GROUP}&size=thumb"), None, &[("authorization", &format!("Bearer {}", t.token))]).await;
+    assert_eq!((status, bytes == png(250, 250)), (StatusCode::OK, true));
+    let (status, headers, _) = t.raw(Method::GET, &format!("/api/metadata/releases/{RELEASE}/cover"), None, &[("authorization", &format!("Bearer {}", t.token))]).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "a kiadásnak magának nincs borítója");
+    assert_eq!(headers[header::CACHE_CONTROL], "private, max-age=3600");
 
     // Mentés: év, műfaj, kiadó, borító a kiadáscsoporttól, és egy szám címe.
     let save = json!({
@@ -233,10 +237,9 @@ async fn metadata_edits_survive_rescans() {
     let page = t.get("/api/metadata/albums?filter=edited").await;
     assert_eq!((titles(&page), page["edited"].as_i64(), page["incomplete"].as_i64()), (vec!["Válogatás", "Fekete tenger"], Some(2), Some(1)));
 
-    // Visszaállítás: a fájlok szerint, újraolvasással.
+    // Visszaállítás: a fájlok szerint, a mappa azonnali újraolvasásával.
     let (status, body) = t.call(Method::DELETE, &format!("/api/metadata/albums/{album}"), None).await;
-    assert_eq!((status, body), (StatusCode::OK, json!({ "scanStarted": true })));
-    assert_eq!(t.wait_scan().await["status"], "done");
+    assert_eq!((status, body), (StatusCode::OK, json!({ "albumId": album, "scanStarted": false })));
     let reset = t.get(&format!("/api/metadata/albums/{album}")).await;
     assert_eq!((reset["year"].clone(), reset["genre"].clone(), reset["cover"].clone(), reset["editedFields"].clone()), (Value::Null, Value::Null, Value::Null, json!([])));
     assert_eq!((reset["tracks"][1]["title"].as_str(), reset["tracks"][1]["edited"].as_bool()), (Some("So es szel"), Some(false)));
