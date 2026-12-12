@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH cur AS (\n               SELECT GREATEST($1::int, COALESCE(max(signal_version), 0), 1) AS sv,\n                      GREATEST($2::int, COALESCE(max(model_version), 0), 1) AS mv\n               FROM track_analysis\n           ), fresh AS (\n               SELECT a.* FROM track_analysis a JOIN tracks t ON t.id = a.track_id\n               WHERE a.file_size = t.file_size AND a.modified_at = t.modified_at\n           )\n           SELECT\n               (SELECT count(*) FROM tracks) AS \"tracks!\",\n               count(*) FILTER (WHERE signal_version >= cur.sv AND signal_error IS NULL) AS \"signal_done!\",\n               count(*) FILTER (WHERE signal_version >= cur.sv AND signal_error IS NOT NULL) AS \"signal_failed!\",\n               count(*) FILTER (WHERE signal_error IS NULL AND model_version >= cur.mv AND model_error IS NULL) AS \"model_done!\",\n               count(*) FILTER (WHERE signal_error IS NOT NULL OR (model_version >= cur.mv AND model_error IS NOT NULL)) AS \"model_failed!\",\n               count(bpm) AS \"tempo!\", count(camelot) AS \"key!\", count(loudness_lufs) AS \"loudness!\",\n               count(energy) AS \"mood!\", count(genres) AS \"genre!\", count(embedding) AS \"similarity!\"\n           FROM cur LEFT JOIN fresh ON true\n           GROUP BY cur.sv, cur.mv",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tracks!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "signal_done!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "signal_failed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "model_done!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "model_failed!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "tempo!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "key!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "loudness!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "mood!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "genre!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "similarity!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d87b58eee8181d9abe6ca740ee18f75f0bf0cba6d22ea03738be4fcb826775d5"
+}

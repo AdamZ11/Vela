@@ -241,6 +241,375 @@
         ]
       }
     },
+    "/api/analysis": {
+      "get": {
+        "tags": [
+          "Zeneelemzés"
+        ],
+        "summary": "A zeneelemzés állása: szakaszonként, jellemzőnként, a becsült hátralévő idővel és az elérhető\nelemzőkkel.",
+        "operationId": "analysis_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/analysis/map": {
+      "get": {
+        "tags": [
+          "Zeneelemzés"
+        ],
+        "summary": "A zenetár térképe: vízszintesen az energia, függőlegesen a hangulat.",
+        "operationId": "library_map",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Legfeljebb ennyi pont (alapból 1500, legfeljebb 5000).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryMap"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/analysis/reanalyze": {
+      "post": {
+        "tags": [
+          "Zeneelemzés"
+        ],
+        "summary": "Teljes újraelemzés: minden szám újra sorra kerül. A régi eredmények addig használhatók.",
+        "operationId": "reanalyze",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/analyzer/claim": {
+      "post": {
+        "tags": [
+          "Elemző"
+        ],
+        "summary": "Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, lejátszás közben, vagy\nminden kész), üres listát kap, és hogy mikor jelentkezzen újra.",
+        "operationId": "claim",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "analyzer": []
+          }
+        ]
+      }
+    },
+    "/api/analyzer/tracks/{id}/file": {
+      "get": {
+        "tags": [
+          "Elemző"
+        ],
+        "summary": "A szám hangfájlja az eredeti formájában (`Range` támogatással), az elemzőnek.",
+        "operationId": "track_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A fájl",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "A kért bájttartomány"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "analyzer": []
+          }
+        ]
+      }
+    },
+    "/api/analyzer/tracks/{id}/model": {
+      "put": {
+        "tags": [
+          "Elemző"
+        ],
+        "summary": "A gépi tanulás eredménye (energia, hangulat, műfaj, hasonlósági ujjlenyomat). 409: a fájl\nazóta megváltozott, az eredmény elavult.",
+        "operationId": "submit_model",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "analyzer": []
+          }
+        ]
+      }
+    },
+    "/api/analyzer/tracks/{id}/signal": {
+      "put": {
+        "tags": [
+          "Elemző"
+        ],
+        "summary": "A jelfeldolgozás eredménye (tempó, ütemek, hangnem, hangosság, intro és outro).",
+        "operationId": "submit_signal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "analyzer": []
+          }
+        ]
+      }
+    },
     "/api/artists": {
       "get": {
         "tags": [
@@ -4429,6 +4798,71 @@
           }
         }
       },
+      "AnalysisState": {
+        "type": "string",
+        "description": "Mit csinál most az elemzés.",
+        "enum": [
+          "no_worker",
+          "running",
+          "waiting",
+          "done"
+        ]
+      },
+      "AnalysisStatus": {
+        "type": "object",
+        "description": "A zeneelemzés állapota.",
+        "required": [
+          "state",
+          "tracks",
+          "signal",
+          "model",
+          "features",
+          "workers"
+        ],
+        "properties": {
+          "etaSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "A hátralévő idő becslése (másodperc), ha van mire alapozni."
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeatureCounts"
+          },
+          "model": {
+            "$ref": "#/components/schemas/StageProgress"
+          },
+          "signal": {
+            "$ref": "#/components/schemas/StageProgress"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AnalysisState"
+          },
+          "tracks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Wait",
+                "description": "Amiért most nem fut (szüneteltetve, csak éjszaka, lejátszás közben)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerInfo"
+            }
+          }
+        }
+      },
       "ArtistDetail": {
         "type": "object",
         "required": [
@@ -4606,6 +5040,69 @@
           }
         }
       },
+      "ClaimRequest": {
+        "type": "object",
+        "required": [
+          "worker",
+          "version",
+          "threads",
+          "max"
+        ],
+        "properties": {
+          "max": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Legfeljebb ennyi munkát kér (1–32)."
+          },
+          "threads": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Párhuzamosan elemzett számok.",
+            "minimum": 0
+          },
+          "version": {
+            "$ref": "#/components/schemas/WorkerVersion"
+          },
+          "worker": {
+            "type": "string",
+            "description": "Az elemző neve (pl. a konténer gépneve)."
+          }
+        }
+      },
+      "ClaimResponse": {
+        "type": "object",
+        "required": [
+          "jobs"
+        ],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Job"
+            }
+          },
+          "retryAfter": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ha nincs munka: ennyi másodperc múlva jelentkezzen újra.",
+            "minimum": 0
+          },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Wait",
+                "description": "Ha most nem kaphat munkát: miért."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "ContinueListening": {
         "type": "object",
         "description": "Hol tart a felhasználó: a legutóbb szólt szám és az albuma.",
@@ -4725,6 +5222,44 @@
               "type": "integer",
               "format": "int64"
             }
+          }
+        }
+      },
+      "FeatureCounts": {
+        "type": "object",
+        "description": "Az egyes jellemzőkből ennyi szám adata van meg.",
+        "required": [
+          "tempo",
+          "key",
+          "loudness",
+          "mood",
+          "genre",
+          "similarity"
+        ],
+        "properties": {
+          "genre": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "key": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "loudness": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mood": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "similarity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tempo": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -4868,6 +5403,22 @@
           }
         }
       },
+      "GenreCount": {
+        "type": "object",
+        "required": [
+          "genre",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "genre": {
+            "type": "string"
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -4964,6 +5515,47 @@
         ],
         "description": "Egy album a javítási listákon: a mappájával (ahol a fájlok vannak) és a verzióival."
       },
+      "Job": {
+        "type": "object",
+        "description": "Egy kiosztott munka.",
+        "required": [
+          "trackId",
+          "stage",
+          "fileSize",
+          "modifiedAt",
+          "fileName"
+        ],
+        "properties": {
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "A fájl neve (a naplóhoz); a tartalom a `/api/analyzer/tracks/{id}/file` címen."
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A fájl állapota: az eredménnyel együtt vissza kell küldeni."
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stage": {
+            "type": "string",
+            "description": "`signal` vagy `model`."
+          },
+          "trackId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "LibraryIssues": {
         "type": "object",
         "required": [
@@ -4996,6 +5588,36 @@
           "untagged": {
             "$ref": "#/components/schemas/AlbumIssues",
             "description": "Albumok, amelyekben címke nélküli fájl van (pl. DFF)."
+          }
+        }
+      },
+      "LibraryMap": {
+        "type": "object",
+        "description": "A zenetár térképe: energia és hangulat szerint.",
+        "required": [
+          "points",
+          "total",
+          "genres"
+        ],
+        "properties": {
+          "genres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenreCount"
+            },
+            "description": "A leggyakoribb műfajok az összes elemzett szám alapján."
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPoint"
+            },
+            "description": "Legfeljebb `limit` pont, mindig ugyanaz a minta (a térkép nem ugrál)."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Hány számnak van helye a térképen."
           }
         }
       },
@@ -5145,6 +5767,38 @@
           "embedded",
           "lrclib"
         ]
+      },
+      "MapPoint": {
+        "type": "object",
+        "description": "Egy pont a zenetár térképén.",
+        "required": [
+          "trackId",
+          "energy",
+          "valence"
+        ],
+        "properties": {
+          "energy": {
+            "type": "number",
+            "format": "float",
+            "description": "0–1: nyugodt → pörgős."
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A legvalószínűbb Discogs-műfaj (pl. `Electronic`), ha van."
+          },
+          "trackId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "valence": {
+            "type": "number",
+            "format": "float",
+            "description": "0–1: borongós → derűs."
+          }
+        }
       },
       "Me": {
         "type": "object",
@@ -5345,6 +5999,100 @@
           "year",
           "genre"
         ]
+      },
+      "ModelResult": {
+        "type": "object",
+        "description": "A gépi tanulás eredménye.",
+        "properties": {
+          "danceability": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "embedding": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "description": "Hasonlósági ujjlenyomat: 512 szám.",
+            "default": []
+          },
+          "energy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "0–1: nyugodt → pörgős.",
+            "default": null
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64",
+            "default": 0
+          },
+          "modifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "default": null
+          },
+          "moods": {
+            "type": "object",
+            "description": "Hangulatok 0–1 között: `happy`, `sad`, `relaxed`, `aggressive`, `party`.",
+            "default": {},
+            "additionalProperties": {
+              "type": "number",
+              "format": "float"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StyleScore"
+            },
+            "description": "A legvalószínűbb Discogs-stílusok (pl. `Electronic---House`), csökkenő sorrendben.",
+            "default": []
+          },
+          "valence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "0–1: borongós → derűs.",
+            "default": null
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
       },
       "MusicbrainzCover": {
         "type": "object",
@@ -6345,6 +7093,21 @@
         "type": "object",
         "description": "A szerver beállításai.",
         "properties": {
+          "analysisDuringPlayback": {
+            "type": "boolean",
+            "description": "A zeneelemzés lejátszás közben is fusson. Alapból szünetel, amíg valaki zenét hallgat\n(az utolsó hangfájl-kérés után 10 percig), hogy a szerver ne lassuljon.",
+            "default": false
+          },
+          "analysisNightOnly": {
+            "type": "boolean",
+            "description": "A zeneelemzés csak éjszaka fusson (01:00 és 06:00 között).",
+            "default": false
+          },
+          "analysisPaused": {
+            "type": "boolean",
+            "description": "A zeneelemzés szüneteltetve (az admin „Szüneteltetés” gombja).",
+            "default": false
+          },
           "onlineLyrics": {
             "type": "boolean",
             "description": "Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott\nszöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.\nAlapból ki van kapcsolva.",
@@ -6361,6 +7124,24 @@
         "type": "object",
         "description": "A módosítandó beállítások; ami hiányzik, az marad.",
         "properties": {
+          "analysisDuringPlayback": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "analysisNightOnly": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "analysisPaused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "onlineLyrics": {
             "type": [
               "boolean",
@@ -6422,6 +7203,175 @@
           }
         }
       },
+      "SignalResult": {
+        "type": "object",
+        "description": "A jelfeldolgozás eredménye.",
+        "properties": {
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "description": "Az ütemek ideje másodpercben.",
+            "default": []
+          },
+          "bpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "bpmConfidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ha az elemzés nem sikerült: miért (a többi mező ilyenkor üres).",
+            "default": null
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A munkával kapott fájlállapot.",
+            "default": 0
+          },
+          "introEndMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          },
+          "keyScale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`major` vagy `minor`.",
+            "default": null
+          },
+          "keyStrength": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "keyTonic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pl. `A`, `F#`, `Bb`.",
+            "default": null
+          },
+          "loudnessLufs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "loudnessRange": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "modifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "default": null
+          },
+          "outroStartMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "Csak az első 20 percet elemezte.",
+            "default": false
+          },
+          "seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Az elemzés ideje (másodperc).",
+            "default": null
+          },
+          "truePeakDb": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "default": null
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "StageProgress": {
+        "type": "object",
+        "description": "Egy szakasz állása.",
+        "required": [
+          "done",
+          "failed",
+          "pending"
+        ],
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Elkészült (a legújabb verzióval, a fájl mostani állapotára)."
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Nem sikerült (pl. olvashatatlan fájl); újraelemzésig nem kerül sorra."
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "secondsPerTrack": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Átlagos idő számonként (másodperc), az utóbbi elemzések alapján."
+          }
+        }
+      },
       "StartScan": {
         "type": "object",
         "properties": {
@@ -6436,6 +7386,22 @@
           "force": {
             "type": "boolean",
             "description": "A változatlan mappákat is újraolvassa (pl. ha a szerver új adatot gyűjt)."
+          }
+        }
+      },
+      "StyleScore": {
+        "type": "object",
+        "required": [
+          "label",
+          "score"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number",
+            "format": "float"
           }
         }
       },
@@ -6764,9 +7730,87 @@
             ]
           }
         }
+      },
+      "Wait": {
+        "type": "string",
+        "description": "Miért nem kap most munkát az elemző.",
+        "enum": [
+          "paused",
+          "night",
+          "playback"
+        ]
+      },
+      "WorkerInfo": {
+        "type": "object",
+        "description": "Egy elemző, ahogy legutóbb jelentkezett.",
+        "required": [
+          "name",
+          "version",
+          "threads",
+          "lastSeenAt"
+        ],
+        "properties": {
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "threads": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Párhuzamosan elemzett számok.",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string"
+          },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Wait",
+                "description": "Amiért legutóbb nem kapott munkát (ha nem kapott)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "WorkerVersion": {
+        "type": "object",
+        "description": "Az elemző verziói: a szakaszok verziója dönti el, mi kerül újra sorra.",
+        "required": [
+          "signal",
+          "model",
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Kiírható változat, pl. `1.0 (Essentia 2.1b6)`."
+          },
+          "model": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A gépi tanulás verziója (≥ 1)."
+          },
+          "signal": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A jelfeldolgozás verziója (≥ 1)."
+          }
+        }
       }
     },
     "securitySchemes": {
+      "analyzer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Az elemző tokenje (VELA_ANALYZER_TOKEN, vagy a szerver adatmappájában az analyzer-token fájl)"
+      },
       "cookie": {
         "type": "apiKey",
         "in": "cookie",
@@ -6827,6 +7871,14 @@
     {
       "name": "Metaadatok",
       "description": "Album- és számadatok, borítók javítása; online egyeztetés a MusicBrainzzel (admin)"
+    },
+    {
+      "name": "Zeneelemzés",
+      "description": "A zeneelemzés állása, újraelemzés, a zenetár térképe (admin)"
+    },
+    {
+      "name": "Elemző",
+      "description": "Az elemző konténer végpontjai: munka, hangfájl, eredmény (az elemző tokenjével)"
     }
   ]
 }
