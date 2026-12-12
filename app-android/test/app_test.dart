@@ -120,7 +120,7 @@ Future<void> pumpShell(WidgetTester tester, {String? wifiQuality}) async {
     devicesProvider.overrideWith((ref) async => const [
           AudioDevice(id: 'android:speaker', name: 'A telefon hangszórója', isDefault: false, asio: false, note: 'A rendszer keverőjén át.'),
           AudioDevice(id: 'android:usb', name: 'Partvonal DAC', isDefault: false, asio: false, note: 'Bit-perfect: 44,1–384 kHz, 16/24/32 bit'),
-          AudioDevice(id: 'android:bluetooth', name: 'Só és szél fülhallgató', isDefault: false, asio: false, note: 'A rendszer újrakódolja (pl. LDAC, AAC): bit-perfect nem lehet.'),
+          AudioDevice(id: 'android:bluetooth', name: 'Só és szél fülhallgató', isDefault: false, asio: false, note: 'A rendszer újrakódolja: bit-perfect nem lehet.'),
         ]),
     sessionProvider.overrideWith(() => FixedSession(LoggedIn(client: client, user: user, serverName: 'vela-01', sessionId: 7))),
     connectionProvider.overrideWith(QuietMonitor.new),

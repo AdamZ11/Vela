@@ -154,7 +154,7 @@ public final class VelaUsbAudio {
             case "usb":
                 return usbNote(d);
             case "bluetooth":
-                return "A rendszer újrakódolja (pl. LDAC, AAC): bit-perfect nem lehet.";
+                return "A rendszer újrakódolja: bit-perfect nem lehet.";
             default:
                 return "A rendszer keverőjén át.";
         }
