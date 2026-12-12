@@ -281,3 +281,17 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | ReplayGain | az átmenetben még nincs szintkiegyenlítés | a hangerő-kiegyenlítés külön lépés lesz |
 | Illesztési kapcsolók | a tempó- és a hangnem-illesztés és az albumon belüli kikapcsolás a szerver beállítása (webes admin), az appokban csak megjelenik | a terv is az admin oldalra tette, és így minden eszközön ugyanúgy működik |
 | „Átmenet kihagyása” | tekerés a pillanatnyi pozícióra: a kimenő szám elhallgat, a bejövő onnan szól tovább, újra bit-perfect | egyszerű, és pontosan azt csinálja, amit a gomb ígér |
+
+## 2026. december 12. – Connect
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Kapcsolat | minden app egy WebSocketen (`/api/connect`) kapcsolódik a szerverhez; az eszközlista és a vezérlés a szerveren át megy, az appok nem keresik egymást a hálózaton (nincs mDNS) | a felhasználó telefonja mobilneten is eléri a nappali gépét, és nem kell hozzá helyi hálózati jogosultság |
+| Ki mit lát | az appokban mindenki csak a saját eszközeit; az admin a webes felületen mindenkiét, és szüneteltetheti a lejátszást | a családtagok egymás zenéjét ne vezéreljék véletlenül, de a szerver gazdája lássa, mi szól |
+| Hol szól a zene | mindig a lejátszó eszközön, közvetlenül a szerverről; a vezérlő csak parancsot küld, és a szerver által továbbított állapotot mutatja | a jelút a lejátszó eszközön bit-perfect marad, a távirányító nem nyúl a hanghoz |
+| Hangerő | nincs távoli hangerő (eltérés a tervtől: a telefonos lapról kimaradt a csúszka) | a hangerőt a DAC kezeli; szoftveres hangerő a bit-perfect utat törné meg |
+| Átadás | a sor, a pozíció, a keverés és az Automix átkerül; a helyi fájlok nem (a szerver kihagyja őket, csak helyi fájlokból álló sornál hibát ad) | a másik eszköz a helyi fájlt nem éri el |
+| Melyik eszköz aktív | amelyik elindítja a lejátszást, vagy ha még nincs ilyen, az első, amelyiknek sora van; a tétlen app magától a szóló eszköz távirányítója lesz | megnyitva rögtön a szóló zene látszik, és nincs külön „kapcsolódás” lépés |
+| Állapot | a lejátszó változáskor és 5 mp-enként jelent, a vezérlő a pozíciót maga számolja tovább | kevés forgalom, mégis folyamatos tekerősáv |
+| Kikapcsolás | az admin Beállításokban kapcsolható (alapból be); kikapcsolva a meglévő kapcsolatok bezárulnak, az appok 5 percenként újra megnézik | aki nem kéri, annál ne legyen nyitott kapcsolat |
+| A Windows-gomb (eltérés a tervtől) | helyi lejátszáskor csak a Connect-jel látszik a lejátszósávon, a név csak távvezérléskor (borostyán) | a jelút-chip mellett kevés a hely, és a név akkor fontos, ha nem ez a gép szól |
