@@ -115,7 +115,7 @@ async fn lyrics_from_files_and_lrclib() {
     let lyrics = |title: &str| format!("/api/tracks/{}/lyrics", id(title));
 
     // Alapból csak a helyi szövegek.
-    assert_eq!(t.get("/api/settings").await, json!({ "onlineLyrics": false, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false }));
+    assert_eq!(t.get("/api/settings").await, json!({ "onlineLyrics": false, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70 }));
     let l = t.get(&lyrics("Partvonal")).await;
     assert_eq!((l["source"].as_str(), l["synced"].as_bool(), l["instrumental"].as_bool()), (Some("file"), Some(true), Some(false)));
     assert_eq!(lines(&l), [(json!(200), "Lassan süllyed a város"), (json!(600), "a hullámok alatt")]);
@@ -133,9 +133,9 @@ async fn lyrics_from_files_and_lrclib() {
     let (status, _) = t.call_as(&listener, Method::PATCH, "/api/settings", Some(json!({ "onlineLyrics": true }))).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     let (status, body) = t.call(Method::PATCH, "/api/settings", Some(json!({ "onlineLyrics": true }))).await;
-    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false })));
+    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70 })));
     let (status, body) = t.call(Method::PATCH, "/api/settings", Some(json!({}))).await;
-    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false })), "a hiányzó mező marad");
+    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70 })), "a hiányzó mező marad");
 
     // Online: időzített szöveg, és másodszor már a megjegyzett eredmény.
     let (status, l) = t.call_as(&listener, Method::GET, &lyrics("Világítótorony"), None).await;

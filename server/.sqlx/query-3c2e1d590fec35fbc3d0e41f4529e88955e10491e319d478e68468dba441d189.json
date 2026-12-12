@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT avg(a.embedding)::text FROM track_analysis a\n           WHERE a.embedding IS NOT NULL AND a.track_id IN (\n               SELECT track_id FROM plays WHERE user_id = $1 AND played_at > now() - interval '90 days'\n               UNION SELECT track_id FROM favorite_tracks WHERE user_id = $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "avg",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3c2e1d590fec35fbc3d0e41f4529e88955e10491e319d478e68468dba441d189"
+}

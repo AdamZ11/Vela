@@ -15,6 +15,15 @@ final class HomeDest extends Dest {
   int get hashCode => 1;
 }
 
+/// Felfedezés: napi mixek, rádió, hangulat-mix, ajánlott albumok.
+final class DiscoverDest extends Dest {
+  const DiscoverDest();
+  @override
+  bool operator ==(Object other) => other is DiscoverDest;
+  @override
+  int get hashCode => 7;
+}
+
 final class SearchDest extends Dest {
   const SearchDest([this.query = '']);
   final String query;

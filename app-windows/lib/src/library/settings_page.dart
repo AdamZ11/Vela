@@ -252,6 +252,15 @@ class _Playback extends ConsumerWidget {
             onSelected: ref.read(streamQualityProvider.notifier).set,
           ),
         ),
+        _Row(
+          title: 'Automatikus folytatás',
+          text: 'Ha a sor végére érsz, hasonló dalok jönnek a szerverről (tempó, hangnem és hangulat szerint). A rádió mindig folytatódik.',
+          trailing: Segmented<bool>(
+            options: const [(true, 'Be'), (false, 'Ki')],
+            selected: ref.watch(autoContinueProvider),
+            onSelected: ref.read(autoContinueProvider.notifier).set,
+          ),
+        ),
       ]),
       if (verdict != null && source != null)
         Container(

@@ -1015,6 +1015,47 @@
         }
       }
     },
+    "/api/discover": {
+      "get": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "A felfedezés oldal: napi mixek, „Mert sokat hallgattad…”, ritkán hallgatott kincsek.",
+        "operationId": "discover",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Soronként ennyi album (1–30, alapból 12).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discover"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/favorites": {
       "get": {
         "tags": [
@@ -2305,6 +2346,100 @@
         ]
       }
     },
+    "/api/mixes": {
+      "post": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "Hangulat és tempó szerinti mix, egymáshoz illő sorrendben (tempó, hangnem, energia).",
+        "operationId": "make_mix",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoodMixRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/mixes/{mood}": {
+      "get": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "Egy napi mix (`calm`, `energy`, `focus`, `evening`) számai, a lejátszás sorrendjében.",
+        "operationId": "daily_mix",
+        "parameters": [
+          {
+            "name": "mood",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Mood"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MixDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/pair/grants": {
       "post": {
         "tags": [
@@ -3188,6 +3323,200 @@
         ]
       }
     },
+    "/api/radio": {
+      "post": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "Végtelen rádió egy számból, albumból vagy előadóból. Az első szám a kiindulás (`seed`):\na szám maga, vagy az albumnak, előadónak a felhasználó által legtöbbet hallgatott száma. A\nfolytatás a `/api/recommendations/continue`.",
+        "operationId": "start_radio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A kiindulás még nincs elemezve (`not_analyzed`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/recommendations/continue": {
+      "post": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "Automatikus folytatás: hasonló számok a sor végére. Kimarad, ami az utóbbi 6 órában szólt,\nés amit a felhasználó „Ne javasold”-nak jelölt.",
+        "operationId": "continue_queue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A kiinduló számok még nincsenek elemezve (`not_analyzed`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/recommendations/feedback": {
+      "post": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "Visszajelzés egy javasolt számra: átugrás az első 30 másodpercben, vagy „Ne javasold”.",
+        "operationId": "recommend_feedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/recommendations/feedback/{id}": {
+      "delete": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "A „Ne javasold” visszavonása.",
+        "operationId": "undo_recommend_feedback",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/scan": {
       "get": {
         "tags": [
@@ -3804,6 +4133,74 @@
           },
           "404": {
             "description": "Nincs ilyen szám (`not_found`) vagy nincs dalszöveg (`no_lyrics`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/tracks/{id}/similar": {
+      "get": {
+        "tags": [
+          "Ajánló"
+        ],
+        "summary": "A számhoz leginkább hasonló számok (a legjobb illeszkedés szerint, véletlen nélkül).",
+        "operationId": "similar_tracks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–50, alapból 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionList"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -4989,6 +5386,27 @@
           }
         }
       },
+      "BecauseYouListened": {
+        "type": "object",
+        "description": "„Mert sokat hallgattad: …”",
+        "required": [
+          "album",
+          "albums"
+        ],
+        "properties": {
+          "album": {
+            "$ref": "#/components/schemas/AlbumSummary",
+            "description": "Amit az utóbbi 30 napban a legtöbbet hallgatott."
+          },
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            },
+            "description": "A hozzá leginkább hasonló albumok."
+          }
+        }
+      },
       "BrowseResult": {
         "type": "object",
         "required": [
@@ -5140,6 +5558,39 @@
           }
         }
       },
+      "ContinueRequest": {
+        "type": "object",
+        "required": [
+          "recent"
+        ],
+        "properties": {
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Ezek ne jöjjenek (például ami már a sorban van)."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1–50, alapból 10.",
+            "minimum": 0
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Az utoljára szólt (vagy a sor végén álló) számok időrendben; az utolsó öt számít, a\nlegutolsó a legjobban."
+          }
+        }
+      },
       "CreatedUser": {
         "type": "object",
         "required": [
@@ -5155,6 +5606,50 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "Discover": {
+        "type": "object",
+        "required": [
+          "analyzed",
+          "tracks",
+          "mixes",
+          "rare"
+        ],
+        "properties": {
+          "analyzed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Hány szám van gépileg elemezve (ezekből készülnek a javaslatok)."
+          },
+          "because": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BecauseYouListened"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mixes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MixSummary"
+            },
+            "description": "A napi mixek (hajnali 4-kor frissülnek); üres, amíg kevés szám van elemezve."
+          },
+          "rare": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            },
+            "description": "Ritkán hallgatott kincsek: régóta (vagy soha) nem hallgatott, az ízléséhez illő albumok."
+          },
+          "tracks": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -5258,6 +5753,29 @@
             "format": "int64"
           },
           "tempo": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "FeedbackKind": {
+        "type": "string",
+        "enum": [
+          "skip",
+          "hide"
+        ]
+      },
+      "FeedbackRequest": {
+        "type": "object",
+        "required": [
+          "trackId",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FeedbackKind"
+          },
+          "trackId": {
             "type": "integer",
             "format": "int64"
           }
@@ -6000,6 +6518,59 @@
           "genre"
         ]
       },
+      "MixDetail": {
+        "type": "object",
+        "description": "Egy napi mix számai.",
+        "required": [
+          "mood",
+          "name",
+          "tracks"
+        ],
+        "properties": {
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
+          }
+        }
+      },
+      "MixSummary": {
+        "type": "object",
+        "description": "Egy napi mix a felfedezés oldalon.",
+        "required": [
+          "mood",
+          "name",
+          "artists",
+          "trackCount"
+        ],
+        "properties": {
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A leggyakoribb előadók (legfeljebb 3)."
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
+          },
+          "name": {
+            "type": "string"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "ModelResult": {
         "type": "object",
         "description": "A gépi tanulás eredménye.",
@@ -6091,6 +6662,51 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          }
+        }
+      },
+      "Mood": {
+        "type": "string",
+        "description": "A négy hangulat: a napi mixek és a mixkészítő.",
+        "enum": [
+          "calm",
+          "energy",
+          "focus",
+          "evening"
+        ]
+      },
+      "MoodMixRequest": {
+        "type": "object",
+        "required": [
+          "mood"
+        ],
+        "properties": {
+          "bpmMax": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "bpmMin": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Tempótartomány (BPM); ha meg van adva, csak ismert tempójú szám jöhet."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1–100, alapból 40.",
+            "minimum": 0
+          },
+          "mood": {
+            "$ref": "#/components/schemas/Mood"
           }
         }
       },
@@ -6579,6 +7195,50 @@
           "tracks": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "RadioRequest": {
+        "type": "object",
+        "properties": {
+          "albumId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "artistId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Ezek ne jöjjenek."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1–100, alapból 25.",
+            "minimum": 0
+          },
+          "trackId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Egy számból indul (közülük pontosan egy kell)."
           }
         }
       },
@@ -7117,6 +7777,30 @@
             "type": "boolean",
             "description": "Album- és számadatok a MusicBrainzről, borítók a Cover Art Archive-ból: az adminban az\n„Online egyeztetés” gombra a szerver elküldi az album címét, előadóját és a számok számát.\nAlapból ki van kapcsolva.",
             "default": false
+          },
+          "recommendArtistSpacing": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ajánló: ugyanaz az előadó újra, 0 (gyakran) … 100 (ritkán: hat számon belül nem jön\nújra). Alapból 70.",
+            "default": 70,
+            "maximum": 100,
+            "minimum": 0
+          },
+          "recommendDiscovery": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ajánló: a felfedezés mértéke, 0 (ismerős kedvencek) … 100 (ritkán hallott számok).\nAlapból 40.",
+            "default": 40,
+            "maximum": 100,
+            "minimum": 0
+          },
+          "recommendStrictness": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ajánló: a hasonlóság szigorúsága, 0 (laza, több meglepetés) … 100 (szigorú, a\nleghasonlóbbak). Alapból 60.",
+            "default": 60,
+            "maximum": 100,
+            "minimum": 0
           }
         }
       },
@@ -7153,6 +7837,33 @@
               "boolean",
               "null"
             ]
+          },
+          "recommendArtistSpacing": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0
+          },
+          "recommendDiscovery": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0
+          },
+          "recommendStrictness": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 0
           }
         }
       },
@@ -7402,6 +8113,54 @@
           "score": {
             "type": "number",
             "format": "float"
+          }
+        }
+      },
+      "Suggestion": {
+        "type": "object",
+        "description": "Egy javasolt szám.",
+        "required": [
+          "track",
+          "reasons"
+        ],
+        "properties": {
+          "bpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "camelot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A hangnem Camelot-jelölése, pl. `8A`."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Miért javasoljuk (az appok fordítják le): `seed` (ebből indult), `tempo` (hasonló\ntempó), `key` (illő hangnem), `mood:calm|energy|focus|evening` (azonos hangulat),\n`favorite` (kedvenc), `often` (gyakran hallgatod), `rare` (ritkán hallott), `similar`."
+          },
+          "track": {
+            "$ref": "#/components/schemas/Track"
+          }
+        }
+      },
+      "SuggestionList": {
+        "type": "object",
+        "required": [
+          "tracks"
+        ],
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
           }
         }
       },
@@ -7855,6 +8614,10 @@
     {
       "name": "Előzmények",
       "description": "Lejátszási előzmények és a kezdőlap"
+    },
+    {
+      "name": "Ajánló",
+      "description": "Napi mixek, végtelen rádió, automatikus folytatás, hasonló számok, hangulat-mix"
     },
     {
       "name": "Lejátszás",

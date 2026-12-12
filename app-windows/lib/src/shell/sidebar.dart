@@ -34,6 +34,7 @@ class Sidebar extends ConsumerWidget {
             const Padding(padding: EdgeInsets.only(left: VelaSpace.s3), child: Align(alignment: Alignment.centerLeft, child: VelaLogo(height: 26))),
             const SizedBox(height: VelaSpace.s6),
             _Item(icon: VelaIcons.home, label: 'Kezdőlap', selected: current is HomeDest, onTap: () => go(const HomeDest())),
+            _Item(icon: VelaIcons.sparkle, label: 'Felfedezés', selected: current is DiscoverDest, onTap: () => go(const DiscoverDest())),
             _Item(icon: VelaIcons.search, label: 'Keresés', selected: current is SearchDest, onTap: () => go(const SearchDest())),
             _Header('Zenetár', color: c.textMuted),
             _Item(

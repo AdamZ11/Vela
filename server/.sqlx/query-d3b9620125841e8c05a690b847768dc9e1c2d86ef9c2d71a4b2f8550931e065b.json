@@ -1,0 +1,128 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH n AS (\n               SELECT track_id, (1 - (embedding <=> $2::text::vector))::real AS sim\n               FROM track_analysis WHERE embedding IS NOT NULL\n               ORDER BY embedding <=> $2::text::vector LIMIT $3\n           )\n           SELECT t.id, v.album_id, lower(COALESCE(t.artist, o.artist_name)) AS \"artist!\", lower(t.title) AS \"title!\",\n                  a.bpm, a.camelot, a.energy, a.valence, a.danceability,\n                  (a.moods->>'happy')::real AS happy, (a.moods->>'sad')::real AS sad, (a.moods->>'relaxed')::real AS relaxed,\n                  (a.moods->>'aggressive')::real AS aggressive, (a.moods->>'party')::real AS party,\n                  n.sim AS \"sim!\", COALESCE(pc.n, 0) AS \"plays!\", (f.track_id IS NOT NULL) AS \"favorite!\", COALESCE(fb.skips, 0) AS \"skips!\"\n           FROM n\n           JOIN track_analysis a ON a.track_id = n.track_id\n           JOIN tracks t ON t.id = n.track_id\n           JOIN album_versions v ON v.id = t.version_id\n           JOIN album_overview o ON o.id = v.album_id AND o.best_version_id = v.id\n           LEFT JOIN (SELECT track_id, count(*) AS n, max(played_at) AS last FROM plays WHERE user_id = $1 GROUP BY track_id) pc ON pc.track_id = t.id\n           LEFT JOIN favorite_tracks f ON f.user_id = $1 AND f.track_id = t.id\n           LEFT JOIN (SELECT track_id, count(*) FILTER (WHERE kind = 'skip' AND at > now() - interval '60 days') AS skips,\n                             bool_or(kind = 'hide') AS hidden\n                      FROM recommend_feedback WHERE user_id = $1 GROUP BY track_id) fb ON fb.track_id = t.id\n           WHERE t.id <> ALL($4) AND NOT COALESCE(fb.hidden, false)\n             AND NOT ($5 AND pc.last IS NOT NULL AND pc.last > now() - interval '6 hours')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "album_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "artist!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "title!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "bpm",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 5,
+        "name": "camelot",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "energy",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 7,
+        "name": "valence",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 8,
+        "name": "danceability",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 9,
+        "name": "happy",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 10,
+        "name": "sad",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 11,
+        "name": "relaxed",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 12,
+        "name": "aggressive",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 13,
+        "name": "party",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 14,
+        "name": "sim!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 15,
+        "name": "plays!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "favorite!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 17,
+        "name": "skips!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int8",
+        "Int8Array",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d3b9620125841e8c05a690b847768dc9e1c2d86ef9c2d71a4b2f8550931e065b"
+}
