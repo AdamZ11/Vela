@@ -112,7 +112,10 @@ final class PlaylistDest extends Dest {
 }
 
 final class SettingsDest extends Dest {
-  const SettingsDest();
+  const SettingsDest({this.section});
+
+  /// A megnyitandó rész (pl. `automix`); az egyenlőségbe nem számít bele.
+  final String? section;
   @override
   bool operator ==(Object other) => other is SettingsDest;
   @override

@@ -180,3 +180,41 @@ class AutoContinueNotifier extends Notifier<bool> {
     await ref.read(preferencesProvider).setBool(_key, on);
   }
 }
+
+/// Az Automix beállításai az eszközön: be van-e kapcsolva (alapból ki: a lejátszás így végig
+/// bit-perfect) és az átmenet hossza másodpercben (2–16, alapból 8).
+final class AutomixSettings {
+  const AutomixSettings({this.on = false, this.length = 8});
+  final bool on;
+  final int length;
+
+  static const minLength = 2;
+  static const maxLength = 16;
+}
+
+final automixSettingsProvider = NotifierProvider<AutomixSettingsNotifier, AutomixSettings>(AutomixSettingsNotifier.new);
+
+class AutomixSettingsNotifier extends Notifier<AutomixSettings> {
+  static const _onKey = 'player.automix';
+  static const _lengthKey = 'player.automixLength';
+
+  @override
+  AutomixSettings build() {
+    final p = ref.watch(preferencesProvider);
+    final length = (p.getInt(_lengthKey) ?? 8).clamp(AutomixSettings.minLength, AutomixSettings.maxLength);
+    return AutomixSettings(on: p.getBool(_onKey) ?? false, length: length);
+  }
+
+  Future<void> setOn(bool on) async {
+    state = AutomixSettings(on: on, length: state.length);
+    await ref.read(preferencesProvider).setBool(_onKey, on);
+  }
+
+  Future<void> toggle() => setOn(!state.on);
+
+  Future<void> setLength(int seconds) async {
+    final length = seconds.clamp(AutomixSettings.minLength, AutomixSettings.maxLength);
+    state = AutomixSettings(on: state.on, length: length);
+    await ref.read(preferencesProvider).setInt(_lengthKey, length);
+  }
+}

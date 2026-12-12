@@ -15,6 +15,7 @@ import '../actions/track_sheet.dart';
 import '../library/album_page.dart';
 import '../library/artist_page.dart';
 import '../shell/nav.dart';
+import '../settings/automix_page.dart';
 import '../widgets.dart';
 import 'lyrics_page.dart';
 import 'queue_sheet.dart';
@@ -36,6 +37,8 @@ void openNowPlaying(BuildContext context) => Navigator.of(context, rootNavigator
 
 /// A minőség rövid felirata a lejátszósávban: „24/96 · bit-perfect”, „Opus 256 · átkódolva”.
 String qualityLine(PlayerViewState s, TrackView view) {
+  final active = s.automix.active;
+  if (active != null) return 'Átúsztatás · ${transitionProgressText(active, s.position)}';
   final transcoded = transcodedAs(s.current);
   final source = s.source ?? view.format;
   final res = source != null ? shortResolution(source) : (view.chips.firstOrNull?.$1 ?? '');
@@ -67,6 +70,8 @@ class NowPlayingPage extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final coverSize = (width - 2 * 26).clamp(200.0, 330.0);
     final bitPerfect = s.verdict?.bitPerfect ?? false;
+    final automix = ref.watch(automixSettingsProvider);
+    final mixing = s.automix.active != null && s.outputError == null;
 
     void close() => Navigator.of(context).maybePop();
 
@@ -164,17 +169,44 @@ class NowPlayingPage extends ConsumerWidget {
                   radius: 18,
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                   child: Column(children: [
-                    VelaSeekBar(position: s.position, duration: s.duration, onSeek: player.seek),
+                    VelaSeekBar(
+                      position: s.position,
+                      duration: s.duration,
+                      onSeek: player.seek,
+                      highlight: automix.on ? automixHighlight(s)?.$1 : null,
+                      highlightStrong: s.automix.active != null,
+                    ),
                     const SizedBox(height: 6),
                     GestureDetector(
                       onTap: () => showSignalSheet(context),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        StatusDot(color: s.outputError != null ? c.statusDanger : (bitPerfect ? c.statusSuccess : c.statusWarning), size: 7),
+                        StatusDot(
+                            color: s.outputError != null
+                                ? c.statusDanger
+                                : mixing
+                                    ? c.brandAmber
+                                    : (bitPerfect ? c.statusSuccess : c.statusWarning),
+                            size: 7),
                         const SizedBox(width: 7),
-                        Text(s.outputError != null ? 'Kimeneti hiba' : qualityLine(s, view),
-                            style: VelaTypography.mono.copyWith(fontSize: 12, color: bitPerfect ? c.statusSuccessText : c.textSecondary)),
+                        Flexible(
+                          child: Text(s.outputError != null ? 'Kimeneti hiba' : qualityLine(s, view),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: VelaTypography.mono.copyWith(fontSize: 12, color: mixing ? c.brandAmber : (bitPerfect ? c.statusSuccessText : c.textSecondary))),
+                        ),
                       ]),
                     ),
+                    if (s.automix.active case final active?) ...[
+                      const SizedBox(height: 10),
+                      TransitionProgressBar(value: transitionProgress(active, s.position), height: 3),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: player.skipTransition,
+                          child: Text('Átmenet kihagyása', style: VelaTypography.bodySm.copyWith(color: c.textPrimary)),
+                        ),
+                      ),
+                    ],
                   ]),
                 ),
               ),
@@ -184,7 +216,7 @@ class NowPlayingPage extends ConsumerWidget {
                 VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 56, iconSize: 30, onPressed: player.previous),
                 VelaPlayButton(playing: s.playing, size: 66, onPressed: player.togglePlay),
                 VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 56, iconSize: 30, onPressed: player.next),
-                const VelaIconButton(icon: VelaIcons.repeat, label: 'Ismétlés – hamarosan', size: 48, iconSize: 22),
+                _AutomixButton(on: automix.on, progress: s.automix.active == null ? null : transitionProgress(s.automix.active!, s.position)),
               ]),
               const Spacer(),
               Padding(
@@ -220,6 +252,29 @@ class NowPlayingPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Az Automix gombja a vezérlők sorában: koppintásra ki/be, hosszan nyomva a beállításai.
+class _AutomixButton extends ConsumerWidget {
+  const _AutomixButton({required this.on, this.progress});
+  final bool on;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Tooltip(
+        message: on ? 'Automix bekapcsolva' : 'Automix kikapcsolva',
+        child: Semantics(
+          button: true,
+          toggled: on,
+          label: 'Automix',
+          child: InkResponse(
+            radius: 26,
+            onTap: () => toggleAutomix(ref),
+            onLongPress: () => openAutomixPage(context),
+            child: SizedBox.square(dimension: 48, child: Center(child: AutomixGlyph(size: 26, muted: !on, progress: progress))),
+          ),
+        ),
+      );
 }
 
 /// A Most szól és a dalszöveg háttere: a borító elmosva, lefelé sötétedve.

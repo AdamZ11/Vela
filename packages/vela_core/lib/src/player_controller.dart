@@ -80,6 +80,46 @@ final class Notice {
 
 /// Amit a felület a lejátszóból lát.
 @immutable
+/// Folyamatban lévő Automix-átmenet.
+final class ActiveTransition {
+  const ActiveTransition({required this.from, required this.to, required this.length, this.step});
+
+  /// A kimenő és a bejövő szám helye a sorban.
+  final int? from;
+  final int to;
+  final Duration length;
+
+  /// A szerver terve erre az átmenetre (tempó, hangnem), ha megvan.
+  final api.AutomixStep? step;
+
+  /// A bejövő szám pozíciója az átmenet elején.
+  Duration get start => Duration(microseconds: ((step?.inAt ?? 0) * 1e6).round());
+}
+
+/// Automix az aktuális sorhoz: a szerver terve a szomszédos számokra és a folyamatban lévő
+/// átmenet.
+final class AutomixView {
+  const AutomixView({this.steps = const {}, this.tempoMatch = true, this.keyMatch = true, this.skipAlbums = true, this.active});
+
+  /// Átmenetek (kimenő, bejövő szám azonosítója) szerint.
+  final Map<(int, int), api.AutomixStep> steps;
+
+  /// A szerver beállításai (az admin állítja).
+  final bool tempoMatch;
+  final bool keyMatch;
+  final bool skipAlbums;
+  final ActiveTransition? active;
+
+  /// Az átmenet két egymást követő elem között, ha van terv rá.
+  api.AutomixStep? between(QueueItem a, QueueItem b) {
+    final (x, y) = (a.track?.id, b.track?.id);
+    return x == null || y == null ? null : steps[(x, y)];
+  }
+
+  AutomixView withActive(ActiveTransition? active) =>
+      AutomixView(steps: steps, tempoMatch: tempoMatch, keyMatch: keyMatch, skipAlbums: skipAlbums, active: active);
+}
+
 final class PlayerViewState {
   const PlayerViewState({
     this.queue = const [],
@@ -95,6 +135,7 @@ final class PlayerViewState {
     this.notice,
     this.from,
     this.shuffle = false,
+    this.automix = const AutomixView(),
   });
 
   final List<QueueItem> queue;
@@ -120,6 +161,15 @@ final class PlayerViewState {
 
   /// Véletlen sorrend: a „Következik” keverve (kikapcsoláskor visszaáll az eredeti sorrend).
   final bool shuffle;
+  final AutomixView automix;
+
+  /// Az átmenet a szóló szám után, ha keverés lesz.
+  api.AutomixStep? get nextTransition {
+    final i = index;
+    if (i == null || i + 1 >= queue.length) return null;
+    final step = automix.between(queue[i], queue[i + 1]);
+    return step != null && step.kind.mixes ? step : null;
+  }
 
   bool get playing => state == PlaybackState.playing;
 
@@ -152,6 +202,7 @@ final class PlayerViewState {
     Notice? notice,
     PlayingFrom? Function()? from,
     bool? shuffle,
+    AutomixView? automix,
   }) =>
       PlayerViewState(
         queue: queue ?? this.queue,
@@ -167,6 +218,7 @@ final class PlayerViewState {
         notice: notice ?? this.notice,
         from: from != null ? from() : this.from,
         shuffle: shuffle ?? this.shuffle,
+        automix: automix ?? this.automix,
       );
 }
 
@@ -191,11 +243,24 @@ class PlayerController extends Notifier<PlayerViewState> {
   var _continuing = false;
   int? _continueExhausted;
 
+  /// Automix: fut-e tervkérés, kell-e utána újra (közben változott a sor), és kapott-e a
+  /// motor átmeneteket.
+  var _planning = false;
+  var _planDirty = false;
+  var _transitionsSet = false;
+
   @override
   PlayerViewState build() {
     ref.onDispose(_closeEngine);
     _openEngine(ref.read(outputSettingsProvider));
     ref.listen(sessionProvider, (_, next) => _applyAuth(next.value));
+    try {
+      ref.listen(automixSettingsProvider, (prev, next) {
+        if (prev?.on != next.on || prev?.length != next.length) _refreshAutomix();
+      });
+    } catch (_) {
+      // Beállítások nélkül (tesztben) nincs Automix.
+    }
     ref.listen(outputSettingsProvider, (prev, next) {
       // A DSD módja csak ASIO-n számít; váltáskor újranyitjuk a kimenetet.
       if (prev?.deviceId != next.deviceId || (next.asio && prev?.nativeDsd != next.nativeDsd)) {
@@ -251,14 +316,25 @@ class PlayerController extends Notifier<PlayerViewState> {
   void _onEvent(EngineEvent e) {
     switch (e) {
       case TrackStarted():
+        final active = state.automix.active;
         state = state.copyWith(
           index: () => e.index,
           source: () => e.source,
           output: () => e.output,
           verdict: () => e.verdict,
-          position: Duration.zero,
+          position: active?.to == e.index ? active!.start : Duration.zero,
+          automix: active != null && active.to != e.index ? state.automix.withActive(null) : null,
         );
         _maybeContinue();
+        _refreshAutomix();
+      case TransitionStarted():
+        final q = state.queue;
+        final step = e.from != null && e.from! < q.length && e.to < q.length ? state.automix.between(q[e.from!], q[e.to]) : null;
+        state = state.copyWith(
+          automix: state.automix.withActive(ActiveTransition(from: e.from, to: e.to, length: _dur(e.secs), step: step)),
+        );
+      case PathChanged():
+        state = state.copyWith(verdict: () => e.verdict, automix: state.automix.withActive(null));
       case Seeked():
         state = state.copyWith(index: () => e.index, position: _dur(e.secs));
       case PositionChanged():
@@ -434,6 +510,7 @@ class PlayerController extends Notifier<PlayerViewState> {
     if (engine == null || index == null) return;
     engine.setUpcoming(index, [for (final q in upcoming) q.location]);
     state = state.copyWith(queue: [...state.queue.take(index + 1), ...upcoming]);
+    _refreshAutomix();
   }
 
   /// Szerverszámok a sor végére (ha nincs sor, lejátszás).
@@ -498,6 +575,7 @@ class PlayerController extends Notifier<PlayerViewState> {
       _ordered = _ordered == null ? null : [..._ordered!, ...items];
       engine.append([for (final q in items) q.location]);
       state = state.copyWith(queue: [...state.queue, ...items]);
+      _refreshAutomix();
     }, onError: (Object e) {
       // Elemzetlen kiindulás vagy hálózati hiba: ennél a sornál nem próbálja újra.
       if (generation == _generation) _continueExhausted = generation;
@@ -528,8 +606,10 @@ class PlayerController extends Notifier<PlayerViewState> {
       verdict: () => null,
       outputError: () => null,
       from: () => from,
+      automix: state.automix.withActive(null),
     );
     _maybeContinue();
+    _refreshAutomix();
   }
 
   void _append(List<QueueItem> items) {
@@ -539,6 +619,94 @@ class PlayerController extends Notifier<PlayerViewState> {
     engine.append([for (final q in items) q.location]);
     state = state.copyWith(queue: [...state.queue, ...items]);
     _notify(items.length == 1 ? '1 szám a sor végére került.' : '${items.length} szám a sor végére került.');
+    _refreshAutomix();
+  }
+
+  /// Az Automix beállításai (beállítások nélkül – tesztben – kikapcsolva).
+  AutomixSettings _automixSettings() {
+    try {
+      return ref.read(automixSettingsProvider);
+    } catch (_) {
+      return const AutomixSettings();
+    }
+  }
+
+  /// Az átmenetek frissítése a szerver terve szerint: a szóló számtól a következő 30-ig.
+  /// Kikapcsolt Automixnél a motor üres listát kap (minden váltás bit-perfect).
+  void _refreshAutomix() {
+    final engine = _engine;
+    if (engine == null) return;
+    final settings = _automixSettings();
+    if (!settings.on) {
+      if (_transitionsSet) {
+        engine.setTransitions(const []);
+        _transitionsSet = false;
+      }
+      if (state.automix.steps.isNotEmpty) state = state.copyWith(automix: AutomixView(active: state.automix.active));
+      return;
+    }
+    if (_planning) {
+      _planDirty = true;
+      return;
+    }
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn || session.offline) return;
+    final s = state;
+    final start = s.index ?? 0;
+    if (start >= s.queue.length) return;
+    final ids = [for (final q in s.queue.sublist(start, math.min(start + 31, s.queue.length))) if (q.track != null) q.track!.id];
+    if (ids.length < 2) return;
+    _planning = true;
+    session.client.automixPlan(ids, length: settings.length.toDouble()).then((plan) {
+      if (_automixSettings().on) _applyAutomix(plan);
+    }, onError: (Object e) {
+      // Hálózati hiba: marad a hézagmentes váltás; a következő változásnál újra próbálja.
+    }).whenComplete(() {
+      _planning = false;
+      if (_planDirty) {
+        _planDirty = false;
+        _refreshAutomix();
+      }
+    });
+  }
+
+  void _applyAutomix(api.AutomixPlan plan) {
+    final engine = _engine;
+    if (engine == null) return;
+    final steps = {for (final st in plan.steps) (st.from, st.to): st};
+    final q = state.queue;
+    final transitions = <AutomixTransition>[];
+    for (var i = 0; i + 1 < q.length; i++) {
+      final (a, b) = (q[i].track, q[i + 1].track);
+      final st = a == null || b == null ? null : steps[(a.id, b.id)];
+      if (st == null || !st.kind.mixes || st.outAt == null) continue;
+      transitions.add(AutomixTransition(
+        from: q[i].location,
+        to: q[i + 1].location,
+        outAt: st.outAt!,
+        inAt: st.inAt ?? 0,
+        length: st.length ?? plan.length,
+        fromBpm: st.syncBpm != null ? st.fromBpm : null,
+        toBpm: st.syncBpm,
+      ));
+    }
+    engine.setTransitions(transitions);
+    _transitionsSet = true;
+    state = state.copyWith(
+      automix: AutomixView(
+        steps: steps,
+        tempoMatch: plan.tempoMatch,
+        keyMatch: plan.keyMatch,
+        skipAlbums: plan.skipAlbums,
+        active: state.automix.active,
+      ),
+    );
+  }
+
+  /// „Átmenet kihagyása”: a kimenő szám azonnal elhallgat, a bejövő onnan szól tovább.
+  void skipTransition() {
+    if (state.automix.active == null) return;
+    _engine?.seek(state.position);
   }
 
   /// Egy szerverszám „meghallgatva”, ha legalább a fele (de 30 mp-nél nem több) szólt.

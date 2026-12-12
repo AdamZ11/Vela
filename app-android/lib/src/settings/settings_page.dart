@@ -10,6 +10,7 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../platform.dart';
 import '../start/qr_page.dart';
+import 'automix_page.dart';
 import '../widgets.dart';
 
 /// Az app verziója (a pubspec-kel együtt frissül).
@@ -32,6 +33,7 @@ class SettingsPage extends ConsumerWidget {
     final online = ref.watch(connectionProvider).online;
     final info = ref.watch(serverInfoProvider).value;
     final supported = sdk >= bitPerfectMinSdk;
+    final automix = ref.watch(automixSettingsProvider);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: PageGlow(
@@ -62,6 +64,14 @@ class SettingsPage extends ConsumerWidget {
                 title: 'Automatikus folytatás',
                 subtitle: 'A sor végén hasonló dalok jönnek a szerverről.',
                 trailing: Switch(value: ref.watch(autoContinueProvider), onChanged: ref.read(autoContinueProvider.notifier).set),
+              ),
+              _Row(
+                icon: VelaIcons.shuffle,
+                leading: AutomixGlyph(size: 22, muted: !automix.on),
+                title: 'Automix',
+                subtitle: automixRowText(automix, ref.watch(playerProvider.select((s) => s.automix))),
+                value: automix.on ? 'Be' : 'Ki',
+                onTap: () => openAutomixPage(context),
               ),
             ]),
             const _Header('Minőség'),
@@ -256,8 +266,11 @@ class _Group extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.title, this.subtitle, this.subtitleWidget, this.value, this.trailing, this.onTap, this.color});
+  const _Row({required this.icon, required this.title, this.subtitle, this.subtitleWidget, this.value, this.trailing, this.onTap, this.color, this.leading});
   final VelaIcons icon;
+
+  /// Az ikon helyett (pl. az Automix jele).
+  final Widget? leading;
   final String title;
   final String? subtitle;
   final Widget? subtitleWidget;
@@ -277,8 +290,8 @@ class _Row extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
           child: Row(children: [
-            VelaSvgIcon(icon, size: 20, color: color ?? c.textSecondary),
-            const SizedBox(width: 20),
+            SizedBox(width: 22, child: leading ?? VelaSvgIcon(icon, size: 20, color: color ?? c.textSecondary)),
+            const SizedBox(width: 18),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title, style: VelaTypography.bodyLg.copyWith(color: color ?? c.textPrimary)),
