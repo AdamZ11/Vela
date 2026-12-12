@@ -369,7 +369,7 @@
         "tags": [
           "Elemző"
         ],
-        "summary": "Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, lejátszás közben, vagy\nminden kész), üres listát kap, és hogy mikor jelentkezzen újra.",
+        "summary": "Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, vagy minden kész), üres\nlistát kap, és hogy mikor jelentkezzen újra. Lejátszás közben egyszerre csak egy számot kap.",
         "operationId": "claim",
         "requestBody": {
           "content": {
@@ -5745,6 +5745,15 @@
               "$ref": "#/components/schemas/Job"
             }
           },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Ha meg van adva: egyszerre legfeljebb ennyi elemzés fusson (lejátszás közben 1).",
+            "minimum": 0
+          },
           "retryAfter": {
             "type": [
               "integer",
@@ -5758,7 +5767,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Wait",
-                "description": "Ha most nem kaphat munkát: miért."
+                "description": "Ha most nem kaphat munkát, vagy csak lassabban: miért."
               },
               {
                 "type": "null"

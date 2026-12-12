@@ -122,8 +122,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, lejátszás közben, vagy
-         *     minden kész), üres listát kap, és hogy mikor jelentkezzen újra.
+         * Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, vagy minden kész), üres
+         *     listát kap, és hogy mikor jelentkezzen újra. Lejátszás közben egyszerre csak egy számot kap.
          */
         post: operations["claim"];
         delete?: never;
@@ -1746,6 +1746,11 @@ export interface components {
         };
         ClaimResponse: {
             jobs: components["schemas"]["Job"][];
+            /**
+             * Format: int32
+             * @description Ha meg van adva: egyszerre legfeljebb ennyi elemzés fusson (lejátszás közben 1).
+             */
+            limit?: number | null;
             /**
              * Format: int64
              * @description Ha nincs munka: ennyi másodperc múlva jelentkezzen újra.

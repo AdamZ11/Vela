@@ -4,7 +4,7 @@ Beállítások (környezeti változók):
   VELA_URL                  a szerver címe (alapból http://server:8080)
   VELA_ANALYZER_TOKEN       az elemző tokenje; ha nincs megadva, a VELA_ANALYZER_TOKEN_FILE
                             fájlból olvassa (alapból /data/analyzer-token, ezt a szerver írja)
-  VELA_ANALYZER_THREADS     párhuzamosan elemzett számok (alapból a magok fele, legfeljebb 4)
+  VELA_ANALYZER_THREADS     párhuzamosan elemzett számok (alapból a magok fele, legfeljebb 8)
   VELA_ANALYZER_NICE        a folyamat prioritása (alapból 10: a szerver és a lejátszás előnyt élvez)
   VELA_MODELS_DIR           a modellek helye (alapból /models)
   VELA_TMP_DIR              ide tölti le átmenetileg a hangfájlt
@@ -29,14 +29,14 @@ def log(message):
 
 
 def threads_from(value, cpus):
-    """A párhuzamos elemzések száma: a megadott érték (1–32), különben a magok fele (1–4)."""
+    """A párhuzamos elemzések száma: a megadott érték (1–32), különben a magok fele (1–8)."""
     try:
         n = int(value)
     except (TypeError, ValueError):
         n = 0
     if n > 0:
         return min(n, 32)
-    return max(1, min(4, (cpus or 2) // 2))
+    return max(1, min(8, (cpus or 2) // 2))
 
 
 class Config:
@@ -64,7 +64,13 @@ class Config:
             return ""
 
 
-WAIT_TEXT = {"paused": "szüneteltetve", "night": "csak éjszaka fut", "playback": "valaki zenét hallgat"}
+WAIT_TEXT = {"paused": "vár: szüneteltetve", "night": "vár: csak éjszaka fut", "playback": "lassít: valaki zenét hallgat, egyszerre egy szám"}
+
+
+def free_slots(threads, limit, running):
+    """Hány új munkát kérhet most: a szerver korlátja (lejátszás közben 1) és a saját szálai szerint."""
+    cap = threads if not limit else max(1, min(threads, int(limit)))
+    return max(0, cap - running)
 
 # Az elemző folyamatok saját állapota.
 _STATE = {}
@@ -149,34 +155,53 @@ def main():
             log(f"a modellek nem tölthetők le: {e}; újra 5 perc múlva")
             time.sleep(300)
 
-    backoff, last_wait = 5, None
+    # Folyamatos adagolás: amint egy elemzés elkészül, jön a következő (nem várja meg a többit).
+    backoff, last_wait, limit, next_claim = 5, None, None, 0.0
+    running = set()
     with cf.ProcessPoolExecutor(max_workers=cfg.threads, initializer=_init, initargs=(cfg.url, cfg.tmp, cfg.models)) as pool:
         while True:
-            token = cfg.read_token()
-            if not token:
-                log(f"nincs elemzőtoken (VELA_ANALYZER_TOKEN vagy {cfg.token_file}); 30 mp múlva újra")
-                time.sleep(30)
-                continue
-            try:
-                res = Client(cfg.url, token).claim(cfg.name, (SIGNAL_VERSION, MODEL_VERSION), label, cfg.threads, cfg.threads)
-                backoff = 5
-            except urllib.error.HTTPError as e:
-                log(f"a szerver {e.code} hibát adott" + (" (rossz elemzőtoken?)" if e.code == 401 else ""))
-                time.sleep(60)
-                continue
-            except (urllib.error.URLError, OSError, ValueError) as e:
-                log(f"a szerver nem érhető el ({e}); {backoff} mp múlva újra")
-                time.sleep(backoff)
-                backoff = min(backoff * 2, 120)
-                continue
+            free = free_slots(cfg.threads, limit, len(running))
+            if free > 0 and time.monotonic() >= next_claim:
+                token = cfg.read_token()
+                if not token:
+                    log(f"nincs elemzőtoken (VELA_ANALYZER_TOKEN vagy {cfg.token_file}); 30 mp múlva újra")
+                    next_claim = time.monotonic() + 30
+                    continue
+                try:
+                    res = Client(cfg.url, token).claim(cfg.name, (SIGNAL_VERSION, MODEL_VERSION), label, cfg.threads, free)
+                    backoff = 5
+                except urllib.error.HTTPError as e:
+                    log(f"a szerver {e.code} hibát adott" + (" (rossz elemzőtoken?)" if e.code == 401 else ""))
+                    next_claim = time.monotonic() + 60
+                    continue
+                except (urllib.error.URLError, OSError, ValueError) as e:
+                    log(f"a szerver nem érhető el ({e}); {backoff} mp múlva újra")
+                    next_claim = time.monotonic() + backoff
+                    backoff = min(backoff * 2, 120)
+                    continue
 
-            jobs = res.get("jobs") or []
-            wait = res.get("waiting")
-            if wait != last_wait:
-                log(f"vár: {WAIT_TEXT.get(wait, wait)}" if wait else "folytatja")
-                last_wait = wait
-            if not jobs:
-                time.sleep(max(5, int(res.get("retryAfter") or 60)))
+                jobs = res.get("jobs") or []
+                limit = res.get("limit")
+                wait = res.get("waiting")
+                if wait != last_wait:
+                    log(WAIT_TEXT.get(wait, f"vár: {wait}") if wait else "folytatja")
+                    last_wait = wait
+                for job in jobs[:free]:
+                    running.add(pool.submit(_job, job, token))
+                if len(jobs) < free:
+                    # Nincs (több) munka, vagy várni kell: később kérdez újra.
+                    next_claim = time.monotonic() + max(5, int(res.get("retryAfter") or 30))
                 continue
-            for line in pool.map(_job, jobs, [token] * len(jobs)):
-                log(line)
+            if running:
+                timeout = None if free == 0 else max(0.5, next_claim - time.monotonic())
+                done, running = cf.wait(running, timeout=timeout, return_when=cf.FIRST_COMPLETED)
+                for f in done:
+                    try:
+                        log(f.result())
+                    except Exception as e:  # noqa: BLE001 – egy elszállt folyamat ne állítsa le az elemzőt
+                        log(f"az elemzés elszállt: {type(e).__name__}: {e}")
+                if done:
+                    # Felszabadult egy hely: rögtön kér a helyére újat.
+                    next_claim = min(next_claim, time.monotonic())
+            else:
+                time.sleep(max(0.5, next_claim - time.monotonic()))

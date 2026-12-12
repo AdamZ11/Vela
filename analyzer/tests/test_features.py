@@ -6,7 +6,7 @@ import numpy as np
 
 from vela_analyzer import features
 from vela_analyzer.audio import parse_ebur128
-from vela_analyzer.worker import Config, threads_from
+from vela_analyzer.worker import Config, free_slots, threads_from
 
 RATE = 1000
 
@@ -103,10 +103,19 @@ class Loudness(unittest.TestCase):
 class Settings(unittest.TestCase):
     def test_threads(self):
         self.assertEqual(threads_from(None, 8), 4)
+        self.assertEqual(threads_from(None, 16), 8)
+        self.assertEqual(threads_from(None, 64), 8)
         self.assertEqual(threads_from("", 2), 1)
         self.assertEqual(threads_from("6", 2), 6)
         self.assertEqual(threads_from("100", 2), 32)
-        self.assertEqual(threads_from("x", 16), 4)
+        self.assertEqual(threads_from("x", 16), 8)
+
+    def test_free_slots_follow_the_server_limit(self):
+        self.assertEqual(free_slots(8, None, 3), 5)
+        self.assertEqual(free_slots(8, 1, 0), 1, "lejátszás közben egyszerre egy")
+        self.assertEqual(free_slots(8, 1, 3), 0, "a futók előbb végeznek")
+        self.assertEqual(free_slots(2, 4, 0), 2)
+        self.assertEqual(free_slots(4, None, 6), 0)
 
     def test_token_from_env_or_file(self):
         import os

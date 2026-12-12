@@ -47,7 +47,7 @@ pub enum Wait {
     Paused,
     /// Csak éjszaka fut (01:00–06:00).
     Night,
-    /// Valaki épp zenét hallgat.
+    /// Valaki épp zenét hallgat: nem áll meg, csak lassít (egyszerre egy szám).
     Playback,
 }
 
@@ -106,8 +106,9 @@ impl Analyzer {
         last > 0 && now.timestamp() - last < PLAYBACK_WINDOW
     }
 
-    /// Kell-e most várnia az elemzőnek, és ha igen, miért és mennyi ideig.
-    pub fn wait(&self, settings: &Settings, now: DateTime<Utc>, local: NaiveTime) -> Option<(Wait, u64)> {
+    /// Kell-e most várnia az elemzőnek, és ha igen, miért és mennyi ideig. Lejátszás közben nem
+    /// vár, csak lassít: lásd [`Analyzer::slowed`].
+    pub fn wait(&self, settings: &Settings, local: NaiveTime) -> Option<(Wait, u64)> {
         if settings.analysis_paused {
             return Some((Wait::Paused, 60));
         }
@@ -116,10 +117,12 @@ impl Analyzer {
         {
             return Some((Wait::Night, secs.min(MAX_RETRY)));
         }
-        if !settings.analysis_during_playback && self.playing(now) {
-            return Some((Wait::Playback, 60));
-        }
         None
+    }
+
+    /// Lassítson-e az elemző (egyszerre egy szám), mert valaki az utolsó 10 percben zenét hallgatott.
+    pub fn slowed(&self, settings: &Settings, now: DateTime<Utc>) -> bool {
+        !settings.analysis_during_playback && self.playing(now)
     }
 
     /// Az elemző jelentkezett (munkát kér).
@@ -613,7 +616,8 @@ pub async fn status(pool: &PgPool, analyzer: &Analyzer, settings: &Settings, now
         seconds_per_track: speed.model,
     };
     let workers = analyzer.workers(now);
-    let threads: u32 = workers.iter().map(|w| w.threads.max(1)).sum();
+    let slowed = analyzer.slowed(settings, now);
+    let threads: u32 = if slowed { 1 } else { workers.iter().map(|w| w.threads.max(1)).sum() };
     let eta_seconds = match (signal.seconds_per_track, model.seconds_per_track) {
         _ if threads == 0 => None,
         (Some(s), m) if signal.pending > 0 || model.pending > 0 => {
@@ -623,10 +627,12 @@ pub async fn status(pool: &PgPool, analyzer: &Analyzer, settings: &Settings, now
         }
         _ => None,
     };
-    let waiting = analyzer.wait(settings, now, local).map(|(w, _)| w);
+    let stopped = analyzer.wait(settings, local).map(|(w, _)| w);
+    // Lejátszás közben fut tovább, csak lassabban: a `waiting` mező mutatja az okát.
+    let waiting = stopped.or(slowed.then_some(Wait::Playback));
     let state = if signal.pending == 0 && model.pending == 0 {
         AnalysisState::Done
-    } else if waiting.is_some() {
+    } else if stopped.is_some() {
         AnalysisState::Waiting
     } else if workers.is_empty() {
         AnalysisState::NoWorker
@@ -742,20 +748,21 @@ mod tests {
     }
 
     #[test]
-    fn waits_for_pause_night_and_playback() {
+    fn waits_for_pause_and_night_slows_for_playback() {
         let a = Analyzer::new(Some("t".into()));
         let now = Utc::now();
         let day = NaiveTime::from_hms_opt(14, 0, 0).unwrap();
         let mut s = Settings::default();
-        assert_eq!(a.wait(&s, now, day), None);
+        assert_eq!(a.wait(&s, day), None);
         a.playback();
-        assert_eq!(a.wait(&s, now, day).map(|w| w.0), Some(Wait::Playback));
+        assert_eq!(a.wait(&s, day), None, "lejátszás közben nem vár");
+        assert!(a.slowed(&s, now), "csak lassít");
         s.analysis_during_playback = true;
-        assert_eq!(a.wait(&s, now, day), None);
+        assert!(!a.slowed(&s, now));
         s.analysis_night_only = true;
-        assert_eq!(a.wait(&s, now, day), Some((Wait::Night, MAX_RETRY)));
+        assert_eq!(a.wait(&s, day), Some((Wait::Night, MAX_RETRY)));
         s.analysis_paused = true;
-        assert_eq!(a.wait(&s, now, day).map(|w| w.0), Some(Wait::Paused));
+        assert_eq!(a.wait(&s, day).map(|w| w.0), Some(Wait::Paused));
     }
 
     #[test]
