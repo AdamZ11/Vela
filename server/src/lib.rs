@@ -24,6 +24,7 @@ pub mod lyrics;
 pub mod mdns;
 pub mod metadata;
 pub mod pair;
+pub mod recommend;
 pub mod scan;
 pub mod settings;
 pub mod text;
@@ -114,6 +115,7 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         lrclib: Arc::new(lyrics::Lrclib::new(&opts.lrclib_url)),
         musicbrainz: Arc::new(metadata::MusicBrainz::new(&opts.musicbrainz_url, &opts.coverart_url)),
         analyzer: Arc::new(analysis::Analyzer::new(opts.analyzer_token)),
+        mixes: Arc::new(recommend::MixCache::default()),
     };
     (api::router(state), scanner)
 }

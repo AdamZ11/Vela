@@ -6,7 +6,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::AppState;
-use super::error::{ApiResult, ErrorBody};
+use super::error::{ApiError, ApiResult, ErrorBody};
 use crate::settings::{self, Settings};
 
 /// A szerver beállításai.
@@ -25,6 +25,12 @@ pub struct SettingsPatch {
     pub analysis_paused: Option<bool>,
     pub analysis_night_only: Option<bool>,
     pub analysis_during_playback: Option<bool>,
+    #[schema(maximum = 100)]
+    pub recommend_discovery: Option<u8>,
+    #[schema(maximum = 100)]
+    pub recommend_strictness: Option<u8>,
+    #[schema(maximum = 100)]
+    pub recommend_artist_spacing: Option<u8>,
 }
 
 /// Beállítások módosítása; a válasz az új állapot.
@@ -46,6 +52,18 @@ pub async fn update_settings(State(s): State<AppState>, Json(patch): Json<Settin
     }
     if let Some(v) = patch.analysis_during_playback {
         current.analysis_during_playback = v;
+    }
+    for (value, field) in [
+        (patch.recommend_discovery, &mut current.recommend_discovery),
+        (patch.recommend_strictness, &mut current.recommend_strictness),
+        (patch.recommend_artist_spacing, &mut current.recommend_artist_spacing),
+    ] {
+        if let Some(v) = value {
+            if v > 100 {
+                return Err(ApiError::bad_request("invalid_setting", "Az ajánló csúszkái 0 és 100 közötti értéket kapnak."));
+            }
+            *field = v;
+        }
     }
     settings::save(&s.pool, &current).await?;
     Ok(Json(current))

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id FROM tracks t JOIN album_overview o ON o.best_version_id = t.version_id\n                   WHERE o.id = $1 ORDER BY t.disc_no NULLS FIRST, t.track_no NULLS LAST, t.path",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "146afea6bd08fc396535b0bc7a88618f8b85d4a5d34d387e7d8f8d16b3450fac"
+}

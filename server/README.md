@@ -32,6 +32,10 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
   munkát, és visszaküldi a tempót, az ütemeket, a hangnemet, a hangosságot, az intro és outro
   pontokat, az energiát, a hangulatot, a műfajt és a hasonlósági ujjlenyomatot (pgvector). Az
   állapotot és a zenetár térképét a webes admin Zeneelemzés oldala mutatja (lásd lent).
+- **Ajánló**: napi mixek hangulat szerint, végtelen rádió egy számból, albumból vagy
+  előadóból, a lejátszási sor automatikus folytatása, hasonló számok és hangulat- és
+  tempó-mix, mind az elemzés hasonlósági ujjlenyomatára és a hallgató előzményeire építve,
+  felhasználónként külön (lásd lent).
 - **Párosítás**: új eszköz belépése jelszó nélkül, egy bejelentkezett eszköz 6 jegyű kódjával
   vagy QR-kódjával (lásd lent).
 - **Felismerés a helyi hálózaton**: a szerver mDNS-en hirdeti magát (`_vela._tcp`), az appok
@@ -42,7 +46,7 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
   Csak a `/api/health`, a borítók, az első beállítás és a belépés nyilvános.
 
 Még nincs benne: MP3/AAC, fájlfigyelés (a változást a napi vagy a kézi szkennelés veszi észre),
-ajánlások és Automix (az elemzés eredményeire épülnek).
+Automix (az elemzés eredményeire épül).
 
 ## Bejelentkezés
 
@@ -188,6 +192,39 @@ csak admin-munkamenettel érhetők el.
   `GET /api/analysis/map?limit=` (energia–hangulat pontok a térképhez, műfajjal).
 
 Ha egy szakasz verziója az elemzőben nő, a szerver minden számot újra kioszt abból a szakaszból.
+
+## Ajánló
+
+Az elemzett számokból válogat, a hallgató saját előzményei (az utolsó 90 nap lejátszásai és
+a kedvencek) szerint. Minden végpont bármelyik bejelentkezett felhasználónak elérhető; a
+válaszban a számok mellett az okok is ott vannak (`reasons`: `seed`, `tempo`, `key`,
+`mood:<hangulat>`, `favorite`, `often`, `rare`, `similar`), valamint a tempó és a Camelot-jel.
+
+- `GET /api/discover` – a Felfedezés oldal: a négy napi mix (nyugalom, energia, fókusz, esti),
+  a „Mert sokat hallgattad” albumok és a ritkán hallott albumok. A napi mixek naponta (helyi idő
+  szerint hajnali 4-kor) cserélődnek, és egy napon belül nem változnak;
+- `GET /api/mixes/{mood}` – egy napi mix számai;
+- `POST /api/radio` – végtelen rádió (`{trackId | albumId | artistId, limit}`); 409
+  `not_analyzed`, ha a kiindulás még nincs elemezve;
+- `POST /api/recommendations/continue` – a sor folytatása (`{recent, exclude, limit}`): az
+  utolsó számokhoz illő újak, a már szóltak nélkül;
+- `GET /api/tracks/{id}/similar` – a leginkább hasonló számok (mindig ugyanazok);
+- `POST /api/mixes` – hangulat- és tempó-mix (`{mood, bpmMin, bpmMax, limit}`);
+- `POST /api/recommendations/feedback` (`{trackId, kind: skip | hide}`) és
+  `DELETE /api/recommendations/feedback/{id}` – az átugrás gyengíti, a „Ne javasold” kizárja a
+  számot az ajánlásokból (visszavonható).
+
+A pontszám a hasonlóság, a tempó (fél és dupla tempó is), a hangnem (Camelot-kerék), az
+energia és hangulat, valamint az ismertség keveréke; a sorrend egy véletlen mintavétel, amelyet
+a beállítások hangolnak (`server_settings`, a webes admin Zeneelemzés oldalán):
+
+| Beállítás | Alap | Hatás |
+|---|---|---|
+| `recommendDiscovery` | 40 | 0: inkább ismerős kedvencek, 100: inkább ritkán hallott dalok |
+| `recommendStrictness` | 60 | 100: mindig a leginkább hasonló jön, 0: lazább, változatosabb sor |
+| `recommendArtistSpacing` | 70 | ugyanaz az előadó ennyi dalon belül nem jön újra (0: bármikor, 100: 6 dal) |
+
+Ugyanannak az albumnak két száma sosem jön egymás után.
 
 ## Beállítások (környezeti változók)
 

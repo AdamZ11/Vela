@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT v.album_id AS \"id!\" FROM plays p JOIN tracks t ON t.id = p.track_id JOIN album_versions v ON v.id = t.version_id\n               WHERE p.user_id = $1 AND p.played_at > now() - interval '90 days'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "43f902c5ca3c419806529052f54e86565ed947ce94bc8a4e1a2605605166f7ad"
+}

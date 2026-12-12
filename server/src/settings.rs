@@ -9,7 +9,7 @@ use utoipa::ToSchema;
 const KEY: &str = "altalanos";
 
 /// A szerver beállításai.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     /// Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott
@@ -27,6 +27,33 @@ pub struct Settings {
     /// A zeneelemzés lejátszás közben is fusson. Alapból szünetel, amíg valaki zenét hallgat
     /// (az utolsó hangfájl-kérés után 10 percig), hogy a szerver ne lassuljon.
     pub analysis_during_playback: bool,
+    /// Ajánló: a felfedezés mértéke, 0 (ismerős kedvencek) … 100 (ritkán hallott számok).
+    /// Alapból 40.
+    #[schema(maximum = 100)]
+    pub recommend_discovery: u8,
+    /// Ajánló: a hasonlóság szigorúsága, 0 (laza, több meglepetés) … 100 (szigorú, a
+    /// leghasonlóbbak). Alapból 60.
+    #[schema(maximum = 100)]
+    pub recommend_strictness: u8,
+    /// Ajánló: ugyanaz az előadó újra, 0 (gyakran) … 100 (ritkán: hat számon belül nem jön
+    /// újra). Alapból 70.
+    #[schema(maximum = 100)]
+    pub recommend_artist_spacing: u8,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            online_lyrics: false,
+            online_metadata: false,
+            analysis_paused: false,
+            analysis_night_only: false,
+            analysis_during_playback: false,
+            recommend_discovery: 40,
+            recommend_strictness: 60,
+            recommend_artist_spacing: 70,
+        }
+    }
 }
 
 pub async fn load(pool: &PgPool) -> sqlx::Result<Settings> {
