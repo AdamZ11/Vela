@@ -112,6 +112,8 @@ async fn run() -> anyhow::Result<()> {
         web_dir: config.web_dir.clone(),
         transcoder,
         lrclib_url: config.lrclib_url.clone(),
+        musicbrainz_url: config.musicbrainz_url.clone(),
+        coverart_url: config.coverart_url.clone(),
     };
     let (app, scanner) = vela_server::app(pool, covers, opts);
     let advert = if config.mdns {

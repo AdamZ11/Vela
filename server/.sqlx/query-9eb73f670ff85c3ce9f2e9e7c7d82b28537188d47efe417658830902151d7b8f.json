@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE album_versions SET title = $2, title_key = $3, artist_id = $4, year = $5, genre = $6, label = $7,\n                 catalog_number = $8, musicbrainz_release_id = $9, search_key = $10\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Int8",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9eb73f670ff85c3ce9f2e9e7c7d82b28537188d47efe417658830902151d7b8f"
+}

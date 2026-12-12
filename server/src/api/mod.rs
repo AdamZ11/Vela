@@ -19,6 +19,7 @@ pub mod issues;
 pub mod library;
 pub mod lyrics;
 pub mod media;
+pub mod metadata;
 pub mod pairing;
 pub mod playlists;
 pub mod scan;
@@ -31,7 +32,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::middleware;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
@@ -66,6 +67,8 @@ pub struct AppState {
     pub transcoder: Option<Arc<Transcoder>>,
     /// Az online dalszövegek forrása (csak akkor kérdezzük, ha a beállításokban be van kapcsolva).
     pub lrclib: Arc<crate::lyrics::Lrclib>,
+    /// Az online metaadatok forrása (csak az admin kérésére, ha be van kapcsolva).
+    pub musicbrainz: Arc<crate::metadata::MusicBrainz>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -122,6 +125,15 @@ pub fn router(state: AppState) -> Router {
         .route("/api/sessions", get(users::sessions))
         .route("/api/sessions/{id}", delete(users::revoke_session))
         .route("/api/settings", get(settings::get_settings).patch(settings::update_settings))
+        .route("/api/metadata/albums", get(metadata::metadata_albums))
+        .route(
+            "/api/metadata/albums/{id}",
+            get(metadata::album_metadata).put(metadata::update_album_metadata).delete(metadata::reset_album_metadata),
+        )
+        .route("/api/metadata/albums/{id}/matches", get(metadata::album_matches))
+        .route("/api/metadata/covers", post(metadata::upload_cover).layer(DefaultBodyLimit::max(metadata::MAX_COVER_UPLOAD)))
+        .route("/api/metadata/releases/{mbid}", get(metadata::musicbrainz_release))
+        .route("/api/metadata/releases/{mbid}/cover", get(metadata::release_cover))
         .route_layer(middleware::from_fn(account::require_admin));
     let protected = account.merge(listener).merge(admin).route_layer(middleware::from_fn_with_state(state.clone(), account::authenticate));
     Router::new()
@@ -174,6 +186,8 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         history::report, history::list,
         media::stream, media::cover,
         issues::list, issues::merge, issues::detach,
+        metadata::metadata_albums, metadata::album_metadata, metadata::update_album_metadata, metadata::reset_album_metadata,
+        metadata::album_matches, metadata::upload_cover, metadata::musicbrainz_release, metadata::release_cover,
     ),
     modifiers(&Security),
     tags(
@@ -187,7 +201,8 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         (name = "Előzmények", description = "Lejátszási előzmények és a kezdőlap"),
         (name = "Lejátszás", description = "Hangfájlok (eredeti vagy átkódolt) és borítók"),
         (name = "Szkennelés", description = "Figyelt mappák és szkennelés (admin)"),
-        (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)")
+        (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)"),
+        (name = "Metaadatok", description = "Album- és számadatok, borítók javítása; online egyeztetés a MusicBrainzzel (admin)")
     )
 )]
 pub struct ApiDoc;

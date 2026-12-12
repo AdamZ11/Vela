@@ -14,7 +14,7 @@ pub mod store;
 pub mod walk;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -163,6 +163,33 @@ impl Scanner {
     pub fn stop(&self) -> bool {
         let state = self.state.lock().expect("scan state");
         state.running.as_ref().map(|r| r.cancel.cancel()).is_some()
+    }
+
+    /// Kiadásmappák azonnali újraolvasása szkennelés nélkül (pl. a metaadat-javítások
+    /// visszaállítása után). `dirs`: (zenetármappa, kiadásmappa, utoljára látó szkennelés).
+    /// Hamis, ha épp fut egy szkennelés, vagy valamelyik mappa nem olvasható: azt a következő
+    /// szkennelés olvassa be.
+    pub async fn reread(&self, dirs: Vec<(i64, String, i64)>) -> sqlx::Result<bool> {
+        if self.state.lock().expect("scan state").running.is_some() {
+            return Ok(false);
+        }
+        let mut artists = HashMap::new();
+        for (folder_id, dir, seen_scan) in dirs {
+            let root = PathBuf::from(&dir);
+            let walked = tokio::task::spawn_blocking(move || walk::walk(&root, &CancellationToken::new())).await;
+            let found = walked.ok().and_then(|w| w.ok().flatten()).and_then(|w| w.dirs.into_iter().find(|d| d.dir == Path::new(&dir)));
+            let Some(found) = found else {
+                tracing::warn!(dir, "a mappa nem olvasható újra");
+                return Ok(false);
+            };
+            let covers = self.covers.clone();
+            let Ok((read, saved)) = tokio::task::spawn_blocking(move || read_and_store_covers(found, &covers)).await else {
+                return Ok(false);
+            };
+            store::save_release_dir(&self.pool, &mut artists, folder_id, seen_scan, &read, &saved).await?;
+        }
+        store::remove_orphans(&self.pool).await?;
+        Ok(true)
     }
 
     /// Szkennelés indítása a háttérben: egy mappáé (`folder_id`) vagy mindegyiké. `force`:

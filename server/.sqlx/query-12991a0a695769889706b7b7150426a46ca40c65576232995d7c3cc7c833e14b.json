@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id AS \"id!\" FROM album_overview o\n           LEFT JOIN album_edits e ON e.album_id = o.id\n           WHERE ($1::text[] IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.search_key LIKE ALL($1)))\n             AND (NOT $2 OR o.cover IS NULL OR o.artist_name = $4 OR o.year IS NULL OR o.genre IS NULL)\n             AND (NOT $3 OR e.album_id IS NOT NULL)\n           ORDER BY CASE WHEN $3 THEN e.updated_at END DESC NULLS LAST, o.artist_key, o.title_key, o.id\n           LIMIT $5 OFFSET $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Bool",
+        "Bool",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "12991a0a695769889706b7b7150426a46ca40c65576232995d7c3cc7c833e14b"
+}

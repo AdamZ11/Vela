@@ -8,6 +8,7 @@ use sqlx::{PgConnection, PgPool};
 
 use super::group::{AudioFile, Release};
 use super::read::{FoundCover, ReadRelease};
+use crate::edits;
 use crate::text::{Quality, key};
 
 /// Egy albumverzió borítója, ahogy a tárba került.
@@ -89,7 +90,7 @@ pub async fn mark_seen(pool: &PgPool, dirs: &[String], scan_id: i64) -> sqlx::Re
 
 /// Az előadó azonosítója (ha még nincs, létrehozza). A `cache` a szkennelés alatt kíméli az
 /// adatbázist.
-async fn artist_id(conn: &mut PgConnection, cache: &mut HashMap<String, i64>, name: &str) -> sqlx::Result<i64> {
+pub(crate) async fn artist_id(conn: &mut PgConnection, cache: &mut HashMap<String, i64>, name: &str) -> sqlx::Result<i64> {
     let k = key(name);
     if let Some(id) = cache.get(&k) {
         return Ok(*id);
@@ -194,6 +195,9 @@ pub async fn save_release_dir(
     sqlx::query!("DELETE FROM album_versions WHERE dir = $1 AND NOT (group_key = ANY($2))", dir, &keys)
         .execute(&mut *tx)
         .await?;
+
+    // Az adminban javított adatok újra rákerülnek a fájlokból olvasottakra.
+    edits::apply_dir(&mut tx, artists, &dir).await?;
 
     sqlx::query!("DELETE FROM scan_problems WHERE dir = $1", dir).execute(&mut *tx).await?;
     for (path, message) in &read.failed {
