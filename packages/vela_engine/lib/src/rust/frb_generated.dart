@@ -6,6 +6,7 @@
 import 'api/discovery.dart';
 import 'api/library.dart';
 import 'api/player.dart';
+import 'api/system.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -68,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1014097942;
+  int get rustContentHash => 1178180174;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -158,6 +159,14 @@ abstract class RustLibApi extends BaseApi {
     required List<String> paths,
   });
 
+  Future<void> crateApiSystemCreateShortcut({
+    required String path,
+    required String target,
+    required String arguments,
+    required String workingDir,
+    required String description,
+  });
+
   Future<List<FoundServer>> crateApiDiscoveryDiscoverServers({
     required int timeoutMs,
   });
@@ -166,9 +175,24 @@ abstract class RustLibApi extends BaseApi {
 
   bool crateApiLibraryIsAudioFile({required String path});
 
+  Future<String> crateApiSystemKnownFolder({required String name});
+
   Future<List<AudioDevice>> crateApiLibraryListDevices();
 
+  bool crateApiSystemProcessRunning({required int pid});
+
   Future<TrackMeta> crateApiLibraryReadTrack({required String path});
+
+  Future<void> crateApiSystemRegisterUninstall({
+    required String key,
+    required UninstallEntry entry,
+  });
+
+  Future<String?> crateApiSystemUninstallLocation({required String key});
+
+  Future<String?> crateApiSystemUninstallVersion({required String key});
+
+  Future<void> crateApiSystemUnregisterUninstall({required String key});
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_VelaPlayer;
@@ -805,6 +829,47 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<void> crateApiSystemCreateShortcut({
+    required String path,
+    required String target,
+    required String arguments,
+    required String workingDir,
+    required String description,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_String(target, serializer);
+          sse_encode_String(arguments, serializer);
+          sse_encode_String(workingDir, serializer);
+          sse_encode_String(description, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 21,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSystemCreateShortcutConstMeta,
+        argValues: [path, target, arguments, workingDir, description],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSystemCreateShortcutConstMeta =>
+      const TaskConstMeta(
+        debugName: "create_shortcut",
+        argNames: ["path", "target", "arguments", "workingDir", "description"],
+      );
+
+  @override
   Future<List<FoundServer>> crateApiDiscoveryDiscoverServers({
     required int timeoutMs,
   }) {
@@ -816,7 +881,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 22,
             port: port_,
           );
         },
@@ -846,7 +911,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 23,
             port: port_,
           );
         },
@@ -871,7 +936,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -888,6 +953,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "is_audio_file", argNames: ["path"]);
 
   @override
+  Future<String> crateApiSystemKnownFolder({required String name}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(name, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 25,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSystemKnownFolderConstMeta,
+        argValues: [name],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSystemKnownFolderConstMeta =>
+      const TaskConstMeta(debugName: "known_folder", argNames: ["name"]);
+
+  @override
   Future<List<AudioDevice>> crateApiLibraryListDevices() {
     return handler.executeNormal(
       NormalTask(
@@ -896,7 +989,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 26,
             port: port_,
           );
         },
@@ -915,6 +1008,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "list_devices", argNames: []);
 
   @override
+  bool crateApiSystemProcessRunning({required int pid}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(pid, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSystemProcessRunningConstMeta,
+        argValues: [pid],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSystemProcessRunningConstMeta =>
+      const TaskConstMeta(debugName: "process_running", argNames: ["pid"]);
+
+  @override
   Future<TrackMeta> crateApiLibraryReadTrack({required String path}) {
     return handler.executeNormal(
       NormalTask(
@@ -924,7 +1040,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 28,
             port: port_,
           );
         },
@@ -941,6 +1057,125 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiLibraryReadTrackConstMeta =>
       const TaskConstMeta(debugName: "read_track", argNames: ["path"]);
+
+  @override
+  Future<void> crateApiSystemRegisterUninstall({
+    required String key,
+    required UninstallEntry entry,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          sse_encode_box_autoadd_uninstall_entry(entry, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 29,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSystemRegisterUninstallConstMeta,
+        argValues: [key, entry],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSystemRegisterUninstallConstMeta =>
+      const TaskConstMeta(
+        debugName: "register_uninstall",
+        argNames: ["key", "entry"],
+      );
+
+  @override
+  Future<String?> crateApiSystemUninstallLocation({required String key}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 30,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSystemUninstallLocationConstMeta,
+        argValues: [key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSystemUninstallLocationConstMeta =>
+      const TaskConstMeta(debugName: "uninstall_location", argNames: ["key"]);
+
+  @override
+  Future<String?> crateApiSystemUninstallVersion({required String key}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 31,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSystemUninstallVersionConstMeta,
+        argValues: [key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSystemUninstallVersionConstMeta =>
+      const TaskConstMeta(debugName: "uninstall_version", argNames: ["key"]);
+
+  @override
+  Future<void> crateApiSystemUnregisterUninstall({required String key}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(key, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 32,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiSystemUnregisterUninstallConstMeta,
+        argValues: [key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSystemUnregisterUninstallConstMeta =>
+      const TaskConstMeta(debugName: "unregister_uninstall", argNames: ["key"]);
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_VelaPlayer => wire
@@ -1069,6 +1304,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  UninstallEntry dco_decode_box_autoadd_uninstall_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_uninstall_entry(raw);
   }
 
   @protected
@@ -1314,6 +1555,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UninstallEntry dco_decode_uninstall_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return UninstallEntry(
+      displayName: dco_decode_String(arr[0]),
+      displayVersion: dco_decode_String(arr[1]),
+      publisher: dco_decode_String(arr[2]),
+      installLocation: dco_decode_String(arr[3]),
+      displayIcon: dco_decode_String(arr[4]),
+      uninstallString: dco_decode_String(arr[5]),
+      estimatedSizeKb: dco_decode_u_32(arr[6]),
+    );
+  }
+
+  @protected
   void dco_decode_unit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return;
@@ -1471,6 +1729,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  UninstallEntry sse_decode_box_autoadd_uninstall_entry(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_uninstall_entry(deserializer));
   }
 
   @protected
@@ -1818,6 +2084,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UninstallEntry sse_decode_uninstall_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_displayName = sse_decode_String(deserializer);
+    var var_displayVersion = sse_decode_String(deserializer);
+    var var_publisher = sse_decode_String(deserializer);
+    var var_installLocation = sse_decode_String(deserializer);
+    var var_displayIcon = sse_decode_String(deserializer);
+    var var_uninstallString = sse_decode_String(deserializer);
+    var var_estimatedSizeKb = sse_decode_u_32(deserializer);
+    return UninstallEntry(
+      displayName: var_displayName,
+      displayVersion: var_displayVersion,
+      publisher: var_publisher,
+      installLocation: var_installLocation,
+      displayIcon: var_displayIcon,
+      uninstallString: var_uninstallString,
+      estimatedSizeKb: var_estimatedSizeKb,
+    );
+  }
+
+  @protected
   void sse_decode_unit(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
   }
@@ -1976,6 +2263,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_uninstall_entry(
+    UninstallEntry self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_uninstall_entry(self, serializer);
   }
 
   @protected
@@ -2258,6 +2554,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_u_8(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self);
+  }
+
+  @protected
+  void sse_encode_uninstall_entry(
+    UninstallEntry self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.displayName, serializer);
+    sse_encode_String(self.displayVersion, serializer);
+    sse_encode_String(self.publisher, serializer);
+    sse_encode_String(self.installLocation, serializer);
+    sse_encode_String(self.displayIcon, serializer);
+    sse_encode_String(self.uninstallString, serializer);
+    sse_encode_u_32(self.estimatedSizeKb, serializer);
   }
 
   @protected

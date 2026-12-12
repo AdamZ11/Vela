@@ -27,6 +27,8 @@ dependencies:
     path: ../packages/vela_core
   ffi: ^2.2.0
   url_launcher: ^6.3.3
+  # A frissítő a letöltött telepítő SHA-256-ját ellenőrzi.
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_lints: ^6.0.0
