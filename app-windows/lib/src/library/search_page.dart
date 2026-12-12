@@ -151,7 +151,7 @@ class _BestHit extends ConsumerWidget {
     final a = artist;
     final cover = a != null ? a.cover : album!.cover;
     final name = a != null ? a.name : album!.title;
-    final sub = a != null ? 'Előadó · ${a.albumCount} album · ${a.trackCount} szám' : 'Album · ${album!.artist.name}';
+    final sub = a != null ? 'Előadó · ${a.albumCount} album · ${a.trackCount} szám' : '${album!.releaseType.label} · ${album!.artist.name}';
     return GestureDetector(
       onTap: () => a != null ? nav.go(AlbumsDest(artistId: a.id, artistName: a.name)) : nav.go(AlbumDest(album!.id)),
       child: MouseRegion(

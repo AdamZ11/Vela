@@ -227,6 +227,12 @@ pub trait OutputStream {
     /// Ennyi keret vár még lejátszásra a pufferben.
     fn padding(&mut self) -> Result<usize>;
 
+    /// Ennyi keret választja el a kiírt hangot attól, ami épp szól: a puffer tartalma, és ha
+    /// a kimenet tudja, a saját késleltetése is (keverő, Bluetooth). Alapból a puffer tartalma.
+    fn delay(&mut self) -> Result<usize> {
+        self.padding()
+    }
+
     /// Egész keretek írása (legfeljebb [`OutputStream::available`]).
     fn write(&mut self, bytes: &[u8]) -> Result<()>;
 

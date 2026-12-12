@@ -29,6 +29,10 @@ pub struct Tags {
     pub catalog_number: Option<String>,
     /// MusicBrainz kiadásazonosító (Release ID), ha a fájl címkézője beírta.
     pub musicbrainz_release_id: Option<String>,
+    /// A kiadás típusa, ahogy a címkéző (pl. MusicBrainz Picard) beírta: `album`, `ep`, `single`,
+    /// esetleg másodlagos típussal (`album; live`). Vorbis `RELEASETYPE`, ID3v2 `TXXX:MusicBrainz
+    /// Album Type`, MP4 `----:com.apple.iTunes:MusicBrainz Album Type`, APE `MUSICBRAINZ_ALBUMTYPE`.
+    pub release_type: Option<String>,
     pub cover: Option<Cover>,
 }
 
@@ -80,6 +84,11 @@ pub fn read_embedded(path: &Path) -> Result<Tags> {
         label: text(&|t| t.get_string(ItemKey::Label).or_else(|| t.get_string(ItemKey::Publisher)).map(str::to_owned)),
         catalog_number: text(&|t| t.get_string(ItemKey::CatalogNumber).map(str::to_owned)),
         musicbrainz_release_id: text(&|t| t.get_string(ItemKey::MusicBrainzReleaseId).map(str::to_owned)),
+        // Picard Vorbisban külön értékekként írja (`album`, `live`): mind kell, „; ”-vel összefűzve.
+        release_type: text(&|t| {
+            let all: Vec<&str> = t.get_strings(ItemKey::MusicBrainzReleaseType).map(str::trim).filter(|s| !s.is_empty()).collect();
+            (!all.is_empty()).then(|| all.join("; "))
+        }),
         cover: cover(&tags),
     })
 }
@@ -155,6 +164,7 @@ mod tests {
         tag.set_genre("Ambient".into());
         tag.insert_text(ItemKey::Label, "Tengerpart Records".into());
         tag.insert_text(ItemKey::CatalogNumber, "TPR-021".into());
+        tag.insert_text(ItemKey::MusicBrainzReleaseType, "ep".into());
         tag.push_picture(
             Picture::unchecked(vec![1, 2, 3]).pic_type(PictureType::Other).mime_type(MimeType::Png).build(),
         );
@@ -167,6 +177,7 @@ mod tests {
         assert_eq!(t.title.as_deref(), Some("Fekete tenger"));
         assert_eq!(t.artist.as_deref(), Some("Lidia Mare"));
         assert_eq!(t.album.as_deref(), Some("Mélység"));
+        assert_eq!(t.release_type.as_deref(), Some("ep"));
         assert_eq!(t.album_artist.as_deref(), Some("Lidia Mare"));
         assert_eq!((t.track, t.disc, t.year), (Some(3), Some(1), Some(2021)));
         assert_eq!(t.genre.as_deref(), Some("Ambient"));

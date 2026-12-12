@@ -5,6 +5,7 @@
 //! sor végén és leállításkor még két puffernyi csendet írunk, hogy az utolsó hang biztosan
 //! lejátszódjon, mielőtt a kimenetet lezárjuk.
 
+use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::Arc;
@@ -38,9 +39,65 @@ enum After {
 
 struct Playing {
     track: TrackInfo,
-    /// Pozíció a számban (kimeneti keret).
+    /// Pozíció a számban (kimeneti keret): eddig ment ki a kimenetre.
     frames: u64,
     rate: u32,
+}
+
+/// A mostani szám egy kiírt darabja: a kimeneten hol kezdődik (az eszköz megnyitása óta
+/// kiírt keretekben), és a számban honnan, milyen hosszan.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Mark {
+    dev: u64,
+    frames: u64,
+    len: u64,
+}
+
+/// A hallható pozíció: a kimenet pufferében (és a keverőben, Bluetooth-on a fülhallgatóban)
+/// még ott áll a kiírt hang egy része, ezért a kiírt keretek száma előrébb jár annál, ami
+/// szól. Androidon ez akár fél másodperc is lehet: ennyivel sietett a dalszöveg.
+#[derive(Debug, Default)]
+struct Heard {
+    /// Az eszköz megnyitása óta kiírt összes keret (a csend is).
+    written: u64,
+    marks: VecDeque<Mark>,
+}
+
+impl Heard {
+    /// Legfeljebb ennyi darabot tart (pufferenként egyet; bőven elég a legnagyobb pufferhez).
+    const MAX_MARKS: usize = 512;
+
+    fn reset_track(&mut self) {
+        self.marks.clear();
+    }
+
+    fn reset_device(&mut self) {
+        self.written = 0;
+        self.marks.clear();
+    }
+
+    /// Egy kiírás: `n` keret ment ki, ebből a mostani szám `len` kerete a `offset`-edik
+    /// kerettől, a számban a `frames`-edik kerettől.
+    fn wrote(&mut self, n: u64, offset: u64, frames: u64, len: u64) {
+        if len > 0 {
+            if self.marks.len() >= Self::MAX_MARKS {
+                self.marks.pop_front();
+            }
+            self.marks.push_back(Mark { dev: self.written + offset, frames, len });
+        }
+        self.written += n;
+    }
+
+    /// A számban hol tart a hang, ha a kimenet `delay` keretnyivel jár a kiírás mögött.
+    /// `None`, ha a mostani számból még semmi nem ment ki.
+    fn position(&mut self, delay: u64) -> Option<u64> {
+        let heard = self.written.saturating_sub(delay);
+        while self.marks.len() > 1 && self.marks[1].dev <= heard {
+            self.marks.pop_front();
+        }
+        let m = self.marks.front()?;
+        Some(m.frames + heard.saturating_sub(m.dev).min(m.len))
+    }
 }
 
 struct Render {
@@ -77,6 +134,7 @@ struct Render {
     pause_faded: bool,
     /// Automix-átmenet tart (a dekódoló jelzi a végét).
     in_mix: bool,
+    heard: Heard,
 }
 
 pub(super) fn run(
@@ -111,6 +169,7 @@ pub(super) fn run(
         fade_in: None,
         pause_faded: false,
         in_mix: false,
+        heard: Heard::default(),
     };
     while !r.shared.quit.load(Ordering::Acquire) {
         let alive = if r.out.is_some() { r.tick() } else { r.tick_closed() };
@@ -259,6 +318,7 @@ impl Render {
                 let preroll = if format.is_dsd() && stream.realtime() { format.frames_for(self.config.dop_preroll) } else { 0 };
                 let _ = self.events.send(Event::DeviceOpened { device: device.clone(), format });
                 self.out = Some(Open { stream, format, device, preroll_left: preroll, started: false });
+                self.heard.reset_device();
                 self.last_format = Some(format);
             }
             Err(e) => self.output_failed(&e.to_string()),
@@ -308,6 +368,8 @@ impl Render {
         let mut out = std::mem::take(&mut self.scratch);
         out.clear();
         let mut real = 0usize;
+        // A mostani szám hangja ebben a kiírásban innen kezdődik (keret a kiírásban, keret a számban).
+        let mut cur = self.playing.as_ref().map(|p| (0usize, p.frames));
         let mut alive = true;
 
         let preroll = self.out.as_ref().map_or(0, |o| o.preroll_left);
@@ -401,8 +463,12 @@ impl Render {
                     }
                     Ok(Some(Msg::Track { track, start_frame, seek, mix, .. })) => {
                         self.track_started(track, start_frame, seek, mix, &format);
+                        cur = Some((out.len() / bpf, start_frame));
                     }
-                    Ok(Some(Msg::MixEnd { frame, .. })) => self.mix_ended(frame, &format),
+                    Ok(Some(Msg::MixEnd { frame, .. })) => {
+                        self.mix_ended(frame, &format);
+                        cur = Some((out.len() / bpf, frame));
+                    }
                     Ok(Some(Msg::Format { format: f, .. })) => {
                         if f != format {
                             self.drain = Some((After::Reopen(f), DRAIN_BUFFERS));
@@ -459,7 +525,12 @@ impl Render {
             let o = self.out.as_mut().expect("nyitva");
             let res = o.stream.write(&out).and_then(|()| if o.started { Ok(()) } else { o.stream.start() });
             match res {
-                Ok(()) => o.started = true,
+                Ok(()) => {
+                    o.started = true;
+                    let (offset, from) = cur.unwrap_or_default();
+                    let len = self.playing.as_ref().map_or(0, |p| p.frames.saturating_sub(from));
+                    self.heard.wrote((out.len() / bpf) as u64, offset as u64, from, len);
+                }
                 Err(e) => {
                     self.scratch = out;
                     self.output_failed(&e.to_string());
@@ -503,6 +574,7 @@ impl Render {
             let _ = self.events.send(Event::PathChanged { index: track.index, verdict: path_verdict(&track, format, false) });
         }
         self.playing = Some(Playing { track, frames: start_frame, rate });
+        self.heard.reset_track();
         if !self.paused() {
             self.set_state(PlayState::Playing);
         }
@@ -514,6 +586,7 @@ impl Render {
     fn mix_ended(&mut self, frame: u64, format: &OpenFormat) {
         let Some(p) = &mut self.playing else { return };
         p.frames = frame;
+        self.heard.reset_track();
         if std::mem::take(&mut self.in_mix) {
             let _ = self.events.send(Event::PathChanged { index: p.track.index, verdict: path_verdict(&p.track, format, false) });
         }
@@ -539,12 +612,23 @@ impl Render {
         }
     }
 
+    /// A hallható pozíció a mostani számban (kimeneti keret).
+    fn heard_frames(&mut self) -> Option<u64> {
+        let p = self.playing.as_ref()?;
+        let o = self.out.as_mut();
+        // Teszt-kimeneten (nem valós idejű) a kiírt hang azonnal „szól”.
+        let Some(o) = o.filter(|o| o.stream.realtime() && o.started) else { return Some(p.frames) };
+        let delay = o.stream.delay().unwrap_or(0) as u64;
+        Some(self.heard.position(delay).unwrap_or(p.frames).min(p.frames))
+    }
+
     fn report_position(&mut self, force: bool) {
+        let Some(frames) = self.heard_frames() else { return };
         let Some(p) = &self.playing else { return };
-        self.shared.pos_frames.store(p.frames, Ordering::Release);
+        self.shared.pos_frames.store(frames, Ordering::Release);
         if force || self.last_report.elapsed() >= self.config.position_interval {
             self.last_report = Instant::now();
-            let _ = self.events.send(Event::Position { index: p.track.index, secs: p.frames as f64 / f64::from(p.rate) });
+            let _ = self.events.send(Event::Position { index: p.track.index, secs: frames as f64 / f64::from(p.rate) });
         }
     }
 
@@ -578,4 +662,38 @@ fn path_verdict(track: &TrackInfo, format: &OpenFormat, automix: bool) -> Verdic
         replaygain_active: false,
         automix_transition: automix,
     })
+}
+
+#[cfg(test)]
+mod heard_tests {
+    use super::Heard;
+
+    #[test]
+    fn the_heard_position_lags_by_the_output_delay() {
+        let mut h = Heard::default();
+        assert_eq!(h.position(0), None, "még semmi nem ment ki a számból");
+        // Három puffernyi hang, egyenként 100 keret, a szám 1000. keretétől.
+        h.wrote(100, 0, 1000, 100);
+        h.wrote(100, 0, 1100, 100);
+        h.wrote(100, 0, 1200, 100);
+        assert_eq!(h.position(250), Some(1050), "250 keret még a pufferben");
+        assert_eq!(h.position(150), Some(1150));
+        // Szünet: csend megy ki, a pozíció nem lép tovább, de a puffer kiürül.
+        h.wrote(100, 0, 1300, 0);
+        h.wrote(100, 0, 1300, 0);
+        assert_eq!(h.position(250), Some(1250));
+        assert_eq!(h.position(100), Some(1300), "a csend nem viszi tovább");
+    }
+
+    #[test]
+    fn a_new_track_starts_where_its_first_frame_goes_out() {
+        let mut h = Heard::default();
+        h.wrote(100, 0, 5000, 100);
+        // Új szám a kiírás közepén: 40 keret még a régiből, aztán 60 az újból.
+        h.reset_track();
+        h.wrote(100, 40, 0, 60);
+        assert_eq!(h.position(100), Some(0), "a régi szám még szól: az új az elején áll");
+        assert_eq!(h.position(30), Some(30));
+        assert_eq!(h.position(0), Some(60));
+    }
 }

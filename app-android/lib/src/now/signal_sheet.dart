@@ -1,5 +1,6 @@
 /// A jelút alsó lapon: forrás → (átkódolás) → lejátszó → átvitel → kimenet, és hogy
-/// bit-perfect-e. Androidon a kimenet vagy bit-perfect USB, vagy a rendszer keverője.
+/// bit-perfect-e; alatta a kimenet választása. Androidon a kimenet vagy bit-perfect USB,
+/// vagy a rendszer keverője (hangszóró, vezetékes, Bluetooth, USB bit-perfect mód nélkül).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,15 +9,110 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../settings/settings_page.dart' show mixerDeviceId;
 import '../widgets.dart';
 
 Future<void> showSignalSheet(BuildContext context) => showVelaSheet<void>(
       context,
       builder: (context) => const SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(pageMargin - 6, 0, pageMargin - 6, 16),
-        child: SignalPath(),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SignalPath(),
+          SizedBox(height: 18),
+          OutputPicker(),
+        ]),
       ),
     );
+
+/// Csak a kimenet választása (a beállításokból).
+Future<void> showOutputSheet(BuildContext context) => showVelaSheet<void>(
+      context,
+      builder: (context) => const SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(pageMargin - 6, 8, pageMargin - 6, 16),
+        child: OutputPicker(),
+      ),
+    );
+
+/// A kimenet fajtája az azonosítóból (`android:usb` → `usb`).
+String? outputKind(String? deviceId) =>
+    deviceId != null && deviceId.startsWith('android:') && deviceId != mixerDeviceId ? deviceId.substring('android:'.length) : null;
+
+VelaIcons outputIcon(String? kind) => switch (kind) {
+      'usb' => VelaIcons.usb,
+      'bluetooth' => VelaIcons.bluetooth,
+      'wired' => VelaIcons.headphones,
+      'speaker' => VelaIcons.phone,
+      _ => VelaIcons.speaker,
+    };
+
+/// A választott kimenet neve a beállításokhoz.
+String outputChoiceLabel(String? deviceId) => switch (outputKind(deviceId)) {
+      'usb' => 'USB DAC',
+      'bluetooth' => 'Bluetooth',
+      'wired' => 'Vezetékes',
+      'speaker' => 'Hangszóró',
+      _ => 'Automatikus',
+    };
+
+/// A kimenet választása: automatikus (USB DAC-ra bit-perfect, ha lehet, különben ahová a
+/// rendszer küldi), vagy egy csatlakoztatott kimenet.
+class OutputPicker extends ConsumerWidget {
+  const OutputPicker({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final chosen = ref.watch(outputSettingsProvider.select((o) => o.deviceId));
+    final devices = ref.watch(devicesProvider).value ?? const <AudioDevice>[];
+    final settings = ref.read(outputSettingsProvider.notifier);
+    final missing = outputKind(chosen) != null && !devices.any((d) => d.id == chosen);
+    final usb = devices.where((d) => outputKind(d.id) == 'usb').firstOrNull;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+        child: Text('Kimenet', style: VelaTypography.h2.copyWith(fontSize: 18, color: c.textPrimary)),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: ConnectDeviceTile(
+          icon: VelaIcons.sparkle,
+          name: 'Automatikus',
+          subtitle: chosen == mixerDeviceId
+              ? 'Ahová a rendszer küldi, mindig a keverőn át (a bit-perfect ki van kapcsolva).'
+              : (usb != null ? 'Most: ${usb.name}, bit-perfect, ha lehet.' : 'USB DAC-ra bit-perfect, ha lehet; különben ahová a rendszer küldi.'),
+          selected: outputKind(chosen) == null,
+          onTap: outputKind(chosen) == null ? null : () => settings.setDevice(null),
+        ),
+      ),
+      for (final d in devices)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: ConnectDeviceTile(
+            icon: outputIcon(outputKind(d.id)),
+            name: d.name,
+            subtitle: d.note ?? '',
+            selected: d.id == chosen,
+            onTap: d.id == chosen ? null : () => settings.setDevice(d.id),
+          ),
+        ),
+      if (missing)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+          child: Text(
+            'A választott kimenet (${outputChoiceLabel(chosen)}) nincs csatlakoztatva: most a rendszer választ.',
+            style: VelaTypography.bodySm.copyWith(color: c.statusWarning, height: 1.45),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+        child: Text(
+          'Bit-perfect csak USB DAC-on lehet (Android 14-től, ha a telefon engedi). Bluetooth-on a rendszer mindig újrakódolja a jelet.',
+          style: VelaTypography.bodySm.copyWith(color: c.textMuted, height: 1.45),
+        ),
+      ),
+    ]);
+  }
+}
 
 /// A szerver átkódolja-e a számot (a cím `format` paramétere), és milyenre.
 StreamQuality? transcodedAs(QueueItem? item) {

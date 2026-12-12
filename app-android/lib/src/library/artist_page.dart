@@ -70,10 +70,12 @@ class _Body extends ConsumerWidget {
           ),
         ]),
       ),
-      if (detail.albums.isNotEmpty) ...[
-        const SliverToBoxAdapter(child: SectionTitle('Albumok')),
-        SliverToBoxAdapter(child: AlbumStrip(albums: detail.albums, size: 140)),
-      ],
+      // Külön sávban az albumok, a koncertalbumok, az EP-k és kislemezek.
+      for (final g in ReleaseGroup.values)
+        if (detail.albums.where((a) => a.releaseType.group == g).toList() case final list when list.isNotEmpty) ...[
+          SliverToBoxAdapter(child: SectionTitle(g.title)),
+          SliverToBoxAdapter(child: AlbumStrip(albums: list, size: 140)),
+        ],
       if (tracks.isNotEmpty) ...[
         const SliverToBoxAdapter(child: SectionTitle('Dalok')),
         SliverList.builder(

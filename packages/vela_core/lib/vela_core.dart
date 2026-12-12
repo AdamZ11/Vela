@@ -3,6 +3,7 @@
 library;
 
 export 'src/automix.dart';
+export 'src/connect.dart';
 export 'src/connection.dart';
 export 'src/cover_color.dart';
 export 'src/covers.dart';

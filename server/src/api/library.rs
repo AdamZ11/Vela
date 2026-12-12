@@ -67,6 +67,8 @@ pub struct AlbumSummary {
     /// A borító azonosítója: `/api/covers/{cover}`.
     pub cover: Option<String>,
     pub added_at: DateTime<Utc>,
+    /// album | live (koncertalbum) | ep | single (kislemez)
+    pub release_type: String,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -221,7 +223,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
         r#"SELECT id AS "id!", title AS "title!", artist_id AS "artist_id!", artist_name AS "artist_name!", year, genre,
                   codec AS "codec!", sample_rate AS "sample_rate!", bits, dsd AS "dsd!", channels AS "channels!",
                   quality AS "quality!", track_count AS "track_count!", duration_ms AS "duration_ms!",
-                  version_count AS "version_count!", cover, created_at AS "created_at!"
+                  version_count AS "version_count!", cover, created_at AS "created_at!", release_type AS "release_type!"
            FROM album_overview WHERE id = ANY($1)"#,
         ids
     )
@@ -246,6 +248,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
             version_count: u32::try_from(r.version_count).unwrap_or(0),
             cover: r.cover,
             added_at: r.created_at,
+            release_type: r.release_type,
         })
         .collect();
     Ok(reorder(ids, items, |a| a.id))
@@ -371,11 +374,34 @@ pub struct AlbumQuery {
     #[param(inline)]
     pub quality: Option<QualityFilter>,
     pub genre: Option<String>,
+    /// Csak ilyen típusú kiadások.
+    #[param(inline)]
+    pub release: Option<ReleaseFilter>,
     #[param(inline)]
     pub sort: Option<AlbumSort>,
     /// 1–500, alapból 50.
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+}
+
+/// A kiadás típusa a szűrőben: `album`, `live` (koncertalbumok), `ep` (EP-k és kislemezek).
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ReleaseFilter {
+    Album,
+    Live,
+    Ep,
+}
+
+impl ReleaseFilter {
+    fn types(self) -> Vec<String> {
+        let t: &[&str] = match self {
+            Self::Album => &["album"],
+            Self::Live => &["live"],
+            Self::Ep => &["ep", "single"],
+        };
+        t.iter().map(|s| (*s).to_owned()).collect()
+    }
 }
 
 /// Albumok listája szűréssel és rendezéssel.
@@ -386,16 +412,19 @@ pub async fn albums(State(s): State<AppState>, Query(q): Query<AlbumQuery>) -> A
     let quality = q.quality.map(QualityFilter::as_str);
     let genre = q.genre.as_deref().map(|g| g.trim().to_lowercase()).filter(|g| !g.is_empty());
     let sort = q.sort.unwrap_or_default().as_str();
+    let release = q.release.map(ReleaseFilter::types);
     let total = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM album_overview o
            WHERE ($1::text[] IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.search_key LIKE ALL($1)))
              AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.artist_id = $2))
              AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.quality = $3))
-             AND ($4::text IS NULL OR lower(o.genre) = $4)"#,
+             AND ($4::text IS NULL OR lower(o.genre) = $4)
+             AND ($5::text[] IS NULL OR o.release_type = ANY($5))"#,
         pats.as_deref(),
         q.artist_id,
         quality,
         genre,
+        release.as_deref(),
     )
     .fetch_one(&s.pool)
     .await?;
@@ -405,6 +434,7 @@ pub async fn albums(State(s): State<AppState>, Query(q): Query<AlbumQuery>) -> A
              AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.artist_id = $2))
              AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.quality = $3))
              AND ($4::text IS NULL OR lower(o.genre) = $4)
+             AND ($8::text[] IS NULL OR o.release_type = ANY($8))
            ORDER BY CASE WHEN $5 = 'added' THEN o.created_at END DESC,
                     CASE WHEN $5 = 'year' THEN o.year END DESC NULLS LAST,
                     CASE WHEN $5 = 'artist' THEN o.artist_key END,
@@ -417,6 +447,7 @@ pub async fn albums(State(s): State<AppState>, Query(q): Query<AlbumQuery>) -> A
         sort,
         limit(q.limit),
         q.offset.unwrap_or(0).max(0),
+        release.as_deref(),
     )
     .fetch_all(&s.pool)
     .await?;

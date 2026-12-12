@@ -19,6 +19,7 @@ class AlbumsPage extends ConsumerStatefulWidget {
 
 class _AlbumsPageState extends ConsumerState<AlbumsPage> {
   Quality? _quality;
+  ReleaseGroup? _release;
   late PagedList<AlbumSummary> _list = _make();
 
   PagedList<AlbumSummary> _make() {
@@ -26,9 +27,10 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
     final sort = ref.read(albumPrefsProvider).sort;
     final artistId = widget.dest.artistId;
     final quality = _quality;
+    final release = _release;
     final list = PagedList<AlbumSummary>((offset, limit) async {
       try {
-        return await api.albums(quality: quality, sort: sort.name, artistId: artistId, limit: limit, offset: offset);
+        return await api.albums(quality: quality, release: release, sort: sort.name, artistId: artistId, limit: limit, offset: offset);
       } catch (e) {
         ref.read(connectionProvider.notifier).reportFailure(e);
         rethrow;
@@ -104,6 +106,15 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                         _reload();
                       },
                     ),
+                    Container(width: 1, height: 22, color: c.borderDefault),
+                    FilterChips<ReleaseGroup?>(
+                      options: releaseFilters,
+                      selected: _release,
+                      onSelected: (r) {
+                        _release = r;
+                        _reload();
+                      },
+                    ),
                     if (artist != null)
                       InputChip(
                         label: Text('Előadó: $artist'),
@@ -124,8 +135,10 @@ class _AlbumsPageState extends ConsumerState<AlbumsPage> {
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: EmptyNote(
-                    title: _quality == null ? 'Nincs album' : 'Nincs ilyen album',
-                    text: _quality == null ? 'A zenetárban még nincs album.' : 'Ebben a minőségben nincs album. Válassz másik szűrőt.',
+                    title: _quality == null && _release == null ? 'Nincs album' : 'Nincs ilyen album',
+                    text: _quality == null && _release == null
+                        ? 'A zenetárban még nincs album.'
+                        : 'Ezekkel a szűrőkkel nincs album. Válassz másikat.',
                   ),
                 )
               else if (prefs.view == AlbumView.grid)

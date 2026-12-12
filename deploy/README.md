@@ -54,10 +54,10 @@ fut végig a zenetáron, utána a lassabb gépi tanulás. Egy szám elemzése eg
 másodperc; az állapotot, a becsült hátralévő időt és a zenetár térképét a webes admin
 **Zeneelemzés** oldala mutatja.
 
-- Alacsony prioritással fut, és alapból vár, amíg valaki zenét hallgat. Az adminban
-  szüneteltethető, vagy korlátozható éjszakára (01–06 óra).
-- Párhuzamosan a magok felén (legfeljebb 4 számon) dolgozik; ezt a `VELA_ANALYZER_THREADS`
-  állítja. Egy elemzés kb. 0,5–1 GB memóriát használ.
+- Alacsony prioritással fut. Amíg valaki zenét hallgat, nem áll meg, csak lassít: egyszerre
+  egy számot elemez. Az adminban szüneteltethető, vagy korlátozható éjszakára (01–06 óra).
+- Párhuzamosan a magok felén (legfeljebb 8 számon) dolgozik, és amint egy szám kész, jön a
+  következő; ezt a `VELA_ANALYZER_THREADS` állítja. Egy elemzés kb. 0,5–1 GB memóriát használ.
 - A zenei mappát nem látja: a fájlokat a szerver API-ján kéri el, a saját tokenjével, amelyet a
   szerver az adatmappájába ír (`analyzer-token`); más gépen futtatva ezt a `VELA_ANALYZER_TOKEN`
   változóban kell megadni.

@@ -6,7 +6,7 @@
 
 use jni::objects::{GlobalRef, JClass, JString, JValue};
 use jni::{JNIEnv, JavaVM};
-use vela_engine::output::aaudio::{UsbBitPerfect, UsbDevice, set_usb_bit_perfect};
+use vela_engine::output::aaudio::{OutputChoice, UsbBitPerfect, UsbDevice, set_usb_bit_perfect};
 
 const CLASS: &str = "hu/vela/vela_engine/VelaUsbAudio";
 
@@ -54,6 +54,33 @@ impl UsbBitPerfect for JavaUsb {
 
     fn release(&self) {
         self.with_env(|env, class| env.call_static_method(class, "release", "()V", &[]).map(|_| ()));
+    }
+
+    fn outputs(&self) -> Vec<OutputChoice> {
+        let text = self
+            .with_env(|env, class| {
+                let s = env.call_static_method(class, "outputs", "()Ljava/lang/String;", &[])?.l()?;
+                let s: String = env.get_string(&JString::from(s))?.into();
+                Ok(s)
+            })
+            .unwrap_or_default();
+        text.lines()
+            .filter_map(|line| {
+                let mut parts = line.splitn(3, '\t');
+                let kind = parts.next()?.to_owned();
+                let name = parts.next()?.to_owned();
+                let note = parts.next().unwrap_or_default().to_owned();
+                Some(OutputChoice { kind, name, note })
+            })
+            .collect()
+    }
+
+    fn device_id(&self, kind: &str) -> Option<i32> {
+        self.with_env(|env, class| {
+            let kind = env.new_string(kind)?;
+            env.call_static_method(class, "deviceId", "(Ljava/lang/String;)I", &[JValue::Object(&kind)])?.i()
+        })
+        .filter(|id| *id > 0)
     }
 }
 

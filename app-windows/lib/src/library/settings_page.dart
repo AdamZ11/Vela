@@ -68,7 +68,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           nav,
           const SizedBox(width: VelaSpace.s5),
-          Expanded(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body)),
+          // Az Align kell: az Expanded szoros korlátja mellett a maxWidth nem hatna (kinagyítva szétfolyna).
+          Expanded(child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body))),
         ]),
       ],
     );

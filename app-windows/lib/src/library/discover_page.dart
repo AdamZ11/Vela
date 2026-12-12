@@ -344,7 +344,7 @@ class _Results extends ConsumerWidget {
             for (final t in value.tracks.take(4))
               _ResultRow(icon: VelaIcons.note, title: t.title, sub: 'Dal · ${t.shownArtist}', onTap: () => onPick(trackId: t.id, name: t.title)),
             for (final a in value.albums.take(2))
-              _ResultRow(icon: VelaIcons.disc, title: a.title, sub: 'Album · ${a.artist.name}', onTap: () => onPick(albumId: a.id, name: a.title)),
+              _ResultRow(icon: VelaIcons.disc, title: a.title, sub: '${a.releaseType.label} · ${a.artist.name}', onTap: () => onPick(albumId: a.id, name: a.title)),
             for (final a in value.artists.take(2))
               _ResultRow(icon: VelaIcons.artist, title: a.name, sub: 'Előadó', onTap: () => onPick(artistId: a.id, name: a.name)),
           ]),

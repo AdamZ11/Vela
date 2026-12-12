@@ -34,6 +34,7 @@ pub struct SettingsPatch {
     pub automix_tempo_match: Option<bool>,
     pub automix_key_match: Option<bool>,
     pub automix_skip_albums: Option<bool>,
+    pub connect_enabled: Option<bool>,
 }
 
 /// Beállítások módosítása; a válasz az új állapot.
@@ -60,6 +61,7 @@ pub async fn update_settings(State(s): State<AppState>, Json(patch): Json<Settin
         (patch.automix_tempo_match, &mut current.automix_tempo_match),
         (patch.automix_key_match, &mut current.automix_key_match),
         (patch.automix_skip_albums, &mut current.automix_skip_albums),
+        (patch.connect_enabled, &mut current.connect_enabled),
     ] {
         if let Some(v) = value {
             *field = v;
@@ -78,5 +80,8 @@ pub async fn update_settings(State(s): State<AppState>, Json(patch): Json<Settin
         }
     }
     settings::save(&s.pool, &current).await?;
+    if !current.connect_enabled {
+        s.connect.close_all();
+    }
     Ok(Json(current))
 }

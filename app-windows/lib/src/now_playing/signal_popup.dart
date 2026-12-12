@@ -60,7 +60,10 @@ class VerdictChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
     final s = ref.watch(playerProvider);
+    // Távvezérléskor a lejátszó eszköz jelútja (ahogy jelenti).
+    final remote = s.remote?.format?.split(' · ').skip(1).join(' · ');
     final (dot, text) = switch ((s.outputError, s.verdict)) {
+      _ when s.remote != null => (remote == 'Bit-perfect' ? c.statusSuccess : c.textMuted, remote == null || remote.isEmpty ? s.remote!.name : remote),
       (final String _, _) => (c.statusWarning, 'Kimeneti hiba'),
       (null, final PathVerdict v) => (v.bitPerfect ? c.statusSuccess : c.statusWarning, v.chipText),
       _ => (c.textMuted, s.playing ? 'Megnyitás…' : ''),
@@ -76,7 +79,7 @@ class VerdictChip extends ConsumerWidget {
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
-            onTap: () => showSignalPopup(context),
+            onTap: s.remote != null ? null : () => showSignalPopup(context),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(

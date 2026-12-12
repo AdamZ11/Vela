@@ -10,7 +10,7 @@
 //! Saját, vékony FFI a `libaaudio.so`-hoz (csak az API 26–28 függvényei), így a régebbi
 //! Androidokon is betölt; a 24 és 32 bites formátum (API 31) hiányát a megnyitás jelzi.
 
-use std::ffi::{CStr, c_char, c_void};
+use std::ffi::{CStr, c_char, c_long, c_void};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,20 @@ use crate::{Error, Result};
 
 /// Eszközazonosító: soha ne próbáljon bit-perfect USB-t (mindig a keverőn át).
 pub const DEVICE_MIXER: &str = "android:mixer";
+
+/// Egy választott kimenet azonosítója: `android:` és a fajtája (`speaker`, `wired`, `usb`,
+/// `bluetooth`). Az USB-n bit-perfect, ha lehet; a többi a keverőn át szól.
+pub const DEVICE_PREFIX: &str = "android:";
+
+/// Egy választható kimenet (a beállítások listájához).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputChoice {
+    /// `speaker`, `wired`, `usb` vagy `bluetooth`.
+    pub kind: String,
+    pub name: String,
+    /// Megjegyzés a felületre (pl. az USB DAC bit-perfect állapota).
+    pub note: String,
+}
 
 /// Egy USB-kimenet (az `AudioDeviceInfo` azonosítója és neve).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +52,20 @@ pub trait UsbBitPerfect: Send + Sync {
     fn apply(&self, rate: u32, channels: u16, container_bits: u16) -> Option<UsbDevice>;
     /// A beállítás visszavonása (a többi app hangja újra szólhat).
     fn release(&self);
+    /// A csatlakoztatott, választható kimenetek.
+    fn outputs(&self) -> Vec<OutputChoice> {
+        Vec::new()
+    }
+    /// Egy fajta (`speaker`, `wired`, `usb`, `bluetooth`) csatlakoztatott kimenetének
+    /// azonosítója (`AudioDeviceInfo.getId()`).
+    fn device_id(&self, _kind: &str) -> Option<i32> {
+        None
+    }
+}
+
+/// A csatlakoztatott, választható kimenetek (üres, ha a rendszeroldali rész nincs beállítva).
+pub fn outputs() -> Vec<OutputChoice> {
+    usb().map(|u| u.outputs()).unwrap_or_default()
 }
 
 static USB: OnceLock<Box<dyn UsbBitPerfect>> = OnceLock::new();
@@ -54,12 +82,31 @@ fn usb() -> Option<&'static dyn UsbBitPerfect> {
 /// A kimenet: bit-perfect USB, ha lehet (és engedélyezett), egyébként a keverő.
 pub struct AAudioBackend {
     allow_bit_perfect: bool,
+    /// A választott kimenet fajtája; `None`: ahová a rendszer küldi.
+    route: Option<String>,
 }
 
 impl AAudioBackend {
-    /// `device`: [`DEVICE_MIXER`] → mindig a keverőn át; bármi más → bit-perfect USB, ha lehet.
+    /// `device`: `None` → bit-perfect USB, ha lehet, különben ahová a rendszer küldi;
+    /// [`DEVICE_MIXER`] → mindig a keverőn át; `android:<fajta>` → arra a kimenetre (USB-n
+    /// bit-perfect, ha lehet).
     pub fn new(device: Option<&str>) -> Self {
-        Self { allow_bit_perfect: device != Some(DEVICE_MIXER) }
+        match device {
+            Some(DEVICE_MIXER) => Self { allow_bit_perfect: false, route: None },
+            Some(d) if d.starts_with(DEVICE_PREFIX) => {
+                let kind = &d[DEVICE_PREFIX.len()..];
+                Self { allow_bit_perfect: kind == "usb", route: Some(kind.to_owned()) }
+            }
+            _ => Self { allow_bit_perfect: true, route: None },
+        }
+    }
+
+    /// A választott kimenet azonosítója, ha most is csatlakoztatva van.
+    fn routed_device(&self) -> Option<(i32, String)> {
+        let kind = self.route.as_deref()?;
+        let id = usb()?.device_id(kind)?;
+        let name = outputs().into_iter().find(|o| o.kind == kind).map_or_else(|| kind.to_owned(), |o| o.name);
+        Some((id, name))
     }
 
     /// Az első eszközformátum, amelyben az USB DAC bit-perfect módon fogadja a számot.
@@ -112,8 +159,12 @@ impl OutputBackend for AAudioBackend {
         if let Some(usb) = usb() {
             usb.release();
         }
-        let s = AAudioStream::open(format, None, true)?;
-        let info = DeviceInfo { id: "android:default".into(), name: "Android-kimenet".into(), is_default: true };
+        let routed = self.routed_device();
+        let s = AAudioStream::open(format, routed.as_ref().map(|(id, _)| *id), true)?;
+        let info = match routed {
+            Some((id, name)) => DeviceInfo { id: format!("android:{id}"), name, is_default: false },
+            None => DeviceInfo { id: "android:default".into(), name: "Android-kimenet".into(), is_default: true },
+        };
         Ok((Box::new(Stream { inner: s, release_usb: false }), info))
     }
 
@@ -164,6 +215,13 @@ impl OutputStream for Stream {
         self.inner.check()?;
         let (written, read) = self.inner.frames();
         Ok(written.saturating_sub(read).max(0) as usize)
+    }
+
+    fn delay(&mut self) -> Result<usize> {
+        match self.inner.presentation_delay() {
+            Some(d) => Ok(d as usize),
+            None => self.padding(),
+        }
     }
 
     fn write(&mut self, bytes: &[u8]) -> Result<()> {
@@ -226,6 +284,7 @@ unsafe extern "C" {
     fn AAudioStream_getFramesPerBurst(s: *mut RawStream) -> i32;
     fn AAudioStream_getFramesWritten(s: *mut RawStream) -> i64;
     fn AAudioStream_getFramesRead(s: *mut RawStream) -> i64;
+    fn AAudioStream_getTimestamp(s: *mut RawStream, clock: i32, frame: *mut i64, nanos: *mut i64) -> i32;
     fn AAudioStream_getSampleRate(s: *mut RawStream) -> i32;
     fn AAudioStream_getChannelCount(s: *mut RawStream) -> i32;
     fn AAudioStream_getFormat(s: *mut RawStream) -> i32;
@@ -234,6 +293,23 @@ unsafe extern "C" {
 
 unsafe extern "C" {
     fn android_get_device_api_level() -> i32;
+    fn clock_gettime(clock: i32, ts: *mut Timespec) -> i32;
+}
+
+#[repr(C)]
+struct Timespec {
+    tv_sec: c_long,
+    tv_nsec: c_long,
+}
+
+const CLOCK_MONOTONIC: i32 = 1;
+
+// 32 bites ARM-on a `c_long` 32 bites, ott kell az átalakítás.
+#[allow(clippy::useless_conversion)]
+fn monotonic_nanos() -> Option<i64> {
+    let mut ts = Timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: érvényes kimeneti mutató.
+    (unsafe { clock_gettime(CLOCK_MONOTONIC, &mut ts) } == 0).then(|| i64::from(ts.tv_sec) * 1_000_000_000 + i64::from(ts.tv_nsec))
 }
 
 /// Az eszköz Android API-szintje.
@@ -324,6 +400,24 @@ impl AAudioStream {
     fn frames(&self) -> (i64, i64) {
         // SAFETY: érvényes, nyitott folyam.
         unsafe { (AAudioStream_getFramesWritten(self.raw), AAudioStream_getFramesRead(self.raw)) }
+    }
+
+    /// A kiírt és a ténylegesen megszólaló keret közti különbség a rendszer időbélyegéből: a
+    /// keverő, a hardver és (ha a rendszer tudja) a Bluetooth késleltetése is benne van.
+    /// `None`, ha nincs még időbélyeg (pl. az indulás után), vagy nem hihető.
+    fn presentation_delay(&self) -> Option<i64> {
+        let (mut frame, mut nanos) = (0i64, 0i64);
+        // SAFETY: érvényes, nyitott folyam, érvényes kimeneti mutatók.
+        if unsafe { AAudioStream_getTimestamp(self.raw, CLOCK_MONOTONIC, &mut frame, &mut nanos) } != 0 {
+            return None;
+        }
+        let age = monotonic_nanos()? - nanos;
+        if !(0..1_000_000_000).contains(&age) {
+            return None;
+        }
+        let now = frame + age * i64::from(self.rate) / 1_000_000_000;
+        let delay = self.frames().0 - now;
+        (0..i64::from(self.rate) * 2).contains(&delay).then_some(delay)
     }
 
     fn check(&self) -> Result<()> {

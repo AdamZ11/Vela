@@ -4,10 +4,12 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 
+export type ActiveDevice = S['ActiveDevice'];
 export type AlbumDetail = S['AlbumDetail'];
 export type AnalysisStatus = S['AnalysisStatus'];
 export type AlbumMetadata = S['AlbumMetadata'];
 export type AlbumMetadataUpdate = S['AlbumMetadataUpdate'];
+export type ConnectCommand = S['Command'];
 export type CreatedUser = S['CreatedUser'];
 export type DuplicateGroup = S['DuplicateGroup'];
 export type Folder = S['Folder'];

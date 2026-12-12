@@ -22,7 +22,7 @@ use super::error::{ApiError, ApiResult, ErrorBody};
 use super::library::{AlbumSummary, album_summaries, label, patterns};
 use crate::edits::{self, AlbumEdit, CoverEdit, TrackEdit};
 use crate::metadata::{self, CoverSize, ReleaseCandidate, ReleaseDetails, SearchQuery};
-use crate::scan::group::{UNKNOWN_ARTIST, VARIOUS_ARTISTS};
+use crate::scan::group::{ReleaseType, UNKNOWN_ARTIST, VARIOUS_ARTISTS};
 use crate::scan::{StartError, store};
 use crate::settings;
 
@@ -185,6 +185,8 @@ pub struct AlbumMetadata {
     pub label: Option<String>,
     pub catalog_number: Option<String>,
     pub musicbrainz_release_id: Option<String>,
+    /// album | live (koncertalbum) | ep | single (kislemez)
+    pub release_type: String,
     /// A borító azonosítója: `/api/covers/{cover}`.
     pub cover: Option<String>,
     pub cover_width: Option<i32>,
@@ -199,7 +201,7 @@ pub struct AlbumMetadata {
     /// Hány verzióban van meg: a javítás mindegyikre érvényes.
     pub version_count: i64,
     pub missing: Vec<MissingField>,
-    /// A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, cover.
+    /// A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, releaseType, cover.
     pub edited_fields: Vec<String>,
     pub edited_at: Option<DateTime<Utc>>,
     pub tracks: Vec<MetadataTrack>,
@@ -207,7 +209,7 @@ pub struct AlbumMetadata {
 
 async fn load_album(pool: &sqlx::PgPool, id: i64) -> ApiResult<AlbumMetadata> {
     let a = sqlx::query!(
-        r#"SELECT o.id AS "id!", o.title AS "title!", o.artist_name AS "artist!", o.year, o.genre, o.cover,
+        r#"SELECT o.id AS "id!", o.title AS "title!", o.artist_name AS "artist!", o.year, o.genre, o.cover, o.release_type AS "release_type!",
                   o.best_version_id AS "best!", o.version_count AS "version_count!",
                   p.label, p.catalog_number, p.musicbrainz_release_id,
                   b.dir AS "dir!", b.total_bytes AS "total_bytes!",
@@ -262,6 +264,7 @@ async fn load_album(pool: &sqlx::PgPool, id: i64) -> ApiResult<AlbumMetadata> {
         label: a.label,
         catalog_number: a.catalog_number,
         musicbrainz_release_id: a.musicbrainz_release_id,
+        release_type: a.release_type,
         cover: a.cover,
         cover_width: a.cover_width,
         cover_height: a.cover_height,
@@ -312,6 +315,8 @@ pub struct AlbumMetadataUpdate {
     pub label: Option<String>,
     pub catalog_number: Option<String>,
     pub musicbrainz_release_id: Option<String>,
+    /// album | live | ep | single; ha nincs megadva, marad.
+    pub release_type: Option<String>,
     /// Új borító: a feltöltött kép azonosítója (`POST /api/metadata/covers`).
     pub cover_upload: Option<String>,
     /// Új borító a Cover Art Archive-ból.
@@ -373,7 +378,7 @@ async fn musicbrainz_cover(s: &AppState, c: &MusicbrainzCover) -> ApiResult<Cove
         .map_err(unavailable)?
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no_cover", "Ehhez a kiadáshoz nincs borító a Cover Art Archive-ban."))?;
     let store = s.covers.clone();
-    let (hash, (width, height)) = tokio::task::spawn_blocking(move || store.save(&data).map(|h| (h, image_size(&data))))
+    let (hash, (width, height)) = tokio::task::spawn_blocking(move || store.save(&data[..]).map(|h| (h, image_size(&data[..]))))
         .await?
         .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "metadata_unavailable", "A Cover Art Archive képe nem JPEG vagy PNG."))?;
     Ok(CoverEdit { hash, source: "musicbrainz".into(), width, height })
@@ -411,6 +416,9 @@ pub async fn update_album_metadata(
     if body.year.is_some_and(|y| !(1000..=2100).contains(&y)) {
         return Err(ApiError::bad_request("invalid_metadata", "Az év 1000 és 2100 közötti szám legyen."));
     }
+    if body.release_type.as_deref().is_some_and(|t| ReleaseType::from_api(t).is_none()) {
+        return Err(ApiError::bad_request("invalid_metadata", "A kiadás típusa album, live, ep vagy single lehet."));
+    }
     let mbid = text(body.musicbrainz_release_id.as_deref(), "a MusicBrainz-azonosító")?.map(|m| m.to_lowercase());
     if mbid.as_deref().is_some_and(|m| !metadata::is_mbid(m)) {
         return Err(ApiError::bad_request("invalid_mbid", "Érvénytelen MusicBrainz-azonosító."));
@@ -435,6 +443,9 @@ pub async fn update_album_metadata(
     change(&mut edit.label, &current.label, &text(body.label.as_deref(), "a kiadó")?);
     change(&mut edit.catalog_number, &current.catalog_number, &text(body.catalog_number.as_deref(), "a katalógusszám")?);
     change(&mut edit.musicbrainz_release_id, &current.musicbrainz_release_id, &mbid);
+    if let Some(t) = body.release_type.filter(|t| *t != current.release_type) {
+        edit.release_type = Some(t);
+    }
     if cover.is_some() {
         edit.cover = cover;
     }
@@ -658,7 +669,7 @@ pub async fn release_cover(State(s): State<AppState>, UrlPath(mbid): UrlPath<Str
         return Ok(res);
     };
     let mime = if data.starts_with(b"\x89PNG") { "image/png" } else { "image/jpeg" };
-    let mut res = data.into_response();
+    let mut res = Vec::clone(&data).into_response();
     res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=86400"));
     Ok(res)

@@ -6,6 +6,7 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../lyrics/lyrics_page.dart';
 import '../open_files.dart';
+import '../shell/connect_pill.dart';
 import '../shell/queue_panel.dart';
 import 'empty_state.dart';
 import 'file_details.dart';
@@ -57,6 +58,8 @@ class TopBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = ref.watch(playerProvider.select((s) => s.current));
+    // Távvezérléskor a helyi kimenet és a fájlmegnyitás nem tartozik ide: a szóló eszköz látszik.
+    final remote = ref.watch(playerProvider.select((s) => s.isRemote));
     return Row(
       children: [
         if (onClose != null) ...[
@@ -72,12 +75,18 @@ class TopBar extends ConsumerWidget {
           ],
           PillButton(icon: VelaIcons.queue, label: 'Sor', onPressed: ref.read(queuePanelOpenProvider.notifier).toggle),
           const SizedBox(width: VelaSpace.s2),
-          VelaIconButton(icon: VelaIcons.info, label: 'Fájl és jelút (I)', size: 40, iconSize: 18, onPressed: () => showFileDetails(context)),
-          const SizedBox(width: VelaSpace.s2),
+          if (!remote) ...[
+            VelaIconButton(icon: VelaIcons.info, label: 'Fájl és jelút (I)', size: 40, iconSize: 18, onPressed: () => showFileDetails(context)),
+            const SizedBox(width: VelaSpace.s2),
+          ],
         ],
-        const _OpenMenu(),
-        const SizedBox(width: VelaSpace.s2),
-        const _OutputMenu(),
+        if (remote)
+          const ConnectPill()
+        else ...[
+          const _OpenMenu(),
+          const SizedBox(width: VelaSpace.s2),
+          const _OutputMenu(),
+        ],
       ],
     );
   }

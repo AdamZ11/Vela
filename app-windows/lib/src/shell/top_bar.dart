@@ -69,8 +69,10 @@ class ShellTopBar extends ConsumerWidget {
         const SizedBox(width: VelaSpace.s2),
         _RoundButton(icon: VelaIcons.chevronRight, label: 'Előre', onPressed: nav.canForward ? ctl.forward : null),
         const SizedBox(width: VelaSpace.s4),
-        Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: const SearchBox())),
-        const Spacer(),
+        // Egy Expanded (nem Flexible + Spacer, amelyek megfeleznék a helyet): a fiók gombja széles
+        // (kinagyított) ablakban is a jobb szélen marad.
+        Expanded(child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: const SearchBox()))),
+        const SizedBox(width: VelaSpace.s4),
         const _AccountMenu(),
       ],
     );
@@ -340,7 +342,7 @@ class _Dropdown extends ConsumerWidget {
         hit('l${a.id}', (_) => _HitContent(
               cover: ref.watch(coverImageProvider((a.cover, 128))),
               title: Highlighted(a.title, query, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
-              subtitle: ['Album', a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
+              subtitle: [a.releaseType.label, a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
               tag: FormatTag(a.resolution, tone: toneOfServer(a.quality)),
             ), () {
           np.close();

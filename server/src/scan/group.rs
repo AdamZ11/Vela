@@ -15,6 +15,87 @@ pub const VARIOUS_ARTISTS: &str = "Különböző előadók";
 /// Ha egyik fájlban sincs előadó.
 pub const UNKNOWN_ARTIST: &str = "Ismeretlen előadó";
 
+/// A kiadás típusa: album, koncertalbum, EP vagy kislemez.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReleaseType {
+    Album,
+    Live,
+    Ep,
+    Single,
+}
+
+impl ReleaseType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Album => "album",
+            Self::Live => "live",
+            Self::Ep => "ep",
+            Self::Single => "single",
+        }
+    }
+
+    /// `album`, `ep`, `single` – a MusicBrainz elsődleges típusa is így néz ki, esetleg
+    /// másodlagos típusokkal (`album; live`, `album/compilation`): az élő album koncertalbum.
+    /// Más (`broadcast`, `other`): `None`.
+    pub fn parse(s: &str) -> Option<Self> {
+        let words: Vec<String> = s.split([';', '/', ',']).map(|w| w.trim().to_ascii_lowercase()).collect();
+        let live = words.iter().any(|w| w == "live");
+        match words.first().map(String::as_str) {
+            Some("album") if live => Some(Self::Live),
+            Some("album") => Some(Self::Album),
+            Some("ep") => Some(Self::Ep),
+            Some("single") => Some(Self::Single),
+            Some("live") => Some(Self::Live),
+            _ => None,
+        }
+    }
+
+    /// Az admin és az API értéke (`album`, `live`, `ep`, `single`).
+    pub fn from_api(s: &str) -> Option<Self> {
+        [Self::Album, Self::Live, Self::Ep, Self::Single].into_iter().find(|t| t.as_str() == s)
+    }
+}
+
+/// Koncertfelvétel-e a cím alapján: „(Live)”, „Live at Wembley”, „… – Live”, „Unplugged”.
+/// A „Live” a cím elején magában nem elég („Live Through This” stúdióalbum).
+fn live_title(lower: &str) -> bool {
+    ["(live", "[live", "- live", "– live", "live at ", "live in ", "live from ", "unplugged", "in concert", "koncert"].iter().any(|w| lower.contains(w))
+        || lower.ends_with(" live")
+}
+
+/// Fél óra: ennél rövidebb lehet egy EP vagy kislemez.
+const SHORT_RELEASE_MS: i64 = 30 * 60 * 1000;
+/// Kislemezen egy szám ennél rövidebb (különben EP).
+const SINGLE_TRACK_MS: i64 = 10 * 60 * 1000;
+
+/// A kiadás típusa: 1. a címke (MusicBrainz Picard írja), 2. a cím vége („… – EP”, „… (Single)”),
+/// 3. a számok száma és hossza, ahogy az áruházak is számolják: 1–3 szám, mind 10 percnél
+/// rövidebb, összesen fél óránál kevesebb – kislemez; legfeljebb 6 szám, fél óránál rövidebb – EP.
+/// Az album koncertalbum, ha a címe szerint élő felvétel.
+pub fn release_type(tag: Option<&str>, title: &str, track_ms: &[Option<i64>]) -> ReleaseType {
+    if let Some(t) = tag.and_then(ReleaseType::parse) {
+        return t;
+    }
+    let lower = title.trim().to_lowercase();
+    let ends = |words: &[&str]| words.iter().any(|w| lower.ends_with(w));
+    if ends(&["- single", "– single", "(single)", "[single]"]) {
+        return ReleaseType::Single;
+    }
+    if ends(&["- ep", "– ep", "(ep)", "[ep]", " ep"]) {
+        return ReleaseType::Ep;
+    }
+    let total: i64 = track_ms.iter().flatten().sum();
+    let longest = track_ms.iter().flatten().copied().max().unwrap_or(0);
+    match track_ms.len() {
+        _ if total >= SHORT_RELEASE_MS && live_title(&lower) => ReleaseType::Live,
+        _ if total >= SHORT_RELEASE_MS => ReleaseType::Album,
+        1..=3 if longest < SINGLE_TRACK_MS => ReleaseType::Single,
+        1..=6 => ReleaseType::Ep,
+        _ if live_title(&lower) => ReleaseType::Live,
+        _ => ReleaseType::Album,
+    }
+}
+
 /// Egy beolvasott hangfájl.
 #[derive(Debug, Clone)]
 pub struct AudioFile {
@@ -41,6 +122,7 @@ pub struct Release {
     pub label: Option<String>,
     pub catalog_number: Option<String>,
     pub musicbrainz_release_id: Option<String>,
+    pub release_type: ReleaseType,
     /// A számok lemez és sorszám szerint.
     pub tracks: Vec<ReleaseTrack>,
 }
@@ -301,6 +383,11 @@ pub fn group(dir: &Path, files: &[AudioFile]) -> Vec<Release> {
                     .cmp(&(b.disc_no.unwrap_or(0), b.track_no.unwrap_or(u32::MAX), &files[b.file].path))
             });
 
+            let track_ms: Vec<Option<i64>> = tracks
+                .iter()
+                .map(|t| files[t.file].stream.duration_secs().map(|s| (s * 1000.0).round() as i64))
+                .collect();
+            let release_type = release_type(text(|t| t.release_type.as_deref()).as_deref(), &title, &track_ms);
             Release {
                 group_key,
                 title,
@@ -310,6 +397,7 @@ pub fn group(dir: &Path, files: &[AudioFile]) -> Vec<Release> {
                 label: text(|t| t.label.as_deref()),
                 catalog_number: text(|t| t.catalog_number.as_deref()),
                 musicbrainz_release_id: text(|t| t.musicbrainz_release_id.as_deref()),
+                release_type,
                 tracks,
             }
         })
@@ -347,6 +435,29 @@ mod tests {
             track: Some(track),
             ..Tags::default()
         }
+    }
+
+    #[test]
+    fn release_types() {
+        let min = |m: i64| Some(m * 60 * 1000);
+        assert_eq!(release_type(Some("EP"), "Fekete tenger", &[min(40)]), ReleaseType::Ep, "a címke dönt");
+        assert_eq!(release_type(Some("album; live"), "x", &[min(3)]), ReleaseType::Live, "Picard: album + live");
+        assert_eq!(release_type(Some("Album/Compilation"), "x", &[min(3)]), ReleaseType::Album);
+        assert_eq!(release_type(None, "Live at Wembley '86", &[min(5); 12]), ReleaseType::Live);
+        assert_eq!(release_type(None, "Fekete tenger (Live)", &[min(5); 9]), ReleaseType::Live);
+        assert_eq!(release_type(None, "MTV Unplugged in New York", &[min(4); 14]), ReleaseType::Live);
+        assert_eq!(release_type(None, "Live Through This", &[min(3); 12]), ReleaseType::Album, "a cím eleji Live magában nem élő");
+        assert_eq!(ReleaseType::from_api("live"), Some(ReleaseType::Live));
+        assert_eq!(ReleaseType::from_api("kislemez"), None);
+        assert_eq!(release_type(Some("other"), "x", &[min(3)]), ReleaseType::Single, "ismeretlen címke: a hossz szerint");
+        assert_eq!(release_type(None, "Partvonal - Single", &[min(3); 4]), ReleaseType::Single);
+        assert_eq!(release_type(None, "Hullámok (EP)", &[min(9); 5]), ReleaseType::Ep, "a cím vége dönt");
+        assert_eq!(release_type(None, "Só és szél", &[min(4), min(3)]), ReleaseType::Single);
+        assert_eq!(release_type(None, "Só és szél", &[min(4), min(12)]), ReleaseType::Ep, "egy 10 percnél hosszabb szám");
+        assert_eq!(release_type(None, "Hullámok", &[min(4); 5]), ReleaseType::Ep);
+        assert_eq!(release_type(None, "Hullámok", &[min(4); 7]), ReleaseType::Album);
+        assert_eq!(release_type(None, "Szimfónia", &[min(42)]), ReleaseType::Album, "egyetlen hosszú szám");
+        assert_eq!(release_type(None, "Ismeretlen", &[None, None]), ReleaseType::Single, "hossz nélkül a számok száma");
     }
 
     #[test]

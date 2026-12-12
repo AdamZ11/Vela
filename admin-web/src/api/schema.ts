@@ -122,8 +122,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, lejátszás közben, vagy
-         *     minden kész), üres listát kap, és hogy mikor jelentkezzen újra.
+         * Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, vagy minden kész), üres
+         *     listát kap, és hogy mikor jelentkezzen újra. Lejátszás közben egyszerre csak egy számot kap.
          */
         post: operations["claim"];
         delete?: never;
@@ -320,6 +320,60 @@ export interface paths {
         };
         /** Egy mappa összes száma az almappákkal együtt, elérési út szerint (egy mappa lejátszásához). */
         get: operations["browse_folder_tracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connect/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A saját eszközeim: az app munkamenetei, a csatlakozottak lejátszási állapotával. */
+        get: operations["connect_devices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connect/devices/{id}/command": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parancs egy csatlakozott eszköznek (szünet, folytatás, léptetés, tekerés, új sor…). A saját
+         *     eszközeidnek küldhetsz; az admin bárkiének.
+         */
+        post: operations["connect_command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connect/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Minden most csatlakozott eszköz, felhasználónként. */
+        get: operations["connect_sessions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1418,6 +1472,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Egy csatlakozott eszköz az admin listájában. */
+        ActiveDevice: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            output?: string | null;
+            platform?: components["schemas"]["Platform"] | null;
+            state?: components["schemas"]["PlayerState"] | null;
+            track?: components["schemas"]["Track"] | null;
+            /** Format: int64 */
+            userId: number;
+            username: string;
+        };
         AlbumDetail: {
             album: components["schemas"]["AlbumSummary"];
             tracks: components["schemas"]["Track"][];
@@ -1454,7 +1521,7 @@ export interface components {
             dir: string;
             /** Format: date-time */
             editedAt?: string | null;
-            /** @description A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, cover. */
+            /** @description A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, releaseType, cover. */
             editedFields: string[];
             /** Format: int64 */
             fileCount: number;
@@ -1464,6 +1531,8 @@ export interface components {
             label?: string | null;
             missing: components["schemas"]["MissingField"][];
             musicbrainzReleaseId?: string | null;
+            /** @description album | live (koncertalbum) | ep | single (kislemez) */
+            releaseType: string;
             title: string;
             /** Format: int64 */
             totalBytes: number;
@@ -1489,6 +1558,8 @@ export interface components {
             genre?: string | null;
             label?: string | null;
             musicbrainzReleaseId?: string | null;
+            /** @description album | live | ep | single; ha nincs megadva, marad. */
+            releaseType?: string | null;
             title: string;
             /** @description A módosítandó számok; amelyik nincs itt, az marad. */
             tracks?: components["schemas"]["TrackUpdate"][];
@@ -1521,6 +1592,8 @@ export interface components {
             id: number;
             /** @description dsd | hires | cd */
             quality: string;
+            /** @description album | live (koncertalbum) | ep | single (kislemez) */
+            releaseType: string;
             /** Format: int32 */
             sampleRate: number;
             title: string;
@@ -1680,11 +1753,96 @@ export interface components {
         ClaimResponse: {
             jobs: components["schemas"]["Job"][];
             /**
+             * Format: int32
+             * @description Ha meg van adva: egyszerre legfeljebb ennyi elemzés fusson (lejátszás közben 1).
+             */
+            limit?: number | null;
+            /**
              * Format: int64
              * @description Ha nincs munka: ennyi másodperc múlva jelentkezzen újra.
              */
             retryAfter?: number | null;
             waiting?: components["schemas"]["Wait"] | null;
+        };
+        /**
+         * @description Parancs egy lejátszó eszköznek. A `move` helyei a „Következik” listán belül értendők (0: a
+         *     szóló szám utáni első), a `remove` helye a sorban.
+         */
+        Command: {
+            /** @enum {string} */
+            action: "play";
+        } | {
+            /** @enum {string} */
+            action: "pause";
+        } | {
+            /** @enum {string} */
+            action: "stop";
+        } | {
+            /** @enum {string} */
+            action: "next";
+        } | {
+            /** @enum {string} */
+            action: "previous";
+        } | {
+            /** @enum {string} */
+            action: "jump";
+            /** Format: int32 */
+            index: number;
+        } | {
+            /** @enum {string} */
+            action: "seek";
+            /** Format: int64 */
+            positionMs: number;
+        } | {
+            /** @enum {string} */
+            action: "load";
+            /** Format: int32 */
+            start: number;
+            tracks: number[];
+        } | {
+            /** @enum {string} */
+            action: "append";
+            tracks: number[];
+        } | {
+            /** @enum {string} */
+            action: "playNext";
+            tracks: number[];
+        } | {
+            /** @enum {string} */
+            action: "move";
+            /** Format: int32 */
+            from: number;
+            /** Format: int32 */
+            to: number;
+        } | {
+            /** @enum {string} */
+            action: "remove";
+            /** Format: int32 */
+            index: number;
+        } | {
+            /** @enum {string} */
+            action: "clear";
+        } | {
+            /** @enum {string} */
+            action: "shuffle";
+            on: boolean;
+        } | {
+            /** @enum {string} */
+            action: "automix";
+            /** Format: float */
+            length?: number | null;
+            on: boolean;
+        };
+        /** @description A felhasználó eszközei. */
+        ConnectDevices: {
+            /**
+             * Format: int64
+             * @description A most szóló (legutóbb lejátszást kezdő) eszköz.
+             */
+            active?: number | null;
+            devices: components["schemas"]["Device"][];
+            /** @description Be van-e kapcsolva a Connect a szerveren. */
+            enabled: boolean;
         };
         /** @description Hol tart a felhasználó: a legutóbb szólt szám és az albuma. */
         ContinueListening: {
@@ -1722,6 +1880,20 @@ export interface components {
             /** @description A generált ideiglenes jelszó (csak ha a szerver generálta; csak most látszik). */
             temporaryPassword?: string | null;
             user: components["schemas"]["User"];
+        };
+        /** @description Egy eszköz a Connect listában. Az azonosítója az app munkamenetéé. */
+        Device: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastSeenAt: string;
+            name: string;
+            online: boolean;
+            /** @description A kimenet, amire szól (az app jelenti). */
+            output?: string | null;
+            platform?: components["schemas"]["Platform"] | null;
+            state?: components["schemas"]["PlayerState"] | null;
+            track?: components["schemas"]["Track"] | null;
         };
         Discover: {
             /**
@@ -2251,6 +2423,11 @@ export interface components {
             length?: number | null;
             tracks: number[];
         };
+        /**
+         * @description Az app fajtája.
+         * @enum {string}
+         */
+        Platform: "windows" | "android";
         Play: {
             /** @description Melyik eszközön szólt. */
             deviceName?: string | null;
@@ -2268,6 +2445,34 @@ export interface components {
             playedMs?: number | null;
             /** Format: int64 */
             trackId: number;
+        };
+        /** @description Egy eszköz lejátszási állapota, ahogy a lejátszó app jelenti. */
+        PlayerState: {
+            automix?: boolean;
+            /**
+             * Format: float
+             * @description Az Automix átmenetének hossza másodpercben.
+             */
+            automixLength?: number;
+            /** @description A szóló szám formátuma és a jelút röviden, ahogy a lejátszó mutatja. */
+            format?: string | null;
+            /**
+             * Format: int32
+             * @description A szóló szám helye a sorban.
+             */
+            index?: number | null;
+            playing: boolean;
+            /**
+             * Format: int64
+             * @description A pozíció a jelentés pillanatában (a listákban a szerver előre számolja, ha szól).
+             */
+            positionMs: number;
+            /**
+             * Format: int64
+             * @description Melyik sorhoz tartozik (a `queue` üzenet `revision` mezője).
+             */
+            revision: number;
+            shuffle?: boolean;
         };
         PlaylistAdd: {
             /**
@@ -2365,6 +2570,8 @@ export interface components {
             /** @description A MusicBrainz-azonosító. */
             id: string;
             label?: string | null;
+            /** @description album | live | ep | single, ha a MusicBrainz tudja. */
+            releaseType?: string | null;
             /**
              * Format: int32
              * @description A MusicBrainz pontszáma (0–100).
@@ -2386,6 +2593,8 @@ export interface components {
             label?: string | null;
             /** @description A kiadáscsoport (az album összes kiadása); a borítónál tartalék. */
             releaseGroupId?: string | null;
+            /** @description album | live | ep | single, ha a MusicBrainz tudja. */
+            releaseType?: string | null;
             title: string;
             tracks: components["schemas"]["ReleaseTrack"][];
             /**
@@ -2567,6 +2776,12 @@ export interface components {
              */
             automixTempoMatch: boolean;
             /**
+             * @description Vela Connect: a felhasználó appjai látják és vezérlik egymást, és átadhatják egymásnak a
+             *     lejátszást. Alapból bekapcsolva.
+             * @default true
+             */
+            connectEnabled: boolean;
+            /**
              * @description Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott
              *     szöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.
              *     Alapból ki van kapcsolva.
@@ -2610,6 +2825,7 @@ export interface components {
             automixKeyMatch?: boolean | null;
             automixSkipAlbums?: boolean | null;
             automixTempoMatch?: boolean | null;
+            connectEnabled?: boolean | null;
             onlineLyrics?: boolean | null;
             onlineMetadata?: boolean | null;
             /** Format: int32 */
@@ -2960,6 +3176,8 @@ export interface operations {
                 /** @description Csak az ilyen minőségben is meglévő albumok. */
                 quality?: "dsd" | "hires" | "cd";
                 genre?: string;
+                /** @description Csak ilyen típusú kiadások. */
+                release?: "album" | "live" | "ep";
                 sort?: "added" | "title" | "artist" | "year";
                 /** @description 1–500, alapból 50. */
                 limit?: number;
@@ -3561,6 +3779,100 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    connect_devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectDevices"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    connect_command: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Az eszköz (az app munkamenete) */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    connect_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveDevice"][];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

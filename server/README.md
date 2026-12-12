@@ -36,6 +36,8 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
   előadóból, a lejátszási sor automatikus folytatása, hasonló számok és hangulat- és
   tempó-mix, mind az elemzés hasonlósági ujjlenyomatára és a hallgató előzményeire építve,
   felhasználónként külön (lásd lent).
+- **Vela Connect**: egy felhasználó appjai látják egymást, és vezérlik egymás lejátszását, vagy
+  átadják egymásnak (lásd lent).
 - **Párosítás**: új eszköz belépése jelszó nélkül, egy bejelentkezett eszköz 6 jegyű kódjával
   vagy QR-kódjával (lásd lent).
 - **Felismerés a helyi hálózaton**: a szerver mDNS-en hirdeti magát (`_vela._tcp`), az appok
@@ -139,6 +141,23 @@ kérésére kérdez, legfeljebb másodpercenként egyszer (ez a MusicBrainz szab
 MusicBrainz épp foglalt, néhányszor újrapróbálja. A kérésben a keresett cím, előadó és a
 számok száma megy el, a `User-Agent` a Vela neve és a repó címe. Alapból ki van kapcsolva.
 
+### A kiadás típusa
+
+Minden album kap egy típust: `album`, `live` (koncertalbum), `ep` vagy `single` (kislemez). Az
+appok ez alapján külön szakaszban mutatják az előadó albumait, koncertalbumait, EP-it és
+kislemezeit, és az albumok listája szűrhető (`GET /api/albums?release=album|live|ep`, az `ep`
+a kislemezeket is hozza). A típus forrása sorban:
+
+1. a fájl címkéje (`RELEASETYPE`, `MUSICBRAINZ_ALBUMTYPE`, ID3-ban `MusicBrainz Album Type`),
+   ahogy a MusicBrainz Picard írja; az `album; live` koncertalbum;
+2. a cím vége („– Single”, „(EP)”, …);
+3. a hossz: fél óránál hosszabb kiadás album (koncertalbum, ha a címe „Live at…”,
+   „(Live)”, „Unplugged”, „koncert” és hasonlók); legfeljebb 3 szám, mind 10 percnél rövidebb:
+   kislemez; legfeljebb 6 szám: EP.
+
+A webes admin metaadat-szerkesztőjében a típus javítható, és az online egyeztetés a MusicBrainz
+kiadáscsoportjának típusát is átveszi.
+
 ## Parancsok
 
 | Parancs | Leírás |
@@ -180,8 +199,8 @@ csak admin-munkamenettel érhetők el.
   előbb a jelfeldolgozás (`signal`) fut végig, utána a gépi tanulás (`model`). Egy kiosztott
   munkát 30 percig más nem kap meg. Ha nincs munka vagy várni kell, `retryAfter` másodperc múlva
   kérdezzen újra; a várakozás oka a `waiting`: `paused` (az admin szüneteltette), `night` (csak
-  01–06 óra között fut), `playback` (az utolsó 10 percben valaki zenét hallgatott, és a
-  beállítás szerint ilyenkor vár);
+  01–06 óra között fut). Ha az utolsó 10 percben valaki zenét hallgatott, nem vár, csak lassít:
+  a `waiting` ilyenkor `playback`, a `limit` pedig 1 (egyszerre ennyi elemzés fusson);
 - `GET /api/analyzer/tracks/{id}/file` – a hangfájl (byte-range kérésekkel is);
 - `PUT /api/analyzer/tracks/{id}/signal`, `PUT …/model` – az eredmény vagy a hiba oka. A
   szerver ellenőrzi az értékeket, és ha a fájl közben megváltozott (méret, módosítás ideje),
@@ -253,6 +272,46 @@ A válasz a szerver beállításait is visszaadja; ezeket a webes admin Zeneelem
 | `automixTempoMatch` | be | a bejövő tempóját a kimenőéhez igazítja (legfeljebb 6%, a hangmagasság nem változik) |
 | `automixKeyMatch` | be | hosszú átmenet csak harmonikusan illeszkedő hangnemeknél (Camelot-kerék) |
 | `automixSkipAlbums` | be | albumon belül nincs átmenet |
+
+## Connect
+
+Egy felhasználó appjai (Windows, Android) látják egymást, és vezérlik egymás lejátszását: a
+telefon távirányító lehet a nappaliban, ahol a PC a DAC-on szól. Átadáskor a lejátszás másik
+eszközön folytatódik ugyanott (sor, pozíció, véletlen sorrend, Automix). A zene mindig közvetlenül
+a szerverről szól azon az eszközön, amelyik játssza, így a minőség nem romlik.
+
+- `GET /api/connect` – WebSocket, csak az app munkamenetével (`Bearer` token). A webes admin
+  nem csatlakozhat eszközként. Az üzenetek JSON-ok, a `type` mező szerint:
+  - az app küldi:
+    - `hello` (`platform`: `windows` | `android`, `output`: a kimenet neve);
+    - `queue` (`revision`, `items`: `{id}` a szerver számainál, `{name}` helyi fájlnál);
+    - `state` (`revision`, `index`, `positionMs`, `playing`, `shuffle`, `automix`, `automixLength`,
+      `format`), változáskor és lejátszás közben néhány másodpercenként;
+    - `command` (`target`, `command`);
+    - `transfer` (`from`, alapból a most szóló eszköz; `to`);
+  - a szerver küldi:
+    - `welcome` (saját azonosító, eszközök, a most szóló eszköz);
+    - `devices`;
+    - `state` és `queue` (a másik eszköz sora a számok adataival);
+    - `command` (a parancs számainak adataival);
+    - `takeover` (ezt a sort kell folytatni);
+    - `released` (átadás után itt meg kell állni);
+    - `error`.
+- Parancsok (`action`): `play`, `pause`, `stop`, `next`, `previous`, `jump` (`index`), `seek`
+  (`positionMs`), `load` (`tracks`, `start`), `append`, `playNext` (`tracks`), `move` (`from`, `to`:
+  a „Következik” listán belül), `remove` (`index`: a sorban), `clear` (a „Következik” ürítése),
+  `shuffle` (`on`), `automix` (`on`, `length`).
+- `GET /api/connect/devices` – a saját eszközeim: az app munkamenetei, a csatlakozottak
+  állapotával és szóló számával. Az offline eszköz az utolsó használat idejével jön.
+- `POST /api/connect/devices/{id}/command` – parancs REST-en. A saját eszközödnek küldheted;
+  az admin bárkiének.
+- `GET /api/connect/sessions` – az admin listája: minden most csatlakozott eszköz.
+- A szerver a memóriában tartja az állapotot. Az app újracsatlakozáskor újra elküldi.
+  Kijelentkezéskor vagy visszavont munkamenetnél a kapcsolat bezárul.
+- Helyi fájl (a Windows-app „Megnyitás” menüjéből) nem adható át, csak a szerver számai.
+- A hangerőt a DAC kezeli: a Connect nem állít hangerőt, a lejátszás bit-perfect marad.
+- A `connectEnabled` beállítással (alapból be) az admin kikapcsolhatja; ilyenkor minden
+  kapcsolat bezárul.
 
 ## Beállítások (környezeti változók)
 
