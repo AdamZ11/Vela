@@ -373,7 +373,7 @@ async fn musicbrainz_cover(s: &AppState, c: &MusicbrainzCover) -> ApiResult<Cove
         .map_err(unavailable)?
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no_cover", "Ehhez a kiadáshoz nincs borító a Cover Art Archive-ban."))?;
     let store = s.covers.clone();
-    let (hash, (width, height)) = tokio::task::spawn_blocking(move || store.save(&data).map(|h| (h, image_size(&data))))
+    let (hash, (width, height)) = tokio::task::spawn_blocking(move || store.save(&data[..]).map(|h| (h, image_size(&data[..]))))
         .await?
         .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "metadata_unavailable", "A Cover Art Archive képe nem JPEG vagy PNG."))?;
     Ok(CoverEdit { hash, source: "musicbrainz".into(), width, height })
@@ -658,7 +658,7 @@ pub async fn release_cover(State(s): State<AppState>, UrlPath(mbid): UrlPath<Str
         return Ok(res);
     };
     let mime = if data.starts_with(b"\x89PNG") { "image/png" } else { "image/jpeg" };
-    let mut res = data.into_response();
+    let mut res = Vec::clone(&data).into_response();
     res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=86400"));
     Ok(res)

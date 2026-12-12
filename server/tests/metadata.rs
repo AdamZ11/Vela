@@ -147,6 +147,10 @@ async fn metadata_edits_survive_rescans() {
     let found = t.get(&format!("/api/metadata/albums/{album}/matches")).await;
     let ids: Vec<&str> = found.as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap()).collect();
     assert_eq!(ids, [RELEASE, OTHER]);
+    // Ugyanaz a keresés másodszor a gyorsítótárból jön, a MusicBrainzhez nem megy ki.
+    let asked = mock.requests.load(Ordering::SeqCst);
+    assert_eq!(t.get(&format!("/api/metadata/albums/{album}/matches")).await, found);
+    assert_eq!(mock.requests.load(Ordering::SeqCst), asked);
     assert_eq!(found[0]["label"], "Mélytenger Records");
     assert_eq!((found[0]["year"].as_i64(), found[0]["format"].as_str(), found[0]["trackCount"].as_i64()), (Some(2021), Some("CD"), Some(2)));
     assert_eq!(t.get(&format!("/api/metadata/albums/{single}/matches")).await, json!([]));

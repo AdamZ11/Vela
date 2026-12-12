@@ -1,7 +1,8 @@
 //! Online metaadatok: kiadások a MusicBrainzről (keresés, részletek) és borítók a Cover Art
 //! Archive-ból. Csak az admin kérésére, és csak ha a beállításokban bekapcsolta.
 
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,10 @@ const MIN_GAP: Duration = Duration::from_millis(1100);
 const RETRY_AFTER: [Duration; 3] = [Duration::from_millis(1500), Duration::from_millis(3000), Duration::from_millis(5000)];
 /// A szerver `Retry-After` fejlécét legfeljebb eddig vesszük figyelembe.
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
+/// A válaszokat és a borítókat ennyi ideig őrizzük (ugyanazt az albumot ne kérdezzük újra).
+const CACHE_TTL: Duration = Duration::from_secs(3600);
+/// Legfeljebb ennyi válasz és ennyi borító marad a gyorsítótárban.
+const CACHE_ENTRIES: usize = 256;
 /// A borítókép legnagyobb mérete (a Cover Art Archive 1200 px-es képe ennél jóval kisebb).
 const MAX_IMAGE: u64 = 25 * 1024 * 1024;
 
@@ -37,11 +42,12 @@ impl CoverSize {
         }
     }
 
-    /// Az előnézetekre nem érdemes sokáig várni: a lassú válasz a böngésző kapcsolatait foglalja.
+    /// A Cover Art Archive az archive.org-ra irányít át, amely gyakran lassan válaszol.
     fn timeout(self) -> Duration {
         match self {
-            Self::Thumb | Self::Preview => Duration::from_secs(8),
-            Self::Large => Duration::from_secs(20),
+            Self::Thumb => Duration::from_secs(15),
+            Self::Preview => Duration::from_secs(20),
+            Self::Large => Duration::from_secs(30),
         }
     }
 }
@@ -117,6 +123,35 @@ pub struct MusicBrainz {
     agent: ureq::Agent,
     /// A legutóbbi kérés ideje (a rátakorláthoz). Helyi címen (teszt, saját tükör) nincs várakozás.
     last: Option<Mutex<Option<Instant>>>,
+    /// A MusicBrainz válaszai (a 404 is) a kérés címe szerint.
+    answers: Cache<Option<String>>,
+    /// A borítók (a „nincs borító” is) kiadás és méret szerint.
+    covers: Cache<Option<Arc<Vec<u8>>>>,
+}
+
+/// Kis, időkorlátos gyorsítótár; ha megtelt, a legrégebbi elem megy ki.
+struct Cache<T>(Mutex<HashMap<String, (Instant, T)>>);
+
+impl<T: Clone> Cache<T> {
+    fn new() -> Self {
+        Self(Mutex::new(HashMap::new()))
+    }
+
+    fn get(&self, key: &str) -> Option<T> {
+        let map = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        map.get(key).filter(|(at, _)| at.elapsed() < CACHE_TTL).map(|(_, v)| v.clone())
+    }
+
+    fn put(&self, key: String, value: T) {
+        let mut map = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        map.retain(|_, (at, _)| at.elapsed() < CACHE_TTL);
+        if map.len() >= CACHE_ENTRIES
+            && let Some(oldest) = map.iter().min_by_key(|(_, (at, _))| *at).map(|(k, _)| k.clone())
+        {
+            map.remove(&oldest);
+        }
+        map.insert(key, (Instant::now(), value));
+    }
 }
 
 impl MusicBrainz {
@@ -130,7 +165,14 @@ impl MusicBrainz {
             .into();
         let base = base.trim_end_matches('/').to_owned();
         let local = ["://127.0.0.1", "://localhost", "://[::1]"].iter().any(|h| base.contains(h));
-        Self { base, caa: caa.trim_end_matches('/').to_owned(), agent, last: (!local).then(|| Mutex::new(None)) }
+        Self {
+            base,
+            caa: caa.trim_end_matches('/').to_owned(),
+            agent,
+            last: (!local).then(|| Mutex::new(None)),
+            answers: Cache::new(),
+            covers: Cache::new(),
+        }
     }
 
     /// Kiadások keresése címre és előadóra. Elöl azok, amelyekben ugyanannyi szám van.
@@ -162,11 +204,33 @@ impl MusicBrainz {
 
     /// A kiadás előlapi borítója (JPEG); ha a kiadásnak nincs, a kiadáscsoporté.
     /// `Ok(None)`: egyiknek sincs.
-    pub fn front_cover(&self, release: &str, group: Option<&str>, size: CoverSize) -> Result<Option<Vec<u8>>, String> {
+    pub fn front_cover(&self, release: &str, group: Option<&str>, size: CoverSize) -> Result<Option<Arc<Vec<u8>>>, String> {
+        // A nagy képet a szerver úgyis elmenti: azt nem érdemes a memóriában tartani.
+        if matches!(size, CoverSize::Large) {
+            return Ok(self.fetch_cover(release, group, size)?.map(Arc::new));
+        }
+        let key = format!("{release}/{}/{}", group.unwrap_or(""), size.path());
+        if let Some(hit) = self.covers.get(&key) {
+            return Ok(hit);
+        }
+        let found = self.fetch_cover(release, group, size)?.map(Arc::new);
+        self.covers.put(key, found.clone());
+        Ok(found)
+    }
+
+    fn fetch_cover(&self, release: &str, group: Option<&str>, size: CoverSize) -> Result<Option<Vec<u8>>, String> {
         let candidates = [Some(("release", release)), group.map(|g| ("release-group", g))];
         for (kind, id) in candidates.into_iter().flatten().filter(|(_, id)| is_mbid(id)) {
-            let req = self.agent.get(format!("{}/{kind}/{id}/{}", self.caa, size.path())).config().timeout_global(Some(size.timeout())).build();
-            let mut res = req.call().map_err(|e| format!("Cover Art Archive: {e}"))?;
+            let url = format!("{}/{kind}/{id}/{}", self.caa, size.path());
+            // Egy megszakadt kapcsolat (a távoli gép bontotta) után még egyszer próbálja.
+            let mut res = match self.agent.get(&url).config().timeout_global(Some(size.timeout())).build().call() {
+                Err(ureq::Error::Io(_)) => {
+                    std::thread::sleep(RETRY_AFTER[0]);
+                    self.agent.get(&url).config().timeout_global(Some(size.timeout())).build().call()
+                }
+                other => other,
+            }
+            .map_err(|e| format!("Cover Art Archive: {e}"))?;
             match res.status().as_u16() {
                 200 => return res.body_mut().with_config().limit(MAX_IMAGE).read_to_vec().map(Some).map_err(|e| format!("Cover Art Archive: {e}")),
                 404 => continue,
@@ -176,9 +240,20 @@ impl MusicBrainz {
         Ok(None)
     }
 
-    /// JSON-kérés a MusicBrainzhez a rátakorláttal; „foglalt” válasznál háromszor újrapróbálja.
-    /// `Ok(None)` a 404-re.
+    /// JSON-kérés a MusicBrainzhez a rátakorláttal. „Foglalt” válasznál és megszakadt
+    /// kapcsolatnál (a MusicBrainz terheléskor bontja) háromszor újrapróbálja. `Ok(None)` a 404-re.
+    /// A válaszokat egy óráig megjegyzi.
     fn json(&self, path: &str, params: &[(&str, &str)]) -> Result<Option<String>, String> {
+        let key = params.iter().fold(path.to_owned(), |k, (n, v)| format!("{k}&{n}={v}"));
+        if let Some(hit) = self.answers.get(&key) {
+            return Ok(hit);
+        }
+        let found = self.fetch_json(path, params)?;
+        self.answers.put(key, found.clone());
+        Ok(found)
+    }
+
+    fn fetch_json(&self, path: &str, params: &[(&str, &str)]) -> Result<Option<String>, String> {
         let mut waits = RETRY_AFTER.iter();
         loop {
             self.wait_turn();
@@ -186,7 +261,18 @@ impl MusicBrainz {
             for (k, v) in params {
                 req = req.query(*k, *v);
             }
-            let mut res = req.call().map_err(|e| format!("MusicBrainz: {e}"))?;
+            let mut res = match req.call() {
+                Ok(res) => res,
+                Err(e @ (ureq::Error::Io(_) | ureq::Error::Timeout(_) | ureq::Error::ConnectionFailed)) => match waits.next() {
+                    Some(wait) => {
+                        tracing::debug!(error = %e, "MusicBrainz: újrapróbálás");
+                        std::thread::sleep(*wait);
+                        continue;
+                    }
+                    None => return Err(format!("MusicBrainz: {e}")),
+                },
+                Err(e) => return Err(format!("MusicBrainz: {e}")),
+            };
             match (res.status().as_u16(), waits.next()) {
                 (200, _) => return res.body_mut().read_to_string().map(Some).map_err(|e| format!("MusicBrainz: {e}")),
                 (404, _) => return Ok(None),
@@ -418,7 +504,7 @@ mod tests {
         assert_eq!(d.year.map(|y| y >= 1975), Some(true));
         println!("találatok: {}, első: {} {:?} {:?}, műfaj: {:?}, kiadó: {:?}", found.len(), d.id, d.year, found[0].format, d.genre, d.label);
         let cover = mb.front_cover(&d.id, d.release_group_id.as_deref(), CoverSize::Preview).unwrap();
-        println!("borító: {:?} bájt", cover.as_ref().map(Vec::len));
+        println!("borító: {:?} bájt", cover.as_ref().map(|c| c.len()));
         assert!(cover.is_some_and(|c| image::guess_format(&c).is_ok()));
         assert_eq!(mb.release("00000000-0000-4000-8000-000000000000").unwrap(), None);
     }
