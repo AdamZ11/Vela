@@ -28,6 +28,10 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
   borító. A javítás az adatbázisba kerül (a zenei fájlokhoz a szerver nem nyúl), és az
   újraszkennelés után is megmarad. Ha az admin bekapcsolja, a MusicBrainzzel egyeztethető
   (lásd lent).
+- **Zeneelemzés**: a külön elemző konténer ([`analyzer/`](../analyzer)) a szerver API-ján kér
+  munkát, és visszaküldi a tempót, az ütemeket, a hangnemet, a hangosságot, az intro és outro
+  pontokat, az energiát, a hangulatot, a műfajt és a hasonlósági ujjlenyomatot (pgvector). Az
+  állapotot és a zenetár térképét a webes admin Zeneelemzés oldala mutatja (lásd lent).
 - **Párosítás**: új eszköz belépése jelszó nélkül, egy bejelentkezett eszköz 6 jegyű kódjával
   vagy QR-kódjával (lásd lent).
 - **Felismerés a helyi hálózaton**: a szerver mDNS-en hirdeti magát (`_vela._tcp`), az appok
@@ -38,7 +42,7 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
   Csak a `/api/health`, a borítók, az első beállítás és a belépés nyilvános.
 
 Még nincs benne: MP3/AAC, fájlfigyelés (a változást a napi vagy a kézi szkennelés veszi észre),
-elemző.
+ajánlások és Automix (az elemzés eredményeire épülnek).
 
 ## Bejelentkezés
 
@@ -162,6 +166,29 @@ Dockerben: `docker compose exec server vela-server reset-password <név>`.
 - **Hibás fájlok**: a „Javításra vár” lista mutatja őket, érthető üzenettel (pl. „a fájl eleje
   üres, valószínűleg még tart a letöltése”).
 
+## Zeneelemzés
+
+Az elemző külön konténer, és csak a szerver API-ján dolgozik (a zenei mappát nem látja). Saját
+tokennel azonosítja magát: ezt a szerver első induláskor az adatmappába írja (`analyzer-token`),
+vagy a `VELA_ANALYZER_TOKEN` adja meg. Az elemző végpontjai csak ezzel a tokennel, az adminéi
+csak admin-munkamenettel érhetők el.
+
+- `POST /api/analyzer/claim` – munkát kér (`{worker, version: {signal, model, label}, threads, max}`);
+  előbb a jelfeldolgozás (`signal`) fut végig, utána a gépi tanulás (`model`). Egy kiosztott
+  munkát 30 percig más nem kap meg. Ha nincs munka vagy várni kell, `retryAfter` másodperc múlva
+  kérdezzen újra; a várakozás oka a `waiting`: `paused` (az admin szüneteltette), `night` (csak
+  01–06 óra között fut), `playback` (az utolsó 10 percben valaki zenét hallgatott, és a
+  beállítás szerint ilyenkor vár);
+- `GET /api/analyzer/tracks/{id}/file` – a hangfájl (byte-range kérésekkel is);
+- `PUT /api/analyzer/tracks/{id}/signal`, `PUT …/model` – az eredmény vagy a hiba oka. A
+  szerver ellenőrzi az értékeket, és ha a fájl közben megváltozott (méret, módosítás ideje),
+  409-cel elveti; ilyenkor a szám újra sorra kerül.
+- Admin: `GET /api/analysis` (állapot, jellemzők, becsült idő, elemzők),
+  `POST /api/analysis/reanalyze` (minden szám újra sorra kerül; a régi eredmény addig marad),
+  `GET /api/analysis/map?limit=` (energia–hangulat pontok a térképhez, műfajjal).
+
+Ha egy szakasz verziója az elemzőben nő, a szerver minden számot újra kioszt abból a szakaszból.
+
 ## Beállítások (környezeti változók)
 
 | Változó | Alapérték | Leírás |
@@ -180,6 +207,7 @@ Dockerben: `docker compose exec server vela-server reset-password <név>`.
 | `VELA_LRCLIB_URL` | `https://lrclib.net` | az LRCLIB címe (csak ha az admin bekapcsolta az online dalszövegeket) |
 | `VELA_MUSICBRAINZ_URL` | `https://musicbrainz.org` | a MusicBrainz címe (csak ha az admin bekapcsolta az online metaadatokat) |
 | `VELA_COVERART_URL` | `https://coverartarchive.org` | a Cover Art Archive címe a borítókhoz |
+| `VELA_ANALYZER_TOKEN` | – (az adatmappa `analyzer-token` fájlja) | az elemző tokenje; ha nincs megadva, a szerver első induláskor elkészíti |
 | `VELA_MDNS` | `igen` | hirdesse-e magát a helyi hálózaton (mDNS, `_vela._tcp`); Dockerben csak gazdagép-hálózattal működik |
 
 ## Futtatás fejlesztéshez
