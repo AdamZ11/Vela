@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id AS \"id!\", o.title AS \"title!\", o.artist_name AS \"artist!\", o.year, o.genre, o.cover,\n                  o.best_version_id AS \"best!\", o.version_count AS \"version_count!\",\n                  p.label, p.catalog_number, p.musicbrainz_release_id,\n                  b.dir AS \"dir!\", b.total_bytes AS \"total_bytes!\",\n                  (SELECT count(*) FROM tracks t WHERE t.version_id = o.best_version_id) AS \"file_count!\",\n                  c.cover_width, c.cover_height, c.cover_source, c.cover_file,\n                  e.fields AS \"fields?\", e.updated_at AS \"edited_at?\"\n           FROM album_overview o\n           JOIN LATERAL (SELECT * FROM album_versions v WHERE v.album_id = o.id ORDER BY v.id LIMIT 1) p ON true\n           JOIN album_versions b ON b.id = o.best_version_id\n           LEFT JOIN LATERAL (SELECT v.cover_width, v.cover_height, v.cover_source, v.cover_file FROM album_versions v\n                              WHERE v.album_id = o.id AND v.cover_hash = o.cover\n                              ORDER BY v.id = o.best_version_id DESC, v.id LIMIT 1) c ON true\n           LEFT JOIN album_edits e ON e.album_id = o.id\n           WHERE o.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "title!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "artist!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "year",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "genre",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "cover",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "best!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "version_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "catalog_number",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "musicbrainz_release_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "dir!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "total_bytes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 13,
+        "name": "file_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "cover_width",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "cover_height",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 16,
+        "name": "cover_source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "cover_file",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "fields?",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 19,
+        "name": "edited_at?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      null,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "1f8e301baec28978cc534068aa7f0fd85d9753db902fe0477cff8f5e0e936517"
+}

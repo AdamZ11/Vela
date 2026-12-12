@@ -16,6 +16,10 @@ pub struct Settings {
     /// szöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.
     /// Alapból ki van kapcsolva.
     pub online_lyrics: bool,
+    /// Album- és számadatok a MusicBrainzről, borítók a Cover Art Archive-ból: az adminban az
+    /// „Online egyeztetés” gombra a szerver elküldi az album címét, előadóját és a számok számát.
+    /// Alapból ki van kapcsolva.
+    pub online_metadata: bool,
 }
 
 pub async fn load(pool: &PgPool) -> sqlx::Result<Settings> {

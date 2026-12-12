@@ -14,6 +14,7 @@ import { Account } from './pages/Account';
 import { ChangeTempPasswordPage, ListenerPage, Loading, LoginPage, ServerDownPage, SetupPage } from './pages/Auth';
 import { Issues } from './pages/Issues';
 import { Library } from './pages/Library';
+import { Metadata } from './pages/Metadata';
 import { NotFound } from './pages/NotFound';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
@@ -28,6 +29,8 @@ function Page({ path, me, firstRun, onLogout }: { path: string; me: Me; firstRun
       return <Overview me={me} firstRun={firstRun} />;
     case 'zenetar':
       return <Library />;
+    case 'metaadatok':
+      return <Metadata id={sub} />;
     case 'javitas':
       return <Issues tab={sub} />;
     case 'felhasznalok':

@@ -34,12 +34,15 @@ type Options = {
 
 export async function api<T>(method: string, path: string, body?: unknown, opts: Options = {}): Promise<T> {
   let res: Response;
+  // Egy fájl (pl. feltöltött borító) nyersen megy, minden más JSON-ként.
+  const raw = body instanceof Blob;
+  const type = raw ? body.type || 'application/octet-stream' : 'application/json';
   try {
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': type },
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'network', NETWORK_ERROR);

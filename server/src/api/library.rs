@@ -21,7 +21,7 @@ fn limit(l: Option<i64>) -> i64 {
     l.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT)
 }
 
-fn patterns(q: Option<&str>) -> Option<Vec<String>> {
+pub(crate) fn patterns(q: Option<&str>) -> Option<Vec<String>> {
     q.map(like_patterns).filter(|p| !p.is_empty())
 }
 

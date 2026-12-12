@@ -4,6 +4,10 @@
 //! - [`auth`] – felhasználók, jelszavak, munkamenetek
 //! - [`scan`] – a zenetár szkennelése: mappák bejárása, címkék, borítók, albumverziók
 //! - [`covers`] – borítóképek és bélyegképek
+//! - [`lyrics`] – dalszövegek: `.lrc`, beágyazott címke, LRCLIB
+//! - [`metadata`] – online metaadatok: MusicBrainz, Cover Art Archive
+//! - [`edits`] – az adminban javított album- és számadatok
+//! - [`settings`] – a webes adminban állítható szerverbeállítások
 //! - [`pair`] – párosítás: belépés egy bejelentkezett eszköz kódjával
 //! - [`transcode`] – átkódolás a lejátszáshoz (ffmpeg)
 //! - [`mdns`] – hirdetés a helyi hálózaton
@@ -14,8 +18,10 @@ pub mod api;
 pub mod auth;
 pub mod config;
 pub mod covers;
+pub mod edits;
 pub mod lyrics;
 pub mod mdns;
+pub mod metadata;
 pub mod pair;
 pub mod scan;
 pub mod settings;
@@ -65,6 +71,10 @@ pub struct Options {
     pub transcoder: Option<Arc<transcode::Transcoder>>,
     /// Az LRCLIB címe az online dalszövegekhez (`VELA_LRCLIB_URL`).
     pub lrclib_url: String,
+    /// A MusicBrainz címe az online metaadatokhoz (`VELA_MUSICBRAINZ_URL`).
+    pub musicbrainz_url: String,
+    /// A Cover Art Archive címe a borítókhoz (`VELA_COVERART_URL`).
+    pub coverart_url: String,
 }
 
 impl Default for Options {
@@ -77,6 +87,8 @@ impl Default for Options {
             web_dir: None,
             transcoder: None,
             lrclib_url: config::DEFAULT_LRCLIB_URL.into(),
+            musicbrainz_url: config::DEFAULT_MUSICBRAINZ_URL.into(),
+            coverart_url: config::DEFAULT_COVERART_URL.into(),
         }
     }
 }
@@ -96,6 +108,7 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         pairing: Arc::new(pair::Pairing::new()),
         transcoder: opts.transcoder,
         lrclib: Arc::new(lyrics::Lrclib::new(&opts.lrclib_url)),
+        musicbrainz: Arc::new(metadata::MusicBrainz::new(&opts.musicbrainz_url, &opts.coverart_url)),
     };
     (api::router(state), scanner)
 }

@@ -2,7 +2,7 @@
 
 Rust (axum) · PostgreSQL + pgvector · Docker (Debian/Ubuntu).
 
-Feladatai: zenetár-szkennelés (helyi lemez és NAS), metaadatok, felhasználók,
+Feladatai: zenetár-szkennelés (helyi lemez és NAS), metaadatok (javítás, MusicBrainz), felhasználók,
 streamelés (eredeti fájl byte-range kérésekkel, igény szerinti átkódolás), Connect (WebSocket),
 dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez szolgálja ki.
 
@@ -24,6 +24,10 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
 - **Dalszöveg**: a szám melletti `.lrc` fájlból (időzítve) vagy a fájl címkéjéből
   (`/api/tracks/{id}/lyrics`). Ha az admin a Beállítások oldalon bekapcsolja, ami helyben nincs,
   azt az LRCLIB-ről kéri (lásd lent).
+- **Metaadatok**: a webes admin Metaadatok oldalán javíthatók az album és a számok adatai és a
+  borító. A javítás az adatbázisba kerül (a zenei fájlokhoz a szerver nem nyúl), és az
+  újraszkennelés után is megmarad. Ha az admin bekapcsolja, a MusicBrainzzel egyeztethető
+  (lásd lent).
 - **Párosítás**: új eszköz belépése jelszó nélkül, egy bejelentkezett eszköz 6 jegyű kódjával
   vagy QR-kódjával (lásd lent).
 - **Felismerés a helyi hálózaton**: a szerver mDNS-en hirdeti magát (`_vela._tcp`), az appok
@@ -105,6 +109,28 @@ A válasz `{source, synced, instrumental, lines: [{ms, text}]}`; ha nincs szöve
 Az LRC-ből a több időbélyeges sorokat, az `[offset:]` fejlécet és a szónkénti `<mm:ss.xx>`
 jeleket is kezeli. Az online forrás alapból ki van kapcsolva.
 
+## Metaadatok
+
+A szerver a zenei mappát csak olvassa (Dockerben `:ro`), és a DSF/DFF fájlokba amúgy sem lehet
+megbízhatóan írni. Ezért a webes adminban javított adatok az adatbázisba kerülnek
+(`album_edits`, `track_edits`): csak a megváltoztatott mezők, és minden szkennelés után újra
+rákerülnek a fájlokból olvasott adatokra. Egy album javítása az összes verziójára érvényes.
+
+- `GET /api/metadata/albums?filter=incomplete|all|edited&q=` – a hiányos (nincs borító, előadó,
+  év vagy műfaj), az összes, illetve a javított albumok;
+- `GET` / `PUT /api/metadata/albums/{id}` – az album adatai, számai, borítója; mentéskor csak az
+  lesz javítás, ami eltér a mostanitól;
+- `POST /api/metadata/covers` – borítókép feltöltése (JPEG vagy PNG, legfeljebb 20 MB);
+- `DELETE /api/metadata/albums/{id}` – a javítások törlése és a mappa újraolvasása.
+
+Ha az admin bekapcsolja az **online metaadatokat** (Beállítások → Online források), az
+„Online egyeztetés” a [MusicBrainzen](https://musicbrainz.org) keres
+(`GET /api/metadata/albums/{id}/matches`, `GET /api/metadata/releases/{mbid}`), a borítót a
+[Cover Art Archive](https://coverartarchive.org)-ból tölti le (1200 px). Csak az admin
+kérésére kérdez, legfeljebb másodpercenként egyszer (ez a MusicBrainz szabálya), és ha a
+MusicBrainz épp foglalt, néhányszor újrapróbálja. A kérésben a keresett cím, előadó és a
+számok száma megy el, a `User-Agent` a Vela neve és a repó címe. Alapból ki van kapcsolva.
+
 ## Parancsok
 
 | Parancs | Leírás |
@@ -151,6 +177,8 @@ Dockerben: `docker compose exec server vela-server reset-password <név>`.
 | `VELA_WEB_DIR` | – (a Docker-képben `/app/web`) | a webes admin lefordított fájljai (`admin-web/dist`); ha nincs megadva, csak az API fut |
 | `VELA_FFMPEG` | `ffmpeg` (a `PATH`-ból) | az ffmpeg útja az átkódoláshoz, vagy `ki` |
 | `VELA_LRCLIB_URL` | `https://lrclib.net` | az LRCLIB címe (csak ha az admin bekapcsolta az online dalszövegeket) |
+| `VELA_MUSICBRAINZ_URL` | `https://musicbrainz.org` | a MusicBrainz címe (csak ha az admin bekapcsolta az online metaadatokat) |
+| `VELA_COVERART_URL` | `https://coverartarchive.org` | a Cover Art Archive címe a borítókhoz |
 | `VELA_MDNS` | `igen` | hirdesse-e magát a helyi hálózaton (mDNS, `_vela._tcp`); Dockerben csak gazdagép-hálózattal működik |
 
 ## Futtatás fejlesztéshez

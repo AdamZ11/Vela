@@ -1386,6 +1386,547 @@
         ]
       }
     },
+    "/api/metadata/albums": {
+      "get": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "Albumok a metaadatok javításához.",
+        "operationId": "metadata_albums",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Alapból a hiányos albumok.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "incomplete",
+                "all",
+                "edited"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Keresés a címben és az előadóban.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–500, alapból 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataAlbumPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/metadata/albums/{id}": {
+      "get": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "Egy album adatai a szerkesztéshez.",
+        "operationId": "album_metadata",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMetadata"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "Az album adatainak mentése. A választ a javított állapot.",
+        "operationId": "update_album_metadata",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlbumMetadataUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumMetadata"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Online borítót kért, de az online metaadatok ki vannak kapcsolva",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A MusicBrainz vagy a Cover Art Archive nem érhető el",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "A javítások törlése: az album (és a számai) újra a fájlok szerint. A mappát újraolvassa.",
+        "operationId": "reset_album_metadata",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetadataReset"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/metadata/albums/{id}/matches": {
+      "get": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "Lehetséges kiadások a MusicBrainzen. A szerver elküldi az album címét, előadóját és a számok\nszámát.",
+        "operationId": "album_matches",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "A keresett cím (alapból az albumé).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "A keresett előadó (alapból az albumé; üresen csak a címre keres).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReleaseCandidate"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Az online metaadatok ki vannak kapcsolva",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A MusicBrainz nem érhető el",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/metadata/covers": {
+      "post": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "Borítókép feltöltése (JPEG vagy PNG, legfeljebb 20 MB). Az albumra a mentéskor kerül rá.",
+        "operationId": "upload_cover",
+        "requestBody": {
+          "description": "JPEG vagy PNG kép",
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedCover"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Túl nagy kép"
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/metadata/releases/{mbid}": {
+      "get": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "Egy MusicBrainz-kiadás részletei a számokkal.",
+        "operationId": "musicbrainz_release",
+        "parameters": [
+          {
+            "name": "mbid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/metadata/releases/{mbid}/cover": {
+      "get": {
+        "tags": [
+          "Metaadatok"
+        ],
+        "summary": "A kiadás borítójának előnézete (500 px) a Cover Art Archive-ból.",
+        "operationId": "release_cover",
+        "parameters": [
+          {
+            "name": "mbid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "A kiadáscsoport: ha a kiadásnak nincs borítója, ezé.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JPEG vagy PNG kép",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/pair/grants": {
       "post": {
         "tags": [
@@ -3407,6 +3948,214 @@
           }
         }
       },
+      "AlbumMetadata": {
+        "type": "object",
+        "description": "Egy album adatai a szerkesztőben. Az adatok az album első verziójáé (ahogy a zenetárban\nlátszik), a mappa, a fájlok és a számok a legjobb minőségűé.",
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "dir",
+          "fileCount",
+          "totalBytes",
+          "versionCount",
+          "missing",
+          "editedFields",
+          "tracks"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "catalogNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A borító azonosítója: `/api/covers/{cover}`."
+          },
+          "coverFile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A borítókép neve a mappában (pl. `folder.jpg`), ha onnan van."
+          },
+          "coverHeight": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "coverSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "embedded | folder | musicbrainz | upload"
+          },
+          "coverWidth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "dir": {
+            "type": "string"
+          },
+          "editedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "editedFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, cover."
+          },
+          "fileCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingField"
+            }
+          },
+          "musicbrainzReleaseId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetadataTrack"
+            }
+          },
+          "versionCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Hány verzióban van meg: a javítás mindegyikre érvényes."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AlbumMetadataUpdate": {
+        "type": "object",
+        "description": "Az album adatai, ahogy a szerkesztőben vannak. Ami nem változott, az a fájlok szerint marad\n(a következő szkennelés is frissíti); ami változott, az javításként megmarad.",
+        "required": [
+          "title",
+          "artist"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "catalogNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverMusicbrainz": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MusicbrainzCover",
+                "description": "Új borító a Cover Art Archive-ból."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coverUpload": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Új borító: a feltöltött kép azonosítója (`POST /api/metadata/covers`)."
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "musicbrainzReleaseId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackUpdate"
+            },
+            "description": "A módosítandó számok; amelyik nincs itt, az marad."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "AlbumPage": {
         "type": "object",
         "required": [
@@ -4431,6 +5180,174 @@
           }
         }
       },
+      "MetadataAlbum": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AlbumSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "missing",
+              "edited"
+            ],
+            "properties": {
+              "edited": {
+                "type": "boolean",
+                "description": "Van-e az adminban javított mezője."
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MissingField"
+                }
+              }
+            }
+          }
+        ],
+        "description": "Egy album a metaadat-listán."
+      },
+      "MetadataAlbumPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "all",
+          "incomplete",
+          "edited"
+        ],
+        "properties": {
+          "all": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A keresésnek megfelelő albumok közül: összesen, hiányos, javított."
+          },
+          "edited": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "incomplete": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetadataAlbum"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A szűrésnek megfelelő albumok száma."
+          }
+        }
+      },
+      "MetadataReset": {
+        "type": "object",
+        "required": [
+          "scanStarted"
+        ],
+        "properties": {
+          "scanStarted": {
+            "type": "boolean",
+            "description": "Elindult-e a fájlok újraolvasása (ha már fut egy szkennelés, a következő olvassa újra)."
+          }
+        }
+      },
+      "MetadataTrack": {
+        "type": "object",
+        "description": "Egy szám a szerkesztőben.",
+        "required": [
+          "id",
+          "title",
+          "format",
+          "quality",
+          "fileName",
+          "edited"
+        ],
+        "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A szám saját előadója; ha nincs, az albumé."
+          },
+          "discNo": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "edited": {
+            "type": "boolean",
+            "description": "Az adminban javították-e."
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "description": "Pl. „FLAC 24/96”, „DSF DSD128”."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quality": {
+            "type": "string",
+            "description": "dsd | hires | cd"
+          },
+          "title": {
+            "type": "string"
+          },
+          "trackNo": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MissingField": {
+        "type": "string",
+        "description": "Ami az albumnál hiányzik. A kiadó és a katalógusszám nem számít hiánynak: a legtöbb\nfájlban nincs benne, és a lejátszáshoz nem kell.",
+        "enum": [
+          "cover",
+          "artist",
+          "year",
+          "genre"
+        ]
+      },
+      "MusicbrainzCover": {
+        "type": "object",
+        "description": "Borító a Cover Art Archive-ból.",
+        "required": [
+          "releaseId"
+        ],
+        "properties": {
+          "releaseGroupId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ha a kiadásnak nincs borítója, a kiadáscsoporté."
+          },
+          "releaseId": {
+            "type": "string"
+          }
+        }
+      },
       "NewFolder": {
         "type": "object",
         "required": [
@@ -4900,6 +5817,178 @@
           }
         }
       },
+      "ReleaseCandidate": {
+        "type": "object",
+        "description": "Egy találat a keresésben.",
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "trackCount",
+          "score"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "catalogNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A kiadás dátuma, ahogy a MusicBrainzen van (`1975`, `1975-11-21`)."
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A hordozó: `CD`, `2×CD`, `Digital Media`, `CD + DVD`."
+          },
+          "id": {
+            "type": "string",
+            "description": "A MusicBrainz-azonosító."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A MusicBrainz pontszáma (0–100).",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ReleaseDetails": {
+        "type": "object",
+        "description": "Egy kiadás részletei: ezekkel tölti ki az admin a szerkesztőt.",
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "tracks"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "catalogNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A két leggyakoribb műfaj (a kiadásé, ha nincs, a kiadáscsoporté)."
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "releaseGroupId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A kiadáscsoport (az album összes kiadása); a borítónál tartalék."
+          },
+          "title": {
+            "type": "string"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseTrack"
+            }
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A kiadás éve; ha nincs, az első megjelenésé.",
+            "minimum": 0
+          }
+        }
+      },
+      "ReleaseTrack": {
+        "type": "object",
+        "required": [
+          "disc",
+          "number",
+          "title",
+          "artist"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "disc": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A lemez sorszáma (1-től).",
+            "minimum": 0
+          },
+          "lengthMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A szám sorszáma a lemezen (1-től).",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "Role": {
         "type": "string",
         "description": "A felhasználó szerepe.",
@@ -5243,6 +6332,11 @@
             "type": "boolean",
             "description": "Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott\nszöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.\nAlapból ki van kapcsolva.",
             "default": false
+          },
+          "onlineMetadata": {
+            "type": "boolean",
+            "description": "Album- és számadatok a MusicBrainzről, borítók a Cover Art Archive-ból: az adminban az\n„Online egyeztetés” gombra a szerver elküldi az album címét, előadóját és a számok számát.\nAlapból ki van kapcsolva.",
+            "default": false
           }
         }
       },
@@ -5251,6 +6345,12 @@
         "description": "A módosítandó beállítások; ami hiányzik, az marad.",
         "properties": {
           "onlineLyrics": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "onlineMetadata": {
             "type": [
               "boolean",
               "null"
@@ -5503,6 +6603,29 @@
           }
         }
       },
+      "TrackUpdate": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Üres: az album előadója."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "UnreadableFile": {
         "type": "object",
         "required": [
@@ -5520,6 +6643,32 @@
           "seenAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "UploadedCover": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "description": "A borító azonosítója: mentéskor a `coverUpload` mezőbe, előnézet: `/api/covers/{id}`."
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5657,6 +6806,10 @@
     {
       "name": "Javítás",
       "description": "Javításra váró tételek, albumok összevonása (admin)"
+    },
+    {
+      "name": "Metaadatok",
+      "description": "Album- és számadatok, borítók javítása; online egyeztetés a MusicBrainzzel (admin)"
     }
   ]
 }

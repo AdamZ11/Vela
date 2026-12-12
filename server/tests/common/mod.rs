@@ -154,6 +154,21 @@ impl TestApp {
         (parts.status, parts.headers, body.collect().await.unwrap().to_bytes().to_vec())
     }
 
+    /// Nyers törzsű kérés (pl. képfeltöltés) az admin tokenjével, JSON-válasszal.
+    pub async fn upload(&self, uri: &str, body: Vec<u8>, content_type: &str) -> (StatusCode, Value) {
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header("authorization", format!("Bearer {}", self.token))
+            .header("content-type", content_type)
+            .body(Body::from(body))
+            .unwrap();
+        let res = tower::ServiceExt::oneshot(self.app.clone(), req).await.unwrap();
+        let (parts, body) = res.into_parts();
+        let bytes = body.collect().await.unwrap().to_bytes();
+        (parts.status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+
     /// Megvárja, hogy a futó szkennelés véget érjen, és visszaadja az eredményét.
     pub async fn wait_scan(&self) -> Value {
         let deadline = Instant::now() + Duration::from_secs(60);
