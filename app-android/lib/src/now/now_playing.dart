@@ -269,7 +269,7 @@ class NowPlayingPage extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
-                  const ConnectButton(),
+                  if (remote == null) const ConnectButton(),
                   if (track != null) TopIcon(VelaIcons.lyrics, tooltip: 'Dalszöveg', onPressed: () => openLyrics(context)),
                   TopIcon(VelaIcons.queue, tooltip: 'Lejátszási sor', onPressed: () => showQueueSheet(context)),
                 ]),

@@ -600,7 +600,7 @@ void main() {
     container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
     engine.emit(const StateChanged(PlaybackState.playing));
     await settle(tester);
-    final pill = find.descendant(of: find.byType(PlayerBar), matching: find.text('Dolgozószoba PC'));
+    final pill = find.descendant(of: find.byType(PlayerBar), matching: find.bySemanticsLabel('Lejátszás eszközön: Dolgozószoba PC'));
     expect(pill, findsOneWidget);
 
     await tester.tap(pill);
@@ -627,6 +627,7 @@ void main() {
     expect(container.read(toastProvider)?.text, 'Most itt szól: Nappali PC');
     expect(find.text('Most itt szól: Nappali PC · ez a gép távirányítóként működik.'), findsOneWidget);
     expect(find.descendant(of: find.byType(PlayerBar), matching: find.text('Partvonal')), findsOneWidget);
+    expect(find.descendant(of: find.byType(PlayerBar), matching: find.text('Nappali PC')), findsOneWidget, reason: 'a borostyán eszközgomb');
 
     // A lejátszósáv gombjai a PC-t vezérlik.
     await tester.tap(find.descendant(of: find.byType(PlayerBar), matching: find.byType(VelaPlayButton)));

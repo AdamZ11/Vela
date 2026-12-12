@@ -26,18 +26,20 @@ class _ConnectPillState extends ConsumerState<ConnectPill> {
     final label = playingOnLabel(s);
     if (label == null) return const SizedBox();
     final remote = s.target != null;
+    // Itt szól: csak a jel (a jelút-chip mellett kevés a hely); távvezérléskor a szóló eszköz neve is.
     final pill = AnimatedContainer(
       duration: VelaMotion.base,
       height: 30,
-      constraints: const BoxConstraints(maxWidth: 140),
-      padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
+      constraints: BoxConstraints(minWidth: 30, maxWidth: remote ? 130 : 30),
+      padding: remote ? const EdgeInsets.fromLTRB(8, 0, 12, 0) : EdgeInsets.zero,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: remote ? c.brandAmber.withValues(alpha: 0.5) : c.borderDefault),
         color: remote ? c.brandAmber.withValues(alpha: _hover ? 0.16 : 0.1) : (_hover ? const Color(0x0FFFFFFF) : Colors.transparent),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
+      child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
         ConnectGlyph(size: 18, pulse: s.pending != null),
+        if (remote) ...[
         const SizedBox(width: 6),
         Flexible(
           child: AnimatedSwitcher(
@@ -47,10 +49,11 @@ class _ConnectPillState extends ConsumerState<ConnectPill> {
               key: ValueKey(label),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: VelaTypography.meta.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: remote ? c.brandAmber : c.textPrimary),
+              style: VelaTypography.meta.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: c.brandAmber),
             ),
           ),
         ),
+        ],
       ]),
     );
     return MenuAnchor(

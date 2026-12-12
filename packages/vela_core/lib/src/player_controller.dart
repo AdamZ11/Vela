@@ -238,7 +238,9 @@ final class PlayerViewState {
   String? get currentPath => current?.isServer == false ? current!.location : null;
   Duration? get duration {
     final secs = source?.durationSecs;
-    return secs == null ? null : Duration(microseconds: (secs * 1e6).round());
+    if (secs != null) return Duration(microseconds: (secs * 1e6).round());
+    // Távvezérléskor nincs helyi forrás: a szám hossza a zenetárból.
+    return remote != null ? current?.track?.duration : null;
   }
 
   PlayerViewState copyWith({

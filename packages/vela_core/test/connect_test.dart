@@ -103,6 +103,8 @@ void main() {
     expect(p.remote?.format, 'DSF DSD128 · Bit-perfect');
     expect((p.index, p.state, p.current?.track?.title, p.queue[1].location), (2, PlaybackState.playing, 'Szélcsend', 'demo.wav'));
     expect(p.position, greaterThanOrEqualTo(const Duration(seconds: 61)));
+    expect(p.duration, p.current?.track?.duration, reason: 'a hossz a zenetárból, helyi forrás nélkül');
+    expect(p.duration, isNotNull);
 
     final player = container.read(playerProvider.notifier);
     player.togglePlay();

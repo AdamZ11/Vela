@@ -98,10 +98,10 @@ function DeviceRow({ device }: { device: ActiveDevice }) {
     <div className="row">
       {track ? <Cover id={track.cover} size={36} /> : <Icon name={device.platform === 'android' ? 'phone' : 'monitor'} />}
       <div className="grow">
-        <div className="m">
+        <div className="ell">
           {device.name} <span className="mt">· {device.username}</span>
         </div>
-        <div className="m mt" style={{ marginTop: 2 }}>
+        <div className="m mt ell" style={{ marginTop: 2 }}>
           {[state, device.output, st?.format].filter(Boolean).join(' · ')}
         </div>
       </div>
@@ -146,7 +146,7 @@ function Connect() {
     );
   return (
     <div className="card" style={{ padding: '20px 20px 8px' }}>
-      <div className="ch">
+      <div className="ch" style={{ justifyContent: 'flex-start', gap: 10 }}>
         <ConnectGlyph />
         <h2>{t.settings.connect}</h2>
       </div>

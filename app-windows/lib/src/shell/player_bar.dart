@@ -167,9 +167,9 @@ class _Playing extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: VelaSpace.s4),
-        // Jobbra: minőség, jelút, sor.
+        // Jobbra: minőség, jelút, eszköz, sor (távvezérléskor a szóló eszköz neve is).
         SizedBox(
-          width: 300,
+          width: s.remote == null ? 300 : 360,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -179,7 +179,7 @@ class _Playing extends ConsumerWidget {
                 const Flexible(child: VerdictChip()),
               ],
               const SizedBox(width: VelaSpace.s2),
-              const Flexible(child: ConnectPill()),
+              const ConnectPill(),
               const SizedBox(width: VelaSpace.s1),
               VelaIconButton(
                 icon: VelaIcons.lyrics,

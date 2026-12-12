@@ -350,7 +350,7 @@ void main() {
     expect((command['target'], (command['command'] as Map)['action']), (9, 'pause'));
 
     // Eszközválasztó: a telefonra veszi át.
-    await tester.tap(find.bySemanticsLabel('Eszköz választása').last);
+    await tester.tap(find.text('Nappali PC'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Lejátszás itt'), findsOneWidget);
