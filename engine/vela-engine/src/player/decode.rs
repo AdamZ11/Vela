@@ -217,6 +217,12 @@ impl Decoder {
             Cmd::Http(options) => self.http = options,
             Cmd::Transitions(t) => self.transitions = t,
             Cmd::Load { items, start } => {
+                // A dekódolás alatt álló szám csak akkor maradhat, ha az új sorban ugyanott
+                // ugyanaz a fájl áll. Különben egy másik album azonos sorszámú száma helyett a
+                // régi szólna újra az elejéről (a felületen már az új címével).
+                if !matches!(&self.current, Some((i, _)) if *i == start && self.queue.get(*i) == items.get(start)) {
+                    self.current = None;
+                }
                 self.queue = items;
                 self.spare = None;
                 // Új sor: akkor is új szám, ha az indexe egyezik a régivel.
