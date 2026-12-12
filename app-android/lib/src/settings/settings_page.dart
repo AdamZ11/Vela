@@ -9,6 +9,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../now/connect_sheet.dart';
+import '../now/signal_sheet.dart' show outputChoiceLabel, showOutputSheet;
 import '../platform.dart';
 import '../start/qr_page.dart';
 import 'automix_page.dart';
@@ -58,6 +59,13 @@ class SettingsPage extends ConsumerWidget {
                   value: supported && output.deviceId != mixerDeviceId,
                   onChanged: supported ? (on) => ref.read(outputSettingsProvider.notifier).setDevice(on ? null : mixerDeviceId) : null,
                 ),
+              ),
+              _Row(
+                icon: VelaIcons.speaker,
+                title: 'Kimenet',
+                subtitle: 'USB DAC, vezetékes, Bluetooth vagy a telefon hangszórója.',
+                value: outputChoiceLabel(output.deviceId),
+                onTap: () => showOutputSheet(context),
               ),
               const _Row(icon: VelaIcons.dac, title: 'Hangerő a DAC-on', subtitle: 'A jel érintetlen marad.', value: 'Mindig'),
               const _Row(icon: VelaIcons.music, title: 'Hézagmentes lejátszás', subtitle: 'Élő albumok, klasszikus tételek szünet nélkül.', value: 'Mindig'),

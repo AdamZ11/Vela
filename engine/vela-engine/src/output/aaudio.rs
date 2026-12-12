@@ -21,6 +21,20 @@ use crate::{Error, Result};
 /// Eszközazonosító: soha ne próbáljon bit-perfect USB-t (mindig a keverőn át).
 pub const DEVICE_MIXER: &str = "android:mixer";
 
+/// Egy választott kimenet azonosítója: `android:` és a fajtája (`speaker`, `wired`, `usb`,
+/// `bluetooth`). Az USB-n bit-perfect, ha lehet; a többi a keverőn át szól.
+pub const DEVICE_PREFIX: &str = "android:";
+
+/// Egy választható kimenet (a beállítások listájához).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputChoice {
+    /// `speaker`, `wired`, `usb` vagy `bluetooth`.
+    pub kind: String,
+    pub name: String,
+    /// Megjegyzés a felületre (pl. az USB DAC bit-perfect állapota).
+    pub note: String,
+}
+
 /// Egy USB-kimenet (az `AudioDeviceInfo` azonosítója és neve).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsbDevice {
@@ -38,6 +52,20 @@ pub trait UsbBitPerfect: Send + Sync {
     fn apply(&self, rate: u32, channels: u16, container_bits: u16) -> Option<UsbDevice>;
     /// A beállítás visszavonása (a többi app hangja újra szólhat).
     fn release(&self);
+    /// A csatlakoztatott, választható kimenetek.
+    fn outputs(&self) -> Vec<OutputChoice> {
+        Vec::new()
+    }
+    /// Egy fajta (`speaker`, `wired`, `usb`, `bluetooth`) csatlakoztatott kimenetének
+    /// azonosítója (`AudioDeviceInfo.getId()`).
+    fn device_id(&self, _kind: &str) -> Option<i32> {
+        None
+    }
+}
+
+/// A csatlakoztatott, választható kimenetek (üres, ha a rendszeroldali rész nincs beállítva).
+pub fn outputs() -> Vec<OutputChoice> {
+    usb().map(|u| u.outputs()).unwrap_or_default()
 }
 
 static USB: OnceLock<Box<dyn UsbBitPerfect>> = OnceLock::new();
@@ -54,12 +82,31 @@ fn usb() -> Option<&'static dyn UsbBitPerfect> {
 /// A kimenet: bit-perfect USB, ha lehet (és engedélyezett), egyébként a keverő.
 pub struct AAudioBackend {
     allow_bit_perfect: bool,
+    /// A választott kimenet fajtája; `None`: ahová a rendszer küldi.
+    route: Option<String>,
 }
 
 impl AAudioBackend {
-    /// `device`: [`DEVICE_MIXER`] → mindig a keverőn át; bármi más → bit-perfect USB, ha lehet.
+    /// `device`: `None` → bit-perfect USB, ha lehet, különben ahová a rendszer küldi;
+    /// [`DEVICE_MIXER`] → mindig a keverőn át; `android:<fajta>` → arra a kimenetre (USB-n
+    /// bit-perfect, ha lehet).
     pub fn new(device: Option<&str>) -> Self {
-        Self { allow_bit_perfect: device != Some(DEVICE_MIXER) }
+        match device {
+            Some(DEVICE_MIXER) => Self { allow_bit_perfect: false, route: None },
+            Some(d) if d.starts_with(DEVICE_PREFIX) => {
+                let kind = &d[DEVICE_PREFIX.len()..];
+                Self { allow_bit_perfect: kind == "usb", route: Some(kind.to_owned()) }
+            }
+            _ => Self { allow_bit_perfect: true, route: None },
+        }
+    }
+
+    /// A választott kimenet azonosítója, ha most is csatlakoztatva van.
+    fn routed_device(&self) -> Option<(i32, String)> {
+        let kind = self.route.as_deref()?;
+        let id = usb()?.device_id(kind)?;
+        let name = outputs().into_iter().find(|o| o.kind == kind).map_or_else(|| kind.to_owned(), |o| o.name);
+        Some((id, name))
     }
 
     /// Az első eszközformátum, amelyben az USB DAC bit-perfect módon fogadja a számot.
@@ -112,8 +159,12 @@ impl OutputBackend for AAudioBackend {
         if let Some(usb) = usb() {
             usb.release();
         }
-        let s = AAudioStream::open(format, None, true)?;
-        let info = DeviceInfo { id: "android:default".into(), name: "Android-kimenet".into(), is_default: true };
+        let routed = self.routed_device();
+        let s = AAudioStream::open(format, routed.as_ref().map(|(id, _)| *id), true)?;
+        let info = match routed {
+            Some((id, name)) => DeviceInfo { id: format!("android:{id}"), name, is_default: false },
+            None => DeviceInfo { id: "android:default".into(), name: "Android-kimenet".into(), is_default: true },
+        };
         Ok((Box::new(Stream { inner: s, release_usb: false }), info))
     }
 

@@ -39,16 +39,24 @@ class AudioDevice {
   /// ASIO-meghajtó (azonosítója `asio:`-szal kezdődik); egyébként WASAPI-eszköz.
   final bool asio;
 
+  /// Androidon megjegyzés a kimenetről (pl. az USB DAC bit-perfect állapota).
+  final String? note;
+
   const AudioDevice({
     required this.id,
     required this.name,
     required this.isDefault,
     required this.asio,
+    this.note,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ name.hashCode ^ isDefault.hashCode ^ asio.hashCode;
+      id.hashCode ^
+      name.hashCode ^
+      isDefault.hashCode ^
+      asio.hashCode ^
+      note.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -58,7 +66,8 @@ class AudioDevice {
           id == other.id &&
           name == other.name &&
           isDefault == other.isDefault &&
-          asio == other.asio;
+          asio == other.asio &&
+          note == other.note;
 }
 
 /// Egy forrás (fájl) hangformátuma.

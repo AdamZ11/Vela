@@ -117,6 +117,11 @@ Future<void> pumpShell(WidgetTester tester, {String? wifiQuality}) async {
     connectChannelProvider.overrideWithValue((_) async => channel),
     connectPlatformProvider.overrideWithValue(api.DevicePlatform.android),
     outputSettingsProvider.overrideWith(MemorySettings.new),
+    devicesProvider.overrideWith((ref) async => const [
+          AudioDevice(id: 'android:speaker', name: 'A telefon hangszórója', isDefault: false, asio: false, note: 'A rendszer keverőjén át.'),
+          AudioDevice(id: 'android:usb', name: 'Partvonal DAC', isDefault: false, asio: false, note: 'Bit-perfect: 44,1–384 kHz, 16/24/32 bit'),
+          AudioDevice(id: 'android:bluetooth', name: 'Só és szél fülhallgató', isDefault: false, asio: false, note: 'A rendszer újrakódolja (pl. LDAC, AAC): bit-perfect nem lehet.'),
+        ]),
     sessionProvider.overrideWith(() => FixedSession(LoggedIn(client: client, user: user, serverName: 'vela-01', sessionId: 7))),
     connectionProvider.overrideWith(QuietMonitor.new),
     coverCacheDirProvider.overrideWith((ref) async => null),
@@ -224,6 +229,34 @@ void main() {
     expect(find.text('Lejátszási sor'), findsOneWidget);
     expect(find.text('Sorrendben'), findsOneWidget);
     expect(find.text('KÖVETKEZIK'), findsOneWidget);
+  });
+
+  testWidgets('kimenet: a jelút lapján választható (USB DAC, Bluetooth), a beállításokban is látszik', (tester) async {
+    await pumpShell(tester);
+    await tester.tap(find.byTooltip('Kimenet és jelút'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatikus'), findsOneWidget);
+    expect(find.text('Most: Partvonal DAC, bit-perfect, ha lehet.'), findsOneWidget);
+    expect(find.text('Bit-perfect: 44,1–384 kHz, 16/24/32 bit'), findsOneWidget);
+    await tester.tap(find.text('Só és szél fülhallgató'));
+    await tester.pumpAndSettle();
+    expect(container.read(outputSettingsProvider).deviceId, 'android:bluetooth');
+    expect(engines.last.deviceId, 'android:bluetooth', reason: 'a lejátszó az új kimenettel nyílik újra');
+    await tester.tap(find.text('Partvonal DAC'));
+    await tester.pumpAndSettle();
+    expect(engines.last.deviceId, 'android:usb');
+    Navigator.of(tester.element(find.text('Automatikus'))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Beállítások'));
+    await tester.pumpAndSettle();
+    expect(find.text('USB DAC'), findsOneWidget);
+    await tester.tap(find.text('Kimenet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automatikus'));
+    await tester.pumpAndSettle();
+    expect(container.read(outputSettingsProvider).deviceId, isNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('dalszöveg: a Most szólból nyílik; késleltetés a beállításokban', (tester) async {

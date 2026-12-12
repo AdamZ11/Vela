@@ -56,7 +56,9 @@ enum VelaIcons {
   clock('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   wifi('<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01" stroke-width="3"/>'),
   sparkle('<path d="M12 3c.7 5.3 3.7 8.3 9 9-5.3.7-8.3 3.7-9 9-.7-5.3-3.7-8.3-9-9 5.3-.7 8.3-3.7 9-9z"/>'),
-  radio('<path d="M3.5 7l7 5-7 5z" fill="currentColor"/><path d="M14 9v6M17.5 7v10M21 10v4"/>');
+  radio('<path d="M3.5 7l7 5-7 5z" fill="currentColor"/><path d="M14 9v6M17.5 7v10M21 10v4"/>'),
+  bluetooth('<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>'),
+  headphones('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="7" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5"/>');
 
   const VelaIcons(this.body);
 
