@@ -54,8 +54,16 @@ cd app-android
 flutter build apk --debug --target-platform android-arm64,android-x64
 ```
 
+Telefonra a kiadási változat való: a debug buildben a Rust-motor optimalizálatlan, nagy
+felbontású anyagnál akadozhat.
+
+```powershell
+flutter build apk --release --target-platform android-arm64
+```
+
 A Rust-motort a Flutter build fordítja (cargokit). A kiadási aláírókulcs a kiadási lépésben jön;
-addig a debug kulccsal készül.
+addig a debug kulccsal készül. A `VelaUsbAudio` osztályt csak a Rust hívja (JNI), ezért a
+`packages/vela_engine/android/proguard-rules.pro` védi a kiadási build kódzsugorításától.
 
 ## Teszt
 
