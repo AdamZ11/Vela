@@ -259,4 +259,37 @@ class VelaClient {
 
   Future<void> movePlaylistItem(int id, int itemId, int position) =>
       _empty('POST', '/api/playlists/$id/items/$itemId/move', body: {'position': position});
+
+  // Ajánló ------------------------------------------------------------------------------------
+
+  /// A felfedezés oldal.
+  Future<Discover> discover({int? limit}) async => Discover.fromJson(await _json('GET', '/api/discover', query: {'limit': limit}));
+
+  /// Egy napi mix számai.
+  Future<MixDetail> dailyMix(Mood mood) async => MixDetail.fromJson(await _json('GET', '/api/mixes/${mood.key}'));
+
+  /// Hangulat és tempó szerinti mix.
+  Future<List<Suggestion>> moodMix(Mood mood, {double? bpmMin, double? bpmMax, int? limit}) async =>
+      _suggestionList(await _json('POST', '/api/mixes', body: {'mood': mood.key, 'bpmMin': bpmMin, 'bpmMax': bpmMax, 'limit': limit}));
+
+  /// Végtelen rádió egy számból, albumból vagy előadóból; az első elem a kiindulás.
+  Future<List<Suggestion>> radio({int? trackId, int? albumId, int? artistId, List<int> exclude = const [], int? limit}) async => _suggestionList(
+      await _json('POST', '/api/radio', body: {'trackId': trackId, 'albumId': albumId, 'artistId': artistId, 'exclude': exclude, 'limit': limit}));
+
+  /// Automatikus folytatás: hasonló számok a sor végére.
+  Future<List<Suggestion>> continueQueue(List<int> recent, {List<int> exclude = const [], int? limit}) async =>
+      _suggestionList(await _json('POST', '/api/recommendations/continue', body: {'recent': recent, 'exclude': exclude, 'limit': limit}));
+
+  /// A számhoz leginkább hasonlók.
+  Future<List<Suggestion>> similarTracks(int id, {int? limit}) async => _suggestionList(await _json('GET', '/api/tracks/$id/similar', query: {'limit': limit}));
+
+  /// Az elején átugrott javaslat (enyhe negatív jel).
+  Future<void> reportSkip(int trackId) => _empty('POST', '/api/recommendations/feedback', body: {'trackId': trackId, 'kind': 'skip'});
+
+  /// „Ne javasold” (vagy visszavonása).
+  Future<void> setHidden(int trackId, bool hidden) => hidden
+      ? _empty('POST', '/api/recommendations/feedback', body: {'trackId': trackId, 'kind': 'hide'})
+      : _empty('DELETE', '/api/recommendations/feedback/$trackId');
+
+  static List<Suggestion> _suggestionList(Json j) => [for (final s in j['tracks'] as List? ?? const []) Suggestion.fromJson(s as Json)];
 }

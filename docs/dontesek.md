@@ -251,3 +251,18 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Hasonlóság | a Discogs-EffNet 512 elemű számszintű ujjlenyomata, normálva, pgvectorban (HNSW, koszinusz) | erre épül az ajánló, a rádió és a duplikátumkeresés |
 | Energia és hangulat | a DEAM valencia–arousal (1–9 skála, 0–1-re vetítve); mellette hangulatcímkék (vidám, szomorú, nyugodt, agresszív, buli) és táncolhatóság | a térkép két tengelye így folytonos, a címkék a szűrésekhez kellenek |
 | Az admin oldal (eltérés a tervtől) | saját menüpont (Tartalom → Zeneelemzés), nem a Beállítások alatt; a „Hangosság” csak számszintű (LUFS és valódi csúcs), albumszintű ReplayGain még nincs; nincs „Hardveres gyorsítás”; az ajánló és az Automix kártyája a saját lépésükkel érkezik | az elemzés állapotát gyakran nézik, a GPU-t az Essentia-kép nem használja, és csak olyan kapcsoló legyen, ami mögött már van funkció |
+
+## 2026. december 12. – Ajánló
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Hol fut | a szerveren, Rustban, a pgvector HNSW-indexére építve; az appok csak kérnek | a hasonlósági ujjlenyomat a szerveren van, és így minden app ugyanazt ajánlja |
+| Pontszám | 0,45 hasonlóság, 0,15 tempó (fél és dupla tempó is), 0,10 hangnem (Camelot-kerék), 0,15 energia és hangulat, 0,15 ismertség; a hiányzó adat súlya kimarad | a hangzás a fő szempont, a tempó és a hangnem miatt a sor DJ-szerűen folyik |
+| Véletlen | Gumbel-mintavétel, a hőmérsékletet a „Hasonlóság szigorúsága” adja | ugyanaz a rádió kétszer ne legyen ugyanolyan, de 100-on teljesen kiszámítható |
+| Változatosság | ugyanaz az előadó a beállított ablakon belül nem jön újra (ha nincs más, a legrégebben hallott); azonos album két száma sosem jön egymás után | egy album kétszer egymás után albumhallgatásnak tűnik, nem rádiónak |
+| Napi mixek | négy hangulat (nyugalom, energia, fókusz, esti), a zenetárhoz mért relatív helyezés szerint, egy szám csak egy mixben, egy hangulat legfeljebb a számok negyedét kapja; felhasználónként és naponta állandó (hajnali 4-kor vált) | kis vagy egyhangú zenetárban is mind a négy mix megtelik, és napközben nem változik a választék |
+| Visszajelzés | a 30 mp-en belüli átugrás gyengíti a számot, a „Ne javasold” kizárja (visszavonható); csak az ajánlott számokra számít | egy átugrás nem jelent tiltást, de ha sokszor ismétlődik, legyen hatása |
+| Automatikus folytatás | ha a sorban legfeljebb két szám maradt, tízzel bővül; az appok beállításaiban kikapcsolható, a rádiónál mindig be van kapcsolva | a zene ne álljon meg, de aki csak egy albumot akar, azt ne zavarja |
+| Az admin kártya | a Zeneelemzés oldalon, három csúszkával, a mentés a csúszka elengedése után fél másodperccel | az ajánló az elemzésre épül; külön mentés gomb nélkül is egyértelmű |
+| Android (eltérés a tervtől) | a Felfedezés nem külön lap, hanem a kezdőlapon napi mixek és hangulat-gombok (tempótartomány nélkül) | a három fül marad; telefonon a tempócsúszka ritkán kell, és a mix a hangulat szerint is jó |
+| Az okok a sorban | a szám mellett szövegként (az első ok), a teljes lista buboréksúgóban | kicsi helyen is olvasható, és nem kell hozzá új vezérlő |
