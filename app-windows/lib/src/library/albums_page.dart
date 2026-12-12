@@ -265,11 +265,17 @@ class _AlbumListRowState extends ConsumerState<_AlbumListRow> {
           child: Row(children: [
             CoverBox(image: ref.watch(coverImageProvider((a.cover, 128))), size: 40),
             const SizedBox(width: VelaSpace.s4),
-            Expanded(flex: 5, child: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary))),
+            Expanded(
+              flex: 5,
+              child: Row(children: [
+                Flexible(child: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary))),
+                if (a.explicit) ...[const SizedBox(width: VelaSpace.s2), const ExplicitMark(size: 14)],
+              ]),
+            ),
             Expanded(flex: 4, child: Text(a.artist.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary))),
             SizedBox(width: 60, child: Text(a.year?.toString() ?? '–', style: VelaTypography.mono.copyWith(color: c.textSecondary))),
             SizedBox(width: 150, child: Align(alignment: Alignment.centerLeft, child: FormatTag(formatTagText(a), tone: toneOfServer(a.quality)))),
-            SizedBox(width: 110, child: Text(a.quality.label, style: VelaTypography.bodySm.copyWith(color: c.textSecondary))),
+            SizedBox(width: 110, child: Text(a.mqa ? '${a.quality.label} · MQA' : a.quality.label, style: VelaTypography.bodySm.copyWith(color: c.textSecondary))),
             SizedBox(width: 70, child: Text(formatDurationMs(a.durationMs), textAlign: TextAlign.right, style: VelaTypography.mono.copyWith(color: c.textSecondary))),
             SizedBox(
               width: 110,

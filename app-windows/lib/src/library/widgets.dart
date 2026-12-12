@@ -15,6 +15,7 @@ const qualityFilters = <(Quality?, String)>[
   (Quality.dsd, 'DSD'),
   (Quality.cd, 'CD-minőség'),
   (Quality.lossy, 'Veszteséges'),
+  (Quality.mqa, 'MQA'),
 ];
 
 /// A kiadás típusa szerinti szűrő (albumok).
@@ -156,7 +157,10 @@ class _AlbumCardState extends ConsumerState<AlbumCard> {
                   ),
                 ),
                 const SizedBox(height: VelaSpace.s3),
-                Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                Row(children: [
+                  Flexible(child: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary))),
+                  if (a.explicit) ...[const SizedBox(width: VelaSpace.s2), const ExplicitMark(size: 14)],
+                ]),
                 Text(
                   [a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
                   maxLines: 1,
@@ -164,7 +168,10 @@ class _AlbumCardState extends ConsumerState<AlbumCard> {
                   style: VelaTypography.meta.copyWith(color: c.textSecondary),
                 ),
                 const SizedBox(height: VelaSpace.s2),
-                FormatTag(formatTagText(a), tone: toneOfServer(a.quality)),
+                Row(children: [
+                  Flexible(child: FormatTag(formatTagText(a), tone: toneOfServer(a.quality))),
+                  if (a.mqa) ...[const SizedBox(width: VelaSpace.s2), const MqaTag()],
+                ]),
               ],
             ),
           ),
@@ -307,7 +314,10 @@ class _TrackRowState extends ConsumerState<TrackRow> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: titleColor)),
+                      Row(children: [
+                        Flexible(child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: titleColor))),
+                        if (t.explicit) ...[const SizedBox(width: VelaSpace.s2), const ExplicitMark(size: 14)],
+                      ]),
                       Text(t.shownArtist, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textSecondary)),
                     ],
                   ),
@@ -316,7 +326,13 @@ class _TrackRowState extends ConsumerState<TrackRow> {
                   Expanded(flex: 4, child: Text(trackFileLine(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)))
                 else if (widget.showAlbum)
                   Expanded(flex: 4, child: Text(t.albumTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary))),
-                SizedBox(width: 110, child: Align(alignment: Alignment.centerLeft, child: FormatTag(t.resolution, tone: toneOfServer(t.quality)))),
+                SizedBox(
+                  width: 110,
+                  child: Row(children: [
+                    Flexible(child: FormatTag(t.resolution, tone: toneOfServer(t.quality))),
+                    if (t.mqa) ...[const SizedBox(width: VelaSpace.s1), const MqaTag()],
+                  ]),
+                ),
                 SizedBox(
                   width: 56,
                   child: Text(formatDurationMs(t.durationMs), textAlign: TextAlign.right, style: VelaTypography.mono.copyWith(color: c.textSecondary)),

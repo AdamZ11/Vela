@@ -224,7 +224,7 @@ Map<String, Object?> loginJson({bool mustChange = false}) => {
       'token': 'tok-1',
     };
 
-Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String artist = 'Lidia Mare', String quality = 'dsd', String format = 'DSF DSD128'}) => {
+Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String artist = 'Lidia Mare', String quality = 'dsd', String format = 'DSF DSD128', bool mqa = false, bool explicit = false}) => {
       'id': id,
       'title': title,
       'artist': {'id': 30 + id, 'name': artist},
@@ -240,9 +240,12 @@ Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String a
       'versionCount': 1,
       'addedAt': '2026-12-01T10:00:00Z',
       'cover': 'c$id',
+      'mqa': mqa,
+      'explicit': explicit,
     };
 
-Map<String, Object?> trackJson(int id, {String title = 'Partvonal', int albumId = 1, int no = 1}) => {
+Map<String, Object?> trackJson(int id, {String title = 'Partvonal', int albumId = 1, int no = 1, bool explicit = false}) => {
+      'explicit': explicit,
       'id': id,
       'title': title,
       'artist': null,

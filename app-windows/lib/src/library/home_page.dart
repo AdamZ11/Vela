@@ -112,6 +112,7 @@ class _ContinueHero extends ConsumerWidget {
                 Wrap(spacing: VelaSpace.s2, children: [
                   FormatTag(formatTagText(a), tone: toneOfServer(a.quality)),
                   FormatTag(a.channels == 2 ? 'Sztereó' : a.channels == 1 ? 'Monó' : '${a.channels} csatorna'),
+                  if (a.mqa) const MqaTag(),
                 ]),
                 const SizedBox(height: VelaSpace.s5),
                 Wrap(spacing: VelaSpace.s3, runSpacing: VelaSpace.s3, children: [

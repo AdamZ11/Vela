@@ -69,6 +69,8 @@ class _Album extends ConsumerWidget {
               FormatTag('${f.resolution} · ${_rate(f.sampleRate)}', tone: toneOfServer(f.quality)),
               FormatTag(f.codecLabel),
               FormatTag(_channels(v?.channels ?? a.channels)),
+              if (v?.mqa ?? a.mqa) const MqaTag(),
+              if (v?.explicit ?? a.explicit) const Padding(padding: EdgeInsets.only(top: 3), child: ExplicitMark()),
             ]),
             const SizedBox(height: VelaSpace.s5),
             Row(children: [

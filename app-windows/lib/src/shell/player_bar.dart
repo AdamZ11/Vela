@@ -100,7 +100,10 @@ class _Playing extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                      Row(children: [
+                        Flexible(child: Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary))),
+                        if (view.explicit) ...[const SizedBox(width: VelaSpace.s2), const ExplicitMark(size: 14)],
+                      ]),
                       if (view.artist != null)
                         Text(view.artist!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textSecondary)),
                     ],
@@ -179,6 +182,7 @@ class _Playing extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (chip.isNotEmpty) FormatTag(chip, tone: tone),
+              if (view.chips.any((c) => c.$2 == TagTone.mqa)) ...[const SizedBox(width: VelaSpace.s2), const MqaTag()],
               if (verdictText.isNotEmpty || s.remote?.format != null) ...[
                 const SizedBox(width: VelaSpace.s2),
                 const Flexible(child: VerdictChip()),

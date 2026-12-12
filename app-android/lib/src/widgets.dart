@@ -103,7 +103,12 @@ class QualityTag extends StatelessWidget {
       _ => Quality.cd,
     };
     final text = full && f.codecLabel != f.resolution ? '${f.codecLabel} · ${f.resolution}' : f.resolution;
-    return FormatTag(text, tone: toneOfServer(q));
+    final mqa = switch (f) {
+      AlbumSummary(:final mqa) || Track(:final mqa) || AlbumVersion(:final mqa) => mqa,
+      _ => false,
+    };
+    final tag = FormatTag(text, tone: toneOfServer(q));
+    return mqa ? Row(mainAxisSize: MainAxisSize.min, children: [tag, const SizedBox(width: 4), const MqaTag()]) : tag;
   }
 }
 
@@ -208,10 +213,15 @@ class TrackTile extends ConsumerWidget {
             ],
             Expanded(
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VelaTypography.bodyLg.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: current ? c.actionAccentText : c.textPrimary)),
+                Row(children: [
+                  Flexible(
+                    child: Text(t.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VelaTypography.bodyLg.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: current ? c.actionAccentText : c.textPrimary)),
+                  ),
+                  if (t.explicit) ...[const SizedBox(width: 6), const ExplicitMark(size: 14)],
+                ]),
                 const SizedBox(height: 2),
                 Text(subtitle ?? '${t.shownArtist} · ${t.albumTitle}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),

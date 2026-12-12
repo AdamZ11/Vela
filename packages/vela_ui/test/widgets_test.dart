@@ -49,4 +49,11 @@ void main() {
     expect(taps, 2);
     expect(find.byTooltip('Szünet'), findsOneWidget);
   });
+
+  testWidgets('MQA-jelvény és EXPLICIT-jel', (tester) async {
+    await tester.pumpWidget(_app(const Row(children: [MqaTag(), ExplicitMark()])));
+    expect(find.text('MQA'), findsOneWidget);
+    expect(find.text('E'), findsOneWidget);
+    expect(find.bySemanticsLabel('Szókimondó'), findsOneWidget);
+  });
 }
