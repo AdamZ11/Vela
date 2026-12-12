@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.version_id, t.disc_no, t.track_no, t.duration_ms, t.sample_rate, t.channels, t.dsd,\n                  a.bpm AS \"bpm?\", a.beats AS \"beats?\", a.camelot AS \"camelot?\", a.outro_start_ms AS \"outro_start_ms?\"\n           FROM tracks t\n           LEFT JOIN track_analysis a ON a.track_id = t.id AND a.signal_at IS NOT NULL AND a.signal_error IS NULL\n           WHERE t.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "version_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "disc_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "track_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "duration_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "sample_rate",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "channels",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "dsd",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "bpm?",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 9,
+        "name": "beats?",
+        "type_info": "Float4Array"
+      },
+      {
+        "ordinal": 10,
+        "name": "camelot?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "outro_start_ms?",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "2766cc386b9d6b21ca391e2479062106a3f6812320162e9dc5061e5d49963f99"
+}

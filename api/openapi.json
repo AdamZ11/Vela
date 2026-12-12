@@ -868,6 +868,53 @@
         ]
       }
     },
+    "/api/automix/plan": {
+      "post": {
+        "tags": [
+          "Automix"
+        ],
+        "summary": "Átmenetek a lejátszási sorhoz: hol kezdődjön, meddig tartson, kell-e tempóillesztés, vagy\nmarad a hézagmentes váltás (album, DSD, eltérő mintavétel).",
+        "operationId": "automix_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/browse": {
       "get": {
         "tags": [
@@ -6074,6 +6121,17 @@
           }
         }
       },
+      "Kind": {
+        "type": "string",
+        "description": "Milyen váltás jön két szám között.",
+        "enum": [
+          "mix",
+          "short",
+          "album",
+          "format",
+          "none"
+        ]
+      },
       "LibraryIssues": {
         "type": "object",
         "required": [
@@ -6953,6 +7011,63 @@
           }
         }
       },
+      "Plan": {
+        "type": "object",
+        "description": "Az átmenetek a sor egymást követő számai között, és a szerver Automix-beállításai.",
+        "required": [
+          "tempoMatch",
+          "keyMatch",
+          "skipAlbums",
+          "length",
+          "transitions"
+        ],
+        "properties": {
+          "keyMatch": {
+            "type": "boolean"
+          },
+          "length": {
+            "type": "number",
+            "format": "double"
+          },
+          "skipAlbums": {
+            "type": "boolean"
+          },
+          "tempoMatch": {
+            "type": "boolean"
+          },
+          "transitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transition"
+            },
+            "description": "Minden szomszédos párhoz egy (az ismeretlen számok kimaradnak)."
+          }
+        }
+      },
+      "PlanRequest": {
+        "type": "object",
+        "description": "A sor (vagy a következő része) a lejátszás sorrendjében.",
+        "required": [
+          "tracks"
+        ],
+        "properties": {
+          "length": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Az átmenet hossza másodpercben (2–16, alapból 8); egész ütemekre kerekül."
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
       "Play": {
         "type": "object",
         "required": [
@@ -7768,6 +7883,21 @@
             "description": "A zeneelemzés szüneteltetve (az admin „Szüneteltetés” gombja).",
             "default": false
           },
+          "automixKeyMatch": {
+            "type": "boolean",
+            "description": "Automix: hosszú átmenet csak harmonikusan illeszkedő hangnemeknél (Camelot-kerék);\nütköző hangnemnél rövid átúsztatás. Alapból bekapcsolva.",
+            "default": true
+          },
+          "automixSkipAlbums": {
+            "type": "boolean",
+            "description": "Automix: egy album egymást követő számai között nincs átmenet, az album eredeti,\nhézagmentes átmeneteivel szól. Alapból bekapcsolva.",
+            "default": true
+          },
+          "automixTempoMatch": {
+            "type": "boolean",
+            "description": "Automix: a bejövő szám tempója az átmenet alatt legfeljebb 6%-kal a kimenőéhez igazodik\n(hangmagasság-tartó nyújtással), így az ütemek együtt maradnak. Alapból bekapcsolva.",
+            "default": true
+          },
           "onlineLyrics": {
             "type": "boolean",
             "description": "Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott\nszöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.\nAlapból ki van kapcsolva.",
@@ -7821,6 +7951,24 @@
             ]
           },
           "analysisPaused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "automixKeyMatch": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "automixSkipAlbums": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "automixTempoMatch": {
             "type": [
               "boolean",
               "null"
@@ -8368,6 +8516,87 @@
           }
         }
       },
+      "Transition": {
+        "type": "object",
+        "description": "Az átmenet két szám között.",
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "properties": {
+          "from": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fromBpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "A két szám tempója (BPM) és hangneme (Camelot), ha elemezve van."
+          },
+          "fromKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Ahonnan a bejövő szám indul (mp)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "length": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Az átmenet hossza (mp)."
+          },
+          "outAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Az átmenet kezdete a kimenő számban (mp; csak keverésnél)."
+          },
+          "syncBpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Tempóillesztésnél a bejövő szám tempója a kimenőéhez mérve (felezve vagy duplázva, ha\núgy közelebb van): a motor a kettő között vezeti át a tempót."
+          },
+          "to": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toBpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "toKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "UnreadableFile": {
         "type": "object",
         "required": [
@@ -8618,6 +8847,10 @@
     {
       "name": "Ajánló",
       "description": "Napi mixek, végtelen rádió, automatikus folytatás, hasonló számok, hangulat-mix"
+    },
+    {
+      "name": "Automix",
+      "description": "DJ-szerű átmenetek a lejátszási sorhoz: ütemre igazítva, tempó- és hangnem-illesztéssel"
     },
     {
       "name": "Lejátszás",
