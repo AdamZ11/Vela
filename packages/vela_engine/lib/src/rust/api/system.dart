@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
@@ -52,6 +53,21 @@ Future<String?> uninstallVersion({required String key}) =>
 /// Fut-e még a folyamat (a frissítés megvárja, hogy a régi Vela kilépjen).
 bool processRunning({required int pid}) =>
     RustLib.instance.api.crateApiSystemProcessRunning(pid: pid);
+
+/// Az [`dir`] mappából futó folyamatok azonosítói (a hívót kivéve): fut-e még a telepített Vela.
+Uint32List processesIn({required String dir}) =>
+    RustLib.instance.api.crateApiSystemProcessesIn(dir: dir);
+
+/// A folyamat szabályos bezárása (az ablakai bezárást kapnak, mintha a felhasználó zárná be);
+/// legfeljebb [`timeout_ms`] ideig vár. `true`, ha kilépett.
+Future<bool> closeProcess({required int pid, required int timeoutMs}) => RustLib
+    .instance
+    .api
+    .crateApiSystemCloseProcess(pid: pid, timeoutMs: timeoutMs);
+
+/// A szabad hely bájtban azon a meghajtón, ahol a [`path`] van (a mappának nem kell léteznie).
+BigInt? freeSpace({required String path}) =>
+    RustLib.instance.api.crateApiSystemFreeSpace(path: path);
 
 /// A „Telepített alkalmazások” (Programok eltávolítása) egy bejegyzése.
 class UninstallEntry {

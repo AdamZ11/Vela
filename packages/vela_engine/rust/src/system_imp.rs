@@ -16,7 +16,14 @@ mod win {
         HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW,
         RegDeleteTreeW, RegGetValueW, RegSetValueExW,
     };
-    use windows::Win32::System::Threading::{GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    use windows::Win32::System::Threading::{
+        GetExitCodeProcess, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, PostMessageW, WM_CLOSE};
+    use windows::core::BOOL;
     use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Programs, FOLDERID_UserProgramFiles, IShellLinkW, KF_FLAG_CREATE, SHGetKnownFolderPath, ShellLink};
     use windows::core::{HSTRING, Interface, PCWSTR};
 
@@ -138,6 +145,93 @@ mod win {
             alive
         }
     }
+
+    fn image_path(pid: u32) -> Option<String> {
+        // SAFETY: a kezelőt lezárjuk; a puffer hossza a hívásban szerepel.
+        unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut buf = vec![0u16; 1024];
+            let mut len = buf.len() as u32;
+            let r = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, windows::core::PWSTR(buf.as_mut_ptr()), &mut len);
+            let _ = CloseHandle(h);
+            r.ok()?;
+            Some(String::from_utf16_lossy(&buf[..len as usize]))
+        }
+    }
+
+    fn normalized(path: &str) -> String {
+        path.trim_end_matches(['\\', '/']).replace('/', "\\").to_lowercase()
+    }
+
+    pub fn processes_in(dir: &str) -> Vec<u32> {
+        let prefix = format!("{}\\", normalized(dir));
+        let me = std::process::id();
+        let mut out = Vec::new();
+        // SAFETY: a pillanatképet lezárjuk; a bejegyzés mérete be van állítva.
+        unsafe {
+            let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+                return out;
+            };
+            let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            let mut more = Process32FirstW(snap, &mut e).is_ok();
+            while more {
+                let pid = e.th32ProcessID;
+                if pid != me && pid != 0
+                    && let Some(path) = image_path(pid)
+                    && normalized(&path).starts_with(&prefix)
+                {
+                    out.push(pid);
+                }
+                more = Process32NextW(snap, &mut e).is_ok();
+            }
+            let _ = CloseHandle(snap);
+        }
+        out
+    }
+
+    unsafe extern "system" fn post_close(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let mut owner = 0u32;
+        // SAFETY: a hwnd az EnumWindows-tól jön; az üzenetküldés nem vár.
+        unsafe {
+            GetWindowThreadProcessId(hwnd, Some(&mut owner));
+            if owner == lparam.0 as u32 {
+                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            }
+        }
+        BOOL(1)
+    }
+
+    pub fn close_process(pid: u32, timeout_ms: u32) -> bool {
+        if !process_running(pid) {
+            return false;
+        }
+        // SAFETY: a visszahívás csak a kapott ablakokkal dolgozik.
+        unsafe {
+            let _ = EnumWindows(Some(post_close), LPARAM(pid as isize));
+        }
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(u64::from(timeout_ms));
+        while std::time::Instant::now() < until {
+            if !process_running(pid) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        !process_running(pid)
+    }
+
+    pub fn free_space(path: &str) -> Option<u64> {
+        // A legközelebbi létező szülőmappa (a cél még nem létezik).
+        let mut p = std::path::PathBuf::from(path);
+        while !p.exists() {
+            if !p.pop() {
+                return None;
+            }
+        }
+        let mut free = 0u64;
+        // SAFETY: a kimeneti változó a hívás idejére él.
+        unsafe { GetDiskFreeSpaceExW(&HSTRING::from(p.as_os_str()), Some(&mut free), None, None).ok()? };
+        Some(free)
+    }
 }
 
 #[cfg(not(windows))]
@@ -166,5 +260,17 @@ mod other {
 
     pub fn process_running(_pid: u32) -> bool {
         false
+    }
+
+    pub fn processes_in(_dir: &str) -> Vec<u32> {
+        Vec::new()
+    }
+
+    pub fn close_process(_pid: u32, _timeout_ms: u32) -> bool {
+        false
+    }
+
+    pub fn free_space(_path: &str) -> Option<u64> {
+        None
     }
 }

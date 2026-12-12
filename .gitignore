@@ -19,6 +19,9 @@ key.properties
 *.jks
 *.keystore
 
+# A kiadások (Windows-telepítő), a scripts/windows-telepito.ps1 készíti
+dist/
+
 # Rust
 target/
 **/*.rs.bk

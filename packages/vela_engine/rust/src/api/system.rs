@@ -59,6 +59,24 @@ pub fn process_running(pid: u32) -> bool {
     imp::process_running(pid)
 }
 
+/// Az [`dir`] mappából futó folyamatok azonosítói (a hívót kivéve): fut-e még a telepített Vela.
+#[flutter_rust_bridge::frb(sync)]
+pub fn processes_in(dir: String) -> Vec<u32> {
+    imp::processes_in(&dir)
+}
+
+/// A folyamat szabályos bezárása (az ablakai bezárást kapnak, mintha a felhasználó zárná be);
+/// legfeljebb [`timeout_ms`] ideig vár. `true`, ha kilépett.
+pub fn close_process(pid: u32, timeout_ms: u32) -> bool {
+    imp::close_process(pid, timeout_ms)
+}
+
+/// A szabad hely bájtban azon a meghajtón, ahol a [`path`] van (a mappának nem kell léteznie).
+#[flutter_rust_bridge::frb(sync)]
+pub fn free_space(path: String) -> Option<u64> {
+    imp::free_space(&path)
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
@@ -105,5 +123,17 @@ mod tests {
         assert!(known_folder("semmi".into()).is_err());
         assert!(process_running(std::process::id()));
         assert!(!process_running(u32::MAX - 1));
+    }
+
+    #[test]
+    fn processes_and_free_space() {
+        let exe = std::env::current_exe().unwrap();
+        let dir = exe.parent().unwrap().to_string_lossy().into_owned();
+        // A saját folyamat nem számít, a lista nem tartalmazza.
+        assert!(!processes_in(dir.clone()).contains(&std::process::id()));
+        assert!(processes_in(r"Z:\nincs\ilyen\mappa".into()).is_empty());
+        assert!(free_space(dir).unwrap() > 0);
+        assert!(free_space(r"C:\nincs\ilyen\mappa\Vela".into()).is_some());
+        assert!(!close_process(u32::MAX - 1, 10));
     }
 }

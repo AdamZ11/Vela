@@ -38,6 +38,20 @@ python tools/tokens/generate.py --check   # ellenőrzés (ezt futtatja a CI is)
 python -m unittest discover -s tools/tokens
 ```
 
+## Windows-telepítő és frissítés
+
+A Windows app egyetlen `.exe` telepítővel kerül fel (rendszergazda nélkül, a
+`%LOCALAPPDATA%\Programs\Vela` mappába), és a GitHub-kiadásokból frissül. Összeállítás
+(kell hozzá `flutter` és `cargo` a PATH-on; a nyilvános kiadás ASIO nélkül készül):
+
+```powershell
+.\scripts\windows-telepito.ps1    # → dist\Vela-Setup-<verzió>.exe és .sha256
+```
+
+Próbatelepítés parancsikon és bejegyzés nélkül:
+`dist\Vela-Setup-<verzió>.exe --rendszer-nelkul --hely D:\Teszt\Vela`. A kiadás menete:
+[`docs/kiadas.md`](docs/kiadas.md).
+
 ## Döntések
 
 A technológiai és termékdöntések: [`docs/dontesek.md`](docs/dontesek.md).

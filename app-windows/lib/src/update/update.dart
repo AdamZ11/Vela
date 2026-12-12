@@ -45,7 +45,7 @@ final class Version implements Comparable<Version> {
   bool operator >(Version o) => compareTo(o) > 0;
 
   @override
-  bool operator ==(Object o) => o is Version && compareTo(o) == 0;
+  bool operator ==(Object other) => other is Version && compareTo(other) == 0;
 
   @override
   int get hashCode => Object.hash(major, minor, patch, pre);
@@ -161,7 +161,18 @@ final class UpdateIntegrityError implements Exception {
   String toString() => 'A letöltött telepítő sérült (az ellenőrzőösszeg nem egyezik).';
 }
 
-enum UpdateStatus { idle, checking, upToDate, available, downloading, starting, failed }
+enum UpdateStatus {
+  idle,
+  checking,
+  upToDate,
+  available,
+  downloading,
+
+  /// Letöltve és ellenőrizve; a szóló dal végén indul.
+  waiting,
+  starting,
+  failed,
+}
 
 final class UpdateState {
   const UpdateState({this.status = UpdateStatus.idle, this.release, this.progress = 0, this.error, this.checkedAt});
@@ -173,6 +184,9 @@ final class UpdateState {
   final DateTime? checkedAt;
 
   bool get available => release != null && status != UpdateStatus.upToDate;
+
+  /// Van-e mit mutatni a felső sávban (újabb kiadás, letöltés, várakozás).
+  bool get pending => release != null && status != UpdateStatus.upToDate && status != UpdateStatus.idle && status != UpdateStatus.checking;
 
   UpdateState copyWith({UpdateStatus? status, Release? Function()? release, double? progress, String? Function()? error, DateTime? checkedAt}) => UpdateState(
         status: status ?? this.status,
@@ -227,9 +241,16 @@ class UpdateController extends Notifier<UpdateState> {
   Timer? _timer;
   var _cancel = false;
 
+  /// A letöltött, ellenőrzött telepítő (ha a felhasználó a dal végére vár, vagy meggondolta magát).
+  File? _ready;
+  ProviderSubscription<PlayerViewState>? _wait;
+
   @override
   UpdateState build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _wait?.close();
+    });
     // Telepített példányban indulás után magától is keres (legfeljebb 12 óránként).
     if (ref.read(installInfoProvider) != null && ref.read(autoUpdateProvider)) {
       final last = DateTime.tryParse(ref.read(preferencesProvider).getString(_lastKey) ?? '');
@@ -242,7 +263,7 @@ class UpdateController extends Notifier<UpdateState> {
 
   /// Keresés; [manual]: a felhasználó kérte (a hibát is mutatjuk).
   Future<void> check({bool manual = false}) async {
-    if (state.status == UpdateStatus.checking || state.status == UpdateStatus.downloading) return;
+    if (state.status case UpdateStatus.checking || UpdateStatus.downloading || UpdateStatus.waiting || UpdateStatus.starting) return;
     state = state.copyWith(status: UpdateStatus.checking, error: () => null);
     try {
       final release = await ref.read(updateClientProvider).latest();
@@ -257,39 +278,86 @@ class UpdateController extends Notifier<UpdateState> {
     }
   }
 
-  /// Letöltés, ellenőrzés, és a telepítő indítása frissítő módban (az app kilép).
-  Future<void> install() async {
+  /// Szól-e most valami ezen a gépen (akkor a frissítés megvárhatja a dal végét).
+  bool get playingHere {
+    final s = ref.read(playerProvider);
+    return s.playing && !s.isRemote;
+  }
+
+  /// Letöltés, ellenőrzés, és a telepítő indítása frissítő módban (az app kilép). Ha
+  /// [atTrackEnd], és épp szól valami, a szóló dal végéig vár.
+  Future<void> install({bool atTrackEnd = false}) async {
     final release = state.release;
     final info = ref.read(installInfoProvider);
-    if (release == null || info == null || state.status == UpdateStatus.downloading) return;
-    _cancel = false;
-    state = state.copyWith(status: UpdateStatus.downloading, progress: 0, error: () => null);
-    final target = File('${Directory.systemTemp.path}${Platform.pathSeparator}${release.fileName}');
-    try {
-      await ref.read(updateClientProvider).download(
-            release,
-            target,
-            progress: (done, total) {
-              if (ref.mounted && total > 0) state = state.copyWith(progress: done / total);
-            },
-            cancelled: () => _cancel,
-          );
+    if (release == null || info == null) return;
+    if (state.status case UpdateStatus.downloading || UpdateStatus.starting) return;
+    _stopWaiting();
+    var file = _ready;
+    if (file == null || !file.existsSync()) {
+      _cancel = false;
+      state = state.copyWith(status: UpdateStatus.downloading, progress: 0, error: () => null);
+      final target = File('${Directory.systemTemp.path}${Platform.pathSeparator}${release.fileName}');
+      try {
+        file = await ref.read(updateClientProvider).download(
+              release,
+              target,
+              progress: (done, total) {
+                if (ref.mounted && total > 0) state = state.copyWith(progress: done / total);
+              },
+              cancelled: () => _cancel,
+            );
+      } on UpdateCancelled {
+        if (ref.mounted) state = state.copyWith(status: UpdateStatus.available, progress: 0);
+        return;
+      } on Object catch (e) {
+        if (ref.mounted) state = state.copyWith(status: UpdateStatus.failed, error: () => _message(e));
+        return;
+      }
       if (!ref.mounted) return;
-      state = state.copyWith(status: UpdateStatus.starting, progress: 1);
-      final dir = File(Platform.resolvedExecutable).parent.path;
-      await ref.read(updateLauncherProvider)(target, ['--frissites', '--var', '$pid', '--hely', dir]);
-    } on UpdateCancelled {
-      if (ref.mounted) state = state.copyWith(status: UpdateStatus.available, progress: 0);
+      _ready = file;
+    }
+    if (atTrackEnd && playingHere) {
+      final index = ref.read(playerProvider).index;
+      state = state.copyWith(status: UpdateStatus.waiting, progress: 1);
+      _wait = ref.listen<PlayerViewState>(playerProvider, (_, next) {
+        if (!next.playing || next.index != index) {
+          _stopWaiting();
+          unawaited(_launch(file!));
+        }
+      });
+      return;
+    }
+    await _launch(file);
+  }
+
+  Future<void> _launch(File installer) async {
+    state = state.copyWith(status: UpdateStatus.starting, progress: 1);
+    final dir = File(Platform.resolvedExecutable).parent.path;
+    try {
+      await ref.read(updateLauncherProvider)(installer, ['--frissites', '--var', '$pid', '--hely', dir]);
     } on Object catch (e) {
       if (ref.mounted) state = state.copyWith(status: UpdateStatus.failed, error: () => _message(e));
     }
   }
 
-  void cancel() => _cancel = true;
+  void _stopWaiting() {
+    _wait?.close();
+    _wait = null;
+  }
+
+  /// A letöltés megszakítása, vagy a dal végére várakozás lemondása.
+  void cancel() {
+    _cancel = true;
+    if (state.status == UpdateStatus.waiting) {
+      _stopWaiting();
+      state = state.copyWith(status: UpdateStatus.available);
+    }
+  }
 
   static String _message(Object e) => switch (e) {
         UpdateIntegrityError() => e.toString(),
         SocketException() || TimeoutException() || http.ClientException() => 'Nem érhető el a GitHub. Nézd meg a netkapcsolatot.',
+        ProcessException(:final message) => 'A telepítő nem indult el: $message',
         HttpException(:final message) => 'Nem sikerült: $message.',
         _ => 'Nem sikerült: $e',
       };

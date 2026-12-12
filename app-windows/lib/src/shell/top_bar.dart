@@ -7,6 +7,7 @@ import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../update/update_ui.dart';
 import 'nav.dart';
 
 /// A kereső mezője (a Ctrl+F és a Ctrl+K ide visz).
@@ -73,6 +74,8 @@ class ShellTopBar extends ConsumerWidget {
         // (kinagyított) ablakban is a jobb szélen marad.
         Expanded(child: Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: const SearchBox()))),
         const SizedBox(width: VelaSpace.s4),
+        // Csak akkor látszik, ha van újabb Vela.
+        const UpdatePill(),
         const _AccountMenu(),
       ],
     );

@@ -12,8 +12,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:vela_engine/system.dart' as sys;
+import 'package:vela_engine/vela_engine.dart' show RustMediaLibrary, discoverServers;
 
 import '../version.dart';
+
+/// Méret magyarul: `118 MB`, `2,4 GB`.
+String formatSize(int b) {
+  if (b >= 1 << 30) return '${(b / (1 << 30)).toStringAsFixed(1).replaceAll('.', ',')} GB';
+  if (b >= 1 << 20) return '${(b / (1 << 20)).round()} MB';
+  if (b >= 1 << 10) return '${(b / (1 << 10)).round()} kB';
+  return '$b B';
+}
 
 /// A telepítés jelölőfájlja az app mappájában: ebből tudja a Vela, hogy telepítve van (és a
 /// frissítő, hogy a telepítés milyen beállításokkal készült).
@@ -90,6 +99,12 @@ final class InstallInfo {
   static InstallInfo? ofRunningApp() => read(File(Platform.resolvedExecutable).parent);
 }
 
+/// Egy szerver a hálózaton (a „Kész” képernyőn).
+typedef SetupServer = ({String name, String host, int port});
+
+/// A gép alapértelmezett kimenete (a „Kész” képernyőn).
+typedef SetupOutput = ({String name, bool asio});
+
 /// A rendszeroldali lépések (Windowson a motor hídján át).
 abstract interface class SystemIntegration {
   Future<String> knownFolder(String name);
@@ -99,6 +114,21 @@ abstract interface class SystemIntegration {
   Future<String?> installedLocation();
   Future<String?> installedVersion();
   bool processRunning(int pid);
+
+  /// Az adott mappából futó folyamatok (a telepítőt kivéve): fut-e a telepített Vela.
+  List<int> processesIn(String dir);
+
+  /// A folyamat szabályos bezárása (mintha az ablakát zárnák be); `true`, ha kilépett.
+  Future<bool> closeProcess(int pid);
+
+  /// Szabad hely bájtban a [path] meghajtóján.
+  int? freeSpace(String path);
+
+  /// Vela-szerverek a helyi hálózaton (mDNS).
+  Future<List<SetupServer>> findServers();
+
+  /// Az alapértelmezett kimenet (a hangmotor eszközlistájából).
+  Future<SetupOutput?> defaultOutput();
 
   /// Az app indítása leválasztva (a telepítő kiléphet).
   Future<void> launch(String exe, {List<String> args = const []});
@@ -118,17 +148,24 @@ final class InstallProgress {
   double get fraction => total == 0 ? 0 : (done / total).clamp(0.0, 1.0);
 }
 
-enum InstallStep { waiting, copying, shortcuts, finishing, done }
+enum InstallStep { waiting, copying, finishing, shortcuts, registering, done }
 
-/// Hiba, amelyet a felhasználónak is meg kell mutatni (magyarul).
+/// A felhasználó megszakította (a régi telepítés érintetlen).
+final class InstallCancelled implements Exception {
+  const InstallCancelled();
+}
+
+/// Hiba, amelyet a felhasználónak is meg kell mutatni (magyarul), a kódjával együtt.
 final class InstallError implements Exception {
-  const InstallError(this.message);
+  const InstallError(this.message, {this.code = 'VELA-E-HIBA'});
   final String message;
+  final String code;
   @override
   String toString() => message;
 }
 
-final class Installer {
+/// Nem `final`: a tesztek (és a képernyőképek) egy helyettesítővel adhatnak haladást.
+class Installer {
   Installer(this.system, {this.withoutSystem = false, Duration? lockWait, Duration? exitWait})
       : lockWait = lockWait ?? const Duration(seconds: 10),
         exitWait = exitWait ?? const Duration(seconds: 30);
@@ -143,6 +180,21 @@ final class Installer {
   final Duration exitWait;
 
   static String get _sep => Platform.pathSeparator;
+
+  /// A mappa mérete bájtban (ha nincs, nulla).
+  static int folderSize(String dir) {
+    final d = Directory(dir);
+    if (!d.existsSync()) return 0;
+    var total = 0;
+    try {
+      for (final e in d.listSync(recursive: true, followLinks: false)) {
+        if (e is File) total += e.lengthSync();
+      }
+    } on FileSystemException {
+      // Ami nem olvasható, kimarad a becslésből.
+    }
+    return total;
+  }
 
   /// Az alapértelmezett hely: `%LOCALAPPDATA%\Programs\Vela`.
   Future<String> defaultTarget() async {
@@ -164,20 +216,28 @@ final class Installer {
   }
 
   /// A [source] mappa (a kibontott app) telepítése a [target]-be. A régi telepítés csak a
-  /// végén cserélődik le: előbb egy mellette lévő `.uj` mappába másol.
-  Stream<InstallProgress> install({required String source, required String target, required bool desktopShortcut, int? waitPid}) async* {
+  /// végén cserélődik le: előbb egy mellette lévő `.uj` mappába másol. Másolás közben
+  /// megszakítható ([cancelled]); utána már nem.
+  Stream<InstallProgress> install({
+    required String source,
+    required String target,
+    required bool desktopShortcut,
+    bool startMenu = true,
+    int? waitPid,
+    bool Function()? cancelled,
+  }) async* {
     final targetDir = Directory(target);
     if (targetDir.existsSync() &&
         InstallInfo.read(targetDir) == null &&
         !File('$target${_sep}vela.exe').existsSync() &&
         targetDir.listSync().isNotEmpty) {
-      throw InstallError('A(z) $target mappa nem üres, és nem a Vela mappája. Válassz másikat.');
+      throw InstallError('A(z) $target mappa nem üres, és nem a Vela mappája. Válassz másikat.', code: 'VELA-E-MAPPA');
     }
     if (waitPid != null) {
       yield const InstallProgress(InstallStep.waiting);
       final until = DateTime.now().add(exitWait);
       while (system.processRunning(waitPid)) {
-        if (DateTime.now().isAfter(until)) throw const InstallError('A Vela nem lépett ki. Zárd be, és indítsd újra a frissítést.');
+        if (DateTime.now().isAfter(until)) throw const InstallError('A Vela nem lépett ki. Zárd be, és indítsd újra a frissítést.', code: 'VELA-E-KILEPES');
         await Future<void>.delayed(const Duration(milliseconds: 200));
       }
     }
@@ -196,12 +256,20 @@ final class Installer {
     var done = 0;
     yield InstallProgress(InstallStep.copying, done: 0, total: total);
     for (final f in files) {
+      if (cancelled?.call() ?? false) {
+        staging.deleteSync(recursive: true);
+        throw const InstallCancelled();
+      }
       final rel = f.path.substring(source.length).replaceFirst(RegExp(r'^[\\/]'), '');
       final dest = File('${staging.path}$_sep$rel');
       dest.parent.createSync(recursive: true);
       await f.copy(dest.path);
       done += f.lengthSync();
       yield InstallProgress(InstallStep.copying, done: done, total: total, file: rel);
+    }
+    if (cancelled?.call() ?? false) {
+      staging.deleteSync(recursive: true);
+      throw const InstallCancelled();
     }
     File('${staging.path}$_sep$installMarker')
         .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(InstallInfo(version: velaVersion, desktopShortcut: desktopShortcut).toJson()));
@@ -212,13 +280,19 @@ final class Installer {
     final exe = '$target${_sep}vela.exe';
     if (!withoutSystem) {
       yield InstallProgress(InstallStep.shortcuts, done: total, total: total);
-      await system.createShortcut(path: '${await system.knownFolder('programs')}${_sep}Vela.lnk', target: exe, workingDir: target);
+      final menu = '${await system.knownFolder('programs')}${_sep}Vela.lnk';
+      if (startMenu) {
+        await system.createShortcut(path: menu, target: exe, workingDir: target);
+      } else if (File(menu).existsSync()) {
+        File(menu).deleteSync();
+      }
       final desktop = '${await system.knownFolder('desktop')}${_sep}Vela.lnk';
       if (desktopShortcut) {
         await system.createShortcut(path: desktop, target: exe, workingDir: target);
       } else if (File(desktop).existsSync()) {
         File(desktop).deleteSync();
       }
+      yield InstallProgress(InstallStep.registering, done: total, total: total);
       await system.register(installDir: target, exe: exe, sizeKb: (total / 1024).ceil());
     }
     yield InstallProgress(InstallStep.done, done: total, total: total);
@@ -244,7 +318,7 @@ final class Installer {
         } on FileSystemException {
           if (DateTime.now().isAfter(until)) {
             staging.deleteSync(recursive: true);
-            throw const InstallError('A Vela fut, ezért a mappája nem cserélhető. Zárd be a Velát, és próbáld újra.');
+            throw const InstallError('A Vela fut, ezért a mappája nem cserélhető. Zárd be a Velát, és próbáld újra.', code: 'VELA-E-FUT');
           }
           await Future<void>.delayed(const Duration(milliseconds: 300));
         }
@@ -264,8 +338,11 @@ final class Installer {
     }
   }
 
-  /// Eltávolítás: parancsikonok, bejegyzés, kérésre a beállítások; a mappa a kilépés után törlődik.
-  Future<void> uninstall({required String installDir, required bool removeData, List<String> dataDirs = const []}) async {
+  /// Eltávolítás: parancsikonok, bejegyzés, a kért adatmappák ([removeDirs]: beállítások,
+  /// gyorsítótár); az app mappája a kilépés után törlődik.
+  Future<void> uninstall({required String installDir, List<String> removeDirs = const []}) async {
+    // Csak a telepítő által létrehozott mappát töröljük (pl. egy fejlesztői buildet soha).
+    if (InstallInfo.read(Directory(installDir)) == null) throw notInstalled(installDir);
     if (!withoutSystem) {
       for (final folder in ['programs', 'desktop']) {
         final lnk = File('${await system.knownFolder(folder)}${_sep}Vela.lnk');
@@ -273,21 +350,23 @@ final class Installer {
       }
       await system.unregister();
     }
-    if (removeData) {
-      for (final d in dataDirs) {
-        final dir = Directory(d);
-        if (dir.existsSync()) {
-          try {
-            dir.deleteSync(recursive: true);
-          } on FileSystemException {
-            // Ami foglalt, marad; az app mappája úgyis törlődik.
-          }
+    for (final d in removeDirs) {
+      final dir = Directory(d);
+      if (dir.existsSync()) {
+        try {
+          dir.deleteSync(recursive: true);
+        } on FileSystemException {
+          // Ami foglalt, marad; az app mappája úgyis törlődik.
         }
       }
     }
     await system.deleteAfterExit(installDir);
   }
 }
+
+/// A mappa nem a telepítő által létrehozott Vela-mappa (nincs benne jelölőfájl).
+InstallError notInstalled(String dir) =>
+    InstallError('A(z) $dir nem a telepített Vela mappája, ezért nem törlöm.', code: 'VELA-E-NEMTELEPITETT');
 
 /// A valódi rendszeroldali lépések (Windows).
 final class WindowsIntegration implements SystemIntegration {
@@ -325,6 +404,36 @@ final class WindowsIntegration implements SystemIntegration {
 
   @override
   bool processRunning(int pid) => sys.processRunning(pid: pid);
+
+  @override
+  List<int> processesIn(String dir) => [for (final p in sys.processesIn(dir: dir)) p];
+
+  @override
+  Future<bool> closeProcess(int pid) => sys.closeProcess(pid: pid, timeoutMs: 8000);
+
+  @override
+  int? freeSpace(String path) => sys.freeSpace(path: path)?.toInt();
+
+  @override
+  Future<List<SetupServer>> findServers() async {
+    try {
+      final found = await discoverServers(timeoutMs: 2500);
+      return [for (final s in found) (name: s.name, host: s.host, port: s.port)];
+    } on Object {
+      return const [];
+    }
+  }
+
+  @override
+  Future<SetupOutput?> defaultOutput() async {
+    try {
+      final devices = await const RustMediaLibrary().listDevices();
+      final d = devices.where((d) => d.isDefault).firstOrNull ?? devices.firstOrNull;
+      return d == null ? null : (name: d.name, asio: d.asio);
+    } on Object {
+      return null;
+    }
+  }
 
   @override
   Future<void> launch(String exe, {List<String> args = const []}) async {

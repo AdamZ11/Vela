@@ -10,10 +10,12 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../login/login_page.dart' show digitsOnly;
 import '../now_playing/top_bar.dart' show shortDeviceName;
+import '../update/update_ui.dart';
+import '../version.dart';
 
-enum _Section { playback, automix, account, about }
+enum _Section { playback, automix, account, update, about }
 
-/// Beállítások: Lejátszás, Automix és keverés, Fiók és szerver, Névjegy.
+/// Beállítások: Lejátszás, Automix és keverés, Fiók és szerver, Frissítés, Névjegy.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key, this.section});
 
@@ -48,6 +50,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             (_Section.playback, VelaIcons.monitor, 'Lejátszás'),
             (_Section.automix, VelaIcons.shuffle, 'Automix és keverés'),
             (_Section.account, VelaIcons.artist, 'Fiók és szerver'),
+            (_Section.update, VelaIcons.refresh, 'Frissítés'),
             (_Section.about, VelaIcons.info, 'Névjegy'),
           ])
             _NavItem(icon: icon, label: label, selected: _section == s, onTap: () => setState(() => _section = s)),
@@ -58,6 +61,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _Section.playback => const _Playback(),
       _Section.automix => const _Automix(),
       _Section.account => const _Account(),
+      _Section.update => UpdateSettings(
+          group: _Group.new,
+          row: ({required title, text, trailing}) => _Row(title: title, text: text, trailing: trailing),
+          button: ({required label, onPressed}) => _Button(label: label, onPressed: onPressed),
+        ),
       _Section.about => const _About(),
     };
     return ListView(
@@ -742,14 +750,14 @@ class _About extends ConsumerWidget {
     final c = context.vela;
     final info = ref.watch(serverInfoProvider).value;
     return _Group('Névjegy', [
-      const _Row(title: 'Vela Windowsra', text: '0.1.0 · audiofil lejátszó: bit-perfect WASAPI kizárólagos mód és ASIO, natív DSD, hézagmentes lejátszás'),
+      const _Row(title: 'Vela Windowsra', text: '$velaVersion · audiofil lejátszó: bit-perfect WASAPI kizárólagos mód és ASIO, natív DSD, hézagmentes lejátszás'),
       if (info != null) _Row(title: 'Szerver', text: '${info.name} · Vela ${info.version} · ${info.library.tracks} szám'),
       _Row(
         title: 'Nyílt forrású összetevők',
         text: 'A felhasznált könyvtárak és licencük.',
         trailing: _Button(
           label: 'Licencek',
-          onPressed: () => showLicensePage(context: context, applicationName: 'Vela', applicationVersion: '0.1.0'),
+          onPressed: () => showLicensePage(context: context, applicationName: 'Vela', applicationVersion: velaVersion),
         ),
       ),
       Padding(
