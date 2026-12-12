@@ -20,6 +20,9 @@ fn main() {
 }
 
 fn run() -> Result<i32, String> {
+    // A munkamappa ne maradjon a telepített Vela mappájában (frissítéskor onnan indít a régi
+    // app): amíg egy folyamat ott „áll”, a mappa nem nevezhető át, és a csere nem sikerül.
+    let _ = std::env::set_current_dir(std::env::temp_dir());
     let exe = std::env::current_exe().map_err(|e| format!("A telepítő nem találja önmagát: {e}"))?;
     let mut file = File::open(&exe).map_err(|e| format!("A telepítő nem olvasható: {e}"))?;
     let payload = vela_setup::locate(&mut file)

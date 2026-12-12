@@ -16,6 +16,8 @@ Future<void> main(List<String> args) async {
   await initVelaEngine();
   // Telepítő mód (a Vela-Setup indítja, vagy az eltávolítás): a telepítő képernyői.
   if (SetupArgs.parse(args) case final setup?) {
+    // A munkamappa ne a cserélendő Vela-mappában legyen (különben nem nevezhető át).
+    Directory.current = Directory.systemTemp;
     runApp(SetupApp(args: setup, system: const WindowsIntegration(), source: File(Platform.resolvedExecutable).parent.path));
     return;
   }

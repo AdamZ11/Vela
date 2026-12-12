@@ -214,7 +214,9 @@ final updateCheckDelayProvider = Provider<Duration>((ref) => const Duration(seco
 typedef UpdateLauncher = Future<void> Function(File installer, List<String> args);
 final updateLauncherProvider = Provider<UpdateLauncher>(
   (ref) => (installer, args) async {
-    await Process.start(installer.path, args, mode: ProcessStartMode.detached);
+    // A telepítő a saját mappájából induljon: ha az app mappájában „állna”, azt nem tudná
+    // átnevezni a cseréhez.
+    await Process.start(installer.path, args, workingDirectory: installer.parent.path, mode: ProcessStartMode.detached);
     exit(0);
   },
 );
