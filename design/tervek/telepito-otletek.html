@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – a Windows-telepítő kinézete (ötletek)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Színek és betűk: design/tokens/vela.tokens.json szerint */
+:root{
+  --bg:#0A0A0C;--card:#111114;--pop:#1B1B1F;
+  --t1:#F4F4F5;--t2:#A1A1AA;--t3:#8A8A93;--t4:#52525B;
+  --b1:rgba(255,255,255,.06);--b2:rgba(255,255,255,.08);--b3:rgba(255,255,255,.16);
+  --amber:#F0C46A;--coral:#F5906B;--pink:#EC6F9B;--violet:#A78BFA;--dsd:#C4B5FD;
+  --ok:#4ADE80;--okt:#86EFAC;--warn:#FBBF77;--bad:#F87171;
+  --spec:linear-gradient(90deg,#F0C46A 0%,#F5906B 35%,#EC6F9B 70%,#A78BFA 100%);
+  --ui:'Inter','Segoe UI Variable Text',system-ui,sans-serif;--mono:'JetBrains Mono',Consolas,ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:#050506;color:var(--t1);font:14px/1.5 var(--ui);-webkit-font-smoothing:antialiased}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+button{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+
+/* ---------------- Oldalváz ---------------- */
+.top{position:sticky;top:0;z-index:50;background:rgba(5,5,6,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--b2)}
+.top .in{max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:22px}
+.top b{font-size:14px;white-space:nowrap}
+.top nav{display:flex;gap:4px;overflow:auto}
+.top nav a{padding:6px 12px;border-radius:999px;color:var(--t2);font-size:13px;white-space:nowrap}
+.top nav a:hover{background:#141418;color:var(--t1)}
+.page{max-width:1280px;margin:0 auto;padding:28px 24px 80px}
+h1.pg{margin:0;font-size:30px;letter-spacing:-.8px}
+.lead{color:var(--t2);margin:8px 0 0;max-width:880px}
+.sec{margin-top:56px}
+.sec>h2{margin:0;font-size:24px;letter-spacing:-.5px;display:flex;align-items:baseline;gap:12px}
+.sec>h2 .n{font:600 13px var(--mono);color:var(--amber)}
+.sec>.lead{margin-bottom:18px}
+.part{margin-top:40px;padding-top:28px;border-top:1px solid var(--b1)}
+.part h3{margin:0;font-size:19px;letter-spacing:-.3px}
+.part>p{color:var(--t2);margin:6px 0 16px;max-width:880px;font-size:13.5px}
+.opts{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.opt{background:#0C0C0F;border:1px solid var(--b2);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.opt .pv{position:relative;background:#08080A;border-bottom:1px solid var(--b1);padding:16px;min-height:120px;display:flex;align-items:center;justify-content:center}
+.opt>.meta{padding:12px 14px 14px;display:flex;flex-direction:column;gap:3px}
+.opt>.meta .hd{display:flex;align-items:center;gap:8px}
+.code{font:600 12px var(--mono);min-width:28px;height:22px;padding:0 6px;border-radius:6px;display:grid;place-items:center;background:var(--pop);color:var(--t1)}
+.opt>.meta b{font-size:14.5px}
+.tg{margin-left:auto;font:500 10px var(--mono);color:var(--t2);border:1px solid var(--b3);border-radius:4px;padding:2px 6px;white-space:nowrap}
+.tg.pk{color:var(--amber);border-color:rgba(240,196,106,.4);background:rgba(240,196,106,.08)}
+.opt>.meta span.d{font-size:12.5px;color:var(--t2);line-height:1.45}
+.replay{position:absolute;right:10px;bottom:10px;z-index:9;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--b3);background:rgba(10,10,12,.8);color:var(--t1);font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer}
+.replay:hover{background:#1B1B1F}
+.note{background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:14px 16px;color:var(--t2);font-size:13px;line-height:1.55}
+.note b{color:var(--t1)}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
+code{font:12px var(--mono);color:var(--t1);background:#16161A;border-radius:4px;padding:1px 5px}
+
+.picks{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.pick{text-align:left;background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.pick:hover{border-color:var(--b3)}
+.pick.on{border-color:rgba(244,244,245,.75);background:#141418}
+.pick .tp{display:flex;align-items:center;gap:8px}
+.pick .let{font:600 12px var(--mono);width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--pop);color:var(--t2)}
+.pick.on .let{background:var(--t1);color:#0A0A0C}
+.pick b{font-size:14.5px}
+.pick span.w{font-size:12px;color:var(--t3);line-height:1.4}
+.dnotes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:16px 0}
+.dnotes h4{margin:0 0 4px;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--t3);font-weight:500}
+.dnotes p{margin:0;color:var(--t2);font-size:13px;line-height:1.55}
+.dnotes .codes{font:12px var(--mono);color:var(--t1)}
+.stage{background:radial-gradient(ellipse at 50% 0%,#15151A,#09090B 70%);border:1px solid var(--b2);border-radius:16px;padding:18px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.tabs button{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--b2);background:#0E0E11;color:var(--t2);font-size:12.5px;cursor:pointer}
+.tabs button.on{background:var(--t1);color:#0A0A0C;border-color:var(--t1)}
+.tabs .play{margin-left:auto;border-color:rgba(240,196,106,.5);color:var(--amber);display:flex;align-items:center;gap:6px}
+.bigwrap{max-width:900px;margin:0 auto}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:18px}
+.th{cursor:pointer}
+.th .thc{font-size:12px;color:var(--t3);margin:0 0 6px}
+.th:hover .thc{color:var(--t1)}
+.fit{position:relative;width:100%}
+.fit>*{position:absolute!important;left:0;top:0;transform-origin:0 0}
+@media (max-width:900px){.picks{grid-template-columns:repeat(2,1fr)}.dnotes{grid-template-columns:1fr}.top .in{padding:10px 14px}.page{padding:20px 14px 60px}.stage{padding:10px}}
+
+/* ================= A telepítő ablaka ================= */
+.iw{position:relative;width:720px;height:460px;border-radius:10px;overflow:hidden;background:#0D0D10;color:var(--t1);font:14px/1.45 var(--ui);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 80px rgba(0,0,0,.55);text-align:left;isolation:isolate}
+.iw.cmp{width:520px;height:340px}
+.iw>.bgk,.iw>.side,.iw>.main{position:absolute}
+.iw>.bgk{inset:0;overflow:hidden}
+.iw>.side,.iw>.main{overflow:hidden}
+.lay{position:absolute;inset:0}
+.tb{position:absolute;left:0;right:0;top:0;height:32px;display:flex;align-items:center;gap:8px;padding-left:12px;font-size:12px;color:var(--t2);z-index:6}
+.tb .wc{margin-left:auto;display:flex;height:100%}
+.tb .wc span{width:44px;display:grid;place-items:center}
+.m{font-family:var(--mono)}
+.mood{position:absolute;inset:-20%;opacity:0;transition:opacity .6s var(--ease)}
+.mood-warm .mood.w,.mood-cold .mood.c,.mood-dim .mood.d{opacity:1}
+
+/* tartalom (közös) */
+.ct{position:absolute;inset:0;padding:16px 28px 0}
+.ct h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.2}
+.ct .sub{margin:6px 0 0;color:var(--t2);font-size:13px;line-height:1.45}
+.kv{margin-top:14px;border-top:1px solid var(--b2)}
+.kv>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--b2);font-size:12.5px}
+.kv span{color:var(--t2)}
+.kv b{font:500 12px var(--mono);text-align:right}
+.fine{font-size:11.5px;color:var(--t3);margin:10px 0 0}
+.fine a{color:var(--amber);text-decoration:underline;text-underline-offset:2px}
+.chk{display:flex;align-items:center;gap:10px;font-size:13px;padding:5px 0}
+.chk>i{width:16px;height:16px;border-radius:4px;border:1.5px solid #52525B;display:grid;place-items:center;flex:none;color:#0A0A0C}
+.chk.on>i{background:var(--amber);border-color:var(--amber)}
+.chk .r{margin-left:auto;font-size:12px}
+.lb{display:block;font-size:12px;color:var(--t2);margin:14px 0 6px}
+.fld{display:flex;gap:8px}
+.fld .in{flex:1;min-width:0;height:34px;border-radius:8px;border:1px solid var(--b3);display:flex;align-items:center;padding:0 10px;font:12px var(--mono);white-space:nowrap;overflow:hidden;background:rgba(255,255,255,.02)}
+.grp{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--t3);margin:14px 0 2px}
+.btns{position:absolute;left:28px;right:28px;bottom:22px;display:flex;align-items:center;gap:8px}
+.btns .sp{flex:1}
+.btn{height:34px;padding:0 15px;border-radius:9px;border:1px solid var(--b3);background:transparent;color:var(--t1);font:500 12.5px var(--ui);display:inline-flex;align-items:center;white-space:nowrap}
+.btn.pri{background:#F4F4F5;color:#0A0A0C;border-color:#F4F4F5;font-weight:600}
+.btn.bad{background:#F87171;color:#1F0606;border-color:#F87171;font-weight:600}
+.lnk{color:var(--t2);font-size:12.5px}
+.small{font-size:11px;color:var(--t3);line-height:1.4}
+.dim{color:var(--t3)}
+.ih{display:flex;align-items:baseline;justify-content:space-between}
+.pct{font:500 28px var(--mono);letter-spacing:-1px}
+.pw{margin:14px 0 12px}
+.cur{font-size:13px}
+.file{font-size:11px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps{margin-top:14px;display:flex;flex-direction:column;gap:7px}
+.stp{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--t3)}
+.stp>i{width:16px;height:16px;border-radius:50%;border:1.5px solid #3F3F46;display:grid;place-items:center;flex:none;color:#0A0A0C}
+.stp.ok{color:var(--t2)}
+.stp.ok>i{background:var(--ok);border-color:var(--ok)}
+.stp.on{color:var(--t1)}
+.stp.on>i{border-color:var(--amber);border-right-color:transparent;animation:spin .9s linear infinite}
+.dh{display:flex;gap:12px;align-items:center}
+.okic{width:40px;height:40px;flex:none;display:grid;place-items:center}
+.card{display:flex;align-items:center;gap:12px;border:1px solid var(--b2);background:rgba(255,255,255,.025);border-radius:12px;padding:10px 14px;margin-top:10px}
+.card.srv{border-color:rgba(240,196,106,.35);background:rgba(240,196,106,.04);margin-top:16px}
+.card b{display:block;font-size:13.5px}
+.card small{display:block;font:11px var(--mono);color:var(--t2)}
+.card .ok{margin-left:auto;color:var(--okt);font-size:12px}
+.card .tag{margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;animation:pulse 1.2s ease-in-out infinite}
+.tag{font:500 10.5px var(--mono);padding:2px 7px;border-radius:4px;border:1px solid;white-space:nowrap}
+.tag.hr{color:var(--amber);border-color:rgba(240,196,106,.45);background:rgba(240,196,106,.07)}
+.tag.dsd{color:var(--dsd);border-color:rgba(196,181,253,.45);background:rgba(196,181,253,.07)}
+.tag.bp{color:var(--okt);border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.07)}
+.k2{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:4px}
+.ring{position:relative;width:96px;height:96px;margin-bottom:12px}
+.ring svg{transform:rotate(-90deg)}
+.ring .rg{stroke-dasharray:289;animation:cd 6s linear infinite}
+.ring .rc{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.rc b{font:500 30px var(--mono);line-height:1}
+.rc small{font-size:10px;color:var(--t3)}
+.mini{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;color:var(--t2);margin-top:12px}
+.path{margin-top:14px;position:relative;display:flex;flex-direction:column;gap:7px}
+.path::before{content:'';position:absolute;left:15px;top:16px;bottom:16px;width:2px;background:linear-gradient(var(--amber),var(--violet));opacity:.55}
+.nd{display:flex;align-items:center;gap:12px;position:relative}
+.nd .ni{width:32px;height:32px;border-radius:9px;background:#141418;border:1px solid var(--b3);display:grid;place-items:center;flex:none}
+.nd b{display:block;font-size:13px}
+.nd small{display:block;font:11px var(--mono);color:var(--t3)}
+.bpl{margin-top:12px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.eh{display:flex;align-items:center;gap:12px}
+.wi{color:var(--warn);display:grid;place-items:center}
+.txt{font-size:13px;color:var(--t2);margin:10px 0 0;line-height:1.5}
+.box{margin-top:14px;border:1px solid var(--b2);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.02);font-size:11.5px;display:flex;flex-direction:column;gap:5px}
+.news{margin-top:12px;display:flex;flex-direction:column;gap:11px}
+.nw{display:flex;gap:12px;align-items:flex-start}
+.nw b{display:block;font-size:13.5px}
+.nw span{display:block;font-size:12px;color:var(--t2)}
+.okl{font-size:11.5px;color:var(--okt);margin-top:8px}
+
+/* haladásjelzők */
+.wf{display:flex;align-items:center;gap:3px;height:52px}
+.wf i{flex:1;border-radius:2px;background:#2E2E33;transition:background .2s}
+.wf i.on{background:var(--c)}
+.ln{height:3px;border-radius:2px;background:#2A2A2F;margin-top:10px}
+.ln i{display:block;height:100%;width:0;border-radius:2px;background:var(--spec);box-shadow:0 0 12px rgba(236,111,155,.55)}
+.ln.full i{width:100%}
+.p6 .pct{font-size:40px}
+.mkp .f{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0)}
+.leds{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font:9px var(--mono);color:rgba(240,196,106,.6)}
+.led{display:flex;gap:2px}
+.led i{flex:1;height:8px;border-radius:1px;background:#17171A}
+.led i.on{background:var(--c);box-shadow:0 0 5px var(--c)}
+.vu{position:relative;width:240px;height:140px;border-radius:12px;background:radial-gradient(ellipse at 50% 90%,rgba(240,196,106,.16),transparent 70%),#0B0B0D;border:1px solid var(--b2)}
+.vu svg{position:absolute;left:10px;top:6px}
+.vu .ndl{transition:transform .2s linear}
+.vu .vul{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:10px;letter-spacing:2px;color:var(--t3)}
+/* bakelit */
+.vin{position:absolute;width:300px;height:300px}
+.vin .disc{position:absolute;left:10px;top:40px;width:250px;height:250px;border-radius:50%;background:repeating-radial-gradient(circle,#141417 0 1px,#0B0B0D 1px 3px);box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.05)}
+.vin .lbl{position:absolute;left:50%;top:50%;width:88px;height:88px;margin:-44px 0 0 -44px;border-radius:50%;background:radial-gradient(circle,#111114 0 60%,transparent 61%),conic-gradient(from 200deg,#F0C46A,#F5906B,#EC6F9B,#A78BFA,#F0C46A);display:grid;place-items:center}
+.vin .lbl::after{content:'';position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#0A0A0C;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.vin .lbl svg{position:relative;top:-15px}
+.vin .sheen{position:absolute;left:10px;top:40px;width:250px;height:250px;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 9%,rgba(255,255,255,.07) 14%,transparent 20% 55%,rgba(255,255,255,.05) 62%,transparent 68%);pointer-events:none}
+.vin .arm{position:absolute;left:262px;top:0;width:40px;height:276px;transform-origin:20px 40px;transform:rotate(var(--a,0deg));transition:transform 1.2s var(--ease)}
+.vin.demo .disc,.st-install .vin .disc{animation:spin 1.8s linear infinite}
+.vin.demo .arm,.st-install .vin .arm{transition:transform .25s linear}
+
+/* ---- A – Hi-fi doboz ---- */
+.dA .hero{position:absolute;left:0;top:0;bottom:0;width:300px;background:#0A0A0C;border-right:1px solid rgba(255,255,255,.07);overflow:hidden}
+.dA .mood.w,.dC .mood.w{background:radial-gradient(circle at 22% 22%,rgba(240,196,106,.22),transparent 42%),radial-gradient(circle at 82% 88%,rgba(167,139,250,.22),transparent 42%)}
+.dA .mood.c,.dC .mood.c{background:radial-gradient(circle at 28% 26%,rgba(29,78,122,.78),transparent 48%)}
+.dA .mood.d,.dC .mood.d{background:radial-gradient(circle at 28% 26%,rgba(255,255,255,.06),transparent 48%)}
+.wm{position:absolute;left:40px;top:200px;opacity:.09}
+.lg{position:absolute;left:28px;top:50px;z-index:2}
+.dA>.side,.dB>.side{left:0;top:0;bottom:0;width:300px;z-index:3}
+.dA>.side .lay,.dB>.side .lay{padding:0 28px 26px;display:flex;flex-direction:column;justify-content:flex-end}
+.dA>.main{left:300px;right:0;top:32px;bottom:0}
+.slg{font-size:24px;font-weight:700;letter-spacing:-.6px;line-height:1.12}
+.tags{display:flex;gap:6px;margin-top:12px}
+.ver{font:11px var(--mono);color:var(--t4);margin-top:12px}
+.feat{position:relative;height:160px}
+.fi{position:absolute;left:0;right:0;bottom:22px;opacity:0;transform:translateY(8px);transition:opacity .28s var(--ease),transform .28s var(--ease)}
+.fi.on{opacity:1;transform:none}
+.fi svg{display:block;margin-bottom:10px}
+.fi b{display:block;font-size:22px;letter-spacing:-.4px}
+.fi span{display:block;font-size:12.5px;color:var(--t2);margin-top:4px;line-height:1.45}
+.dots{position:absolute;left:0;bottom:0;display:flex;gap:5px}
+.dots i{width:6px;height:4px;border-radius:2px;background:#3F3F46;transition:width .28s var(--ease),background .28s}
+.dots i.on{width:18px;background:var(--amber)}
+.logh{font:500 10px var(--mono);letter-spacing:1.6px;color:var(--amber);margin-bottom:8px}
+.log{font:10.5px/1.65 var(--mono);color:var(--t3);height:190px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}
+.log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log .h{color:var(--t1)}
+.unm b{display:block;font-size:22px;letter-spacing:-.4px;line-height:1.15}
+.unm span{display:block;font-size:12.5px;color:var(--t2);margin-top:8px;line-height:1.5}
+.upd small{font:500 11px var(--mono);color:var(--amber);letter-spacing:1px}
+.upd b{display:block;font-size:44px;letter-spacing:-2px;line-height:1;margin:4px 0 6px}
+.upd span{font:11px var(--mono);color:var(--t3)}
+
+/* ---- B – Borítófény ---- */
+.dB{background:#0A0A0C}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);transition:background-color 1.2s var(--ease),opacity 1.2s}
+.dB .b1{width:380px;height:380px;left:-110px;top:-130px;animation:drift1 16s ease-in-out infinite alternate}
+.dB .b2{width:330px;height:330px;left:150px;top:250px;animation:drift2 18s ease-in-out infinite alternate}
+.dB .b3{width:280px;height:280px;left:480px;top:-90px;animation:drift3 20s ease-in-out infinite alternate}
+.mood-warm .b1{background:#b8742e;opacity:.6}.mood-warm .b2{background:#6d28d9;opacity:.45}.mood-warm .b3{background:#c2410c;opacity:.35}
+.mood-cold .b1{background:#1f5a8f;opacity:.75}.mood-cold .b2{background:#0e7490;opacity:.4}.mood-cold .b3{background:#312e81;opacity:.5}
+.mood-dim .b1{background:#3f3f46;opacity:.35}.mood-dim .b2{background:#27272a;opacity:.3}.mood-dim .b3{background:#3f3f46;opacity:.2}
+.dB .glass{position:absolute;left:296px;top:40px;right:14px;bottom:14px;border-radius:14px;background:rgba(14,14,18,.55);-webkit-backdrop-filter:blur(24px) saturate(1.2);backdrop-filter:blur(24px) saturate(1.2);border:1px solid rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.dB>.side{width:296px}
+.dB>.main{left:296px;top:40px;right:14px;bottom:14px;border-radius:14px}
+.dB .ct{padding:22px 24px 0}
+.dB .btns{left:24px;right:24px;bottom:18px}
+
+/* ---- C – Bakelit ---- */
+.dC{background:#0C0C0E}
+.dC .deckbg{position:absolute;left:0;top:0;bottom:0;width:320px;background:#0A0A0C;border-right:1px solid rgba(255,255,255,.06);overflow:hidden}
+.dC .lg{left:24px;top:46px}
+.dC .vin{left:8px;top:92px}
+.dC>.side{left:0;bottom:0;width:320px;height:80px;z-index:3}
+.dC>.side .lay{padding:0 24px 18px;display:flex;flex-direction:column;justify-content:flex-end}
+.dC>.main{left:320px;right:0;top:32px;bottom:0}
+.dC .slg{font-size:16px;letter-spacing:-.2px}
+.dC .ver{margin-top:6px}
+.cap{font:11px var(--mono);color:var(--t2)}
+.cap b{color:var(--amber);font-weight:500}
+
+/* ---- D – Előlap ---- */
+.dD{background:linear-gradient(180deg,#151518,#0C0C0E)}
+.dD .face{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px)}
+.dD .disp{position:absolute;left:16px;right:16px;top:40px;height:118px;border-radius:10px;background:#050607;box-shadow:inset 0 2px 14px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.07)}
+.dD .lg{left:auto;right:36px;top:56px;opacity:.85}
+.dD>.side{left:16px;right:16px;top:40px;height:118px;z-index:3}
+.dsp{position:absolute;inset:0;padding:14px 18px;font-family:var(--mono);color:#F0C46A;text-shadow:0 0 8px rgba(240,196,106,.5)}
+.dsp .s1{font-size:10.5px;letter-spacing:1.5px;opacity:.75}
+.dsp .s2{font-size:30px;letter-spacing:-.5px;margin-top:6px;line-height:1.1;font-weight:500;white-space:nowrap}
+.dsp .s3{font-size:10.5px;letter-spacing:1px;margin-top:8px;opacity:.75}
+.dsp .leds{position:absolute;left:18px;right:18px;bottom:14px}
+.dsp .ok{color:#86EFAC;text-shadow:0 0 8px rgba(74,222,128,.55)}
+.dD>.main{left:0;right:0;top:158px;bottom:0}
+.dD .ct{padding:14px 28px 0}
+.dD .ct h1{font-size:17px}
+.dD .ct .sub,.dD .ih,.dD .pw,.dD .dh{display:none}
+.dD .steps{flex-direction:row;flex-wrap:wrap;gap:8px 18px}
+.dD .card.srv{margin-top:0}
+
+/* ---- E – Egy gomb ---- */
+.dE{background:#0B0B0D}
+.dE .glow{position:absolute;left:50%;top:-150px;width:440px;height:300px;margin-left:-220px;border-radius:50%;filter:blur(70px);opacity:.45;transition:background-color 1s}
+.mood-warm .glow{background:#a8692a}.mood-cold .glow{background:#1f5a8f}.mood-dim .glow{background:#3f3f46}
+.dE>.side{display:none}
+.dE>.main{left:0;right:0;top:32px;bottom:0}
+.dE .ct{padding:8px 32px 0;text-align:center}
+.dE .btns{left:28px;right:28px;bottom:20px}
+.dE .eh1{display:flex;justify-content:center;margin-top:18px}
+.dE .ct .sub{margin-top:10px}
+.big{height:42px;padding:0 44px;font-size:14px;margin-top:22px;border-radius:11px}
+.tiny{font-size:10.5px;color:var(--t3);margin-top:14px}
+.dE .lnk{display:inline-block;margin-top:6px;font-size:12px}
+.dE .chk{justify-content:flex-start;text-align:left}
+.dE .pct{font-size:24px;display:block;margin-top:10px}
+
+/* ---- képernyőváltás ---- */
+.out-fade,.out-V1{animation:o-fade 120ms ease forwards}
+.in-fade{animation:i-fade 220ms ease both 60ms}
+.in-V1{animation:i-v1 200ms var(--ease) both 80ms}
+.out-V2{animation:o-v2 170ms ease forwards}
+.in-V2{animation:i-v2 260ms var(--ease) both 60ms}
+.out-V3{animation:o-v3 180ms ease forwards}
+.in-V3{animation:i-v3 280ms var(--ease) both 90ms}
+@keyframes o-fade{to{opacity:0}}
+@keyframes i-fade{from{opacity:0}}
+@keyframes i-v1{from{opacity:0;transform:translateX(12px)}}
+@keyframes o-v2{to{opacity:0;transform:translateX(-26px)}}
+@keyframes i-v2{from{opacity:0;transform:translateX(26px)}}
+@keyframes o-v3{to{opacity:0;transform:scale(.97)}}
+@keyframes i-v3{from{opacity:0;transform:scale(1.03)}}
+
+/* ---- nyitás ---- */
+.on-N1{animation:n1 .2s var(--ease) both}
+.on-N1 .wm{animation:n1w 1.2s var(--ease) both}
+@keyframes n1{from{opacity:0;transform:scale(.98)}}
+@keyframes n1w{from{opacity:0;transform:translate(4%,4%)}}
+.lg .sl{transform-box:fill-box;transform-origin:50% 100%}
+.lg .br,.okic .br{transform-box:fill-box;transform-origin:50% 0}
+.on-N2 .lg .sl{animation:sail .6s var(--ease) .15s both}
+.on-N2 .lg .br{animation:bar .4s var(--ease) both}
+.on-N2 .lg .br:nth-of-type(1){animation-delay:.45s}.on-N2 .lg .br:nth-of-type(2){animation-delay:.55s}.on-N2 .lg .br:nth-of-type(3){animation-delay:.65s}.on-N2 .lg .br:nth-of-type(4){animation-delay:.75s}
+.on-N2 .lg .wd{animation:i-fade .5s ease .9s both}
+.on-N2>.main,.on-N2>.side,.on-N2 .disp{animation:i-fade .45s ease 1s both}
+.dE.on-N2>.main{animation:none}
+.dE.on-N2 .ct>*:not(.eh1){animation:i-fade .45s ease 1s both}
+@keyframes sail{from{opacity:0;transform:translateY(10px) scale(.9)}}
+@keyframes bar{from{transform:scaleY(0)}}
+.on-N3 .mood,.on-N3 .blob,.on-N3 .glow{animation:n3 1.1s var(--ease) both}
+.on-N3>.main,.on-N3>.side,.on-N3 .glass{animation:i-fade .5s ease .6s both}
+@keyframes n3{from{opacity:0;transform:scale(.6)}}
+.on-N4 .disc,.on-N4 .sheen{animation:n4d 1s var(--ease) both}
+.on-N4 .arm{animation:n4a .9s var(--ease) .8s both}
+.on-N4>.main{animation:i-fade .4s ease .5s both}
+@keyframes n4d{from{opacity:0;transform:translateX(-140px) rotate(-120deg)}}
+@keyframes n4a{from{transform:rotate(-16deg)}}
+
+/* ---- kész pillanat ---- */
+.em-E1 .okic .draw{stroke-dasharray:12;stroke-dashoffset:12;animation:draw .4s var(--ease) .2s forwards}
+.em-E1 .card,.em-E2 .card,.em-E3 .card,.em-E1 .nd,.em-E2 .nd,.em-E3 .nd,.em-E4 .nd{animation:rise .32s var(--ease) both}
+.em-E1 .card.srv,.em-E1 .nd:nth-child(1){animation-delay:.5s}.em-E1 .card.dac,.em-E1 .nd:nth-child(2){animation-delay:.54s}.em-E1 .nd:nth-child(3){animation-delay:.58s}.em-E1 .nd:nth-child(4){animation-delay:.62s}
+.em-E2 .okic .br{animation:eqb2 .7s var(--ease) both}
+.em-E2 .okic .br:nth-of-type(2){animation-delay:.08s}.em-E2 .okic .br:nth-of-type(3){animation-delay:.16s}.em-E2 .okic .br:nth-of-type(4){animation-delay:.24s}
+.em-E2 .card.srv,.em-E2 .nd{animation-delay:.55s}.em-E2 .card.dac{animation-delay:.6s}
+.em-E3::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.10) 50%,transparent 70%);transform:translateX(-110%);animation:sweep 1.1s var(--ease) .1s forwards;pointer-events:none;z-index:5}
+.em-E3 .card.srv,.em-E3 .nd{animation-delay:.7s}.em-E3 .card.dac{animation-delay:.76s}
+.em-E4 .nd{animation-delay:1s}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes eqb2{0%{transform:scaleY(1)}30%{transform:scaleY(.25)}65%{transform:scaleY(1.15)}100%{transform:scaleY(1)}}
+@keyframes sweep{to{transform:translateX(110%)}}
+
+/* ---- hiba ---- */
+.eh-H1 .wi{animation:nod .28s var(--ease) .15s}
+.eh-H2 .box{animation:glow 1.1s ease .2s}
+@keyframes nod{50%{transform:scale(1.08)}}
+@keyframes glow{30%{border-color:rgba(240,196,106,.85);box-shadow:0 0 18px rgba(240,196,106,.3)}}
+
+/* ---- általános ---- */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.45}}
+@keyframes cd{0%{stroke-dashoffset:0}83%,100%{stroke-dashoffset:289}}
+@keyframes drift1{to{transform:translate(70px,50px) scale(1.12)}}
+@keyframes drift2{to{transform:translate(-60px,-40px) scale(.92)}}
+@keyframes drift3{to{transform:translate(-50px,60px) scale(1.08)}}
+
+/* ================= Indító splash ================= */
+.spl{position:relative;width:640px;height:400px;border-radius:12px;overflow:hidden;background:#0A0A0C;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 30px 80px rgba(0,0,0,.55);color:var(--t1);font-family:var(--ui)}
+.mos{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:6px}
+.mos div{aspect-ratio:1;border-radius:6px;opacity:0;animation:mos 4.8s ease-in-out infinite;animation-delay:calc(var(--i)*.2s)}
+@keyframes mos{0%{opacity:0;transform:scale(.92)}15%{opacity:.8;transform:none}55%{opacity:.3}100%{opacity:0}}
+.spl .veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(10,10,12,.5),rgba(10,10,12,.93) 72%)}
+.spl .cm{position:absolute;left:50%;top:50%;transform:translate(-50%,-62%)}
+.spl .cm .sl{transform-box:fill-box;transform-origin:50% 100%;animation:sail .6s var(--ease) .15s both}
+.spl .cm .br{transform-box:fill-box;transform-origin:50% 0;animation:bar .4s var(--ease) both}
+.spl .cm .br:nth-of-type(1){animation-delay:.45s}.spl .cm .br:nth-of-type(2){animation-delay:.55s}.spl .cm .br:nth-of-type(3){animation-delay:.65s}.spl .cm .br:nth-of-type(4){animation-delay:.75s}
+.spl .st{position:absolute;left:0;right:0;bottom:46px;text-align:center;font:500 10.5px var(--mono);letter-spacing:2px;color:var(--t2)}
+.spl .c1{position:absolute;inset:0;background:radial-gradient(ellipse 60% 75% at 18% 30%,rgba(29,78,122,.8),transparent 70%),radial-gradient(ellipse 45% 50% at 85% 85%,rgba(154,209,255,.12),transparent 70%);animation:i-fade .6s ease both}
+.spl .swm{position:absolute;right:-70px;bottom:-110px;opacity:.13;animation:i-fade 1.2s ease .1s both,sdrift 14s ease-in-out 1.3s infinite alternate}
+@keyframes sdrift{to{transform:translate(-18px,-10px) rotate(-2deg)}}
+.spl .slg2{position:absolute;left:32px;top:30px}
+.spl .bt{position:absolute;left:32px;bottom:72px;font-size:26px;font-weight:700;letter-spacing:-.6px;animation:rise .5s var(--ease) 1.05s both}
+.spl .lnw{position:absolute;left:32px;right:32px;bottom:46px;animation:i-fade .4s ease 1.3s both}
+.spl .lnw .ln{margin:0}
+.spl .sst{position:absolute;left:32px;right:32px;bottom:22px;display:flex;justify-content:space-between;font-size:11px;color:var(--t2);animation:i-fade .4s ease 1.3s both}
+.msg.sw{animation:msg .3s var(--ease)}
+@keyframes msg{from{opacity:0;transform:translateY(6px)}}
+.s3 .mos{opacity:.45}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="spg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0C46A"/><stop offset=".35" stop-color="#F5906B"/><stop offset=".7" stop-color="#EC6F9B"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs></svg>
+<header class="top"><div class="in"><b>Vela · telepítő</b><nav>
+  <a href="#irany">Irány</a><a href="#halad">Haladásjelző</a><a href="#kozben">Telepítés közben</a><a href="#kesz">Kész képernyő</a><a href="#anim">Animációk</a><a href="#splash">Indító splash</a><a href="#elteres">Eltérések a mintától</a><a href="#valasz">Hogyan válassz</a>
+</nav></div></header>
+<main class="page">
+<h1 class="pg">A Windows-telepítő kinézete – ötletek</h1>
+<p class="lead">A mintád alapján (a „D – Látványos, márkás” telepítő és a széles indító splash). Az <b>A</b> irány maga a minta, a mi döntéseinkhez igazítva. A másik négy más karakterű. Mindegyik a Vela színeivel és jelével készül, és a telepítő mind a hét képernyőjét megmutatja. A kódok úgy működnek, mint eddig: választhatsz egy irányt, és részenként keverhetsz.</p>
+
+<section class="sec" id="irany">
+  <h2><span class="n">1</span>Irány</h2>
+  <p class="lead">Válassz egyet. Alatta élőben látod: a képernyők között a fülekkel válthatsz, a „Végigjátszás” pedig lefuttatja a telepítést (üdvözlés → telepítés → kész). Lejjebb mind a hét képernyő egyben.</p>
+  <div class="picks" id="picks"></div>
+  <div class="dnotes" id="dnotes"></div>
+  <div class="stage">
+    <div class="tabs" id="tabs"></div>
+    <div class="bigwrap"><div class="fit" id="big"></div></div>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+</section>
+
+<section class="sec" id="halad">
+  <h2><span class="n">2</span>Haladásjelző</h2>
+  <p class="lead">Ez mutatja, hol tart a telepítés. Mindegyik a valós haladást követi, és simítva lép, nem ugrál.</p>
+  <div class="opts" id="o-P"></div>
+</section>
+
+<section class="sec" id="kozben">
+  <h2><span class="n">3</span>Telepítés közben</h2>
+  <p class="lead">Mi látszik a haladás mellett, amíg a telepítés tart (a valóságban kb. 10–20 mp).</p>
+  <div class="opts" id="o-F"></div>
+</section>
+
+<section class="sec" id="kesz">
+  <h2><span class="n">4</span>Kész képernyő</h2>
+  <p class="lead">A telepítés vége: az app azonnal használható. A szervert a hálózaton keresi meg, a DAC-ot a Vela hangmotorja ismeri fel.</p>
+  <div class="opts" id="o-K"></div>
+</section>
+
+<section class="sec" id="anim">
+  <h2><span class="n">5</span>Animációk</h2>
+  <p class="lead">Ugyanabban a visszafogott tempóban, mint az appban és az adminban. Rugózás nincs, csökkentett mozgásnál minden azonnal a helyére kerül. Az „Újra” gombbal újraindíthatod.</p>
+  <div class="part"><h3>Nyitás</h3><p>Ahogy a telepítő megjelenik.</p><div class="opts" id="o-N"></div></div>
+  <div class="part"><h3>Képernyőváltás</h3><p>Lépésről lépésre. Itt magától vált az Üdvözlés és a Beállítások között.</p><div class="opts" id="o-V"></div></div>
+  <div class="part"><h3>A „kész” pillanat</h3><p>Amikor a telepítés befejeződött.</p><div class="opts" id="o-E"></div></div>
+  <div class="part"><h3>Hiba</h3><p>Ha valami megakasztja a telepítést (itt: fut a Vela). A telepítő nem ráz és nem hibáztat.</p><div class="opts" id="o-H"></div></div>
+</section>
+
+<section class="sec" id="splash">
+  <h2><span class="n">6</span>Indító splash</h2>
+  <p class="lead">Az app indításakor jelenik meg, nem a telepítőben. Az X3 borítómozaikot már kiválasztottuk az apphoz; ha a mintád széles, borítószínű splash-e jobban tetszik, most cserélhetünk.</p>
+  <div class="opts" id="o-S" style="grid-template-columns:repeat(auto-fill,minmax(360px,1fr))"></div>
+</section>
+
+<section class="sec" id="elteres">
+  <h2><span class="n">7</span>Ahol eltérek a mintától</h2>
+  <p class="lead">Ezek nem kinézeti kérdések, hanem a korábbi döntéseinkből és abból következnek, ami ténylegesen megvalósítható. Mindegyik iránynál így készülne.</p>
+  <div class="notes">
+    <div class="note"><b>Telepítés rendszergazda nélkül.</b> A telepítés helye <code>%LOCALAPPDATA%\Programs\Vela</code>, nincs UAC-kérdés (így döntöttünk). Ezért a Connect nem Windows-szolgáltatás, hanem az app tálcás része, ami a Windowszal indul, ha kéred. Az ASIO és a WASAPI a hangmotorban van, nem külön összetevő, így az „Összetevők” lista elmarad.</div>
+    <div class="note"><b>Nincs licenc-jelölő.</b> A saját szoftveredről van szó, nincs mit elfogadni. A felhasznált nyílt forrású részek licencei egy „Licencek” linken érhetők el.</div>
+    <div class="note"><b>Aláírás.</b> Kódaláíró tanúsítvány nélkül a Windows SmartScreen az első futtatáskor „Ismeretlen kiadó” figyelmeztetést mutat (További információ → Futtatás). A frissítéseket viszont saját kulccsal írjuk alá, és az app csak ellenőrzött csomagot telepít a szerveredről.</div>
+    <div class="note"><b>A szerver és a DAC a Kész képernyőn valódi.</b> A szerver már most hirdeti magát a hálózaton (mDNS), a DAC-ok listáját pedig a Vela hangmotorja adja, ugyanaz a kód, ami lejátszik. Ha nincs találat, ezt írja ki, és az első indításkor megadhatod a szerver címét.</div>
+    <div class="note"><b>Frissítés a saját szerveredről.</b> Az app indításkor és naponta egyszer megnézi a szerveren, van-e új verzió, a háttérben letölti és ellenőrzi. Ha épp szól a zene, a gomb felirata „Frissítés a dal végén” lesz.</div>
+    <div class="note"><b>Apróságok.</b> A méretek itt becsültek (118 MB), a valósak a kiadáskor derülnek ki. A nyelv a Windows nyelvét követi (magyar vagy angol). Van csendes telepítés is (<code>Vela-Setup.exe /quiet</code>). A minta akadálymentességi pontjait (billentyűzet, képernyőolvasó, nagy kontraszt) átveszem.</div>
+    <div class="note"><b>Megvalósítás.</b> Saját Rust program, böngészőmotor nélkül, saját rajzolással, így a telepítő néhány MB plusz maga az app. Mind az öt irány megvalósítható. A B irány elmosott fényeit előre kiszámolt képekből rajzolja, így gyenge gépen is gördülékeny.</div>
+    <div class="note"><b>Ikonok.</b> A mintában lévő <code>vela-setup.ico</code> (borostyán le-nyíl jelvénnyel) és <code>vela-uninstall.ico</code> (szürke ×) jók, ezeket használnám mindegyik iránynál.</div>
+  </div>
+</section>
+
+<section class="sec" id="valasz">
+  <h2><span class="n">8</span>Hogyan válassz</h2>
+  <div class="note" style="max-width:880px">Elég az irány betűje, például <b>„C”</b>: ekkor a fenti dobozban látható alapokkal készítem (a kódok ott vannak felsorolva). Részenként felül is írhatod, például <b>„C, de P1 és K1”</b> vagy <b>„A, de E2 és V3”</b>. A splash-hez írd mellé az <b>S1</b>, <b>S2</b> vagy <b>S3</b> kódot. Ha nem írsz semmit, marad az S1 (az X3 borítómozaik).</div>
+</section>
+</main>
+
+<script>
+// ================= Alapok =================
+const I = {
+  min:'<path d="M5 12h14"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', check:'<path d="m5 12 5 5L20 7"/>',
+  alert:'<path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+  usb:'<path d="M4 9v6h3l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+  server:'<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  chip:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2.5v3M15 2.5v3M9 18.5v3M15 18.5v3M2.5 9h3M2.5 15h3M18.5 9h3M18.5 15h3"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
+  play:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+};
+const FI = {
+  mix:'<path d="M3 7c6 0 12 10 18 10M3 17c6 0 12-10 18-10"/>',
+  lyr:'<path d="M4 6h16M4 11h12M4 16h8"/><circle cx="18" cy="17" r="2.2"/><path d="M20.2 17V10"/>',
+  cast:'<path d="M4 9v6h3l5 4V5L7 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+  bp:'<rect x="5" y="5" width="14" height="14" rx="3"/><path d="m9 12 2 2 4-4M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+  list:'<path d="M4 6h16M4 11h11M4 16h8"/><path d="M18 13l1 2.2 2.2 1-2.2 1L18 20l-1-2.8-2.2-1 2.2-1z"/>',
+};
+const ic = (n, s = 18, st = '') => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" style="${st}">${I[n]}</svg>`;
+const fic = (k, s = 40) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="url(#spg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FI[k]}</svg>`;
+const BARS = [[35.75, 17.2, 32.6, '#F0C46A'], [41.25, 15.1, 23.2, '#F5906B'], [46.75, 13.1, 13.7, '#EC6F9B'], [52.25, 11, 4.3, '#A78BFA']];
+const SAIL = (f = '#F4F4F5') => `<path class="sl" d="M8.75 10 L29.75 54 L29.75 18 Z" fill="${f}" stroke="${f}" stroke-width="2" stroke-linejoin="round"/>`;
+const MARKP = (w = false) => SAIL(w ? '#FFFFFF' : '#F4F4F5') + BARS.map(([x, y, h, c]) => `<rect class="br" x="${x}" y="${y}" width="4" height="${h}" rx="2" fill="${w ? '#FFFFFF' : c}"/>`).join('');
+const MARK = (h = 18, w = false) => `<svg width="${Math.round(h * 52 / 48)}" height="${h}" viewBox="6 8 52 48" aria-hidden="true">${MARKP(w)}</svg>`;
+const WORD = '<g class="wd" transform="translate(76 14.4) scale(0.82)"><g fill="none" stroke="#F4F4F5" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 L14 40 L25 12"/><path d="M35.5 26 H62.5 A13.5 13.5 0 1 0 58.5 35.5"/><path d="M74.5 3 V40"/><path d="M86.5 26 A13.5 13.5 0 1 0 113.5 26 A13.5 13.5 0 1 0 86.5 26"/><path d="M113.5 12.5 V40"/></g></g>';
+const LOGO = (w = 96) => `<svg width="${w}" height="${Math.round(w * 64 / 176)}" viewBox="0 0 176 64" role="img" aria-label="Vela">${MARKP()}${WORD}</svg>`;
+const SPS = [[0, [240, 196, 106]], [.35, [245, 144, 107]], [.7, [236, 111, 155]], [1, [167, 139, 250]]];
+function specAt(t) {
+  for (let i = 1; i < SPS.length; i++) if (t <= SPS[i][0]) {
+    const [a, ca] = SPS[i - 1], [b, cb] = SPS[i], k = (t - a) / (b - a);
+    return `rgb(${ca.map((v, j) => Math.round(v + (cb[j] - v) * k)).join(',')})`;
+  }
+  return 'rgb(167,139,250)';
+}
+const COV = [
+  'radial-gradient(circle at 28% 70%,#9fd3ff 0 11%,transparent 11.6%),radial-gradient(ellipse 38% 62% at 58% 104%,#1f5a8f 0 60%,transparent 61%),linear-gradient(165deg,#123a63,#06182b)',
+  'radial-gradient(circle at 70% 30%,#f7d891 0 14%,transparent 14.6%),linear-gradient(160deg,#c07b30 0%,#6a4216 55%,#2a1a0a 100%)',
+  'repeating-linear-gradient(90deg,#1d3fa0 0 9%,#3a6df5 9% 12%)',
+  'radial-gradient(circle at 50% 50%,#ececec 0 16%,#3c3c3f 16.6% 21%,#ececec 21.6% 26%,transparent 26.6%),#3a3a3d',
+  'linear-gradient(180deg,#fdb46e 0%,#f2793a 56%,#7a2c12 56%,#6a2410 100%)',
+  'conic-gradient(from 220deg at 50% 50%,#22d3ee,#818cf8,#f472b6,#fb923c,#22d3ee)',
+  'radial-gradient(circle at 50% 40%,#fde68a 0 13%,transparent 13.6%),linear-gradient(180deg,#165a30,#04230f)',
+  'linear-gradient(135deg,#f472b6,#a78bfa 45%,#22d3ee)',
+  'radial-gradient(circle at 35% 35%,#f9a8d4 0 12%,transparent 12.6%),linear-gradient(160deg,#6b1d4a,#2a0a1e)',
+  'radial-gradient(circle at 60% 40%,#a5b4fc 0 12%,transparent 12.6%),linear-gradient(160deg,#1e1b4b,#0b0a1f)',
+];
+
+// ================= Szövegek =================
+const PATH = '%LOCALAPPDATA%\\Programs\\Vela';
+const STEPS = ['Fájlok másolása', 'Hangmotor (WASAPI, ASIO)', 'Start menü, parancsikonok', 'Eltávolító bejegyzése'];
+const CUR = ['Fájlok másolása', 'Hangmotor regisztrálása', 'Parancsikonok létrehozása', 'Eltávolító bejegyzése'];
+const DST = ['FÁJLOK MÁSOLÁSA', 'HANGMOTOR', 'PARANCSIKONOK', 'ELTÁVOLÍTÓ'];
+const FILES = ['vela.exe', 'vela_engine.dll', 'flutter_windows.dll', 'data\\app.so', 'data\\icudtl.dat', 'data\\flutter_assets\\fonts\\Inter.ttf', 'data\\flutter_assets\\fonts\\JetBrainsMono.ttf', 'data\\flutter_assets\\shaders\\glow.frag', 'audio\\wasapi.cfg', 'Start menü\\Vela.lnk', 'uninstall.exe'].map(f => '…\\Programs\\Vela\\' + f);
+const LOG = ['másolva  vela.exe  14,2 MB', 'másolva  vela_engine.dll  6,8 MB', 'másolva  flutter_windows.dll  18,1 MB', 'másolva  data\\app.so  9,4 MB', 'másolva  data\\icudtl.dat  0,8 MB', 'másolva  flutter_assets\\fonts  1,2 MB', '▸ Hangmotor regisztrálása', 'WASAPI  kizárólagos mód: elérhető', 'ASIO  1 eszköz', '▸ Parancsikonok', 'Start menü\\Vela.lnk', 'HKCU\\…\\Run  Vela (tálca)', '▸ Eltávolító bejegyzése', 'HKCU\\…\\Uninstall\\Vela', 'kész  118 MB  12,4 mp'];
+const FEAT = [
+  ['mix', 'Automix', 'DJ-szerű átmenetek tempó és hangnem szerint, a saját szervereden kiszámolva.'],
+  ['lyr', 'Dalszöveg', 'Szinkronizált dalszöveg a fájlból, .lrc-ből vagy az LRCLIB-ről.'],
+  ['cast', 'Connect', 'A telefonod a távirányító, a gép szól. A hangerőt a DAC kezeli.'],
+  ['bp', 'Bit-perfect', 'WASAPI kizárólagos vagy ASIO, natív DSD. A jelút mindig látszik.'],
+];
+
+// ================= Építőkockák =================
+const kv = rows => `<div class="kv">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
+const chk = (t, on, extra = '') => `<div class="chk${on ? ' on' : ''}"><i>${on ? ic('check', 11, 'stroke-width:3') : ''}</i><span>${t}</span>${extra}</div>`;
+const btn = (t, c = '') => `<span class="btn ${c}">${t}</span>`;
+const btns = (l, r) => `<div class="btns">${l}<span class="sp"></span>${r}</div>`;
+const tags = () => `<div class="tags"><span class="tag hr">Hi-Res</span><span class="tag dsd">DSD512</span><span class="tag bp">Bit-perfect</span></div>`;
+const ver = () => `<div class="ver">1.0.0 · Windows 10/11 · x64</div>`;
+const slogan = () => `<div class="slg">A saját zenetárad,<br>veszteség nélkül.</div>${tags()}${ver()}`;
+
+const WH = Array.from({ length: 64 }, (_, i) => .3 + .7 * Math.abs(Math.sin(i * 1.71) * Math.cos(i * .37 + 1)));
+function prog(k) {
+  if (k === 'P1') return `<div class="pw"><div class="wf">${WH.map((h, i) => `<i style="height:${Math.round(h * 100)}%;--c:${specAt(i / 63)}"></i>`).join('')}</div></div>`;
+  if (k === 'P2') return `<div class="pw" style="display:flex;justify-content:center">${markProg(96)}</div>`;
+  if (k === 'P4') return `<div class="pw">${leds()}</div>`;
+  if (k === 'P5') return `<div class="pw" style="display:flex;justify-content:center">${vu()}</div>`;
+  if (k === 'P6') return `<div class="pw"><div class="ln live"><i></i></div></div>`;
+  return '';
+}
+function markProg(h) {
+  let acc = 0; const tot = BARS.reduce((s, b) => s + b[2], 0);
+  return `<svg class="mkp" width="${Math.round(h * 52 / 48)}" height="${h}" viewBox="6 8 52 48" aria-hidden="true">${SAIL()}${BARS.map(([x, y, hh, c]) => { const a = acc / tot; acc += hh; return `<rect x="${x}" y="${y}" width="4" height="${hh}" rx="2" fill="#26262B"/><rect class="f" data-a="${a}" data-b="${acc / tot}" x="${x}" y="${y}" width="4" height="${hh}" rx="2" fill="${c}"/>`; }).join('')}</svg>`;
+}
+function leds(n = 44) {
+  const row = r => `<div class="led"${r ? ' data-r="1"' : ''}>${Array.from({ length: n }, (_, i) => `<i style="--c:${specAt(i / (n - 1))}"></i>`).join('')}</div>`;
+  return `<div class="leds"><span>L</span>${row(0)}<span>R</span>${row(1)}</div>`;
+}
+function vu() {
+  const cx = 110, cy = 112, pt = (a, r) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+  let t = '';
+  for (let k = 0; k <= 20; k++) { const a = -50 + 5 * k, [x1, y1] = pt(a, 80), [x2, y2] = pt(a, k % 5 ? 85 : 90); t += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${k > 16 ? '#F0C46A' : '#71717A'}" stroke-width="${k % 5 ? 1 : 1.6}"/>`; }
+  const lab = [[-50, '0'], [-25, '25'], [0, '50'], [25, '75'], [50, '100']].map(([a, s]) => { const [x, y] = pt(a, 100); return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9" fill="#A1A1AA">${s}</text>`; }).join('');
+  const [ax, ay] = pt(-50, 80), [bx, by] = pt(50, 80);
+  return `<div class="vu"><svg width="220" height="128" viewBox="0 0 220 128"><path d="M${ax.toFixed(1)} ${ay.toFixed(1)} A80 80 0 0 1 ${bx.toFixed(1)} ${by.toFixed(1)}" fill="none" stroke="#3F3F46" stroke-width="1.5"/>${t}${lab}<g class="ndl" style="transform-origin:${cx}px ${cy}px;transform:rotate(-50deg)"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 86}" stroke="#F4F4F5" stroke-width="1.6" stroke-linecap="round"/></g><circle cx="${cx}" cy="${cy}" r="6" fill="#27272A" stroke="#52525B"/></svg><div class="vul">TELEPÍTÉS</div></div>`;
+}
+function vinyl(demo = false) {
+  const L = 210;
+  return `<div class="vin${demo ? ' demo' : ''}"><div class="disc"><div class="lbl">${MARK(30)}</div></div><div class="sheen"></div>
+    <svg class="arm" width="40" height="${L + 66}" viewBox="0 0 40 ${L + 66}" aria-hidden="true"><rect x="12" y="2" width="16" height="22" rx="3" fill="#3F3F46"/><circle cx="20" cy="40" r="11" fill="#1F1F23" stroke="#52525B"/><line x1="20" y1="40" x2="20" y2="${40 + L - 24}" stroke="#D4D4D8" stroke-width="3.2" stroke-linecap="round"/><rect x="14" y="${40 + L - 26}" width="12" height="26" rx="2" fill="#A1A1AA" transform="rotate(18 20 ${40 + L - 26})"/><circle cx="20" cy="40" r="3.5" fill="#A1A1AA"/></svg></div>`;
+}
+function feat(k) {
+  if (k === 'F2') return `<div class="logh">NAPLÓ</div><div class="log" data-log></div>`;
+  if (k === 'F3') return slogan();
+  return `<div class="feat" data-feat>${FEAT.map(([i, t, d], n) => `<div class="fi${n ? '' : ' on'}">${fic(i)}<b>${t}</b><span>${d}</span></div>`).join('')}<div class="dots">${FEAT.map((_, n) => `<i class="${n ? '' : 'on'}"></i>`).join('')}</div></div>`;
+}
+const okic = em => em === 'E2'
+  ? `<span class="okic"><svg width="38" height="35" viewBox="6 8 52 48" aria-hidden="true">${MARKP()}</svg></span>`
+  : `<span class="okic"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" stroke="#F4F4F5"/><path d="M2.5 9h2.5M2.5 15h2.5M19 9h2.5M19 15h2.5" stroke="#F4F4F5"/><path class="draw" d="m8.5 12 2.5 2.5 4.5-5" stroke="url(#spg)"/></svg></span>`;
+const srvCard = () => `<div class="card srv"><i class="dot"></i><div><b>vela-otthon</b><small>192.168.1.20:8080 · a hálózaton</small></div><span class="ok">elérhető</span></div>`;
+const dacCard = () => `<div class="card dac">${ic('usb', 22, 'color:var(--violet)')}<div><b>USB Audio DAC</b><small>PCM 768 kHz · DSD512 · WASAPI kizárólagos</small></div><span class="tag bp">Bit-perfect</span></div>`;
+function doneBody(k, d) {
+  if (k === 'K2') return `<div class="k2"><div class="ring"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" fill="none" stroke="#26262B" stroke-width="3"/><circle class="rg" cx="48" cy="48" r="46" fill="none" stroke="url(#spg)" stroke-width="3" stroke-linecap="round"/></svg><div class="rc"><b data-cd>5</b><small>mp</small></div></div><div class="dh" style="justify-content:center">${okic(d.em)}<h1>Kész</h1></div><p class="sub">A Vela magától elindul. A szervert és a DAC-ot már kiválasztottuk.</p><div class="mini m"><i class="dot"></i>vela-otthon · USB Audio DAC · bit-perfect</div></div>${btns(btn('Bezárás'), btn('Indítás most', 'pri'))}`;
+  if (k === 'K3') return `<div class="dh">${okic(d.em)}<div><h1>Kész, minden a helyén</h1><p class="sub">Így fog szólni a zene ezen a gépen:</p></div></div><div class="path">
+    <div class="nd"><span class="ni">${ic('server', 16)}</span><div><b>vela-otthon</b><small>192.168.1.20 · az eredeti fájl</small></div></div>
+    <div class="nd"><span class="ni">${MARK(14)}</span><div><b>Vela</b><small>nincs átméretezés, nincs keverés</small></div></div>
+    <div class="nd"><span class="ni">${ic('chip', 16)}</span><div><b>WASAPI kizárólagos</b><small>vagy ASIO · natív DSD</small></div></div>
+    <div class="nd"><span class="ni">${ic('usb', 16, 'color:var(--violet)')}</span><div><b>USB Audio DAC</b><small>PCM 768 kHz · DSD512</small></div></div>
+  </div><div class="bpl"><span class="tag bp">Bit-perfect</span>a forrástól a DAC-ig</div>${btns(btn('Bezárás'), btn('Vela indítása', 'pri'))}`;
+  return `<div class="dh">${okic(d.em)}<div><h1>Kész, minden a helyén</h1><p class="sub">Megkerestük a szervert és a DAC-ot.</p></div></div>${srvCard()}${dacCard()}<div style="margin-top:10px">${chk('Indítás a Windowszal', true)}</div>${btns(btn('Bezárás'), btn('Vela indítása', 'pri'))}`;
+}
+
+// ================= Képernyők (A–D közös tartalom) =================
+function content(scr, d, dir) {
+  if (scr === 'welcome') return `<h1>Vela telepítése</h1><p class="sub">Bit-perfect lejátszás, Automix és Connect a saját zenetáradhoz.</p>${kv([['Hely', PATH], ['Szükséges hely', '118 MB'], ['Rendszergazda', 'nem kell']])}<p class="fine">Csak ehhez a Windows-fiókhoz telepít. <a>Licencek</a></p>${btns(btn('Beállítások'), btn('Telepítés', 'pri'))}`;
+  if (scr === 'custom') return `<h1>Beállítások</h1><label class="lb">Telepítés helye</label><div class="fld"><div class="in">${PATH}</div>${btn('Tallózás')}</div><div class="grp">Beállítások</div>${chk('Indítás a Windowszal (a tálcán)', true)}${chk('Asztali parancsikon', false)}${chk('Fájltársítás: <span class="m" style="font-size:11.5px">.flac .dsf .dff .aiff</span>', false)}${btns(`<span class="small m">Szükséges 118 MB<br>szabad 412 GB</span>`, btn('Vissza') + btn('Telepítés', 'pri'))}`;
+  if (scr === 'install') return `<div class="ih"><h1>Telepítés</h1><span class="pct" data-pct>0%</span></div>${dir === 'C' ? '<div style="height:10px"></div>' : prog(d.prog)}<div class="cur" data-cur>${CUR[0]}</div><div class="file m" data-file>${FILES[0]}</div><div class="steps">${STEPS.map(s => `<div class="stp"><i></i><span>${s}</span></div>`).join('')}</div>${btns(`<a class="lnk">Részletek ›</a>`, btn('Mégse'))}`;
+  if (scr === 'done') return doneBody(d.done, d);
+  if (scr === 'error') return `<div class="eh"><span class="wi">${ic('alert', 28)}</span><h1>A Vela most fut</h1></div><p class="txt">A telepítéshez be kell zárni. A lejátszás leáll, a lejátszási sor és a pozíció megmarad.</p><div class="box"><div class="m"><b>Vela.exe</b> · szól: Lidia Mare – Fekete tenger</div><div class="m dim">Kód: VELA-E-RUN · napló: %LOCALAPPDATA%\\Vela\\setup.log</div></div>${btns(btn('Mégse'), btn('Újrapróbálás') + btn('Bezárás és folytatás', 'pri'))}`;
+  if (scr === 'uninstall') return `<h1>Vela eltávolítása</h1><p class="sub">Csak ez a gép érintett, a szerveren minden marad.</p><div style="margin-top:12px">${chk('Beállítások megtartása <span class="dim">(DAC-profilok, EQ, billentyűk)</span>', true)}${chk('Offline gyorsítótár törlése', true, '<b class="r m">2,4 GB</b>')}</div>${kv([['Felszabaduló hely', '2,52 GB'], ['Bejelentkezés', 'anna @ vela-otthon']])}${btns(btn('Mégse'), btn('Eltávolítás', 'bad'))}`;
+  if (scr === 'update') return `<h1>Mi újság?</h1><div class="news">${[['lyr', 'Dalszöveg szavanként', 'Kiterjesztett LRC-nél szavanként kiemel.'], ['mix', 'Gyorsabb Automix', 'Pontosabb ütemillesztés élő felvételeknél.'], ['list', 'Okos listák', 'Hangnem és energia szerinti szabályok.']].map(([i, t, s]) => `<div class="nw">${fic(i, 24)}<div><b>${t}</b><span>${s}</span></div></div>`).join('')}</div><div class="ln full"><i></i></div><div class="okl m">Letöltve, ellenőrizve (aláírás rendben)</div>${btns(btn('Később'), btn('Frissítés a dal végén', 'pri'))}`;
+  return '';
+}
+function contentE(scr, d) {
+  if (scr === 'welcome') return `<div class="eh1 lg" style="position:static">${LOGO(132)}</div><p class="sub">Bit-perfect lejátszás a saját zenetáradhoz.</p><span class="btn pri big">Telepítés</span><div class="tiny m">${PATH} · 118 MB · rendszergazda nélkül</div><a class="lnk">Beállítások ›</a>`;
+  if (scr === 'custom') return `<div style="text-align:left"><h1>Beállítások</h1><div class="fld" style="margin-top:12px"><div class="in">${PATH}</div>${btn('Tallózás')}</div><div style="margin-top:8px">${chk('Indítás a Windowszal (a tálcán)', true)}${chk('Asztali parancsikon', false)}${chk('Fájltársítás: <span class="m" style="font-size:11.5px">.flac .dsf .dff .aiff</span>', false)}</div></div>${btns(btn('Vissza'), btn('Telepítés', 'pri'))}`;
+  if (scr === 'install') return `<div style="margin-top:26px;display:flex;justify-content:center">${d.prog === 'P2' ? markProg(110) : `<div style="width:100%">${prog(d.prog)}</div>`}</div><span class="pct" data-pct>0%</span><div class="cur" data-cur style="color:var(--t2)">${CUR[0]}</div>`;
+  if (scr === 'done') return doneBody(d.done, d);
+  if (scr === 'error') return `<div style="display:flex;justify-content:center;margin-top:14px" class="eh"><span class="wi">${ic('alert', 34)}</span></div><h1 style="margin-top:10px">A Vela most fut</h1><p class="txt">A telepítéshez be kell zárni. A lejátszási sor és a pozíció megmarad.</p><div class="box m" style="text-align:left">Vela.exe · szól: Lidia Mare – Fekete tenger</div>${btns(btn('Mégse'), btn('Bezárás és folytatás', 'pri'))}`;
+  if (scr === 'uninstall') return `<div style="text-align:left"><h1>Vela eltávolítása</h1><p class="sub">A zenéd a szerveren marad, csak ez a gép érintett.</p><div style="margin-top:12px">${chk('Beállítások megtartása', true)}${chk('Offline gyorsítótár törlése', true, '<b class="r m">2,4 GB</b>')}</div></div>${btns(btn('Mégse'), btn('Eltávolítás', 'bad'))}`;
+  if (scr === 'update') return `<div class="upd" style="margin-top:14px"><small>ÚJ VERZIÓ</small><b>1.1.0</b><span>jelenlegi: 1.0.0 · 38 MB · ellenőrizve</span></div><p class="sub">Dalszöveg szavanként · gyorsabb Automix · okos listák</p>${btns(btn('Később'), btn('Frissítés a dal végén', 'pri'))}`;
+  return '';
+}
+
+// ================= Irányonkénti háttér és oldalsáv =================
+const BG = {
+  A: () => `<div class="hero"><div class="mood w"></div><div class="mood c"></div><div class="mood d"></div><div class="wm">${MARK(360, true)}</div><div class="lg">${LOGO(96)}</div></div>`,
+  B: () => `<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="lg">${LOGO(96)}</div><div class="glass"></div>`,
+  C: () => `<div class="deckbg"><div class="mood w"></div><div class="mood c"></div><div class="mood d"></div></div><div class="lg">${LOGO(80)}</div>${vinyl()}`,
+  D: () => `<div class="face"></div><div class="disp"></div><div class="lg">${MARK(22)}</div>`,
+  E: () => `<div class="glow"></div>`,
+};
+function sideAB(scr, d) {
+  if (scr === 'install') return feat(d.side);
+  if (scr === 'uninstall') return `<div class="unm"><b>A zenéd a szerveren marad.</b><span>A zenetár, a listák és a kedvencek a szerveren vannak. Innen csak az app és a gyorsítótár tűnik el.</span></div>`;
+  if (scr === 'update') return `<div class="upd"><small>ÚJ VERZIÓ</small><b>1.1.0</b><span>jelenlegi: 1.0.0 · 38 MB</span></div>`;
+  return slogan();
+}
+function sideC(scr) {
+  if (scr === 'install') return `<div class="cap"><b>33⅓</b> · <span data-cur>${CUR[0]}</span></div><div class="ver" style="margin-top:4px">A lemez addig forog, amíg a telepítés tart.</div>`;
+  if (scr === 'uninstall') return `<div class="slg">A zenéd a szerveren marad.</div><div class="ver">Csak ez a gép érintett.</div>`;
+  if (scr === 'update') return `<div class="cap"><b>ÚJ VERZIÓ 1.1.0</b> · jelenlegi: 1.0.0</div>`;
+  return `<div class="slg">A saját zenetárad, veszteség nélkül.</div>${ver()}`;
+}
+function sideD(scr) {
+  const D = {
+    welcome: `<div class="s1">VELA 1.0.0 · WINDOWS 10/11 · X64</div><div class="s2">TELEPÍTÉSRE KÉSZ</div><div class="s3">118 MB · RENDSZERGAZDA NÉLKÜL · CSAK EHHEZ A FIÓKHOZ</div>`,
+    custom: `<div class="s1">BEÁLLÍTÁSOK</div><div class="s2">118 MB</div><div class="s3">SZABAD: 412 GB · C:</div>`,
+    install: `<div class="s1">TELEPÍTÉS · <span data-dst>${DST[0]}</span></div><div class="s2" data-pct>0%</div>${leds()}`,
+    done: `<div class="s1">KÉSZ</div><div class="s2 ok">● vela-otthon</div><div class="s3">USB AUDIO DAC · 768 kHz · DSD512 · BIT-PERFECT</div>`,
+    error: `<div class="s1">HIBA · VELA-E-RUN</div><div class="s2">A VELA MOST FUT</div><div class="s3">A SOR ÉS A POZÍCIÓ MEGMARAD</div>`,
+    uninstall: `<div class="s1">ELTÁVOLÍTÁS</div><div class="s2">2,52 GB</div><div class="s3">FELSZABADUL · A ZENE A SZERVEREN MARAD</div>`,
+    update: `<div class="s1">FRISSÍTÉS</div><div class="s2">1.0.0 → 1.1.0</div><div class="s3">LETÖLTVE · ALÁÍRÁS RENDBEN</div>`,
+  };
+  return `<div class="dsp">${D[scr]}</div>`;
+}
+const SIDE = { A: sideAB, B: sideAB, C: sideC, D: sideD, E: () => '' };
+
+const DIRS = {
+  A: { n:'Hi-fi doboz', w:'A minta: képi bal panel vitorlával, jobbra tárgyszerű adatok.', prog:'P1', side:'F1', done:'K1', open:'N1', trans:'V1', em:'E1', err:'H1',
+       plus:'Átlátható, sok pontos adat, a mintád szerint. A bal panel színe a hangulatot követi (meleg → hideg a kész képernyőn).', minus:'A legkevésbé meglepő: így néz ki egy gondos, de hagyományos telepítő.' },
+  B: { n:'Borítófény', w:'Mint az app: színes fény járja át az egész ablakot, a tartalom üvegkártyán.', prog:'P6', side:'F1', done:'K1', open:'N3', trans:'V3', em:'E3', err:'H2',
+       plus:'Pontosan az app hangulata (B – Borítófény): az első perctől ugyanaz a világ. A fényfoltok lassan sodródnak.', minus:'Kevésbé „műszeres”. A színes fény elvonhatja a figyelmet a szövegről (az üveg ezt tompítja).' },
+  C: { n:'Bakelit', w:'Forgó lemez a bal oldalon, a hangkar útja mutatja a haladást.', prog:'P3', side:'F1', done:'K3', open:'N4', trans:'V1', em:'E4', err:'H1',
+       plus:'Egyedi és emlékezetes, a Most szól bakelitjét idézi. A haladás kézzelfogható: a kar a külső barázdától a címke felé halad.', minus:'A lemez sok helyet foglal, a funkció-bemutató csak egy sorban fér el.' },
+  D: { n:'Előlap', w:'Mint egy hifi készülék előlapja: izzó kijelző, LED-sor, pontos adatok.', prog:'P4', side:'F2', done:'K1', open:'N2', trans:'V2', em:'E1', err:'H2',
+       plus:'A legtechnikaibb, „audiofil” karakter. A kijelző mindig egy mondatban mondja meg, mi történik.', minus:'Retró hatású lehet, és kevésbé illik az app üveges, fényes világához.' },
+  E: { n:'Egy gomb', w:'Kicsi és gyors: egy nagy gomb, a jel sávjai mutatják a haladást.', prog:'P2', side:'F3', done:'K2', open:'N2', trans:'V3', em:'E2', err:'H3',
+       plus:'A leggyorsabb: egy kattintás, és pár másodperc múlva szól a zene. Kicsi ablak (520×340).', minus:'Elsőre kevesebb információ látszik (a részletek a Beállítások mögött). Kevésbé „prémium dobozbontás”.' },
+};
+const SCR = [['welcome', 'Üdvözlés'], ['custom', 'Beállítások'], ['install', 'Telepítés'], ['done', 'Kész'], ['error', 'Hiba: fut a Vela'], ['uninstall', 'Eltávolítás'], ['update', 'Frissítés']];
+
+function win(dir, scr, o = {}) {
+  const d = Object.assign({}, DIRS[dir], o);
+  const mood = { done:'cold', error:'dim', uninstall:'dim' }[scr] || 'warm';
+  const title = scr === 'uninstall' ? 'Vela eltávolító' : scr === 'update' ? 'Vela frissítés' : 'Vela telepítő';
+  const cls = `iw d${dir}${dir === 'E' ? ' cmp' : ''} mood-${mood} st-${scr} em-${d.em} eh-${d.err}${o.intro ? ' on-' + d.open : ''}`;
+  return `<div class="${cls}" data-dir="${dir}"><div class="bgk">${BG[dir]()}</div>`
+    + `<div class="side"><div class="lay">${SIDE[dir](scr, d)}</div></div>`
+    + `<div class="main"><div class="lay"><div class="ct">${dir === 'E' ? contentE(scr, d) : content(scr, d, dir)}</div></div></div>`
+    + `<div class="tb">${MARK(14)}<span class="tt">${title}</span><div class="wc"><span>${ic('min', 14)}</span><span>${ic('x', 14)}</span></div></div></div>`;
+}
+
+// ================= Élő részek =================
+function setP(root, p) {
+  root.querySelectorAll('[data-pct]').forEach(e => { const t = Math.round(p * 100) + '%'; if (e.textContent !== t) e.textContent = t; });
+  root.querySelectorAll('.wf').forEach(w => { const n = w.children.length; [...w.children].forEach((b, i) => b.classList.toggle('on', i < Math.round(p * n))); });
+  root.querySelectorAll('.led').forEach(w => { const n = w.children.length, q = w.dataset.r ? Math.max(0, p - .015 * (1 + Math.sin(performance.now() / 110))) : p; [...w.children].forEach((b, i) => b.classList.toggle('on', i < Math.round(q * n))); });
+  root.querySelectorAll('.mkp .f').forEach(r => { const a = +r.dataset.a, b = +r.dataset.b; r.style.transform = `scaleY(${Math.max(0, Math.min(1, (p - a) / (b - a)))})`; });
+  root.querySelectorAll('.vin').forEach(v => { if (v.classList.contains('demo') || root.classList.contains('st-install')) v.style.setProperty('--a', (16 + 18 * p).toFixed(2) + 'deg'); });
+  root.querySelectorAll('.vu .ndl').forEach(n => n.style.transform = `rotate(${(-50 + 100 * p).toFixed(1)}deg)`);
+  root.querySelectorAll('.ln.live i').forEach(i => i.style.width = (p * 100).toFixed(1) + '%');
+  const si = Math.min(3, Math.floor(p * 4));
+  root.querySelectorAll('.stp').forEach((s, i) => { const c = 'stp' + (p >= (i + 1) / 4 ? ' ok' : i === si ? ' on' : ''); if (s.className !== c) { s.className = c; s.firstElementChild.innerHTML = c.endsWith('ok') ? ic('check', 11, 'stroke-width:3') : ''; } });
+  root.querySelectorAll('[data-cur]').forEach(e => { if (e.textContent !== CUR[si]) e.textContent = CUR[si]; });
+  root.querySelectorAll('[data-dst]').forEach(e => { if (e.textContent !== DST[si]) e.textContent = DST[si]; });
+  root.querySelectorAll('[data-file]').forEach(e => { const f = FILES[Math.min(FILES.length - 1, Math.floor(p * FILES.length))]; if (e.textContent !== f) e.textContent = f; });
+}
+const now = () => performance.now();
+function stamp(el) { el.dataset.t0 = now(); el.querySelectorAll('[data-feat],[data-log],[data-cd],[data-msgs]').forEach(e => e.dataset.t0 = now()); }
+function tick() {
+  const t = now();
+  document.querySelectorAll('[data-loop]').forEach(el => { const per = +(el.dataset.loop || 7500), e = (t - el.dataset.t0) % per; setP(el, Math.min(1, e / (per - 1200))); });
+  document.querySelectorAll('[data-feat]').forEach(f => {
+    const k = Math.floor((t - f.dataset.t0) / 2600) % FEAT.length;
+    if (f.dataset.k != k) { f.dataset.k = k; f.querySelectorAll('.fi').forEach((e, i) => e.classList.toggle('on', i === k)); f.querySelectorAll('.dots i').forEach((e, i) => e.classList.toggle('on', i === k)); }
+  });
+  document.querySelectorAll('[data-log]').forEach(l => {
+    const n = Math.floor((t - l.dataset.t0) / 260) % (LOG.length + 6);
+    if (l.dataset.n != n) { l.dataset.n = n; l.innerHTML = LOG.slice(0, Math.min(n, LOG.length)).slice(-12).map(s => `<div class="${s.startsWith('▸') ? 'h' : ''}">${s}</div>`).join(''); }
+  });
+  document.querySelectorAll('[data-cd]').forEach(c => { const v = String(Math.max(0, 5 - Math.floor(((t - c.dataset.t0) % 6000) / 1000))); if (c.textContent !== v) c.textContent = v; });
+  document.querySelectorAll('[data-msgs]').forEach(m => {
+    const L = m.dataset.msgs.split('|'), k = Math.floor((t - m.dataset.t0) / 1100) % L.length;
+    if (m.dataset.k != k) { m.dataset.k = k; m.textContent = L[k]; m.classList.remove('sw'); void m.offsetWidth; m.classList.add('sw'); }
+  });
+  requestAnimationFrame(tick);
+}
+
+function fit(f) {
+  const c = f.firstElementChild; if (!c) return;
+  const w = c.offsetWidth, h = c.offsetHeight, s = Math.min(1, f.clientWidth / w);
+  c.style.transform = `translateX(${Math.max(0, (f.clientWidth - w * s) / 2)}px) scale(${s})`;
+  f.style.height = Math.ceil(h * s) + 'px';
+}
+const fitAll = () => document.querySelectorAll('.fit').forEach(fit);
+new ResizeObserver(fitAll).observe(document.body);
+
+function mount(f, html, o = {}) {
+  f.innerHTML = html;
+  const r = f.firstElementChild;
+  stamp(r);
+  if (o.loop) r.dataset.loop = o.loop === true ? 7500 : o.loop;
+  if (o.p != null) setP(r, o.p);
+  fit(f);
+  return r;
+}
+
+// képernyőváltás meglévő ablakon belül
+function swap(root, scr, o = {}) {
+  const dir = root.dataset.dir, d = Object.assign({}, DIRS[dir], o);
+  const tmp = document.createElement('div'); tmp.innerHTML = win(dir, scr, o);
+  const nw = tmp.firstElementChild;
+  const wasInstall = root.classList.contains('st-install');
+  root.className = nw.className;
+  root.querySelector('.tb .tt').textContent = nw.querySelector('.tb .tt').textContent;
+  const rep = (sel, tr) => {
+    const el = root.querySelector(sel), old = el.querySelector('.lay:last-child');
+    const neu = nw.querySelector(sel + ' .lay');
+    if (old) { old.className = 'lay out-' + tr; setTimeout(() => old.remove(), 200); }
+    neu.className = 'lay in-' + tr; el.appendChild(neu); stamp(neu);
+  };
+  rep('.side', 'fade'); rep('.main', d.trans);
+  root.toggleAttribute('data-loop', false);
+  if (scr === 'install') { root.dataset.loop = o.loop || 7500; root.dataset.t0 = now(); }
+  if (scr !== 'install') root.querySelectorAll('.vin').forEach(v => v.style.removeProperty('--a'));
+  if (wasInstall && scr !== 'install') root.querySelectorAll('.disc').forEach(disc => {
+    const m = getComputedStyle(disc).transform, a = m && m !== 'none' ? Math.atan2(+m.split(',')[1], +m.split('(')[1].split(',')[0]) * 180 / Math.PI : 0;
+    disc.animate([{ transform: `rotate(${a}deg)` }, { transform: `rotate(${a + 260}deg)` }], { duration: 2400, easing: 'cubic-bezier(.15,.6,.3,1)', fill: 'forwards' });
+  });
+  if (scr === 'install') root.querySelectorAll('.disc').forEach(disc => disc.getAnimations().forEach(a => { if (a instanceof CSSAnimation) return; a.cancel(); }));
+}
+
+// ================= 1. Irány =================
+let S = { dir:'A', scr:'welcome', run:0 };
+const big = document.getElementById('big');
+function pickDir(k) {
+  S.dir = k; S.scr = 'welcome'; S.run++;
+  document.querySelectorAll('.pick').forEach(p => p.classList.toggle('on', p.dataset.k === k));
+  const d = DIRS[k];
+  document.getElementById('dnotes').innerHTML = `<div><h4>Mi tetszhet benne</h4><p>${d.plus}</p></div><div><h4>Mire figyelj</h4><p>${d.minus}</p></div><div><h4>Az irány alapjai</h4><p class="codes">${[d.prog, d.side, d.done, d.open, d.trans, d.em, d.err].join(' · ')}</p></div>`;
+  mount(big, win(k, 'welcome', { intro:true }));
+  drawTabs();
+  const th = document.getElementById('thumbs');
+  th.innerHTML = SCR.map(([s, t]) => `<div class="th" data-s="${s}"><p class="thc">${t}</p><div class="fit"></div></div>`).join('');
+  th.querySelectorAll('.th').forEach(e => { mount(e.querySelector('.fit'), win(k, e.dataset.s), { p:.62 }); e.onclick = () => { go(e.dataset.s); big.scrollIntoView({ block:'center', behavior:'smooth' }); }; });
+}
+function drawTabs() {
+  document.getElementById('tabs').innerHTML = SCR.map(([s, t]) => `<button data-s="${s}" class="${s === S.scr ? 'on' : ''}">${t}</button>`).join('') + `<button class="play" id="play">${ic('play', 12)} Végigjátszás</button>`;
+  document.querySelectorAll('#tabs [data-s]').forEach(b => b.onclick = () => go(b.dataset.s));
+  document.getElementById('play').onclick = play;
+}
+function go(s, o = {}) {
+  if (!o.keep) S.run++;
+  S.scr = s; swap(big.firstElementChild, s, o);
+  document.querySelectorAll('#tabs [data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  if (s !== 'install') setP(big.firstElementChild, 0);
+}
+function play() {
+  const run = ++S.run, wait = ms => new Promise(r => setTimeout(r, ms));
+  S.scr = 'welcome'; mount(big, win(S.dir, 'welcome', { intro:true })); drawTabs();
+  (async () => {
+    await wait(2000); if (run !== S.run) return;
+    go('install', { keep:true, loop:8200 });
+    await wait(7100); if (run !== S.run) return;
+    go('done', { keep:true });
+  })();
+}
+document.getElementById('picks').innerHTML = Object.entries(DIRS).map(([k, d]) => `<button class="pick" data-k="${k}"><span class="tp"><span class="let">${k}</span><b>${d.n}</b></span><span class="w">${d.w}</span></button>`).join('');
+document.querySelectorAll('.pick').forEach(p => p.onclick = () => pickDir(p.dataset.k));
+
+// ================= Opciókártyák =================
+function cards(id, list) {
+  const box = document.getElementById(id);
+  box.innerHTML = list.map(o => `<div class="opt"><div class="pv"><div class="fit"></div><button class="replay">${ic('refresh', 13)} Újra</button></div><div class="meta"><div class="hd"><span class="code">${o.c}</span><b>${o.t}</b>${o.tg ? `<span class="tg${o.pk ? ' pk' : ''}">${o.tg}</span>` : ''}</div><span class="d">${o.d}</span></div></div>`).join('');
+  [...box.children].forEach((el, i) => {
+    const o = list[i], f = el.querySelector('.fit');
+    const run = () => { clearInterval(f._iv); clearTimeout(f._to); const r = mount(f, o.html(), o.mo || {}); if (o.init) o.init(r, f); };
+    el.querySelector('.replay').onclick = run; run();
+  });
+}
+const widget = (inner, w = 380) => `<div style="width:${w}px;padding:18px 20px;border-radius:12px;background:#0D0D10;border:1px solid var(--b2)">${inner}</div>`;
+const pctRow = () => `<div class="ih" style="margin-bottom:4px"><span style="font-size:13px;color:var(--t2)" data-cur>${CUR[0]}</span><span class="pct" style="font-size:22px" data-pct>0%</span></div>`;
+
+cards('o-P', [
+  { c:'P1', t:'Hullámforma', tg:'a minta', d:'64 sáv, a kész rész spektrumszínű, mint a lejátszó tekerője.', html:() => widget(pctRow() + prog('P1')), mo:{ loop:true } },
+  { c:'P2', t:'A jel sávjai', d:'A Vela-jel négy sávja telik meg sorban. A jel maga a haladás.', html:() => widget(`<div style="display:flex;align-items:center;gap:22px">${markProg(110)}<div><span class="pct" data-pct>0%</span><div class="cur" data-cur style="color:var(--t2)">${CUR[0]}</div></div></div>`), mo:{ loop:true } },
+  { c:'P3', t:'Hangkar a lemezen', tg:'javaslat', pk:true, d:'A lemez forog, a kar a külső barázdától a címke felé halad. A végén visszatér a helyére.', html:() => `<div style="position:relative;width:300px;height:310px">${vinyl(true)}</div>`, mo:{ loop:true } },
+  { c:'P4', t:'LED-sor', d:'Két csatorna szegmenses kijelzője, mint egy erősítő szintjelzője.', html:() => widget(pctRow() + `<div class="pw">${leds()}</div>`), mo:{ loop:true } },
+  { c:'P5', t:'VU-mérő', d:'Mutatós műszer, a tű a valós haladással lép.', html:() => widget(`<div style="display:flex;justify-content:center">${vu()}</div>`, 300), mo:{ loop:true } },
+  { c:'P6', t:'Vonal és nagy szám', d:'A legcsendesebb: vékony, izzó spektrumvonal, fölötte a százalék.', html:() => widget(`<div class="p6"><span class="pct" data-pct>0%</span><div class="ln live"><i></i></div><div class="cur" data-cur style="color:var(--t2);margin-top:10px">${CUR[0]}</div></div>`), mo:{ loop:true } },
+]);
+cards('o-F', [
+  { c:'F1', t:'Funkció-bemutató', tg:'a minta', d:'Automix → Dalszöveg → Connect → Bit-perfect, ötmásodpercenként vált (itt gyorsítva).', html:() => win('A', 'install', { side:'F1' }), mo:{ loop:true } },
+  { c:'F2', t:'Élő napló', d:'A bal panelen fut, mit másol és regisztrál éppen. Technikai, de olvasható.', html:() => win('A', 'install', { side:'F2' }), mo:{ loop:true } },
+  { c:'F3', t:'Csend', d:'Nincs bemutató, marad a szlogen. Semmi nem vonja el a figyelmet.', html:() => win('A', 'install', { side:'F3' }), mo:{ loop:true } },
+]);
+cards('o-K', [
+  { c:'K1', t:'Szerver- és DAC-kártya', tg:'a minta', d:'A megtalált szerver és DAC egy-egy kártyán. Több szervernél lista, ha nincs találat, ezt írja ki.', html:() => win('A', 'done', { done:'K1' }) },
+  { c:'K2', t:'Visszaszámlálás', d:'Öt másodperc múlva magától indul az app, előre kiválasztott szerverrel és DAC-kal.', html:() => win('A', 'done', { done:'K2' }) },
+  { c:'K3', t:'Jelút', tg:'javaslat', pk:true, d:'Megmutatja, hogyan fog szólni a zene ezen a gépen: szerver → Vela → WASAPI → DAC.', html:() => win('A', 'done', { done:'K3' }) },
+]);
+cards('o-N', [
+  { c:'N1', t:'Beúszás', tg:'a minta', d:'Az ablak 0,98-ról nő fel és előtűnik, a vízjel lassan a helyére úszik.', html:() => win('A', 'welcome', { intro:true }) },
+  { c:'N2', t:'A jel felépül', d:'Mint a splash: a vitorla beúszik, a négy sáv egyenként lenő, utána jön a tartalom.', html:() => win('A', 'welcome', { intro:true }).replace('on-N1', 'on-N2') },
+  { c:'N3', t:'Fény gyúl', d:'Sötétből gyúlnak ki a színes fények, aztán előtűnik a tartalom.', html:() => win('B', 'welcome', { intro:true }) },
+  { c:'N4', t:'Lemez kicsúszik', d:'A lemez forogva a helyére gördül, a kar a nyugalmi helyére lendül.', html:() => win('C', 'welcome', { intro:true }) },
+]);
+const flip = (dir, tr) => (r, f) => { let s = 'welcome'; f._iv = setInterval(() => { s = s === 'welcome' ? 'custom' : 'welcome'; swap(r, s, { trans:tr }); }, 2200); };
+cards('o-V', [
+  { c:'V1', t:'Áttűnés és csúszás', tg:'a minta', d:'A régi tartalom elhalványul, az új 12 px-ről csúszik a helyére.', html:() => win('A', 'welcome'), init:flip('A', 'V1') },
+  { c:'V2', t:'Lapozás', d:'Mint egy varázsló lapjai: a régi balra, az új jobbról érkezik.', html:() => win('A', 'welcome'), init:flip('A', 'V2') },
+  { c:'V3', t:'Mélység', d:'A régi kissé hátralép és elhalványul, az új előlép.', html:() => win('B', 'welcome'), init:flip('B', 'V3') },
+]);
+cards('o-E', [
+  { c:'E1', t:'Pipa kirajzolódik', tg:'a minta', d:'A bit-perfect jel pipája kirajzolódik, utána a kártyák lépcsőzve beúsznak.', html:() => win('A', 'done', { em:'E1' }) },
+  { c:'E2', t:'A jel megszólal', d:'A jel négy sávja egyszer „kileng”, mint egy szintjelző, aztán jönnek a kártyák.', html:() => win('A', 'done', { em:'E2' }) },
+  { c:'E3', t:'Fényhullám', d:'Fénycsík fut végig az ablakon, közben a fények melegről hidegre váltanak.', html:() => win('B', 'install', { em:'E3' }), mo:{ p:1 }, init:r => { r._to = setTimeout(() => swap(r, 'done', { em:'E3' }), 700); } },
+  { c:'E4', t:'A kar visszatér', d:'A lemez lelassul és megáll, a kar felemelkedik és visszatér a helyére.', html:() => win('C', 'install'), mo:{ p:.97 }, init:r => { r._to = setTimeout(() => swap(r, 'done'), 900); } },
+]);
+cards('o-H', [
+  { c:'H1', t:'Bólintás', tg:'a minta', d:'A figyelmeztető ikon egyszer „bólint” (1 → 1,08 → 1).', html:() => win('A', 'error', { err:'H1' }) },
+  { c:'H2', t:'Felizzó keret', d:'A részletek doboza egyszer borostyánszínűen felizzik, ott a teendő.', html:() => win('A', 'error', { err:'H2' }) },
+  { c:'H3', t:'Nyugalom', d:'Semmi mozgás, csak megjelenik.', html:() => win('A', 'error', { err:'H3' }) },
+]);
+const MSGS = 'Kapcsolódás: vela-otthon|USB Audio DAC felismerve · DSD512|Zenetár betöltése · 16 902 dal';
+cards('o-S', [
+  { c:'S1', t:'Borítómozaik (X3)', tg:'már választott', d:'A gyorsítótárban lévő borítók felvillannak a jel mögött. Első indításkor, még borítók nélkül, a jel animációja.', html:() => `<div class="spl"><div class="mos">${Array.from({ length: 40 }, (_, i) => `<div style="--i:${(i * 7) % 24};background:${COV[i % 10]}"></div>`).join('')}</div><div class="veil"></div><div class="cm">${MARK(96)}</div><div class="st">ZENETÁR BETÖLTÉSE</div></div>` },
+  { c:'S2', t:'Bitről bitre', tg:'a minta', d:'Az utoljára hallgatott album színei a háttérben, sodródó vízjel, szlogen, alatta mi történik éppen.', html:() => `<div class="spl s2"><div class="c1"></div><div class="swm">${MARK(420)}</div><div class="slg2 lg" style="position:absolute;left:32px;top:30px">${LOGO(132)}</div><div class="bt">Bitről bitre.</div><div class="lnw"><div class="ln live"><i></i></div></div><div class="sst m"><span class="msg" data-msgs="${MSGS}"></span><span>1.0.0</span></div></div>`, mo:{ loop:6000 } },
+  { c:'S3', t:'Mozaik és állapotsor', d:'A kettő együtt: halványabb borítómozaik és albumszín, középen a jel, alul az állapot és a haladás.', html:() => `<div class="spl s3"><div class="mos">${Array.from({ length: 40 }, (_, i) => `<div style="--i:${(i * 7) % 24};background:${COV[i % 10]}"></div>`).join('')}</div><div class="veil"></div><div class="c1" style="opacity:.6"></div><div class="cm">${MARK(88)}</div><div class="lnw"><div class="ln live"><i></i></div></div><div class="sst m"><span class="msg" data-msgs="${MSGS}"></span><span>vela-otthon · USB Audio DAC</span></div></div>`, mo:{ loop:6000 } },
+]);
+
+pickDir('A');
+requestAnimationFrame(tick);
+document.fonts && document.fonts.ready.then(fitAll);
+</script>
+</body>
+</html>
