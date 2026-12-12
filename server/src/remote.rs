@@ -104,7 +104,11 @@ pub enum Command {
     Next,
     Previous,
     Jump { index: u32 },
-    Seek { position_ms: u64 },
+    // Külön is átnevezve: az OpenAPI-leírás nem ismeri a `rename_all_fields`-et.
+    Seek {
+        #[serde(rename = "positionMs")]
+        position_ms: u64,
+    },
     /// Új sor ezekből a számokból, a `start`-adiktól.
     Load { tracks: Vec<i64>, start: u32 },
     /// A sor végére.

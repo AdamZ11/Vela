@@ -5862,7 +5862,7 @@
           {
             "type": "object",
             "required": [
-              "position_ms",
+              "positionMs",
               "action"
             ],
             "properties": {
@@ -5872,7 +5872,7 @@
                   "seek"
                 ]
               },
-              "position_ms": {
+              "positionMs": {
                 "type": "integer",
                 "format": "int64",
                 "minimum": 0

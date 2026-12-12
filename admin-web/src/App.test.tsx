@@ -169,6 +169,49 @@ describe('beállítások', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ onlineLyrics: true });
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
   });
+
+  it('Vela Connect: a csatlakozott eszközök, szünet egy kattintással, kikapcsolás', async () => {
+    let connectEnabled = true;
+    const track = { id: 11, title: 'Partvonal', artist: 'Lidia Mare', album: 'Fekete tenger', durationSecs: 241, quality: 'hires', format: 'FLAC 24/96', cover: null };
+    const calls = mockApi({
+      ...emptyServer,
+      'GET /api/setup': { needed: false },
+      'GET /api/me': { user: user(), session: session() },
+      'GET /api/settings': () => ({ onlineLyrics: false, onlineMetadata: false, connectEnabled }),
+      'PATCH /api/settings': (body: { connectEnabled?: boolean }) => {
+        connectEnabled = body.connectEnabled ?? connectEnabled;
+        return { onlineLyrics: false, onlineMetadata: false, connectEnabled };
+      },
+      'GET /api/connect/sessions': () =>
+        connectEnabled
+          ? [
+              {
+                id: 9,
+                name: 'Nappali PC',
+                platform: 'windows',
+                output: 'Topping G5 · USB',
+                userId: 1,
+                username: 'adam',
+                track,
+                state: { revision: 1, index: 0, positionMs: 3000, playing: true, format: 'FLAC 24/96 · Bit-perfect' },
+              },
+            ]
+          : [],
+      'POST /api/connect/devices/9/command': null,
+    });
+    history.replaceState(null, '', '/beallitasok');
+    renderApp();
+    expect(await screen.findByText('Nappali PC')).toBeInTheDocument();
+    expect(screen.getByText('Partvonal · Lidia Mare · Topping G5 · USB · FLAC 24/96 · Bit-perfect')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Szünet' }));
+    expect(await screen.findByText('Szünet: Nappali PC.')).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/api/connect/devices/9/command')?.body).toEqual({ action: 'pause' });
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Eszközök közti vezérlés és átadás' }));
+    expect(await screen.findByText('A Vela Connect kikapcsolva. Az appok kapcsolatai bezárultak.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ connectEnabled: false });
+    await waitFor(() => expect(screen.queryByText('Nappali PC')).not.toBeInTheDocument());
+  });
 });
 
 describe('metaadatok', () => {
