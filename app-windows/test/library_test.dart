@@ -308,8 +308,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('meghallgatás: 30 mp után jelenti a szervernek, egyszer', (tester) async {
+  testWidgets('meghallgatás: 30 mp után jelenti a szervernek, egyszer; a kezdőlap frissül', (tester) async {
     await pumpShell(tester);
+    final homes = server.requests.where((r) => r.url.path == '/api/home').length;
     final list = [for (final t in tracks) api.Track.fromJson(t)];
     container.read(playerProvider.notifier).playTracks(list);
     engine.emit(const StateChanged(PlaybackState.playing));
@@ -322,6 +323,8 @@ void main() {
     final plays = server.requests.where((r) => r.url.path == '/api/plays').toList();
     expect(plays, hasLength(1));
     expect(plays.single.body, contains('"trackId":11'));
+    await tester.pump();
+    expect(server.requests.where((r) => r.url.path == '/api/home').length, homes + 1, reason: 'a „Folytasd” az új számot mutatja');
   });
 
   testWidgets('távoli elérés: a beállított minőségben kéri a számot', (tester) async {

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vela_api/vela_api.dart' as api;
 import 'package:vela_engine/vela_engine.dart';
 
+import 'library_data.dart' show homeProvider;
 import 'session.dart';
 import 'settings.dart';
 
@@ -807,6 +808,7 @@ class PlayerController extends Notifier<PlayerViewState> {
   }
 
   /// Egy szerverszám „meghallgatva”, ha legalább a fele (de 30 mp-nél nem több) szólt.
+  /// Utána a kezdőlap (a „Folytasd” és a „Nemrég hallgatott”) magától frissül.
   void _maybeReport(int index) {
     if (_reported.contains(index) || index >= state.queue.length) return;
     final track = state.queue[index].track;
@@ -818,7 +820,9 @@ class PlayerController extends Notifier<PlayerViewState> {
     _reported.add(index);
     final session = ref.read(sessionProvider).value;
     if (session is! LoggedIn) return;
-    unawaited(session.client.reportPlay(track.id, playedMs: state.position.inMilliseconds).then((_) {}, onError: (_) {}));
+    unawaited(session.client.reportPlay(track.id, playedMs: state.position.inMilliseconds).then((_) {
+      if (ref.mounted) ref.invalidate(homeProvider);
+    }, onError: (_) {}));
   }
 
   void togglePlay() {

@@ -55,6 +55,11 @@ async fn mock_search(State(m): State<Arc<Mock>>, Query(q): Query<HashMap<String,
     match q.get("track_name").map(String::as_str) {
         // Más hosszú felvétel: a szerver nem fogadhatja el.
         Some("Mélyvíz") => Json(json!([{ "id": 3, "trackName": "Mélyvíz", "duration": 245.0, "instrumental": false, "plainLyrics": "más", "syncedLyrics": null }])),
+        // Két időzített felvétel: a hosszban közelebbi kell (a másikhoz időzített szöveg csúszna).
+        Some("Apály") => Json(json!([
+            { "id": 4, "trackName": "Apály", "duration": 3.5, "instrumental": false, "plainLyrics": "rádió", "syncedLyrics": "[00:02.00]rádió" },
+            { "id": 5, "trackName": "Apály", "duration": 1.2, "instrumental": false, "plainLyrics": "album", "syncedLyrics": "[00:00.40]album" }
+        ])),
         _ => Json(json!([])),
     }
 }
@@ -90,6 +95,7 @@ fn library(root: &Path) {
     write_track(&dir.join("03.wav"), 44_100, 16, 1.0, t("Világítótorony", 3));
     write_track(&dir.join("04.wav"), 44_100, 16, 1.0, t("Mélyvíz", 4));
     write_track(&dir.join("05.wav"), 44_100, 16, 1.0, t("Hazaút", 5));
+    write_track(&dir.join("07.wav"), 44_100, 16, 1.0, t("Apály", 7));
     // Címke nélkül: a cím a fájlnévből jön, az előadó ismeretlen.
     write_track(&root.join("Válogatás").join("06 Hullámtörő.wav"), 44_100, 16, 1.0, T::default());
 }
@@ -161,6 +167,9 @@ async fn lyrics_from_files_and_lrclib() {
     let (status, body) = t.call(Method::GET, &lyrics("Hullámtörő"), None).await;
     assert_eq!((status, body["error"]["code"].as_str()), (StatusCode::NOT_FOUND, Some("no_lyrics")));
     assert_eq!((mock.gets.load(Ordering::SeqCst), mock.searches.load(Ordering::SeqCst)), asked);
+
+    let l = t.get(&lyrics("Apály")).await;
+    assert_eq!(lines(&l), [(json!(400), "album")], "a hosszban legközelebbi felvétel szövege");
 
     // A helyi szöveg bekapcsolt online forrás mellett is előbb jön.
     assert_eq!(t.get(&lyrics("Partvonal")).await["source"], "file");

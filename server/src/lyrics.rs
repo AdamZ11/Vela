@@ -289,9 +289,14 @@ impl Lrclib {
             _ => true,
         };
         let mut candidates: Vec<Record> = records.into_iter().filter(close).collect();
-        // Az időzített szöveg előnyben, aztán a sima szöveg.
+        // Az időzített szöveg előnyben, aztán a sima szöveg; ezeken belül a hosszban
+        // legközelebbi felvétel (más felvételhez időzített szöveg siet vagy késik).
         let missing = |s: &Option<String>| s.as_deref().is_none_or(|s| s.trim().is_empty());
-        candidates.sort_by_key(|r| (missing(&r.synced_lyrics), missing(&r.plain_lyrics)));
+        let off = |r: &Record| match (q.duration, r.duration) {
+            (Some(want), Some(got)) => ((f64::from(want) - got).abs() * 1000.0) as u64,
+            _ => u64::MAX,
+        };
+        candidates.sort_by_key(|r| (missing(&r.synced_lyrics), missing(&r.plain_lyrics), off(r)));
         Ok(candidates.into_iter().next().map(Found::from))
     }
 
