@@ -107,6 +107,8 @@ pub struct AudioFile {
     /// Volt-e a fájlban címke.
     pub tagged: bool,
     pub stream: StreamInfo,
+    /// MQA-fájl (címke vagy a jel alapján).
+    pub mqa: Option<vela_engine::mqa::Mqa>,
 }
 
 /// Egy albumverzió a mappában.
@@ -417,6 +419,7 @@ mod tests {
             modified: SystemTime::UNIX_EPOCH,
             tagged: tags != Tags::default(),
             tags,
+            mqa: None,
             stream: StreamInfo {
                 sample_rate: 44_100,
                 channels: 2,

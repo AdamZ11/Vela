@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id!\", title AS \"title!\", artist_id AS \"artist_id!\", artist_name AS \"artist_name!\", year, genre,\n                  codec AS \"codec!\", sample_rate AS \"sample_rate!\", bits, dsd AS \"dsd!\", channels AS \"channels!\",\n                  quality AS \"quality!\", track_count AS \"track_count!\", duration_ms AS \"duration_ms!\",\n                  version_count AS \"version_count!\", cover, created_at AS \"created_at!\", release_type AS \"release_type!\"\n           FROM album_overview WHERE id = ANY($1)",
+  "query": "SELECT id AS \"id!\", title AS \"title!\", artist_id AS \"artist_id!\", artist_name AS \"artist_name!\", year, genre,\n                  codec AS \"codec!\", sample_rate AS \"sample_rate!\", bits, dsd AS \"dsd!\", channels AS \"channels!\",\n                  quality AS \"quality!\", track_count AS \"track_count!\", duration_ms AS \"duration_ms!\",\n                  version_count AS \"version_count!\", cover, created_at AS \"created_at!\", release_type AS \"release_type!\",\n                  mqa AS \"mqa!\"\n           FROM album_overview WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -92,6 +92,11 @@
         "ordinal": 17,
         "name": "release_type!",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "mqa!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -117,8 +122,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "149c225687826c2c42520a8892a3ec5793281b24f111708e6bc51c77de87af73"
+  "hash": "a67857852499ecc823631379393033de271d16d14844c69df265e816516ddcf4"
 }

@@ -69,6 +69,8 @@ pub struct AlbumSummary {
     pub added_at: DateTime<Utc>,
     /// album | live (koncertalbum) | ep | single (kislemez)
     pub release_type: String,
+    /// A legjobb verzió MQA (a DAC bontja ki, ha bit-perfect kapja).
+    pub mqa: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -110,6 +112,8 @@ pub struct AlbumVersion {
     pub cover_width: Option<u32>,
     pub cover_height: Option<u32>,
     pub added_at: DateTime<Utc>,
+    /// Van benne MQA-szám.
+    pub mqa: bool,
 }
 
 /// Egy szám. Az album adatai is benne vannak, hogy a lejátszási sor önállóan megjeleníthesse.
@@ -140,6 +144,10 @@ pub struct Track {
     pub album_title: String,
     pub album_artist: String,
     pub cover: Option<String>,
+    /// MQA-fájl (címke vagy a jel alapján).
+    pub mqa: bool,
+    /// Az MQA eredeti (stúdió) mintavétele Hz-ben, ha a címke megadja.
+    pub mqa_original_rate: Option<u32>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -223,7 +231,8 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
         r#"SELECT id AS "id!", title AS "title!", artist_id AS "artist_id!", artist_name AS "artist_name!", year, genre,
                   codec AS "codec!", sample_rate AS "sample_rate!", bits, dsd AS "dsd!", channels AS "channels!",
                   quality AS "quality!", track_count AS "track_count!", duration_ms AS "duration_ms!",
-                  version_count AS "version_count!", cover, created_at AS "created_at!", release_type AS "release_type!"
+                  version_count AS "version_count!", cover, created_at AS "created_at!", release_type AS "release_type!",
+                  mqa AS "mqa!"
            FROM album_overview WHERE id = ANY($1)"#,
         ids
     )
@@ -249,6 +258,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
             cover: r.cover,
             added_at: r.created_at,
             release_type: r.release_type,
+            mqa: r.mqa,
         })
         .collect();
     Ok(reorder(ids, items, |a| a.id))
@@ -257,7 +267,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
 pub async fn track_details(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Track>> {
     let rows = sqlx::query!(
         r#"SELECT t.id, t.title, t.artist, t.artist_id, t.track_no, t.disc_no, t.year, t.duration_ms, t.codec, t.sample_rate,
-                  t.bits, t.channels, t.dsd, t.quality, t.file_size, t.path, v.id AS version_id, v.album_id,
+                  t.bits, t.channels, t.dsd, t.quality, t.file_size, t.path, v.id AS version_id, v.album_id, t.mqa, t.mqa_original_rate,
                   o.title AS "album_title!", o.artist_name AS "album_artist!", COALESCE(v.cover_hash, o.cover) AS cover
            FROM tracks t
            JOIN album_versions v ON v.id = t.version_id
@@ -292,6 +302,8 @@ pub async fn track_details(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Track
             album_title: r.album_title,
             album_artist: r.album_artist,
             cover: r.cover,
+            mqa: r.mqa,
+            mqa_original_rate: r.mqa_original_rate.and_then(|x| u32::try_from(x).ok()),
         })
         .collect();
     Ok(reorder(ids, items, |t| t.id))
@@ -350,6 +362,8 @@ pub enum QualityFilter {
     Dsd,
     Hires,
     Cd,
+    /// MQA-fájlok (minőségtől függetlenül).
+    Mqa,
 }
 
 impl QualityFilter {
@@ -358,6 +372,7 @@ impl QualityFilter {
             Self::Dsd => "dsd",
             Self::Hires => "hires",
             Self::Cd => "cd",
+            Self::Mqa => "mqa",
         }
     }
 }
@@ -417,7 +432,7 @@ pub async fn albums(State(s): State<AppState>, Query(q): Query<AlbumQuery>) -> A
         r#"SELECT count(*) AS "n!" FROM album_overview o
            WHERE ($1::text[] IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.search_key LIKE ALL($1)))
              AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.artist_id = $2))
-             AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.quality = $3))
+             AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND (v.quality = $3 OR ($3 = 'mqa' AND v.mqa))))
              AND ($4::text IS NULL OR lower(o.genre) = $4)
              AND ($5::text[] IS NULL OR o.release_type = ANY($5))"#,
         pats.as_deref(),
@@ -432,7 +447,7 @@ pub async fn albums(State(s): State<AppState>, Query(q): Query<AlbumQuery>) -> A
         r#"SELECT o.id AS "id!" FROM album_overview o
            WHERE ($1::text[] IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.search_key LIKE ALL($1)))
              AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.artist_id = $2))
-             AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.quality = $3))
+             AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND (v.quality = $3 OR ($3 = 'mqa' AND v.mqa))))
              AND ($4::text IS NULL OR lower(o.genre) = $4)
              AND ($8::text[] IS NULL OR o.release_type = ANY($8))
            ORDER BY CASE WHEN $5 = 'added' THEN o.created_at END DESC,
@@ -467,7 +482,7 @@ pub async fn album_detail(pool: &PgPool, id: i64, version: Option<i64>) -> ApiRe
     let rows = sqlx::query!(
         r#"SELECT v.id, v.title, v.artist_id, ar.name AS artist_name, v.year, v.genre, v.label, v.catalog_number, v.codec,
                   v.sample_rate, v.bits, v.dsd, v.channels, v.quality, v.track_count, v.duration_ms, v.total_bytes, v.dir,
-                  v.cover_hash, v.cover_source, v.cover_file, v.cover_width, v.cover_height, v.created_at
+                  v.cover_hash, v.cover_source, v.cover_file, v.cover_width, v.cover_height, v.created_at, v.mqa
            FROM album_versions v JOIN artists ar ON ar.id = v.artist_id
            WHERE v.album_id = $1
            ORDER BY quality_rank(v.quality) DESC, v.sample_rate DESC, v.bits DESC NULLS LAST, v.id"#,
@@ -502,6 +517,7 @@ pub async fn album_detail(pool: &PgPool, id: i64, version: Option<i64>) -> ApiRe
             cover_width: u32_of(r.cover_width),
             cover_height: u32_of(r.cover_height),
             added_at: r.created_at,
+            mqa: r.mqa,
         })
         .collect();
     let version_id = match version {
@@ -701,7 +717,7 @@ pub async fn tracks(State(s): State<AppState>, Query(q): Query<TrackQuery>) -> A
         r#"SELECT count(*) AS "n!" FROM tracks t
            JOIN album_overview o ON o.best_version_id = t.version_id
            WHERE ($1::text[] IS NULL OR t.search_key LIKE ALL($1))
-             AND ($2::text IS NULL OR t.quality = $2)
+             AND ($2::text IS NULL OR t.quality = $2 OR ($2 = 'mqa' AND t.mqa))
              AND ($3::bigint IS NULL OR t.artist_id = $3 OR o.artist_id = $3)"#,
         pats.as_deref(),
         quality,
@@ -714,7 +730,7 @@ pub async fn tracks(State(s): State<AppState>, Query(q): Query<TrackQuery>) -> A
            JOIN album_overview o ON o.best_version_id = t.version_id
            LEFT JOIN artists ta ON ta.id = t.artist_id
            WHERE ($1::text[] IS NULL OR t.search_key LIKE ALL($1))
-             AND ($2::text IS NULL OR t.quality = $2)
+             AND ($2::text IS NULL OR t.quality = $2 OR ($2 = 'mqa' AND t.mqa))
              AND ($3::bigint IS NULL OR t.artist_id = $3 OR o.artist_id = $3)
            ORDER BY CASE WHEN $4 = 'added' THEN o.created_at END DESC,
                     CASE WHEN $4 = 'title' THEN lower(t.title) END,

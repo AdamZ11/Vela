@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT v.id, v.title, v.artist_id, ar.name AS artist_name, v.year, v.genre, v.label, v.catalog_number, v.codec,\n                  v.sample_rate, v.bits, v.dsd, v.channels, v.quality, v.track_count, v.duration_ms, v.total_bytes, v.dir,\n                  v.cover_hash, v.cover_source, v.cover_file, v.cover_width, v.cover_height, v.created_at\n           FROM album_versions v JOIN artists ar ON ar.id = v.artist_id\n           WHERE v.album_id = $1\n           ORDER BY quality_rank(v.quality) DESC, v.sample_rate DESC, v.bits DESC NULLS LAST, v.id",
+  "query": "SELECT v.id, v.title, v.artist_id, ar.name AS artist_name, v.year, v.genre, v.label, v.catalog_number, v.codec,\n                  v.sample_rate, v.bits, v.dsd, v.channels, v.quality, v.track_count, v.duration_ms, v.total_bytes, v.dir,\n                  v.cover_hash, v.cover_source, v.cover_file, v.cover_width, v.cover_height, v.created_at, v.mqa\n           FROM album_versions v JOIN artists ar ON ar.id = v.artist_id\n           WHERE v.album_id = $1\n           ORDER BY quality_rank(v.quality) DESC, v.sample_rate DESC, v.bits DESC NULLS LAST, v.id",
   "describe": {
     "columns": [
       {
@@ -122,6 +122,11 @@
         "ordinal": 23,
         "name": "created_at",
         "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 24,
+        "name": "mqa",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -153,8 +158,9 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },
-  "hash": "54d715af0de483d5d17bab6a4e82202a1182825704df02ec2ac0c76aafc50d62"
+  "hash": "eb4b78a05619753594e177e8996b3f2575790fa9f0a769b0f1f4bc334cbfc717"
 }
