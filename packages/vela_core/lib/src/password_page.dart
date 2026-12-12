@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
-import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import 'login_background.dart';
+import 'session.dart';
 
 /// Jelszócsere. Ideiglenes jelszóval belépve kötelező (ekkor teljes képernyő), a
 /// Beállításokból párbeszédablakban nyílik.

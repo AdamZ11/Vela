@@ -454,6 +454,16 @@ class PlayerController extends Notifier<PlayerViewState> {
     _engine?.togglePause();
   }
 
+  /// Indítás (ha szünetel vagy véget ért); a médiagombokhoz és az értesítéshez.
+  void play() {
+    if (!state.playing) togglePlay();
+  }
+
+  /// Szünet (ha szól); pl. hívás, vagy kihúzott fejhallgató.
+  void pause() {
+    if (state.playing) _engine?.pause();
+  }
+
   void next() => _engine?.next();
   void previous() => _engine?.previous();
   void jump(int index) => _engine?.jump(index);

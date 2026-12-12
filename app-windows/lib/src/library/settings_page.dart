@@ -9,7 +9,6 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../login/login_page.dart' show digitsOnly;
-import '../login/password_page.dart';
 import '../now_playing/top_bar.dart' show shortDeviceName;
 
 enum _Section { playback, account, about }

@@ -6,7 +6,6 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import 'login_background.dart';
 import 'pair_page.dart';
 
 /// A helyi hálózaton hirdető szerverek (tesztben helyettesíthető).
