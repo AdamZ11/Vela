@@ -71,6 +71,8 @@ pub struct AlbumSummary {
     pub release_type: String,
     /// A legjobb verzió MQA (a DAC bontja ki, ha bit-perfect kapja).
     pub mqa: bool,
+    /// A legjobb verzióban van szókimondó (EXPLICIT) szám.
+    pub explicit: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -114,6 +116,8 @@ pub struct AlbumVersion {
     pub added_at: DateTime<Utc>,
     /// Van benne MQA-szám.
     pub mqa: bool,
+    /// Van benne szókimondó (EXPLICIT) szám.
+    pub explicit: bool,
 }
 
 /// Egy szám. Az album adatai is benne vannak, hogy a lejátszási sor önállóan megjeleníthesse.
@@ -148,6 +152,8 @@ pub struct Track {
     pub mqa: bool,
     /// Az MQA eredeti (stúdió) mintavétele Hz-ben, ha a címke megadja.
     pub mqa_original_rate: Option<u32>,
+    /// Szókimondó tartalom (EXPLICIT), a címke szerint.
+    pub explicit: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -232,7 +238,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
                   codec AS "codec!", sample_rate AS "sample_rate!", bits, dsd AS "dsd!", channels AS "channels!",
                   quality AS "quality!", track_count AS "track_count!", duration_ms AS "duration_ms!",
                   version_count AS "version_count!", cover, created_at AS "created_at!", release_type AS "release_type!",
-                  mqa AS "mqa!"
+                  mqa AS "mqa!", explicit AS "explicit!"
            FROM album_overview WHERE id = ANY($1)"#,
         ids
     )
@@ -259,6 +265,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
             added_at: r.created_at,
             release_type: r.release_type,
             mqa: r.mqa,
+            explicit: r.explicit,
         })
         .collect();
     Ok(reorder(ids, items, |a| a.id))
@@ -267,7 +274,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
 pub async fn track_details(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Track>> {
     let rows = sqlx::query!(
         r#"SELECT t.id, t.title, t.artist, t.artist_id, t.track_no, t.disc_no, t.year, t.duration_ms, t.codec, t.sample_rate,
-                  t.bits, t.channels, t.dsd, t.quality, t.file_size, t.path, v.id AS version_id, v.album_id, t.mqa, t.mqa_original_rate,
+                  t.bits, t.channels, t.dsd, t.quality, t.file_size, t.path, v.id AS version_id, v.album_id, t.mqa, t.mqa_original_rate, t.explicit,
                   o.title AS "album_title!", o.artist_name AS "album_artist!", COALESCE(v.cover_hash, o.cover) AS cover
            FROM tracks t
            JOIN album_versions v ON v.id = t.version_id
@@ -304,6 +311,7 @@ pub async fn track_details(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Track
             cover: r.cover,
             mqa: r.mqa,
             mqa_original_rate: r.mqa_original_rate.and_then(|x| u32::try_from(x).ok()),
+            explicit: r.explicit,
         })
         .collect();
     Ok(reorder(ids, items, |t| t.id))
@@ -482,7 +490,7 @@ pub async fn album_detail(pool: &PgPool, id: i64, version: Option<i64>) -> ApiRe
     let rows = sqlx::query!(
         r#"SELECT v.id, v.title, v.artist_id, ar.name AS artist_name, v.year, v.genre, v.label, v.catalog_number, v.codec,
                   v.sample_rate, v.bits, v.dsd, v.channels, v.quality, v.track_count, v.duration_ms, v.total_bytes, v.dir,
-                  v.cover_hash, v.cover_source, v.cover_file, v.cover_width, v.cover_height, v.created_at, v.mqa
+                  v.cover_hash, v.cover_source, v.cover_file, v.cover_width, v.cover_height, v.created_at, v.mqa, v.explicit
            FROM album_versions v JOIN artists ar ON ar.id = v.artist_id
            WHERE v.album_id = $1
            ORDER BY quality_rank(v.quality) DESC, v.sample_rate DESC, v.bits DESC NULLS LAST, v.id"#,
@@ -518,6 +526,7 @@ pub async fn album_detail(pool: &PgPool, id: i64, version: Option<i64>) -> ApiRe
             cover_height: u32_of(r.cover_height),
             added_at: r.created_at,
             mqa: r.mqa,
+            explicit: r.explicit,
         })
         .collect();
     let version_id = match version {

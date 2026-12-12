@@ -29,11 +29,7 @@ pub struct Mqa {
 
 /// MQA-címkék a FLAC fájlban. `None`, ha nincs ilyen címke, vagy a fájl nem FLAC.
 pub fn from_tags(path: &Path) -> Option<Mqa> {
-    use lofty::config::ParseOptions;
-    use lofty::file::AudioFile;
-    let mut file = std::fs::File::open(path).ok()?;
-    let flac = lofty::flac::FlacFile::read_from(&mut file, ParseOptions::new().read_properties(false)).ok()?;
-    let vc = flac.vorbis_comments()?;
+    let vc = crate::meta::flac_comments(path)?;
     let encoder = vc.get("MQAENCODER").is_some() || vc.get_all("ENCODER").any(|e| e.to_ascii_uppercase().contains("MQA"));
     let original_rate = vc.get("ORIGINALSAMPLERATE").and_then(|s| s.trim().parse::<u32>().ok()).filter(|r| *r >= 8_000);
     (encoder || (original_rate.is_some() && vc.get("MQASTUDIO").is_some())).then_some(Mqa { original_rate })
@@ -62,8 +58,8 @@ impl Detector {
 
     /// Újabb minták (L, R, L, R, …). `true`, ha a fájl MQA.
     pub fn feed(&mut self, samples: &[i32]) -> bool {
-        for frame in samples.chunks_exact(2) {
-            let x = (frame[0] ^ frame[1]) as u32;
+        for [l, r] in samples.as_chunks::<2>().0 {
+            let x = (l ^ r) as u32;
             for p in 0..self.bits as usize {
                 let b = &mut self.buf[p];
                 *b = (*b << 1) | u64::from((x >> p) & 1);
@@ -172,7 +168,9 @@ mod tests {
         b.push(0x84);
         b.extend(&(vc.len() as u32).to_be_bytes()[1..]);
         b.extend(vc);
-        crate::output::feeder::tests::temp_file(&format!("mqa-{}.flac", comments.len()), &b)
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        crate::output::feeder::tests::temp_file(&format!("mqa-{n}.flac"), &b)
     }
 
     #[test]
@@ -183,6 +181,14 @@ mod tests {
         assert_eq!(from_tags(&plain), None);
         let by_encoder = flac_with(&["ENCODER=MQAEncode v1.1, 2.4.0", "X=1", "Y=2", "Z=3"]);
         assert_eq!(from_tags(&by_encoder), Some(Mqa { original_rate: None }));
+    }
+
+    #[test]
+    fn reads_explicit_from_flac_comments() {
+        let explicit = flac_with(&["TITLE=Só és szél", "ITUNESADVISORY=1"]);
+        assert!(crate::meta::read_embedded(&explicit).unwrap().explicit);
+        let clean = flac_with(&["TITLE=Só és szél", "ITUNESADVISORY=2", "X=1"]);
+        assert!(!crate::meta::read_embedded(&clean).unwrap().explicit);
     }
 
     #[test]

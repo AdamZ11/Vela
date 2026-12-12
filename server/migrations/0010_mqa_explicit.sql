@@ -5,10 +5,15 @@ ALTER TABLE tracks ADD COLUMN mqa_original_rate integer;
 -- A verzió MQA, ha bármelyik száma az.
 ALTER TABLE album_versions ADD COLUMN mqa boolean NOT NULL DEFAULT false;
 
--- A következő szkennelés minden mappát újraolvas, és közben megkeresi az MQA-fájlokat.
+-- Szókimondó tartalom (EXPLICIT), a címke szerint; a verzió az, ha bármelyik száma az.
+ALTER TABLE tracks ADD COLUMN explicit boolean NOT NULL DEFAULT false;
+ALTER TABLE album_versions ADD COLUMN explicit boolean NOT NULL DEFAULT false;
+
+-- A következő szkennelés minden mappát újraolvas: közben megkeresi az MQA-fájlokat és az
+-- EXPLICIT-jelölést.
 UPDATE album_versions SET fingerprint = '';
 
--- Az album a legjobb verziója szerint MQA (mint a formátuma).
+-- Az album a legjobb verziója szerint MQA és EXPLICIT (mint a formátuma).
 CREATE OR REPLACE VIEW album_overview AS
 SELECT a.id,
        a.created_at,
@@ -33,7 +38,8 @@ SELECT a.id,
                  WHERE c.album_id = a.id AND c.cover_hash IS NOT NULL ORDER BY c.id LIMIT 1)) AS cover,
        (SELECT count(*) FROM album_versions c WHERE c.album_id = a.id) AS version_count,
        p.release_type,
-       b.mqa
+       b.mqa,
+       b.explicit
 FROM albums a
 JOIN LATERAL (SELECT * FROM album_versions v WHERE v.album_id = a.id ORDER BY v.id LIMIT 1) p ON true
 JOIN LATERAL (SELECT * FROM album_versions v WHERE v.album_id = a.id

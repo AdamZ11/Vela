@@ -577,6 +577,7 @@ mod tests {
             cover: None,
             mqa: false,
             mqa_original_rate: None,
+            explicit: false,
         }
     }
 

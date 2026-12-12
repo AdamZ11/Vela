@@ -153,8 +153,8 @@ pub async fn save_release_dir(
             sqlx::query!(
                 "INSERT INTO tracks (version_id, path, file_size, modified_at, title, artist, artist_id, track_no, disc_no,
                                      year, genre, duration_ms, codec, sample_rate, bits, channels, dsd, quality, tagged, search_key,
-                                     mqa, mqa_original_rate)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                                     mqa, mqa_original_rate, explicit)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                  ON CONFLICT (path) DO UPDATE SET
                      version_id = EXCLUDED.version_id, file_size = EXCLUDED.file_size, modified_at = EXCLUDED.modified_at,
                      title = EXCLUDED.title, artist = EXCLUDED.artist, artist_id = EXCLUDED.artist_id,
@@ -162,7 +162,7 @@ pub async fn save_release_dir(
                      duration_ms = EXCLUDED.duration_ms, codec = EXCLUDED.codec, sample_rate = EXCLUDED.sample_rate,
                      bits = EXCLUDED.bits, channels = EXCLUDED.channels, dsd = EXCLUDED.dsd, quality = EXCLUDED.quality,
                      tagged = EXCLUDED.tagged, search_key = EXCLUDED.search_key, mqa = EXCLUDED.mqa,
-                     mqa_original_rate = EXCLUDED.mqa_original_rate, updated_at = now()",
+                     mqa_original_rate = EXCLUDED.mqa_original_rate, explicit = EXCLUDED.explicit, updated_at = now()",
                 version_id,
                 path,
                 i64::try_from(f.size).unwrap_or(i64::MAX),
@@ -185,6 +185,7 @@ pub async fn save_release_dir(
                 search,
                 f.mqa.is_some(),
                 f.mqa.and_then(|m| m.original_rate).and_then(|r| i32::try_from(r).ok()),
+                f.tags.explicit,
             )
             .execute(&mut *tx)
             .await?;
@@ -240,6 +241,7 @@ async fn save_version(
     let total_bytes: i64 = release.tracks.iter().map(|t| i64::try_from(files[t.file].size).unwrap_or(0)).sum();
     let track_count = i32::try_from(release.tracks.len()).unwrap_or(i32::MAX);
     let mqa = release.tracks.iter().any(|t| files[t.file].mqa.is_some());
+    let explicit = release.tracks.iter().any(|t| files[t.file].tags.explicit);
     let search = key(&format!("{} {}", release.title, release.artist));
     let (cover_id, cover_source, cover_file, cover_w, cover_h) = match cover {
         Some(c) => (Some(c.id.clone()), Some(c.found.source.as_str()), c.found.file.clone(), int(c.found.width), int(c.found.height)),
@@ -252,7 +254,7 @@ async fn save_version(
                  label = $8, catalog_number = $9, musicbrainz_release_id = $10, codec = $11, sample_rate = $12, bits = $13,
                  dsd = $14, channels = $15, quality = $16, track_count = $17, duration_ms = $18, total_bytes = $19,
                  cover_hash = $20, cover_source = $21, cover_file = $22, cover_width = $23, cover_height = $24,
-                 fingerprint = $25, seen_scan = $26, search_key = $27, release_type = $28, mqa = $29, updated_at = now()
+                 fingerprint = $25, seen_scan = $26, search_key = $27, release_type = $28, mqa = $29, explicit = $30, updated_at = now()
              WHERE id = $1",
             id,
             folder_id,
@@ -283,6 +285,7 @@ async fn save_version(
             search,
             release.release_type.as_str(),
             mqa,
+            explicit,
         )
         .execute(&mut *conn)
         .await?;
@@ -294,9 +297,9 @@ async fn save_version(
         "INSERT INTO album_versions (album_id, folder_id, dir, group_key, title, title_key, artist_id, year, genre, label,
              catalog_number, musicbrainz_release_id, codec, sample_rate, bits, dsd, channels, quality, track_count,
              duration_ms, total_bytes, cover_hash, cover_source, cover_file, cover_width, cover_height, fingerprint,
-             seen_scan, search_key, release_type, mqa)
+             seen_scan, search_key, release_type, mqa, explicit)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23,
-             $24, $25, $26, $27, $28, $29, $30, $31)
+             $24, $25, $26, $27, $28, $29, $30, $31, $32)
          RETURNING id",
         album_id,
         folder_id,
@@ -329,6 +332,7 @@ async fn save_version(
         search,
         release.release_type.as_str(),
         mqa,
+        explicit,
     )
     .fetch_one(&mut *conn)
     .await

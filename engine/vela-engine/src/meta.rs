@@ -33,6 +33,9 @@ pub struct Tags {
     /// esetleg másodlagos típussal (`album; live`). Vorbis `RELEASETYPE`, ID3v2 `TXXX:MusicBrainz
     /// Album Type`, MP4 `----:com.apple.iTunes:MusicBrainz Album Type`, APE `MUSICBRAINZ_ALBUMTYPE`.
     pub release_type: Option<String>,
+    /// Szókimondó tartalom (EXPLICIT): iTunes-jelölés (MP4 `rtng`, ID3v2 `TXXX:ITUNESADVISORY`,
+    /// Vorbis `ITUNESADVISORY` vagy `EXPLICIT`) 1-es vagy 4-es értékkel.
+    pub explicit: bool,
     pub cover: Option<Cover>,
 }
 
@@ -89,8 +92,36 @@ pub fn read_embedded(path: &Path) -> Result<Tags> {
             let all: Vec<&str> = t.get_strings(ItemKey::MusicBrainzReleaseType).map(str::trim).filter(|s| !s.is_empty()).collect();
             (!all.is_empty()).then(|| all.join("; "))
         }),
+        explicit: tags.iter().find_map(|t| t.get_string(ItemKey::ParentalAdvisory).and_then(advisory)).or_else(|| {
+            let vc = flac_comments(path)?;
+            ["ITUNESADVISORY", "EXPLICIT"].iter().find_map(|k| vc.get(k).and_then(advisory))
+        }) == Some(true),
         cover: cover(&tags),
     })
+}
+
+/// Egy FLAC fájl Vorbis-megjegyzései, a lofty általános címkéje által nem ismert kulcsokkal
+/// együtt. `None`, ha a fájl nem FLAC, vagy nincs benne ilyen.
+pub fn flac_comments(path: &Path) -> Option<lofty::ogg::tag::VorbisComments> {
+    use lofty::config::ParseOptions;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut magic = [0u8; 4];
+    std::io::Read::read_exact(&mut file, &mut magic).ok()?;
+    if &magic != b"fLaC" {
+        return None;
+    }
+    std::io::Seek::rewind(&mut file).ok()?;
+    let flac = lofty::flac::FlacFile::read_from(&mut file, ParseOptions::new().read_properties(false)).ok()?;
+    flac.vorbis_comments().cloned()
+}
+
+/// Az EXPLICIT-jelölés értéke: `Some(true)` szókimondó, `Some(false)` tiszta vagy nincs jelölve.
+fn advisory(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "4" | "explicit" | "true" | "yes" | "igen" => Some(true),
+        "0" | "2" | "clean" | "false" | "no" | "nem" | "" => Some(false),
+        _ => None,
+    }
 }
 
 /// A fájlba írt dalszöveg (Vorbis `LYRICS`, ID3v2 `USLT`, MP4 `©lyr`, APE `Lyrics`), ahogy van:
@@ -165,6 +196,7 @@ mod tests {
         tag.insert_text(ItemKey::Label, "Tengerpart Records".into());
         tag.insert_text(ItemKey::CatalogNumber, "TPR-021".into());
         tag.insert_text(ItemKey::MusicBrainzReleaseType, "ep".into());
+        tag.insert_text(ItemKey::ParentalAdvisory, "1".into());
         tag.push_picture(
             Picture::unchecked(vec![1, 2, 3]).pic_type(PictureType::Other).mime_type(MimeType::Png).build(),
         );
@@ -178,6 +210,7 @@ mod tests {
         assert_eq!(t.artist.as_deref(), Some("Lidia Mare"));
         assert_eq!(t.album.as_deref(), Some("Mélység"));
         assert_eq!(t.release_type.as_deref(), Some("ep"));
+        assert!(t.explicit);
         assert_eq!(t.album_artist.as_deref(), Some("Lidia Mare"));
         assert_eq!((t.track, t.disc, t.year), (Some(3), Some(1), Some(2021)));
         assert_eq!(t.genre.as_deref(), Some("Ambient"));
