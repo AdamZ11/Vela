@@ -16,7 +16,7 @@ import 'automix_page.dart';
 import '../widgets.dart';
 
 /// Az app verziója (a pubspec-kel együtt frissül).
-const appVersion = '0.1.0';
+const appVersion = '0.1.1';
 
 /// A Bit-perfect kapcsoló kikapcsolt állapota: a rendszer keverőjén át szól.
 const mixerDeviceId = 'android:mixer';
