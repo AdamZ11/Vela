@@ -9,16 +9,17 @@ import 'package:vela_engine/vela_engine.dart' show formatBytes;
 import 'package:vela_ui/vela_ui.dart';
 
 import '../shell/nav.dart';
+import 'discover_page.dart' show startRadio;
 import 'playlist_widgets.dart';
 import 'widgets.dart';
 
 /// Amire a jobb klikkes menü vonatkozik: egy szám, egy album, egy mappa vagy egy lista.
 @immutable
 final class MenuTarget {
-  const MenuTarget({required this.load, this.track, this.album, this.artist, this.from, this.play, this.remove, this.removeLabel = 'Eltávolítás'});
+  const MenuTarget({required this.load, this.track, this.album, this.artist, this.from, this.play, this.remove, this.removeLabel = 'Eltávolítás', this.suggested = false});
 
   /// Egy szám; a „Lejátszás” alapból innen indítja a [play]-t (pl. az album többi számával).
-  factory MenuTarget.track(Track t, {VoidCallback? play, PlayingFrom? from, VoidCallback? remove, String removeLabel = 'Eltávolítás'}) => MenuTarget(
+  factory MenuTarget.track(Track t, {VoidCallback? play, PlayingFrom? from, VoidCallback? remove, String removeLabel = 'Eltávolítás', bool suggested = false}) => MenuTarget(
         load: () async => [t],
         track: t,
         artist: t.artistId == null ? null : ArtistRef(t.artistId!, t.shownArtist),
@@ -26,6 +27,7 @@ final class MenuTarget {
         play: play,
         remove: remove,
         removeLabel: removeLabel,
+        suggested: suggested,
       );
 
   /// A számok (albumnál, mappánál, listánál betöltéssel).
@@ -37,6 +39,9 @@ final class MenuTarget {
   final VoidCallback? play;
   final VoidCallback? remove;
   final String removeLabel;
+
+  /// Az ajánló tette a sorba: a menüben „Ne javasold”.
+  final bool suggested;
 }
 
 /// A menük közös kinézete (sötét üveg, 14 px-es sarok).
@@ -137,6 +142,26 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
     ref.read(navProvider.notifier).go(ArtistDest(target.artist!.id));
   }
 
+  void _radio(MenuTarget target) {
+    _close();
+    ref.read(nowPlayingOpenProvider.notifier).close();
+    final t = target.track;
+    final a = target.album;
+    final artist = target.artist;
+    if (t != null) {
+      unawaited(startRadio(ref, trackId: t.id, name: t.title));
+    } else if (a != null) {
+      unawaited(startRadio(ref, albumId: a.id, name: a.title));
+    } else if (artist != null) {
+      unawaited(startRadio(ref, artistId: artist.id, name: artist.name));
+    }
+  }
+
+  void _dontSuggest(MenuTarget target) {
+    _close();
+    unawaited(ref.read(playerProvider.notifier).dontSuggest(target.track!));
+  }
+
   void _remove(MenuTarget target) {
     _close();
     target.remove!();
@@ -203,6 +228,8 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
         item(fav ? VelaIcons.heartFilled : VelaIcons.heart, fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez', () => _toggleFavorite(target),
             key: const SingleActivator(LogicalKeyboardKey.keyL)),
       if (target.artist != null) item(VelaIcons.user, 'Ugrás az előadóhoz', () => _artist(target)),
+      if (target.track != null || target.album != null) item(VelaIcons.radio, 'Rádió indítása', () => _radio(target)),
+      if (target.suggested && target.track != null) item(VelaIcons.eyeOff, 'Ne javasold', () => _dontSuggest(target)),
       if (target.track != null) ...[
         divider,
         item(VelaIcons.info, 'Fájlinformáció', () => _info(target), key: const SingleActivator(LogicalKeyboardKey.keyI)),

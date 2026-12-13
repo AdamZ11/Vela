@@ -306,6 +306,32 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: rou
 .an-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .an-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .an-legend .an-count { margin-left: auto; }
+.an-rec { display: flex; flex-direction: column; gap: 18px; }
+.an-rec .ch { justify-content: flex-start; gap: 10px; margin: 0; }
+.an-slider { display: flex; flex-direction: column; gap: 8px; }
+.an-slider label { font-size: 13px; }
+.an-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--t3); }
+.an-range {
+  --v: 50%;
+  -webkit-appearance: none; appearance: none; width: 100%; height: 14px; margin: 0; background: transparent; cursor: pointer;
+}
+.an-range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--amber), var(--pink)) 0 0 / var(--v) 100% no-repeat, var(--elev);
+}
+.an-range::-moz-range-track { height: 4px; border-radius: 4px; background: var(--elev); }
+.an-range::-moz-range-progress { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--amber), var(--pink)); }
+.an-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--t1); border: 0;
+  transition: transform calc(var(--k) * 180ms) var(--ease);
+}
+.an-range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--t1); border: 0; }
+.an-range:hover::-webkit-slider-thumb, .an-range:active::-webkit-slider-thumb { transform: scale(1.15); }
+.an-range:disabled { opacity: .5; cursor: default; }
+.an-range:focus-visible { outline: none; }
+.an-range:focus-visible::-webkit-slider-thumb { outline: 2px solid rgba(240, 196, 106, .8); outline-offset: 2px; }
+.an-range:focus-visible::-moz-range-thumb { outline: 2px solid rgba(240, 196, 106, .8); outline-offset: 2px; }
+.an-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
 /* ---------- Párbeszédablak, fiók, értesítés ---------- */
 .ovl {

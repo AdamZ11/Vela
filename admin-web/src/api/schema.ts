@@ -328,6 +328,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A felfedezés oldal: napi mixek, „Mert sokat hallgattad…”, ritkán hallgatott kincsek. */
+        get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/favorites": {
         parameters: {
             query?: never;
@@ -703,6 +720,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hangulat és tempó szerinti mix, egymáshoz illő sorrendben (tempó, hangnem, energia). */
+        post: operations["make_mix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mixes/{mood}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Egy napi mix (`calm`, `energy`, `focus`, `evening`) számai, a lejátszás sorrendjében. */
+        get: operations["daily_mix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pair/grants": {
         parameters: {
             query?: never;
@@ -959,6 +1010,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/radio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Végtelen rádió egy számból, albumból vagy előadóból. Az első szám a kiindulás (`seed`):
+         *     a szám maga, vagy az albumnak, előadónak a felhasználó által legtöbbet hallgatott száma. A
+         *     folytatás a `/api/recommendations/continue`.
+         */
+        post: operations["start_radio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recommendations/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Automatikus folytatás: hasonló számok a sor végére. Kimarad, ami az utóbbi 6 órában szólt,
+         *     és amit a felhasználó „Ne javasold”-nak jelölt.
+         */
+        post: operations["continue_queue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recommendations/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Visszajelzés egy javasolt számra: átugrás az első 30 másodpercben, vagy „Ne javasold”. */
+        post: operations["recommend_feedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recommendations/feedback/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** A „Ne javasold” visszavonása. */
+        delete: operations["undo_recommend_feedback"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scan": {
         parameters: {
             query?: never;
@@ -1148,6 +1274,23 @@ export interface paths {
          *     kapcsolva) az LRCLIB. Az online eredményt a szerver megjegyzi. 404 `no_lyrics`, ha nincs.
          */
         get: operations["track_lyrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tracks/{id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A számhoz leginkább hasonló számok (a legjobb illeszkedés szerint, véletlen nélkül). */
+        get: operations["similar_tracks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1479,6 +1622,13 @@ export interface components {
             /** Format: int64 */
             trackCount: number;
         };
+        /** @description „Mert sokat hallgattad: …” */
+        BecauseYouListened: {
+            /** @description Amit az utóbbi 30 napban a legtöbbet hallgatott. */
+            album: components["schemas"]["AlbumSummary"];
+            /** @description A hozzá leginkább hasonló albumok. */
+            albums: components["schemas"]["AlbumSummary"][];
+        };
         BrowseResult: {
             /** @description Az elérési út részei a morzsamenühöz (a figyelt mappától). */
             breadcrumbs: components["schemas"]["FolderCrumb"][];
@@ -1534,10 +1684,38 @@ export interface components {
             /** @description A legutóbb meghallgatott szám. */
             track: components["schemas"]["Track"];
         };
+        ContinueRequest: {
+            /** @description Ezek ne jöjjenek (például ami már a sorban van). */
+            exclude?: number[];
+            /**
+             * Format: int32
+             * @description 1–50, alapból 10.
+             */
+            limit?: number | null;
+            /**
+             * @description Az utoljára szólt (vagy a sor végén álló) számok időrendben; az utolsó öt számít, a
+             *     legutolsó a legjobban.
+             */
+            recent: number[];
+        };
         CreatedUser: {
             /** @description A generált ideiglenes jelszó (csak ha a szerver generálta; csak most látszik). */
             temporaryPassword?: string | null;
             user: components["schemas"]["User"];
+        };
+        Discover: {
+            /**
+             * Format: int64
+             * @description Hány szám van gépileg elemezve (ezekből készülnek a javaslatok).
+             */
+            analyzed: number;
+            because?: components["schemas"]["BecauseYouListened"] | null;
+            /** @description A napi mixek (hajnali 4-kor frissülnek); üres, amíg kevés szám van elemezve. */
+            mixes: components["schemas"]["MixSummary"][];
+            /** @description Ritkán hallgatott kincsek: régóta (vagy soha) nem hallgatott, az ízléséhez illő albumok. */
+            rare: components["schemas"]["AlbumSummary"][];
+            /** Format: int64 */
+            tracks: number;
         };
         /** @description Azonos című és előadójú, külön albumként szereplő kiadások (pl. CD-rip és 24/96). */
         DuplicateGroup: {
@@ -1571,6 +1749,13 @@ export interface components {
             similarity: number;
             /** Format: int64 */
             tempo: number;
+        };
+        /** @enum {string} */
+        FeedbackKind: "skip" | "hide";
+        FeedbackRequest: {
+            kind: components["schemas"]["FeedbackKind"];
+            /** Format: int64 */
+            trackId: number;
         };
         FileIssues: {
             /** Format: int64 */
@@ -1851,6 +2036,21 @@ export interface components {
          * @enum {string}
          */
         MissingField: "cover" | "artist" | "year" | "genre";
+        /** @description Egy napi mix számai. */
+        MixDetail: {
+            mood: components["schemas"]["Mood"];
+            name: string;
+            tracks: components["schemas"]["Suggestion"][];
+        };
+        /** @description Egy napi mix a felfedezés oldalon. */
+        MixSummary: {
+            /** @description A leggyakoribb előadók (legfeljebb 3). */
+            artists: string[];
+            mood: components["schemas"]["Mood"];
+            name: string;
+            /** Format: int32 */
+            trackCount: number;
+        };
         /** @description A gépi tanulás eredménye. */
         ModelResult: {
             /**
@@ -1909,6 +2109,26 @@ export interface components {
              * @default 0
              */
             version: number;
+        };
+        /**
+         * @description A négy hangulat: a napi mixek és a mixkészítő.
+         * @enum {string}
+         */
+        Mood: "calm" | "energy" | "focus" | "evening";
+        MoodMixRequest: {
+            /** Format: float */
+            bpmMax?: number | null;
+            /**
+             * Format: float
+             * @description Tempótartomány (BPM); ha meg van adva, csak ismert tempójú szám jöhet.
+             */
+            bpmMin?: number | null;
+            /**
+             * Format: int32
+             * @description 1–100, alapból 40.
+             */
+            limit?: number | null;
+            mood: components["schemas"]["Mood"];
         };
         /** @description Borító a Cover Art Archive-ból. */
         MusicbrainzCover: {
@@ -2070,6 +2290,24 @@ export interface components {
             quality: string;
             /** Format: int64 */
             tracks: number;
+        };
+        RadioRequest: {
+            /** Format: int64 */
+            albumId?: number | null;
+            /** Format: int64 */
+            artistId?: number | null;
+            /** @description Ezek ne jöjjenek. */
+            exclude?: number[];
+            /**
+             * Format: int32
+             * @description 1–100, alapból 25.
+             */
+            limit?: number | null;
+            /**
+             * Format: int64
+             * @description Egy számból indul (közülük pontosan egy kell).
+             */
+            trackId?: number | null;
         };
         /** @description Egy találat a keresésben. */
         ReleaseCandidate: {
@@ -2280,6 +2518,27 @@ export interface components {
              * @default false
              */
             onlineMetadata: boolean;
+            /**
+             * Format: int32
+             * @description Ajánló: ugyanaz az előadó újra, 0 (gyakran) … 100 (ritkán: hat számon belül nem jön
+             *     újra). Alapból 70.
+             * @default 70
+             */
+            recommendArtistSpacing: number;
+            /**
+             * Format: int32
+             * @description Ajánló: a felfedezés mértéke, 0 (ismerős kedvencek) … 100 (ritkán hallott számok).
+             *     Alapból 40.
+             * @default 40
+             */
+            recommendDiscovery: number;
+            /**
+             * Format: int32
+             * @description Ajánló: a hasonlóság szigorúsága, 0 (laza, több meglepetés) … 100 (szigorú, a
+             *     leghasonlóbbak). Alapból 60.
+             * @default 60
+             */
+            recommendStrictness: number;
         };
         /** @description A módosítandó beállítások; ami hiányzik, az marad. */
         SettingsPatch: {
@@ -2288,6 +2547,12 @@ export interface components {
             analysisPaused?: boolean | null;
             onlineLyrics?: boolean | null;
             onlineMetadata?: boolean | null;
+            /** Format: int32 */
+            recommendArtistSpacing?: number | null;
+            /** Format: int32 */
+            recommendDiscovery?: number | null;
+            /** Format: int32 */
+            recommendStrictness?: number | null;
         };
         SetupRequest: {
             /** @description A beállítókód a szerver naplójából vagy az adatmappa `setup-code` fájljából. */
@@ -2425,6 +2690,23 @@ export interface components {
             label: string;
             /** Format: float */
             score: number;
+        };
+        /** @description Egy javasolt szám. */
+        Suggestion: {
+            /** Format: float */
+            bpm?: number | null;
+            /** @description A hangnem Camelot-jelölése, pl. `8A`. */
+            camelot?: string | null;
+            /**
+             * @description Miért javasoljuk (az appok fordítják le): `seed` (ebből indult), `tempo` (hasonló
+             *     tempó), `key` (illő hangnem), `mood:calm|energy|focus|evening` (azonos hangulat),
+             *     `favorite` (kedvenc), `often` (gyakran hallgatod), `rare` (ritkán hallott), `similar`.
+             */
+            reasons: string[];
+            track: components["schemas"]["Track"];
+        };
+        SuggestionList: {
+            tracks: components["schemas"]["Suggestion"][];
         };
         TemporaryPassword: {
             /** @description A generált ideiglenes jelszó (csak ha a szerver generálta). */
@@ -3187,6 +3469,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    discover: {
+        parameters: {
+            query?: {
+                /** @description Soronként ennyi album (1–30, alapból 12). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Discover"];
                 };
             };
         };
@@ -4013,6 +4317,66 @@ export interface operations {
             };
         };
     };
+    make_mix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoodMixRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    daily_mix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mood: components["schemas"]["Mood"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     create_pair_grant: {
         parameters: {
             query?: never;
@@ -4620,6 +4984,143 @@ export interface operations {
             };
         };
     };
+    start_radio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadioRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A kiindulás még nincs elemezve (`not_analyzed`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    continue_queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContinueRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionList"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A kiinduló számok még nincsenek elemezve (`not_analyzed`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    recommend_feedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    undo_recommend_feedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A szám azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     status: {
         parameters: {
             query?: never;
@@ -5007,6 +5508,46 @@ export interface operations {
             };
             /** @description Nincs ilyen szám (`not_found`) vagy nincs dalszöveg (`no_lyrics`) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    similar_tracks: {
+        parameters: {
+            query?: {
+                /** @description 1–50, alapból 20. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionList"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

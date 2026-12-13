@@ -20,7 +20,16 @@ final tracks = [trackJson(11, title: 'Partvonal'), trackJson(12, title: 'Sólyom
 Map<String, Object?> listJson(int id, String name, {int count = 2}) =>
     {'id': id, 'name': name, 'trackCount': count, 'durationMs': count * 298000, 'covers': ['c1']};
 
+/// A felfedezés adatai (alapból még semmi nincs elemezve; a teszt átírhatja).
+Map<String, Object?> discoverJson = {'analyzed': 0, 'tracks': 2, 'mixes': [], 'rare': []};
+
+Map<String, Object?> suggestionJson(Map<String, Object?> track, List<String> reasons) => {'track': track, 'reasons': reasons, 'bpm': 92.0, 'camelot': '8A'};
+
 FakeServer library() => FakeServer({
+      '/api/discover': (_) => discoverJson,
+      '/api/mixes/calm': (_) => {'mood': 'calm', 'name': 'Nyugalom', 'tracks': [for (final t in tracks) suggestionJson(t, ['mood:calm'])]},
+      'POST /api/radio': (_) => {'tracks': [suggestionJson(tracks[0], ['seed']), suggestionJson(tracks[1], ['tempo'])]},
+      'POST /api/recommendations/continue': (_) => {'tracks': []},
       '/api/home': (_) => {
             'continueListening': {'album': albumJson(1), 'track': tracks[1], 'position': 2},
             'recentlyAdded': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió', quality: 'hires', format: 'FLAC 24/96')],
@@ -119,6 +128,43 @@ class _Recorder extends SessionController {
 }
 
 void main() {
+  setUp(() => discoverJson = {'analyzed': 0, 'tracks': 2, 'mixes': [], 'rare': []});
+
+  testWidgets('kezdőlap: napi mixek és hangulat; rádió a műveletek lapjáról, okok a sorban', (tester) async {
+    discoverJson = {
+      'analyzed': 2,
+      'tracks': 2,
+      'mixes': [
+        {'mood': 'calm', 'name': 'Nyugalom', 'artists': ['Lidia Mare', 'Kovács Trió'], 'trackCount': 2},
+      ],
+      'rare': [],
+    };
+    await pumpShell(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Napi mixek'), findsOneWidget);
+    expect(find.text('Lidia Mare és Kovács Trió'), findsOneWidget);
+    expect(find.text('Hangulat szerint'), findsOneWidget);
+    expect(find.text('Pörgős'), findsOneWidget);
+
+    // Rádió egy albumból a hosszú nyomásra nyíló lapról.
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Csendes órák'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rádió indítása'));
+    await tester.pumpAndSettle();
+    final st = container.read(playerProvider);
+    expect(st.from?.name, 'Csendes órák rádió');
+    expect(reasonLabels(st.queue[1].suggestion!).first, 'hasonló tempó');
+
+    // Napi mix.
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nyugalom'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(container.read(playerProvider).from?.name, 'Napi mix: Nyugalom');
+  });
+
   testWidgets('kezdőlap → album → lejátszás mobilneten FLAC-ként → mini lejátszó → Most szól → sor', (tester) async {
     await pumpShell(tester);
     expect(find.text('Nemrég hozzáadva'), findsOneWidget);

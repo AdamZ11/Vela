@@ -10,6 +10,7 @@ import 'package:vela_ui/vela_ui.dart';
 import '../library/album_page.dart';
 import '../library/albums_page.dart';
 import '../library/artists_page.dart';
+import '../library/discover_page.dart';
 import '../library/folders_page.dart';
 import '../library/home_page.dart';
 import '../library/lists_page.dart';
@@ -129,6 +130,7 @@ class Shell extends ConsumerWidget {
 
   static Widget _page(Dest d) => switch (d) {
         HomeDest() => const HomePage(),
+        DiscoverDest() => const DiscoverPage(),
         SearchDest(:final query) => SearchPage(query: query),
         AlbumsDest() => AlbumsPage(dest: d),
         AlbumDest() => AlbumPage(dest: d),

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id FROM tracks t\n                   JOIN album_versions v ON v.id = t.version_id\n                   JOIN album_overview o ON o.id = v.album_id AND o.best_version_id = v.id\n                   WHERE t.artist_id = $1 OR o.artist_id = $1\n                   ORDER BY t.id LIMIT 300",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2ba1e18a99e2683fcb9c01370055631cfaf40ff095d5b873a026602deb87d795"
+}

@@ -165,3 +165,18 @@ class AlbumPrefsNotifier extends Notifier<AlbumPrefs> {
     await ref.read(preferencesProvider).setString(_sortKey, s.name);
   }
 }
+
+/// Automatikus folytatás: a sor végén hasonló számok jönnek a szerverről (alapból be).
+final autoContinueProvider = NotifierProvider<AutoContinueNotifier, bool>(AutoContinueNotifier.new);
+
+class AutoContinueNotifier extends Notifier<bool> {
+  static const _key = 'player.autoContinue';
+
+  @override
+  bool build() => ref.watch(preferencesProvider).getBool(_key) ?? true;
+
+  Future<void> set(bool on) async {
+    state = on;
+    await ref.read(preferencesProvider).setBool(_key, on);
+  }
+}

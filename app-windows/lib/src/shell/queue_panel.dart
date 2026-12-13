@@ -189,7 +189,7 @@ class _QueueRowState extends State<_QueueRow> {
     );
     return ContextMenuArea(
       target: () => track != null
-          ? MenuTarget.track(track, play: widget.onTap, remove: widget.onRemove, removeLabel: 'Eltávolítás a sorból')
+          ? MenuTarget.track(track, play: widget.onTap, remove: widget.onRemove, removeLabel: 'Eltávolítás a sorból', suggested: widget.item.suggested)
           : MenuTarget(load: () async => const [], play: widget.onTap, remove: widget.onRemove, removeLabel: 'Eltávolítás a sorból'),
       child: row,
     );
@@ -212,7 +212,10 @@ class _ItemRow extends ConsumerWidget {
         : view.chips.isNotEmpty
             ? view.chips.first
             : ('', TagTone.neutral);
-    return Row(children: [
+    // Az ajánló számainál az első ok az előadó mellett, a többi a buborékban.
+    final reasons = item.suggestion == null ? const <String>[] : reasonLabels(item.suggestion!);
+    final reason = reasons.where((r) => r != 'ebből indult').firstOrNull;
+    final row = Row(children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: SizedBox.square(
@@ -226,8 +229,16 @@ class _ItemRow extends ConsumerWidget {
       Expanded(
         child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary)),
-          if (view.artist != null)
-            Text(view.artist!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textSecondary)),
+          if (view.artist != null || reason != null)
+            Text.rich(
+              TextSpan(children: [
+                if (view.artist != null) TextSpan(text: view.artist),
+                if (reason != null) TextSpan(text: view.artist != null ? '  ·  $reason' : reason, style: TextStyle(color: c.brandAmber.withValues(alpha: 0.85))),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VelaTypography.meta.copyWith(color: c.textSecondary),
+            ),
         ]),
       ),
       if (trailing != null) ...[const SizedBox(width: VelaSpace.s2), trailing!, const SizedBox(width: 6)] else ...[
@@ -238,6 +249,7 @@ class _ItemRow extends ConsumerWidget {
         ),
       ],
     ]);
+    return reasons.isEmpty ? row : Tooltip(message: 'Javaslat: ${reasons.join(' · ')}', waitDuration: const Duration(milliseconds: 500), child: row);
   }
 
   static TagTone _tone(Quality q) => switch (q) {

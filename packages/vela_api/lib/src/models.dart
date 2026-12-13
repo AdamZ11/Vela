@@ -665,3 +665,85 @@ final class Lyrics {
         lines: [for (final l in j['lines'] as List? ?? const []) LyricLine.fromJson(l as Json)],
       );
 }
+
+/// A négy hangulat: napi mixek és hangulat-mix.
+enum Mood {
+  calm('calm'),
+  energy('energy'),
+  focus('focus'),
+  evening('evening');
+
+  const Mood(this.key);
+  final String key;
+
+  static Mood? parse(String? s) => values.where((m) => m.key == s).firstOrNull;
+}
+
+/// Egy javasolt szám és hogy miért: `seed`, `tempo`, `key`, `mood:calm`, `favorite`, `often`,
+/// `rare`, `similar`.
+final class Suggestion {
+  const Suggestion({required this.track, this.reasons = const [], this.bpm, this.camelot});
+  final Track track;
+  final List<String> reasons;
+  final double? bpm;
+  final String? camelot;
+
+  factory Suggestion.fromJson(Json j) => Suggestion(
+        track: Track.fromJson(j['track'] as Json),
+        reasons: [for (final r in j['reasons'] as List? ?? const []) r as String],
+        bpm: (j['bpm'] as num?)?.toDouble(),
+        camelot: j['camelot'] as String?,
+      );
+}
+
+List<Suggestion> _suggestions(Json j) => _list(j['tracks'], Suggestion.fromJson);
+
+/// Egy napi mix a felfedezés oldalon.
+final class MixSummary {
+  const MixSummary({required this.mood, required this.name, this.artists = const [], required this.trackCount});
+  final Mood mood;
+  final String name;
+  final List<String> artists;
+  final int trackCount;
+
+  factory MixSummary.fromJson(Json j) => MixSummary(
+        mood: Mood.parse(j['mood'] as String?) ?? Mood.calm,
+        name: j['name'] as String? ?? '',
+        artists: [for (final a in j['artists'] as List? ?? const []) a as String],
+        trackCount: _int(j['trackCount']) ?? 0,
+      );
+}
+
+/// A felfedezés oldal: napi mixek, „Mert sokat hallgattad…”, ritkán hallgatott kincsek.
+final class Discover {
+  const Discover({required this.analyzed, required this.tracks, this.mixes = const [], this.becauseAlbum, this.because = const [], this.rare = const []});
+  final int analyzed;
+  final int tracks;
+  final List<MixSummary> mixes;
+  final AlbumSummary? becauseAlbum;
+  final List<AlbumSummary> because;
+  final List<AlbumSummary> rare;
+
+  factory Discover.fromJson(Json j) {
+    final b = j['because'] as Json?;
+    return Discover(
+      analyzed: _int(j['analyzed']) ?? 0,
+      tracks: _int(j['tracks']) ?? 0,
+      mixes: _list(j['mixes'], MixSummary.fromJson),
+      becauseAlbum: b == null ? null : AlbumSummary.fromJson(b['album'] as Json),
+      because: b == null ? const [] : _list(b['albums'], AlbumSummary.fromJson),
+      rare: _list(j['rare'], AlbumSummary.fromJson),
+    );
+  }
+}
+
+/// Egy napi mix számai.
+final class MixDetail {
+  const MixDetail({required this.mood, required this.name, required this.tracks});
+  final Mood mood;
+  final String name;
+  final List<Suggestion> tracks;
+
+  factory MixDetail.fromJson(Json j) =>
+      MixDetail(mood: Mood.parse(j['mood'] as String?) ?? Mood.calm, name: j['name'] as String? ?? '', tracks: _suggestions(j));
+}

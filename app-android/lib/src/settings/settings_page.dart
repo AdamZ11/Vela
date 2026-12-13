@@ -57,6 +57,12 @@ class SettingsPage extends ConsumerWidget {
               ),
               const _Row(icon: VelaIcons.dac, title: 'Hangerő a DAC-on', subtitle: 'A jel érintetlen marad.', value: 'Mindig'),
               const _Row(icon: VelaIcons.music, title: 'Hézagmentes lejátszás', subtitle: 'Élő albumok, klasszikus tételek szünet nélkül.', value: 'Mindig'),
+              _Row(
+                icon: VelaIcons.radio,
+                title: 'Automatikus folytatás',
+                subtitle: 'A sor végén hasonló dalok jönnek a szerverről.',
+                trailing: Switch(value: ref.watch(autoContinueProvider), onChanged: ref.read(autoContinueProvider.notifier).set),
+              ),
             ]),
             const _Header('Minőség'),
             _Group(children: [

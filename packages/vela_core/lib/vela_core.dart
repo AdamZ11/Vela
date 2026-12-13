@@ -10,6 +10,7 @@ export 'src/lyrics.dart';
 export 'src/password_page.dart';
 export 'src/paths.dart';
 export 'src/player_controller.dart';
+export 'src/recommend.dart';
 export 'src/session.dart';
 export 'src/settings.dart';
 export 'src/splash_covers.dart';

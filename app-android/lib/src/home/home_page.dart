@@ -1,5 +1,6 @@
-/// Kezdőlap: logó, kimenet és fiók; köszönés; „Folytasd” üvegkártya; „Nemrég hozzáadva” és
-/// „Nemrég játszott” sorok.
+/// Kezdőlap: logó, kimenet és fiók; köszönés; „Folytasd” üvegkártya; napi mixek és hangulat
+/// szerinti mix; „Nemrég hozzáadva” és „Nemrég játszott” sorok; „Mert sokat hallgattad…” és
+/// ritkán hallgatott kincsek.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +32,10 @@ class HomePage extends ConsumerWidget {
         child: SafeArea(
           bottom: false,
           child: RefreshIndicator(
-            onRefresh: () => ref.refresh(homeProvider.future),
+            onRefresh: () {
+              ref.invalidate(discoverProvider);
+              return ref.refresh(homeProvider.future);
+            },
             child: CustomScrollView(slivers: [
               SliverToBoxAdapter(
                 child: Padding(
@@ -99,6 +103,7 @@ class HomePage extends ConsumerWidget {
     }
     return [
       if (h.continueListening != null) SliverToBoxAdapter(child: _Continue(item: h.continueListening!)),
+      const SliverToBoxAdapter(child: _Mixes()),
       if (h.recentlyAdded.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: SectionTitle('Nemrég hozzáadva', onAll: () {
@@ -113,6 +118,7 @@ class HomePage extends ConsumerWidget {
         const SliverToBoxAdapter(child: SectionTitle('Nemrég játszott')),
         SliverToBoxAdapter(child: AlbumStrip(albums: h.recentlyPlayed)),
       ],
+      const SliverToBoxAdapter(child: _Picks()),
     ];
   }
 }
@@ -187,5 +193,144 @@ class _ContinueState extends ConsumerState<_Continue> {
         ),
       ),
     );
+  }
+}
+
+/// Napi mixek és hangulat szerinti mix (csak ha a szerver már elemzett).
+class _Mixes extends ConsumerWidget {
+  const _Mixes();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(discoverProvider).value;
+    if (d == null || d.analyzed == 0) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (d.mixes.isNotEmpty) ...[
+        const SectionTitle('Napi mixek'),
+        SizedBox(
+          height: 150 + 48,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+            itemCount: d.mixes.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (_, i) => _MixCard(mix: d.mixes[i]),
+          ),
+        ),
+      ],
+      const SectionTitle('Hangulat szerint'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+        child: Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final m in const [Mood.calm, Mood.evening, Mood.focus, Mood.energy]) _MoodChip(mood: m),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _MixCard extends ConsumerWidget {
+  const _MixCard({required this.mix});
+  final MixSummary mix;
+
+  Future<void> _play(WidgetRef ref) async {
+    final container = ProviderScope.containerOf(ref.context, listen: false);
+    try {
+      final d = await container.read(apiProvider).dailyMix(mix.mood);
+      container.read(playerProvider.notifier).playSuggestions(d.tracks, from: PlayingFrom('Napi mix: ${d.name}', 'mix'));
+    } catch (e) {
+      showErrorIn(container, 'A mix nem játszható', e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final a = mix.artists;
+    final artists = switch (a.length) { 0 => '', 1 => a[0], 2 => '${a[0]} és ${a[1]}', _ => '${a[0]}, ${a[1]} és mások' };
+    return Semantics(
+      button: true,
+      label: 'Napi mix: ${mix.name}. $artists',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _play(ref),
+        child: SizedBox(
+          width: 150,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 150, child: MixCover(art: MixArt.values[mix.mood.index], kicker: 'NAPI MIX', label: mix.name)),
+            const SizedBox(height: 9),
+            Text(artists, maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Egy hangulat: koppintásra abból készül mix (tempókorlát nélkül).
+class _MoodChip extends ConsumerWidget {
+  const _MoodChip({required this.mood});
+  final Mood mood;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final name = moodLabel(mood);
+    final label = name.replaceRange(0, 1, name[0].toUpperCase());
+    final art = MixArt.values[mood.index];
+    return Semantics(
+      button: true,
+      label: 'Hangulat-mix: $label',
+      child: GestureDetector(
+        onTap: () async {
+          final container = ProviderScope.containerOf(context, listen: false);
+          try {
+            final list = await container.read(apiProvider).moodMix(mood, limit: 40);
+            if (list.isEmpty) {
+              container.read(toastProvider.notifier).show('Nincs $name hangulatú dal');
+            } else {
+              container.read(playerProvider.notifier).playSuggestions(list, from: PlayingFrom('Hangulat-mix: $name', 'mix'));
+            }
+          } catch (e) {
+            showErrorIn(container, 'A mix nem készült el', e);
+          }
+        },
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: const Color(0x14FFFFFF),
+            borderRadius: BorderRadius.circular(VelaRadius.pill),
+            border: Border.all(color: c.borderDefault),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [art.top, art.bottom]))),
+            const SizedBox(width: 8),
+            Text(label, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// „Mert sokat hallgattad…” és ritkán hallgatott kincsek.
+class _Picks extends ConsumerWidget {
+  const _Picks();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(discoverProvider).value;
+    if (d == null) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (d.becauseAlbum != null && d.because.isNotEmpty) ...[
+        SectionTitle('Mert sokat hallgattad: ${d.becauseAlbum!.title}'),
+        AlbumStrip(albums: d.because),
+      ],
+      if (d.rare.isNotEmpty) ...[
+        const SectionTitle('Ritkán hallgatott kincsek'),
+        AlbumStrip(albums: d.rare),
+      ],
+    ]);
   }
 }

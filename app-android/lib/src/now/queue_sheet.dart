@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../actions/track_sheet.dart';
 import '../widgets.dart';
 
 Future<void> showQueueSheet(BuildContext context) => showVelaSheet<void>(
@@ -86,7 +87,13 @@ class QueueView extends ConsumerWidget {
                   Text('Eltávolítás', style: VelaTypography.body.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
                 ]),
               ),
-              child: GestureDetector(onTap: () => player.jump(base + i), child: _QueueRow(item: item, handle: handle)),
+              child: GestureDetector(
+                onTap: () => player.jump(base + i),
+                onLongPress: item.track == null
+                    ? null
+                    : () => showTrackSheet(context, ref, TrackTarget.track(item.track!, remove: () => _remove(ref, base + i, title), removeLabel: 'Eltávolítás a sorból', suggested: item.suggested)),
+                child: _QueueRow(item: item, handle: handle),
+              ),
             );
           },
         ),
@@ -107,6 +114,8 @@ class _QueueRow extends ConsumerWidget {
     final c = context.vela;
     final t = item.track;
     final view = t == null ? ref.watch(trackViewProvider(item)) : null;
+    // Az ajánló számainál az első ok (pl. „hasonló tempó”) az előadó mellett.
+    final reason = item.suggestion == null ? null : reasonLabels(item.suggestion!).where((r) => r != 'ebből indult').firstOrNull;
     return Container(
       height: 62,
       color: current ? const Color(0x14FFFFFF) : const Color(0x00000000),
@@ -120,7 +129,15 @@ class _QueueRow extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: VelaTypography.body.copyWith(fontWeight: FontWeight.w500, color: current ? c.actionAccentText : c.textPrimary)),
-            Text(t?.shownArtist ?? view?.artist ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: t?.shownArtist ?? view?.artist ?? ''),
+                if (reason != null) TextSpan(text: '  ·  $reason', style: TextStyle(color: c.brandAmber.withValues(alpha: 0.85))),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VelaTypography.bodySm.copyWith(color: c.textSecondary),
+            ),
           ]),
         ),
         if (current) Padding(padding: const EdgeInsets.only(right: 14), child: PlayingBars(playing: playing)),

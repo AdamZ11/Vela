@@ -33,13 +33,19 @@ final devicesProvider = FutureProvider.autoDispose<List<AudioDevice>>(
 /// Egy szám a sorban: helyi fájl, vagy a szerver száma (ekkor a [location] a stream címe).
 @immutable
 final class QueueItem {
-  const QueueItem.file(this.location) : track = null;
-  const QueueItem.server(this.location, api.Track this.track);
+  const QueueItem.file(this.location)
+      : track = null,
+        suggestion = null;
+  const QueueItem.server(this.location, api.Track this.track, {this.suggestion});
 
   final String location;
   final api.Track? track;
 
+  /// Az ajánló tette a sorba (rádió, mix, automatikus folytatás): miért, milyen tempó, hangnem.
+  final api.Suggestion? suggestion;
+
   bool get isServer => track != null;
+  bool get suggested => suggestion != null;
 
   @override
   bool operator ==(Object other) => other is QueueItem && other.location == location && other.track?.id == track?.id;
@@ -54,8 +60,12 @@ final class PlayingFrom {
   const PlayingFrom(this.name, this.kind, {this.albumId});
   final String name;
 
-  /// `album`, `mappa`, `dalok`, `keresés`, `kezdőlap`.
+  /// `album`, `mappa`, `dalok`, `keresés`, `kezdőlap`, `rádió`, `mix`.
   final String kind;
+
+  /// Végtelen rádió: a sor végén mindig jön folytatás (az automatikus folytatás
+  /// beállításától függetlenül).
+  bool get isRadio => kind == 'rádió';
   final int? albumId;
 }
 
@@ -175,6 +185,12 @@ class PlayerController extends Notifier<PlayerViewState> {
   List<QueueItem>? _ordered;
   final _random = math.Random();
 
+  /// Az automatikus folytatás: melyik sorhoz (új sornál nő), fut-e kérés, és melyik sornál
+  /// nem jött több javaslat (ott nem próbálja újra).
+  var _generation = 0;
+  var _continuing = false;
+  int? _continueExhausted;
+
   @override
   PlayerViewState build() {
     ref.onDispose(_closeEngine);
@@ -242,6 +258,7 @@ class PlayerController extends Notifier<PlayerViewState> {
           verdict: () => e.verdict,
           position: Duration.zero,
         );
+        _maybeContinue();
       case Seeked():
         state = state.copyWith(index: () => e.index, position: _dur(e.secs));
       case PositionChanged():
@@ -293,6 +310,52 @@ class PlayerController extends Notifier<PlayerViewState> {
       start = _random.nextInt(tracks.length);
     }
     _load(_serverItems(tracks), start.clamp(0, tracks.length - 1), from: from);
+  }
+
+  /// Az ajánló számainak lejátszása (rádió, napi mix, hangulat-mix): új sor, a számok mellett
+  /// a javaslat okaival.
+  void playSuggestions(List<api.Suggestion> list, {int start = 0, PlayingFrom? from}) {
+    if (list.isEmpty) return;
+    state = state.copyWith(shuffle: false);
+    _load(_suggestionItems(list), start.clamp(0, list.length - 1), from: from);
+  }
+
+  /// Végtelen rádió egy számból, albumból vagy előadóból ([name]: amit a „Lejátszás innen”
+  /// mutat). Ha a szerver még nem elemezte, üzenetben szól.
+  Future<bool> startRadio({int? trackId, int? albumId, int? artistId, required String name}) async {
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn) return false;
+    try {
+      final list = await session.client.radio(trackId: trackId, albumId: albumId, artistId: artistId, limit: 25);
+      if (list.isEmpty) {
+        _notify('Ehhez még nincs elég hasonló szám.');
+        return false;
+      }
+      playSuggestions(list, from: PlayingFrom('$name rádió', 'rádió', albumId: albumId));
+      return true;
+    } on api.ApiException catch (e) {
+      _notify(e.message);
+      return false;
+    }
+  }
+
+  /// „Ne javasold”: a szerver többé nem ajánlja, és a „Következik” javaslatai közül is kikerül.
+  Future<void> dontSuggest(api.Track track) async {
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn) return;
+    try {
+      await session.client.setHidden(track.id, true);
+    } on api.ApiException catch (e) {
+      _notify(e.message);
+      return;
+    }
+    final upcoming = state.upcoming;
+    final kept = [for (final q in upcoming) if (!(q.suggested && q.track?.id == track.id)) q];
+    if (kept.length != upcoming.length) {
+      _ordered?.removeWhere((q) => q.suggested && q.track?.id == track.id);
+      _setUpcoming(kept);
+    }
+    _notify('Többé nem javasoljuk: ${track.title}.');
   }
 
   /// Szerverszámok a szóló szám után (ha nincs sor, lejátszás).
@@ -391,10 +454,61 @@ class PlayerController extends Notifier<PlayerViewState> {
     return [for (final t in tracks) QueueItem.server(client.streamUri(t.id, format: format).toString(), t)];
   }
 
+  List<QueueItem> _suggestionItems(List<api.Suggestion> list) {
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn) return const [];
+    final client = session.client;
+    final format = ref.read(streamFormatProvider)(client.baseUrl);
+    return [for (final s in list) QueueItem.server(client.streamUri(s.track.id, format: format).toString(), s.track, suggestion: s)];
+  }
+
+  /// Be van-e kapcsolva az automatikus folytatás. (A beállítások tárolója nélkül – pl.
+  /// tesztben – ki.)
+  bool _autoContinueOn() {
+    try {
+      return ref.read(autoContinueProvider);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ha a sor a végéhez közeledik, hasonló számokat kér a szervertől a végére: rádiónál
+  /// mindig, különben ha az automatikus folytatás be van kapcsolva.
+  void _maybeContinue() {
+    final s = state;
+    if (_continuing || s.index == null || s.upcoming.length > 2 || _continueExhausted == _generation) return;
+    if (!(s.from?.isRadio ?? false) && !_autoContinueOn()) return;
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn || session.offline) return;
+    final ids = [for (final q in s.queue) if (q.track != null) q.track!.id];
+    if (ids.isEmpty) return;
+    final generation = _generation;
+    _continuing = true;
+    final recent = ids.sublist(math.max(0, ids.length - 5));
+    final exclude = ids.sublist(math.max(0, ids.length - 500)).toSet().toList();
+    session.client.continueQueue(recent, exclude: exclude, limit: 10).then((list) {
+      if (generation != _generation) return;
+      if (list.isEmpty) {
+        _continueExhausted = generation;
+        return;
+      }
+      final items = _suggestionItems(list);
+      final engine = _engine;
+      if (engine == null || items.isEmpty) return;
+      _ordered = _ordered == null ? null : [..._ordered!, ...items];
+      engine.append([for (final q in items) q.location]);
+      state = state.copyWith(queue: [...state.queue, ...items]);
+    }, onError: (Object e) {
+      // Elemzetlen kiindulás vagy hálózati hiba: ennél a sornál nem próbálja újra.
+      if (generation == _generation) _continueExhausted = generation;
+    }).whenComplete(() => _continuing = false);
+  }
+
   void _load(List<QueueItem> items, int start, {required PlayingFrom? from}) {
     final engine = _engine;
     if (engine == null || items.isEmpty) return;
     _reported.clear();
+    _generation++;
     if (state.shuffle) {
       // Keverve: a választott szám szól először, utána a többi véletlen sorrendben.
       final first = items[start];
@@ -415,6 +529,7 @@ class PlayerController extends Notifier<PlayerViewState> {
       outputError: () => null,
       from: () => from,
     );
+    _maybeContinue();
   }
 
   void _append(List<QueueItem> items) {
@@ -464,7 +579,18 @@ class PlayerController extends Notifier<PlayerViewState> {
     if (state.playing) _engine?.pause();
   }
 
-  void next() => _engine?.next();
+  /// Következő szám. Ha a szóló szám javaslat volt és az első 30 másodpercben ugrotta át, a
+  /// szerver enyhe negatív jelként megjegyzi.
+  void next() {
+    final current = state.current;
+    final track = current?.track;
+    final s = current?.suggestion;
+    if (track != null && s != null && !s.reasons.contains('seed') && state.position < const Duration(seconds: 30)) {
+      final session = ref.read(sessionProvider).value;
+      if (session is LoggedIn) unawaited(session.client.reportSkip(track.id).then((_) {}, onError: (_) {}));
+    }
+    _engine?.next();
+  }
   void previous() => _engine?.previous();
   void jump(int index) => _engine?.jump(index);
   void stop() => _engine?.stop();

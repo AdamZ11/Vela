@@ -10,6 +10,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:vela/src/library/album_page.dart';
 import 'package:vela/src/library/artists_page.dart';
+import 'package:vela/src/library/discover_page.dart';
 import 'package:vela/src/library/lists_page.dart';
 import 'package:vela/src/lyrics/lyrics_page.dart';
 import 'package:vela/src/shell/nav.dart';
@@ -42,6 +43,8 @@ Map<String, Object?> artistJson(int id, String name, {int albums = 3}) =>
 
 Map<String, Object?> folderJson(String name, String path) =>
     {'name': name, 'path': path, 'trackCount': 2, 'totalBytes': 600000000, 'format': 'DSD128', 'quality': 'dsd'};
+
+Map<String, Object?> suggestionJson(Map<String, Object?> track, List<String> reasons) => {'track': track, 'reasons': reasons, 'bpm': 92.0, 'camelot': '8A'};
 
 FakeServer library() => FakeServer({
       '/api/home': (_) => {
@@ -101,6 +104,21 @@ FakeServer library() => FakeServer({
       'DELETE /api/playlists/5/items/51': (_) => null,
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac', 'opus256']},
       'POST /api/plays': (_) => null,
+      '/api/discover': (_) => {
+            'analyzed': 1204,
+            'tracks': 1500,
+            'mixes': [
+              {'mood': 'calm', 'name': 'Nyugalom', 'artists': ['Lidia Mare', 'Kovács Trió', 'Szél Anna'], 'trackCount': 2},
+              {'mood': 'energy', 'name': 'Energia', 'artists': ['Fekete tenger'], 'trackCount': 2},
+            ],
+            'because': {'album': albumJson(1), 'albums': [albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió', quality: 'hires', format: 'FLAC 24/96')]},
+            'rare': [],
+          },
+      '/api/mixes/calm': (_) => {'mood': 'calm', 'name': 'Nyugalom', 'tracks': [for (final t in tracks) suggestionJson(t, ['mood:calm'])]},
+      'POST /api/mixes': (_) => {'tracks': [for (final t in tracks) suggestionJson(t, ['mood:energy'])]},
+      'POST /api/radio': (_) => {'tracks': [suggestionJson(tracks[0], ['seed']), suggestionJson(tracks[1], ['tempo', 'key'])]},
+      'POST /api/recommendations/continue': (_) => {'tracks': []},
+      '/api/search': (_) => {'artists': [], 'albums': [], 'tracks': [tracks[0]]},
       '/api/tracks/11/lyrics': (_) => {
             'source': 'file',
             'synced': true,
@@ -170,6 +188,46 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('felfedezés: napi mix, rádió kereséssel, hangulat és tempó szerinti mix', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('Felfedezés')));
+    await settle(tester);
+    expect(find.text('Elemezve: 1\u00A0204 dal'), findsOneWidget);
+    expect(find.text('Nyugalom'), findsOneWidget);
+    expect(find.text('Lidia Mare, Kovács Trió és mások'), findsOneWidget);
+    expect(find.text('Mert sokat hallgattad: Fekete tenger'), findsOneWidget);
+    expect(find.text('Ritkán hallgatott kincsek'), findsNothing);
+
+    // Napi mix: az okokkal kerül a sorba.
+    await tester.tap(find.text('Nyugalom'));
+    await settle(tester);
+    expect(engine.calls.last, 'load 2 0');
+    var st = container.read(playerProvider);
+    expect(st.from?.name, 'Napi mix: Nyugalom');
+    expect(reasonLabels(st.queue.first.suggestion!), ['azonos hangulat: nyugodt', '92 BPM · 8A']);
+
+    // Végtelen rádió a keresőből.
+    final field = find.descendant(of: find.byType(DiscoverPage), matching: find.byType(TextField));
+    await tester.enterText(field, 'part');
+    await tester.pump(const Duration(milliseconds: 300));
+    await settle(tester);
+    await tester.tap(find.textContaining('Dal · Lidia Mare', findRichText: true));
+    await settle(tester);
+    st = container.read(playerProvider);
+    expect(st.from?.name, 'Partvonal rádió');
+    expect(st.from?.isRadio, isTrue);
+    expect(jsonDecode(server.requests.lastWhere((r) => r.url.path == '/api/radio').body), containsPair('trackId', 11));
+
+    // Hangulat és tempó.
+    await tester.tap(find.text('Pörgős'));
+    await tester.pump();
+    expect(find.text('115–150 BPM'), findsOneWidget);
+    await tester.tap(find.text('Mix készítése'));
+    await settle(tester);
+    expect(jsonDecode(server.requests.lastWhere((r) => r.url.path == '/api/mixes').body), {'mood': 'energy', 'bpmMin': 115.0, 'bpmMax': 150.0, 'limit': 40});
+    expect(container.read(playerProvider).from?.name, 'Pörgős · 115–150 BPM');
+  });
+
   testWidgets('kezdőlap: folytatás, nemrég hozzáadva, nemrég játszott', (tester) async {
     await pumpShell(tester);
     expect(find.text('FOLYTASD · 2. SZÁM'), findsOneWidget);

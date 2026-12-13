@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM recommend_feedback WHERE user_id = $1 AND track_id = $2 AND kind = 'hide'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ba09eb48b66d47752fe9b1e142a4cd3e6222f1ecde51bb5bef1befa6c58fdc33"
+}

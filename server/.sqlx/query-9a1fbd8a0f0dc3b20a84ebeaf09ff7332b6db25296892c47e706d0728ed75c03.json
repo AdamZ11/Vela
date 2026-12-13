@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT avg(a.embedding)::text FROM track_analysis a JOIN tracks t ON t.id = a.track_id\n               JOIN album_versions v ON v.id = t.version_id WHERE v.album_id = $1 AND a.embedding IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "avg",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9a1fbd8a0f0dc3b20a84ebeaf09ff7332b6db25296892c47e706d0728ed75c03"
+}

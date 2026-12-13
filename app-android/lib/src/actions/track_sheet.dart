@@ -28,9 +28,10 @@ final class TrackTarget {
     this.from,
     this.remove,
     this.removeLabel = 'Eltávolítás',
+    this.suggested = false,
   });
 
-  factory TrackTarget.track(Track t, {PlayingFrom? from, VoidCallback? remove, String removeLabel = 'Eltávolítás'}) => TrackTarget(
+  factory TrackTarget.track(Track t, {PlayingFrom? from, VoidCallback? remove, String removeLabel = 'Eltávolítás', bool suggested = false}) => TrackTarget(
         title: t.title,
         subtitle: '${t.shownArtist} · ${t.albumTitle}',
         cover: t.cover,
@@ -41,6 +42,7 @@ final class TrackTarget {
         from: from,
         remove: remove,
         removeLabel: removeLabel,
+        suggested: suggested,
       );
 
   factory TrackTarget.album(AlbumSummary a, WidgetRef ref) => TrackTarget.albumWith(a, ref.read(apiProvider));
@@ -75,6 +77,9 @@ final class TrackTarget {
   final PlayingFrom? from;
   final VoidCallback? remove;
   final String removeLabel;
+
+  /// Az ajánló tette a sorba: a lapon „Ne javasold”.
+  final bool suggested;
 }
 
 /// A műveletek alsó lapja.
@@ -124,6 +129,22 @@ class _TrackSheet extends ConsumerWidget {
         ),
         SheetItem(icon: VelaIcons.queue, label: 'Lejátszás következőként', onTap: () => _run(context, (x) async => player.playNext(x))),
         SheetItem(icon: VelaIcons.list, label: 'Hozzáadás a sorhoz', onTap: () => _run(context, (x) async => player.appendTracks(x))),
+        if (t.track != null || t.album != null)
+          SheetItem(
+            icon: VelaIcons.radio,
+            label: 'Rádió indítása',
+            onTap: () {
+              // A lap bezárul; a rádiót a tároló indítja (ha nem sikerül, a sziget szól).
+              final container = ProviderScope.containerOf(context, listen: false);
+              Navigator.of(context).pop();
+              final p = container.read(playerProvider.notifier);
+              if (t.track != null) {
+                p.startRadio(trackId: t.track!.id, name: t.track!.title);
+              } else {
+                p.startRadio(albumId: t.album!.id, name: t.album!.title);
+              }
+            },
+          ),
         SheetItem(
           icon: VelaIcons.plus,
           label: 'Hozzáadás listához',
@@ -153,6 +174,16 @@ class _TrackSheet extends ConsumerWidget {
             onTap: () {
               Navigator.of(context).pop();
               openPage(ref, ArtistPage(id: t.artist!.id, name: t.artist!.name));
+            },
+          ),
+        if (t.suggested && t.track != null)
+          SheetItem(
+            icon: VelaIcons.eyeOff,
+            label: 'Ne javasold',
+            onTap: () {
+              final container = ProviderScope.containerOf(context, listen: false);
+              Navigator.of(context).pop();
+              container.read(playerProvider.notifier).dontSuggest(t.track!);
             },
           ),
         if (t.track != null)

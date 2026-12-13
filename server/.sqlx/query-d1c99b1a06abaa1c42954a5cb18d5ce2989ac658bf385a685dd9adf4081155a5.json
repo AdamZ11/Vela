@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO recommend_feedback (user_id, track_id, kind) VALUES ($1, $2, $3)\n         ON CONFLICT (user_id, track_id) WHERE kind = 'hide' DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d1c99b1a06abaa1c42954a5cb18d5ce2989ac658bf385a685dd9adf4081155a5"
+}
