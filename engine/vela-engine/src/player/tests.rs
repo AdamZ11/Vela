@@ -314,6 +314,39 @@ fn stop_then_jump_plays_again() {
 }
 
 #[test]
+fn server_tracks_are_gapless_and_bit_exact() {
+    // Két 24/96-os szám a szerverről (HTTP, Range): ugyanazon a kimeneten, hézag nélkül.
+    let a = noise(2 * 9001, 24, 31);
+    let b = noise(2 * 4003, 24, 32);
+    let (ua, _, _) = crate::http::tests::serve(wav(96_000, 24, &a), None);
+    let (ub, _, _) = crate::http::tests::serve(wav(96_000, 24, &b), None);
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.set_http(crate::http::tests::opts());
+    h.player.load([Location::Url(ua.clone()), Location::Url(ub)], 0);
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.started(), [0, 1]);
+    assert_eq!(h.segments().len(), 1, "egy megnyitás: hézagmentes");
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 24), (&b, 24)]));
+    assert!(h.seen.iter().any(|e| matches!(e, Event::TrackStarted { track, .. } if track.location == Location::Url(ua.clone()))));
+}
+
+#[test]
+fn server_errors_skip_to_the_next_track() {
+    let a = noise(2 * 500, 16, 33);
+    let (ua, _, _) = crate::http::tests::serve(wav(44_100, 16, &a), None);
+    let mut h = Harness::new(None, HoldPolicy::default());
+    // Token nélkül a szerver 401-et ad; a helyi fájl utána megy.
+    h.player.load([Location::Url(ua), Location::File(wav_file("se-b", 44_100, 16, &a))], 0);
+    h.wait_state(PlayState::Ended);
+    let err = h.seen.iter().find_map(|e| if let Event::TrackError { index, message, .. } = e { Some((*index, message.clone())) } else { None });
+    let (index, message) = err.expect("hibaesemény");
+    assert_eq!(index, 0);
+    assert!(message.contains("401"), "{message}");
+    assert_eq!(h.started(), [1]);
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16)]));
+}
+
+#[test]
 fn append_after_end_continues() {
     let a = noise(2 * 900, 16, 19);
     let b = noise(2 * 700, 16, 20);

@@ -21,7 +21,8 @@ abstract class VelaPlayer implements RustOpaqueInterface {
   /// Ugrás a sor `index`-edik számára.
   void jump({required int index});
 
-  /// Új lejátszási sor; a `start`-adik számtól azonnal játszik.
+  /// Új lejátszási sor; a `start`-adik számtól azonnal játszik. Egy elem helyi fájl útja
+  /// vagy a szerver stream címe (`http://…/api/tracks/{id}/stream`).
   void load({required List<String> paths, required int start});
 
   void next();
@@ -48,6 +49,11 @@ abstract class VelaPlayer implements RustOpaqueInterface {
 
   /// Tartási idő szünetben (ezredmásodperc; negatív: örökre, 0: azonnal elenged).
   void setHoldMs({required PlatformInt64 holdMs});
+
+  /// A szerverről játszott számok beállításai: a bejelentkezés tokenje (`Authorization:
+  /// Bearer …`) és az ideiglenes letöltések mappája (alapból a rendszer ideiglenes mappája).
+  /// A következő megnyitásoktól érvényes.
+  void setHttpAuth({String? token, String? cacheDir});
 
   PlayerStatus status();
 

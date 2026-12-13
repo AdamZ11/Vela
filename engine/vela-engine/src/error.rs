@@ -36,6 +36,9 @@ pub enum Error {
 
     #[error("Kimeneti hiba: {0}")]
     Output(String),
+
+    #[error("Hálózati hiba: {0}")]
+    Network(String),
 }
 
 impl Error {

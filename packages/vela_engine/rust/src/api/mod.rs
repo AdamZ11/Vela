@@ -1,6 +1,7 @@
 //! A Dartból hívható felület. Csak egyszerű adattípusok mennek át (a motor belső típusai
 //! nem), így a Dart oldal stabil marad, ha a motor belül változik.
 
+pub mod discovery;
 pub mod library;
 pub mod player;
 

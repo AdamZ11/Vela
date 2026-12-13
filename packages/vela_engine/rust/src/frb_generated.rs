@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 449352730;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1948948011;
 
 // Section: executor
 
@@ -624,6 +624,60 @@ fn wire__crate__api__player__VelaPlayer_set_hold_ms_impl(
         },
     )
 }
+fn wire__crate__api__player__VelaPlayer_set_http_auth_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "VelaPlayer_set_http_auth",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VelaPlayer>,
+            >>::sse_decode(&mut deserializer);
+            let api_token = <Option<String>>::sse_decode(&mut deserializer);
+            let api_cache_dir = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::player::VelaPlayer::set_http_auth(
+                        &*api_that_guard,
+                        api_token,
+                        api_cache_dir,
+                    );
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__player__VelaPlayer_status_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -798,6 +852,40 @@ fn wire__crate__api__library__collect_audio_files_impl(
                         std::result::Result::Ok(output_ok)
                     })(),
                 )
+            }
+        },
+    )
+}
+fn wire__crate__api__discovery__discover_servers_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "discover_servers",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_timeout_ms = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Ok::<_, ()>(crate::api::discovery::discover_servers(api_timeout_ms))?;
+                    std::result::Result::Ok(output_ok)
+                })())
             }
         },
     )
@@ -1016,6 +1104,22 @@ impl SseDecode for f64 {
     }
 }
 
+impl SseDecode for crate::api::discovery::FoundServer {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_version = <Option<String>>::sse_decode(deserializer);
+        let mut var_host = <String>::sse_decode(deserializer);
+        let mut var_port = <u16>::sse_decode(deserializer);
+        return crate::api::discovery::FoundServer {
+            name: var_name,
+            version: var_version,
+            host: var_host,
+            port: var_port,
+        };
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1049,6 +1153,20 @@ impl SseDecode for Vec<crate::api::library::AudioDevice> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library::AudioDevice>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::discovery::FoundServer> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::discovery::FoundServer>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -1359,12 +1477,13 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         2 => wire__crate__api__player__VelaPlayer_events_impl(port, ptr, rust_vec_len, data_len),
-        16 => {
+        17 => {
             wire__crate__api__library__collect_audio_files_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__library__list_devices_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__library__read_track_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__discovery__discover_servers_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__library__list_devices_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__library__read_track_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1388,10 +1507,11 @@ fn pde_ffi_dispatcher_sync_impl(
         10 => wire__crate__api__player__VelaPlayer_seek_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__player__VelaPlayer_seek_relative_impl(ptr, rust_vec_len, data_len),
         12 => wire__crate__api__player__VelaPlayer_set_hold_ms_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__player__VelaPlayer_status_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__player__VelaPlayer_stop_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__player__VelaPlayer_toggle_pause_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__library__is_audio_file_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__player__VelaPlayer_set_http_auth_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__player__VelaPlayer_status_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__player__VelaPlayer_stop_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__player__VelaPlayer_toggle_pause_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__library__is_audio_file_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1432,6 +1552,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::AudioDevice>
     for crate::api::library::AudioDevice
 {
     fn into_into_dart(self) -> crate::api::library::AudioDevice {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::discovery::FoundServer {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.version.into_into_dart().into_dart(),
+            self.host.into_into_dart().into_dart(),
+            self.port.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::discovery::FoundServer
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::discovery::FoundServer>
+    for crate::api::discovery::FoundServer
+{
+    fn into_into_dart(self) -> crate::api::discovery::FoundServer {
         self
     }
 }
@@ -1703,6 +1846,16 @@ impl SseEncode for f64 {
     }
 }
 
+impl SseEncode for crate::api::discovery::FoundServer {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <Option<String>>::sse_encode(self.version, serializer);
+        <String>::sse_encode(self.host, serializer);
+        <u16>::sse_encode(self.port, serializer);
+    }
+}
+
 impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1733,6 +1886,16 @@ impl SseEncode for Vec<crate::api::library::AudioDevice> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library::AudioDevice>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::discovery::FoundServer> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::discovery::FoundServer>::sse_encode(item, serializer);
         }
     }
 }

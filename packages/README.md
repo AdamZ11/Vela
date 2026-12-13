@@ -6,7 +6,7 @@ A Windows és az Android app közös kódja.
 |---|---|
 | [`vela_engine`](vela_engine/) | A Rust hangmotor Dart-kötése (flutter_rust_bridge): lejátszó, események, címkék és borító, kimeneti eszközök, a formátumok és a jelút magyar feliratai. |
 | [`vela_ui`](vela_ui/) | Design rendszer: tokenek (generált), sötét téma, ikonok, formátumcímke, jelút panel, folyamatjelző, gombok. |
-| `vela_api` | A szerver API kliense (az `api/` OpenAPI leírásból). *Még nincs.* |
+| [`vela_api`](vela_api/) | A szerver API kliense (tiszta Dart, `http`): modellek az `api/openapi.json` alapján, belépés, párosítás, zenetár, keresés, kedvencek, előzmények, stream- és borítócímek; a hibák egységes `ApiException`-ként jönnek. |
 
 ## A Rust-kötés újragenerálása
 
@@ -26,4 +26,11 @@ szerkesztjük őket.
 ```powershell
 cd packages\vela_engine; flutter test
 cd packages\vela_ui; flutter test
+cd packages\vela_api; dart test
+```
+
+A `vela_engine` mDNS-tesztje a saját hirdetését keresi meg a hálózaton, ezért alapból kimarad:
+
+```powershell
+cd packages\vela_engine\rust; cargo test -- --ignored
 ```

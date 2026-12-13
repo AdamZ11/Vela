@@ -150,6 +150,13 @@ fn name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+fn location_name(l: &vela_engine::Location) -> String {
+    match l {
+        vela_engine::Location::File(p) => name(p),
+        vela_engine::Location::Url(u) => u.clone(),
+    }
+}
+
 fn probe(file: &Path) -> Result<()> {
     let src = vela_engine::open(file).with_context(|| format!("{}", file.display()))?;
     let info = src.info();
@@ -282,7 +289,7 @@ fn play(paths: &[PathBuf], device: Option<String>, hold: HoldPolicy, start: usiz
                         println!(
                             "\n▶ {}/{total}  {}  ·  {}\n  kimenet: {}  ·  jelút: {}",
                             track.index + 1,
-                            name(&track.path),
+                            location_name(&track.location),
                             track.info.label(),
                             output,
                             verdict.chip_text()
@@ -310,7 +317,7 @@ fn play(paths: &[PathBuf], device: Option<String>, hold: HoldPolicy, start: usiz
                     }
                     Event::DeviceOpened { device, format } => println!("\n  [megnyitva: {} · {}]", device.name, format),
                     Event::DeviceReleased => println!("\n  [eszköz elengedve]"),
-                    Event::TrackError { path, message, .. } => println!("\n  ! {}: {message}", name(&path)),
+                    Event::TrackError { location, message, .. } => println!("\n  ! {}: {message}", location_name(&location)),
                     Event::OutputError(m) => println!("\n  ! kimenet: {m}"),
                 }
             }

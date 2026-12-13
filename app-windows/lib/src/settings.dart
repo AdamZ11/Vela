@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vela_engine/vela_engine.dart';
@@ -50,5 +51,81 @@ class OutputSettingsNotifier extends Notifier<OutputSettings> {
   Future<void> setHold(HoldPolicy hold) async {
     state = state.copyWith(hold: hold);
     await ref.read(preferencesProvider).setInt(_holdKey, hold.millis);
+  }
+}
+
+/// A szerverről játszott számok minősége távoli eléréskor (otthon mindig az eredeti).
+enum StreamQuality {
+  original(null, 'Eredeti'),
+  flac('flac', 'FLAC 16/48'),
+  opus256('opus256', 'Opus 256');
+
+  const StreamQuality(this.format, this.label);
+
+  /// A szerver `format` paramétere (`null`: az eredeti fájl).
+  final String? format;
+  final String label;
+}
+
+final streamQualityProvider = NotifierProvider<StreamQualityNotifier, StreamQuality>(StreamQualityNotifier.new);
+
+class StreamQualityNotifier extends Notifier<StreamQuality> {
+  static const _key = 'stream.quality';
+
+  @override
+  StreamQuality build() {
+    final name = ref.watch(preferencesProvider).getString(_key);
+    return StreamQuality.values.where((q) => q.name == name).firstOrNull ?? StreamQuality.original;
+  }
+
+  Future<void> set(StreamQuality q) async {
+    state = q;
+    await ref.read(preferencesProvider).setString(_key, q.name);
+  }
+}
+
+/// Az albumok nézete és rendezése (megjegyzi az app).
+enum AlbumView { grid, list }
+
+enum AlbumSort {
+  added('Nemrég hozzáadva'),
+  title('Cím'),
+  artist('Előadó'),
+  year('Év');
+
+  const AlbumSort(this.label);
+  final String label;
+}
+
+@immutable
+final class AlbumPrefs {
+  const AlbumPrefs({this.view = AlbumView.grid, this.sort = AlbumSort.added});
+  final AlbumView view;
+  final AlbumSort sort;
+}
+
+final albumPrefsProvider = NotifierProvider<AlbumPrefsNotifier, AlbumPrefs>(AlbumPrefsNotifier.new);
+
+class AlbumPrefsNotifier extends Notifier<AlbumPrefs> {
+  static const _viewKey = 'albums.view';
+  static const _sortKey = 'albums.sort';
+
+  @override
+  AlbumPrefs build() {
+    final prefs = ref.watch(preferencesProvider);
+    return AlbumPrefs(
+      view: prefs.getString(_viewKey) == 'list' ? AlbumView.list : AlbumView.grid,
+      sort: AlbumSort.values.where((s) => s.name == prefs.getString(_sortKey)).firstOrNull ?? AlbumSort.added,
+    );
+  }
+
+  Future<void> setView(AlbumView v) async {
+    state = AlbumPrefs(view: v, sort: state.sort);
+    await ref.read(preferencesProvider).setString(_viewKey, v.name);
+  }
+
+  Future<void> setSort(AlbumSort s) async {
+    state = AlbumPrefs(view: state.view, sort: s);
+    await ref.read(preferencesProvider).setString(_sortKey, s.name);
   }
 }

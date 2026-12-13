@@ -6,6 +6,7 @@ import 'package:vela_ui/vela_ui.dart';
 import '../open_files.dart';
 import '../player_controller.dart';
 import '../settings.dart';
+import '../track_view.dart';
 import 'empty_state.dart';
 
 /// A Windows a kimeneteket „végpont (eszköz)” alakban nevezi meg. Ha a végpont általános
@@ -47,14 +48,21 @@ const _genericEndpoints = {
 
 /// A képernyő teteje: honnan szól (album / mappa), megnyitás, kimeneti eszköz.
 class TopBar extends ConsumerWidget {
-  const TopBar({super.key});
+  const TopBar({super.key, this.onClose});
+
+  /// A zenetárból megnyitva: vissza a zenetárba.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final path = ref.watch(playerProvider.select((s) => s.currentPath));
+    final item = ref.watch(playerProvider.select((s) => s.current));
     return Row(
       children: [
-        Expanded(child: path == null ? const SizedBox() : _PlayingFrom(path: path)),
+        if (onClose != null) ...[
+          VelaIconButton(icon: VelaIcons.chevronDown, label: 'Vissza (Esc)', size: 40, onPressed: onClose),
+          const SizedBox(width: VelaSpace.s2),
+        ],
+        Expanded(child: item == null ? const SizedBox() : _PlayingFrom(item: item)),
         const SizedBox(width: VelaSpace.s3),
         const _OpenMenu(),
         const SizedBox(width: VelaSpace.s2),
@@ -65,13 +73,18 @@ class TopBar extends ConsumerWidget {
 }
 
 class _PlayingFrom extends ConsumerWidget {
-  const _PlayingFrom({required this.path});
-  final String path;
+  const _PlayingFrom({required this.item});
+  final QueueItem item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final album = ref.watch(trackMetaProvider(path)).value?.album;
-    final (name, kind) = album != null ? (album, 'album') : (folderName(path), 'mappa');
+    final from = ref.watch(playerProvider.select((s) => s.from));
+    final album = ref.watch(trackViewProvider(item)).album;
+    final (name, kind) = from != null
+        ? (from.name, from.kind)
+        : album != null
+            ? (album, 'album')
+            : (folderName(item.location), 'mappa');
     final base = VelaTypography.bodySm.copyWith(color: const Color(0xFFD4D4D8));
     return Text.rich(
       TextSpan(children: [

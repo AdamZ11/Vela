@@ -1,0 +1,193 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vela_engine/vela_engine.dart';
+import 'package:vela_ui/vela_ui.dart';
+
+import '../library/data.dart';
+import '../player_controller.dart';
+import '../track_view.dart';
+import '../ui/widgets.dart';
+import 'nav.dart';
+
+/// A lejátszósáv (P2): a szóló szám, vezérlők, folyamatjelző, minőség és jelút.
+class PlayerBar extends ConsumerWidget {
+  const PlayerBar({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = ref.watch(playerProvider.select((s) => s.current));
+    return GlassPanel(
+      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s4, vertical: VelaSpace.s2),
+      child: SizedBox(
+        height: 72,
+        child: item == null ? const _Idle() : _Playing(item: item),
+      ),
+    );
+  }
+}
+
+class _Idle extends StatelessWidget {
+  const _Idle();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    return Row(children: [
+      CoverBox(image: null, size: 48),
+      const SizedBox(width: VelaSpace.s3),
+      Text('Válassz egy albumot vagy dalt a lejátszáshoz.', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
+    ]);
+  }
+}
+
+class _Playing extends ConsumerWidget {
+  const _Playing({required this.item});
+  final QueueItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final view = ref.watch(trackViewProvider(item));
+    final s = ref.watch(playerProvider);
+    final player = ref.read(playerProvider.notifier);
+    final openNow = ref.read(nowPlayingOpenProvider.notifier).open;
+    final track = item.track;
+    final favs = ref.watch(favoritesProvider).value;
+    final fav = track != null && (favs?.tracks.contains(track.id) ?? false);
+
+    final source = s.source ?? view.format;
+    final (chip, tone) = source != null
+        ? (shortResolution(source), toneOf(source))
+        : view.chips.isNotEmpty
+            ? view.chips.first
+            : ('', TagTone.neutral);
+    final verdict = s.verdict;
+    final (dot, verdictText) = switch ((s.outputError, verdict)) {
+      (final String _, _) => (c.statusWarning, 'Kimeneti hiba'),
+      (null, final PathVerdict v) => (v.bitPerfect ? c.statusSuccess : c.statusWarning, v.chipText),
+      _ => (c.textMuted, s.playing ? 'Megnyitás…' : ''),
+    };
+
+    return Row(
+      children: [
+        // Balra: a szám (kattintásra a Most szól).
+        SizedBox(
+          width: 300,
+          child: Row(children: [
+            Semantics(
+              button: true,
+              label: 'Most szól megnyitása',
+              child: GestureDetector(
+                onTap: openNow,
+                child: MouseRegion(cursor: SystemMouseCursors.click, child: CoverBox(image: view.cover, size: 52)),
+              ),
+            ),
+            const SizedBox(width: VelaSpace.s3),
+            Expanded(
+              child: GestureDetector(
+                onTap: openNow,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                      if (view.artist != null)
+                        Text(view.artist!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textSecondary)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (track != null)
+              VelaIconButton(
+                icon: fav ? VelaIcons.heartFilled : VelaIcons.heart,
+                label: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
+                size: 36,
+                iconSize: 18,
+                active: fav,
+                onPressed: () => ref.read(favoritesProvider.notifier).toggleTrack(track.id).catchError((Object _) {}),
+              ),
+          ]),
+        ),
+        const SizedBox(width: VelaSpace.s4),
+        // Középen: vezérlők és idősáv.
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverés – hamarosan', size: 34, iconSize: 17),
+                    const SizedBox(width: VelaSpace.s2),
+                    VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 36, iconSize: 18, onPressed: player.previous),
+                    const SizedBox(width: VelaSpace.s2),
+                    VelaPlayButton(playing: s.playing, size: 40, onPressed: player.togglePlay),
+                    const SizedBox(width: VelaSpace.s2),
+                    VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 36, iconSize: 18, onPressed: player.next),
+                    const SizedBox(width: VelaSpace.s2),
+                    const VelaIconButton(icon: VelaIcons.repeat, label: 'Ismétlés – hamarosan', size: 34, iconSize: 17),
+                  ],
+                ),
+                SizedBox(
+                  height: 30,
+                  child: OverflowBox(
+                    maxHeight: 40,
+                    alignment: Alignment.topCenter,
+                    child: VelaSeekBar(position: s.position, duration: s.duration ?? view.duration, onSeek: player.seek, timeLabel: formatTime),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: VelaSpace.s4),
+        // Jobbra: minőség, jelút, sor.
+        SizedBox(
+          width: 300,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (chip.isNotEmpty) FormatTag(chip, tone: tone),
+              if (verdictText.isNotEmpty) ...[
+                const SizedBox(width: VelaSpace.s3),
+                Flexible(
+                  child: Tooltip(
+                    message: 'A jelút a Most szól képernyőn',
+                    child: GestureDetector(
+                      onTap: openNow,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          StatusDot(color: dot, size: 7),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(verdictText, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textPrimary)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: VelaSpace.s2),
+              VelaIconButton(icon: VelaIcons.queue, label: 'Lejátszási sor', size: 36, iconSize: 18, onPressed: openNow),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static TagTone toneOf(SourceFormat f) => switch (qualityOf(f)) {
+        Quality.hiRes => TagTone.hiRes,
+        Quality.dsd => TagTone.dsd,
+        Quality.cd => TagTone.cd,
+        Quality.lossy => TagTone.lossy,
+      };
+}

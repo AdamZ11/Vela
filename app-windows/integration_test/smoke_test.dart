@@ -2,7 +2,7 @@
 // alapból kimarad). Futtatás, pl. a néma S/PDIF kimenettel:
 //
 //   flutter test integration_test -d windows `
-//     --dart-define=VELA_SMOKE_FILES="D:\Zene\album" `
+//     --dart-define=VELA_SMOKE_FILES="E:\Zenetár\album" `
 //     --dart-define=VELA_SMOKE_DEVICE=S/PDIF `
 //     --dart-define=VELA_SMOKE_SHOT="C:\temp\vela.png"
 //
@@ -13,18 +13,25 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:vela/src/app.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vela/src/now_playing/now_playing_page.dart';
 import 'package:vela/src/player_controller.dart';
+import 'package:vela/src/server/session.dart';
 import 'package:vela/src/settings.dart';
 import 'package:vela_engine/vela_engine.dart';
+import 'package:vela_ui/vela_ui.dart';
 
 const files = String.fromEnvironment('VELA_SMOKE_FILES');
 const device = String.fromEnvironment('VELA_SMOKE_DEVICE');
 const shot = String.fromEnvironment('VELA_SMOKE_SHOT');
+
+class _NoSession extends SessionController {
+  @override
+  Future<SessionState> build() async => const LoggedOut();
+}
 
 class _Settings extends OutputSettingsNotifier {
   @override
@@ -36,12 +43,18 @@ void main() {
 
   testWidgets('valódi motor: megnyitás, lejátszás, tekerés', (tester) async {
     await initVelaEngine();
-    final container = ProviderContainer(overrides: [outputSettingsProvider.overrideWith(_Settings.new)]);
+    final container = ProviderContainer(overrides: [
+      outputSettingsProvider.overrideWith(_Settings.new),
+      sessionProvider.overrideWith(_NoSession.new),
+    ]);
     addTearDown(container.dispose);
     final boundary = GlobalKey();
     await tester.pumpWidget(RepaintBoundary(
       key: boundary,
-      child: UncontrolledProviderScope(container: container, child: const VelaApp()),
+      child: UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: VelaTheme.dark(), home: const NowPlayingPage()),
+      ),
     ));
 
     await container.read(playerProvider.notifier).openPaths(files.split(';'));

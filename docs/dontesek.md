@@ -143,3 +143,16 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Mappaböngészés | a hallgatók is látják, de csak a figyelt mappákon belül, és csak a beolvasott hangfájlokat (a mappaszerkezet az adatbázisból jön, nem a lemezről) | a terv „Mappák” nézete; a szerver fájlrendszeréből semmi más ne látsszon |
 | Átkódolás | **ffmpeg külön folyamatként** (a Docker-képben Debian-csomag); `flac` (16 bit, legfeljebb 48 kHz, a 44,1-es család 44,1-en marad, soxr + dither), `opus256`, `opus128`; DSD → PCM; egyszerre 4; nincs `Range`, tekerés `start`-tal | mobilnetre; otthon mindig az eredeti fájl megy bitre pontosan. Külön folyamatként nem kerül GPL-kód a szerverbe, és a forrásban sincs ffmpeg |
 | Felismerés | mDNS (`_vela._tcp`, mdns-sd crate, MIT/Apache); Dockerben gazdagép-hálózattal (`compose.lan.yaml`); kikapcsolható (`VELA_MDNS=nem`) | a belépőképernyő magától megtalálja a szervert; a Docker hálózatából a csoportos címzés nem jut ki, ezért külön kiegészítő fájl |
+
+## 2026. december 11. – A Windows-app a szerverrel
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Lejátszás a szerverről | a **Rust motor maga tölti le** a számot (ureq, HTTP `Range`, 256 KiB-os blokkok, újrapróbálás, ideiglenes gyorsítótár-fájl); a következő számot előre letölti | a hézagmentes és a bit-perfect lejátszás ugyanúgy működik, mint helyi fájlnál; a Dart oldal csak címet ad át |
+| Token az appban | a `Authorization: Bearer` fejlécben, a motor kéréseiben is; a lemezen a **Windows DPAPI**-val titkosítva (a felhasználói fiókhoz kötve), `dart:ffi`-n át | a `flutter_secure_storage` Windows-része ATL-t igényelne a fordításhoz; a DPAPI ugyanazt nyújtja, külső csomag nélkül |
+| Szerver keresése | mDNS a Rust hídban (mdns-sd, MIT/Apache), 2,5 mp-ig keres | a szerver is ezt hirdeti; a Dart oldalon nincs megbízható többplatformos mDNS |
+| Minőség | otthoni hálózaton (magáncímek, `.local`, pont nélküli gépnév) **mindig az eredeti fájl**; távolról a beállítás szerint (eredeti / FLAC 16/48 / Opus 256) | otthon a bit-perfect lejátszás a lényeg; a VPN-es eléréshez kell a kisebb sávszélesség |
+| QR-kód tartalma | `vela://pair?code=…&server=…` (a gép kérése, a telefon hagyja jóvá) és `vela://login?code=…&server=…` (a gép kódja, a telefon lép be vele) | a telefon a kódból a szervert is tudja, nem kell kézzel beírnia |
+| Meghallgatás jelentése | 30 mp után (rövid számnál a fele után), számonként egyszer | ennyi kell a „Folytatás” és a „Nemrég játszott” sorhoz, és nem jelent minden belekattintást |
+| Kapcsolat elvesztése | 30 mp-enként ellenőriz; hiba után 5 mp-enként újrapróbál, 10 mp után sáv jelzi; a 401 a belépőképernyőre visz | a terv hibaállapotai; a lejátszás közben a letöltött rész szól tovább |
+| Borítók | a lemezen gyorsítótárazva (a borító azonosítója a tartalmából jön, nem avul el); az indítóképernyő a legutóbbiakat mutatja | gyors indulás és görgetés, offline is van kép |

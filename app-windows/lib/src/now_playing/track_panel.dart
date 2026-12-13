@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import '../open_files.dart';
 import '../player_controller.dart';
+import '../track_view.dart';
 import 'top_bar.dart';
 
 TagTone toneOf(Quality? q) => switch (q) {
@@ -17,8 +17,8 @@ TagTone toneOf(Quality? q) => switch (q) {
 
 /// A borító és mellette a szám: cím, előadó, formátum, jelút, folyamatjelző, vezérlők.
 class TrackPanel extends ConsumerWidget {
-  const TrackPanel({super.key, required this.path});
-  final String path;
+  const TrackPanel({super.key, required this.item});
+  final QueueItem item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,9 +26,9 @@ class TrackPanel extends ConsumerWidget {
       final wide = box.maxWidth >= 900;
       final cover = ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: _Cover(path: path),
+        child: _Cover(item: item),
       );
-      final info = _TrackInfo(path: path);
+      final info = _TrackInfo(item: item);
       if (!wide) {
         return Column(children: [cover, const SizedBox(height: VelaSpace.s8), info]);
       }
@@ -45,12 +45,12 @@ class TrackPanel extends ConsumerWidget {
 }
 
 class _Cover extends ConsumerWidget {
-  const _Cover({required this.path});
-  final String path;
+  const _Cover({required this.item});
+  final QueueItem item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cover = ref.watch(trackMetaProvider(path)).value?.cover;
+    final cover = ref.watch(trackViewProvider(item)).cover;
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
@@ -71,7 +71,14 @@ class _Cover extends ConsumerWidget {
                   key: const ValueKey('nincs'),
                   child: VelaSvgIcon(VelaIcons.file, size: 64, color: Colors.white.withValues(alpha: 0.25)),
                 )
-              : Image.memory(cover, key: ValueKey(path), fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+              : Image(
+                  image: cover,
+                  key: ValueKey(item),
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => const SizedBox(),
+                ),
         ),
       ),
     );
@@ -79,32 +86,32 @@ class _Cover extends ConsumerWidget {
 }
 
 class _TrackInfo extends ConsumerWidget {
-  const _TrackInfo({required this.path});
-  final String path;
+  const _TrackInfo({required this.item});
+  final QueueItem item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
-    final meta = ref.watch(trackMetaProvider(path)).value;
+    final view = ref.watch(trackViewProvider(item));
     final s = ref.watch(playerProvider);
     final player = ref.read(playerProvider.notifier);
-    // A motor jelzése a hiteles; amíg nem jött meg, a fájlból olvasott formátum.
-    final source = s.source ?? meta?.format;
-    final duration = s.duration ?? (meta?.format?.durationSecs).toDuration();
+    // A motor jelzése a hiteles; amíg nem jött meg, a fájlból (vagy a szerverről) olvasott formátum.
+    final source = s.source ?? view.format;
+    final duration = s.duration ?? view.duration;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          trackTitle(path, meta?.title),
+          view.title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: VelaTypography.hero.copyWith(color: c.textPrimary),
         ),
-        if (meta?.artist != null) ...[
+        if (view.artist != null) ...[
           const SizedBox(height: VelaSpace.s2),
-          Text(meta!.artist!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.titleSm.copyWith(fontWeight: FontWeight.w400, color: const Color(0xFFD4D4D8))),
+          Text(view.artist!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.titleSm.copyWith(fontWeight: FontWeight.w400, color: const Color(0xFFD4D4D8))),
         ],
         const SizedBox(height: 22),
         if (source != null)
@@ -112,6 +119,12 @@ class _TrackInfo extends ConsumerWidget {
             spacing: VelaSpace.s2,
             runSpacing: VelaSpace.s2,
             children: [for (final chip in sourceChips(source)) FormatTag(chip.text, tone: toneOf(chip.quality))],
+          )
+        else if (view.chips.isNotEmpty)
+          Wrap(
+            spacing: VelaSpace.s2,
+            runSpacing: VelaSpace.s2,
+            children: [for (final (text, tone) in view.chips) FormatTag(text, tone: tone)],
           ),
         const SizedBox(height: 22),
         _SignalPath(source: source, state: s),
@@ -167,8 +180,4 @@ class _SignalPath extends StatelessWidget {
         Quality.cd => context.vela.qualityCd,
         _ => context.vela.qualityDsd,
       };
-}
-
-extension on double? {
-  Duration? toDuration() => this == null ? null : Duration(microseconds: (this! * 1e6).round());
 }

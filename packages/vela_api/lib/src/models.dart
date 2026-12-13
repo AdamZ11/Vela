@@ -1,0 +1,539 @@
+// A szerver válaszainak modelljei (az `api/openapi.json` sémái alapján, kézzel).
+
+typedef Json = Map<String, dynamic>;
+
+int? _int(Object? v) => v is num ? v.toInt() : null;
+DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
+List<T> _list<T>(Object? v, T Function(Json) f) => v is List ? [for (final e in v) f(e as Json)] : <T>[];
+
+/// Minőségi osztály: `dsd`, `hires`, `cd` (később `lossy`).
+enum Quality {
+  dsd,
+  hires,
+  cd,
+  lossy;
+
+  static Quality parse(String? s) => switch (s) {
+        'dsd' => Quality.dsd,
+        'hires' => Quality.hires,
+        'cd' => Quality.cd,
+        _ => Quality.lossy,
+      };
+
+  /// A szűrőkön: „DSD”, „Hi-Res”, „CD-minőség”, „Veszteséges”.
+  String get label => switch (this) {
+        Quality.dsd => 'DSD',
+        Quality.hires => 'Hi-Res',
+        Quality.cd => 'CD-minőség',
+        Quality.lossy => 'Veszteséges',
+      };
+}
+
+enum Role { admin, listener }
+
+final class Health {
+  const Health({required this.name, required this.version, required this.transcoding});
+  factory Health.fromJson(Json j) => Health(
+        name: j['name'] as String? ?? 'Vela',
+        version: j['version'] as String? ?? '',
+        transcoding: [for (final t in (j['transcoding'] as List? ?? const [])) t as String],
+      );
+  final String name;
+  final String version;
+  final List<String> transcoding;
+}
+
+final class User {
+  const User({required this.id, required this.username, this.displayName, required this.role, required this.mustChangePassword});
+  factory User.fromJson(Json j) => User(
+        id: _int(j['id'])!,
+        username: j['username'] as String,
+        displayName: j['displayName'] as String?,
+        role: j['role'] == 'admin' ? Role.admin : Role.listener,
+        mustChangePassword: j['mustChangePassword'] == true,
+      );
+  final int id;
+  final String username;
+  final String? displayName;
+  final Role role;
+  final bool mustChangePassword;
+
+  String get shownName => (displayName?.trim().isNotEmpty ?? false) ? displayName!.trim() : username;
+}
+
+final class Session {
+  const Session({required this.id, required this.deviceName, required this.current, this.client, this.lastSeenAt});
+  factory Session.fromJson(Json j) => Session(
+        id: _int(j['id'])!,
+        deviceName: j['deviceName'] as String? ?? '',
+        current: j['current'] == true,
+        client: j['client'] as String?,
+        lastSeenAt: _date(j['lastSeenAt']),
+      );
+  final int id;
+  final String deviceName;
+  final bool current;
+  final String? client;
+  final DateTime? lastSeenAt;
+}
+
+/// Belépés (jelszóval vagy párosítással) eredménye.
+final class LoginResult {
+  const LoginResult({required this.user, required this.session, this.token});
+  factory LoginResult.fromJson(Json j) =>
+      LoginResult(user: User.fromJson(j['user'] as Json), session: Session.fromJson(j['session'] as Json), token: j['token'] as String?);
+  final User user;
+  final Session session;
+  final String? token;
+}
+
+final class Me {
+  const Me({required this.user, required this.session});
+  factory Me.fromJson(Json j) => Me(user: User.fromJson(j['user'] as Json), session: Session.fromJson(j['session'] as Json));
+  final User user;
+  final Session session;
+}
+
+final class ArtistRef {
+  const ArtistRef(this.id, this.name);
+  factory ArtistRef.fromJson(Json j) => ArtistRef(_int(j['id'])!, j['name'] as String? ?? '');
+  final int id;
+  final String name;
+}
+
+/// A formátum adatai, ahogy a jelvényeken látszik („FLAC · 24/96”, „DSF · DSD128”).
+mixin AudioFormat {
+  String get format;
+  Quality get quality;
+  int get sampleRate;
+  int? get bits;
+  bool get dsd;
+
+  /// A formátum neve a felirat elejéről (`FLAC 24/96` → `FLAC`).
+  String get codecLabel => format.split(' ').first;
+
+  /// A felbontás (`24/96`, `DSD128`, `16/44,1`).
+  String get resolution {
+    final parts = format.split(' ');
+    return parts.length > 1 ? parts.sublist(1).join(' ') : format;
+  }
+}
+
+final class AlbumSummary with AudioFormat {
+  const AlbumSummary({
+    required this.id,
+    required this.title,
+    required this.artist,
+    this.year,
+    this.genre,
+    this.cover,
+    required this.format,
+    required this.quality,
+    required this.sampleRate,
+    this.bits,
+    required this.channels,
+    required this.dsd,
+    required this.trackCount,
+    required this.durationMs,
+    required this.versionCount,
+    this.addedAt,
+  });
+  factory AlbumSummary.fromJson(Json j) => AlbumSummary(
+        id: _int(j['id'])!,
+        title: j['title'] as String? ?? '',
+        artist: ArtistRef.fromJson(j['artist'] as Json),
+        year: _int(j['year']),
+        genre: j['genre'] as String?,
+        cover: j['cover'] as String?,
+        format: j['format'] as String? ?? '',
+        quality: Quality.parse(j['quality'] as String?),
+        sampleRate: _int(j['sampleRate']) ?? 0,
+        bits: _int(j['bits']),
+        channels: _int(j['channels']) ?? 2,
+        dsd: j['dsd'] == true,
+        trackCount: _int(j['trackCount']) ?? 0,
+        durationMs: _int(j['durationMs']) ?? 0,
+        versionCount: _int(j['versionCount']) ?? 1,
+        addedAt: _date(j['addedAt']),
+      );
+  final int id;
+  final String title;
+  final ArtistRef artist;
+  final int? year;
+  final String? genre;
+  final String? cover;
+  @override
+  final String format;
+  @override
+  final Quality quality;
+  @override
+  final int sampleRate;
+  @override
+  final int? bits;
+  final int channels;
+  @override
+  final bool dsd;
+  final int trackCount;
+  final int durationMs;
+  final int versionCount;
+  final DateTime? addedAt;
+}
+
+final class AlbumVersion with AudioFormat {
+  const AlbumVersion({
+    required this.id,
+    required this.format,
+    required this.quality,
+    required this.sampleRate,
+    this.bits,
+    required this.dsd,
+    required this.trackCount,
+    required this.durationMs,
+    required this.totalBytes,
+    this.cover,
+    this.year,
+    this.label,
+    this.codec = '',
+    this.channels = 2,
+    this.dir = '',
+    this.catalogNumber,
+  });
+  factory AlbumVersion.fromJson(Json j) => AlbumVersion(
+        id: _int(j['id'])!,
+        format: j['format'] as String? ?? '',
+        quality: Quality.parse(j['quality'] as String?),
+        sampleRate: _int(j['sampleRate']) ?? 0,
+        bits: _int(j['bits']),
+        dsd: j['dsd'] == true,
+        trackCount: _int(j['trackCount']) ?? 0,
+        durationMs: _int(j['durationMs']) ?? 0,
+        totalBytes: _int(j['totalBytes']) ?? 0,
+        cover: j['cover'] as String?,
+        year: _int(j['year']),
+        label: j['label'] as String?,
+        codec: j['codec'] as String? ?? '',
+        channels: _int(j['channels']) ?? 2,
+        dir: j['dir'] as String? ?? '',
+        catalogNumber: j['catalogNumber'] as String?,
+      );
+  final int id;
+  @override
+  final String format;
+  @override
+  final Quality quality;
+  @override
+  final int sampleRate;
+  @override
+  final int? bits;
+  @override
+  final bool dsd;
+  final int trackCount;
+  final int durationMs;
+  final int totalBytes;
+  final String? cover;
+  final int? year;
+  final String? label;
+  final String codec;
+  final int channels;
+
+  /// A verzió mappája a szerveren.
+  final String dir;
+  final String? catalogNumber;
+}
+
+final class Track with AudioFormat {
+  const Track({
+    required this.id,
+    required this.title,
+    this.artist,
+    this.artistId,
+    this.trackNo,
+    this.discNo,
+    this.year,
+    this.durationMs,
+    required this.format,
+    required this.quality,
+    required this.codec,
+    required this.sampleRate,
+    this.bits,
+    required this.channels,
+    required this.dsd,
+    required this.fileSize,
+    required this.fileName,
+    required this.albumId,
+    required this.versionId,
+    required this.albumTitle,
+    required this.albumArtist,
+    this.cover,
+  });
+  factory Track.fromJson(Json j) => Track(
+        id: _int(j['id'])!,
+        title: j['title'] as String? ?? '',
+        artist: j['artist'] as String?,
+        artistId: _int(j['artistId']),
+        trackNo: _int(j['trackNo']),
+        discNo: _int(j['discNo']),
+        year: _int(j['year']),
+        durationMs: _int(j['durationMs']),
+        format: j['format'] as String? ?? '',
+        quality: Quality.parse(j['quality'] as String?),
+        codec: j['codec'] as String? ?? '',
+        sampleRate: _int(j['sampleRate']) ?? 0,
+        bits: _int(j['bits']),
+        channels: _int(j['channels']) ?? 2,
+        dsd: j['dsd'] == true,
+        fileSize: _int(j['fileSize']) ?? 0,
+        fileName: j['fileName'] as String? ?? '',
+        albumId: _int(j['albumId']) ?? 0,
+        versionId: _int(j['versionId']) ?? 0,
+        albumTitle: j['albumTitle'] as String? ?? '',
+        albumArtist: j['albumArtist'] as String? ?? '',
+        cover: j['cover'] as String?,
+      );
+  final int id;
+  final String title;
+  final String? artist;
+  final int? artistId;
+  final int? trackNo;
+  final int? discNo;
+  final int? year;
+  final int? durationMs;
+  @override
+  final String format;
+  @override
+  final Quality quality;
+  final String codec;
+  @override
+  final int sampleRate;
+  @override
+  final int? bits;
+  final int channels;
+  @override
+  final bool dsd;
+  final int fileSize;
+  final String fileName;
+  final int albumId;
+  final int versionId;
+  final String albumTitle;
+  final String albumArtist;
+  final String? cover;
+
+  /// A szám előadója, ha nincs, az albumé.
+  String get shownArtist => (artist?.trim().isNotEmpty ?? false) ? artist!.trim() : albumArtist;
+  Duration? get duration => durationMs == null ? null : Duration(milliseconds: durationMs!);
+}
+
+final class Page<T> {
+  const Page(this.items, this.total);
+  final List<T> items;
+  final int total;
+}
+
+final class AlbumDetail {
+  const AlbumDetail({required this.album, required this.versions, required this.versionId, required this.tracks});
+  factory AlbumDetail.fromJson(Json j) => AlbumDetail(
+        album: AlbumSummary.fromJson(j['album'] as Json),
+        versions: _list(j['versions'], AlbumVersion.fromJson),
+        versionId: _int(j['versionId'])!,
+        tracks: _list(j['tracks'], Track.fromJson),
+      );
+  final AlbumSummary album;
+  final List<AlbumVersion> versions;
+
+  /// Ennek a verziónak a számai jöttek.
+  final int versionId;
+  final List<Track> tracks;
+
+  AlbumVersion? get version => versions.where((v) => v.id == versionId).firstOrNull;
+}
+
+final class ArtistSummary {
+  const ArtistSummary({required this.id, required this.name, required this.albumCount, required this.trackCount, this.cover, this.bestQuality});
+  factory ArtistSummary.fromJson(Json j) => ArtistSummary(
+        id: _int(j['id'])!,
+        name: j['name'] as String? ?? '',
+        albumCount: _int(j['albumCount']) ?? 0,
+        trackCount: _int(j['trackCount']) ?? 0,
+        cover: j['cover'] as String?,
+        bestQuality: j['bestQuality'] == null ? null : Quality.parse(j['bestQuality'] as String),
+      );
+  final int id;
+  final String name;
+  final int albumCount;
+  final int trackCount;
+  final String? cover;
+  final Quality? bestQuality;
+}
+
+final class ArtistDetail {
+  const ArtistDetail({required this.artist, required this.albums, required this.appearsOn});
+  factory ArtistDetail.fromJson(Json j) => ArtistDetail(
+        artist: ArtistSummary.fromJson(j['artist'] as Json),
+        albums: _list(j['albums'], AlbumSummary.fromJson),
+        appearsOn: _list(j['appearsOn'], AlbumSummary.fromJson),
+      );
+  final ArtistSummary artist;
+  final List<AlbumSummary> albums;
+  final List<AlbumSummary> appearsOn;
+}
+
+final class SearchResult {
+  const SearchResult({required this.artists, required this.albums, required this.tracks});
+  factory SearchResult.fromJson(Json j) => SearchResult(
+        artists: _list(j['artists'], ArtistSummary.fromJson),
+        albums: _list(j['albums'], AlbumSummary.fromJson),
+        tracks: _list(j['tracks'], Track.fromJson),
+      );
+  final List<ArtistSummary> artists;
+  final List<AlbumSummary> albums;
+  final List<Track> tracks;
+
+  bool get isEmpty => artists.isEmpty && albums.isEmpty && tracks.isEmpty;
+  int get count => artists.length + albums.length + tracks.length;
+}
+
+final class ContinueListening {
+  const ContinueListening({required this.album, required this.track, required this.position, this.nextTrackId});
+  factory ContinueListening.fromJson(Json j) => ContinueListening(
+        album: AlbumSummary.fromJson(j['album'] as Json),
+        track: Track.fromJson(j['track'] as Json),
+        position: _int(j['position']) ?? 1,
+        nextTrackId: _int(j['nextTrackId']),
+      );
+  final AlbumSummary album;
+  final Track track;
+
+  /// A szám helye az albumon, 1-től.
+  final int position;
+  final int? nextTrackId;
+}
+
+final class Home {
+  const Home({this.continueListening, required this.recentlyAdded, required this.recentlyPlayed});
+  factory Home.fromJson(Json j) => Home(
+        continueListening: j['continueListening'] == null ? null : ContinueListening.fromJson(j['continueListening'] as Json),
+        recentlyAdded: _list(j['recentlyAdded'], AlbumSummary.fromJson),
+        recentlyPlayed: _list(j['recentlyPlayed'], AlbumSummary.fromJson),
+      );
+  final ContinueListening? continueListening;
+  final List<AlbumSummary> recentlyAdded;
+  final List<AlbumSummary> recentlyPlayed;
+}
+
+final class PairRequest {
+  const PairRequest({required this.code, required this.secret, required this.expiresAt});
+  factory PairRequest.fromJson(Json j) =>
+      PairRequest(code: j['code'] as String, secret: j['secret'] as String, expiresAt: _date(j['expiresAt']) ?? DateTime.now().add(const Duration(minutes: 2)));
+  final String code;
+  final String secret;
+  final DateTime expiresAt;
+}
+
+/// A párosítási kérés állapota.
+sealed class PairClaim {
+  const PairClaim();
+}
+
+final class PairPending extends PairClaim {
+  const PairPending();
+}
+
+final class PairApproved extends PairClaim {
+  const PairApproved(this.login);
+  final LoginResult login;
+}
+
+final class PairRejected extends PairClaim {
+  const PairRejected();
+}
+
+/// Lejárt, vagy már felhasználták.
+final class PairExpired extends PairClaim {
+  const PairExpired();
+}
+
+final class FavoriteIds {
+  const FavoriteIds({required this.tracks, required this.albums});
+  factory FavoriteIds.fromJson(Json j) => FavoriteIds(
+        tracks: {for (final t in (j['tracks'] as List? ?? const [])) _int(t)!},
+        albums: {for (final a in (j['albums'] as List? ?? const [])) _int(a)!},
+      );
+  final Set<int> tracks;
+  final Set<int> albums;
+}
+
+final class PlaylistSummary {
+  const PlaylistSummary({required this.id, required this.name, this.description, required this.trackCount, required this.durationMs, required this.covers, this.containsTrack});
+  factory PlaylistSummary.fromJson(Json j) => PlaylistSummary(
+        id: _int(j['id'])!,
+        name: j['name'] as String? ?? '',
+        description: j['description'] as String?,
+        trackCount: _int(j['trackCount']) ?? 0,
+        durationMs: _int(j['durationMs']) ?? 0,
+        covers: [for (final c in (j['covers'] as List? ?? const [])) c as String],
+        containsTrack: j['containsTrack'] as bool?,
+      );
+  final int id;
+  final String name;
+  final String? description;
+  final int trackCount;
+  final int durationMs;
+  final List<String> covers;
+  final bool? containsTrack;
+}
+
+final class LibraryStats {
+  const LibraryStats({required this.artists, required this.albums, required this.tracks, required this.totalBytes});
+  factory LibraryStats.fromJson(Json j) => LibraryStats(
+        artists: _int(j['artists']) ?? 0,
+        albums: _int(j['albums']) ?? 0,
+        tracks: _int(j['tracks']) ?? 0,
+        totalBytes: _int(j['totalBytes']) ?? 0,
+      );
+  final int artists;
+  final int albums;
+  final int tracks;
+  final int totalBytes;
+}
+
+final class ServerInfo {
+  const ServerInfo({required this.name, required this.version, required this.library, required this.transcoding});
+  factory ServerInfo.fromJson(Json j) => ServerInfo(
+        name: j['name'] as String? ?? 'Vela',
+        version: j['version'] as String? ?? '',
+        library: LibraryStats.fromJson(j['library'] as Json? ?? const {}),
+        transcoding: [for (final t in (j['transcoding'] as List? ?? const [])) t as String],
+      );
+  final String name;
+  final String version;
+  final LibraryStats library;
+  final List<String> transcoding;
+}
+
+/// Egy kiadott párosítási kód (6 számjegy).
+final class PairCode {
+  const PairCode({required this.code, required this.expiresAt});
+  factory PairCode.fromJson(Json j) =>
+      PairCode(code: j['code'] as String, expiresAt: _date(j['expiresAt']) ?? DateTime.now().add(const Duration(minutes: 2)));
+  final String code;
+  final DateTime expiresAt;
+}
+
+/// Egy kiadott kód állapota: ha belépett vele egy eszköz, a neve.
+final class PairGrantStatus {
+  const PairGrantStatus({required this.used, this.deviceName});
+  factory PairGrantStatus.fromJson(Json j) => PairGrantStatus(used: j['status'] == 'used', deviceName: j['deviceName'] as String?);
+  final bool used;
+  final String? deviceName;
+}
+
+/// Egy másik eszköz párosítási kérése (jóváhagyás előtt).
+final class PairRequestInfo {
+  const PairRequestInfo({required this.deviceName, this.client});
+  factory PairRequestInfo.fromJson(Json j) => PairRequestInfo(deviceName: j['deviceName'] as String? ?? '', client: j['client'] as String?);
+  final String deviceName;
+  final String? client;
+}
+
+/// A párosítási kód szövege tagolva: `482913` → `482 913`.
+String formatPairCode(String code) => code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;

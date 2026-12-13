@@ -1,16 +1,17 @@
 //! Dekódoló szál: parancsok, lejátszási sor, előre dekódolás az eszköz formátumában.
 
 use std::collections::{HashMap, VecDeque};
-use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError, TrySendError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError, TrySendError};
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::{Cmd, Event, Shared, TrackInfo};
+use crate::http::{HttpBytes, HttpOptions};
+use crate::input::{ByteSource, Location};
 use crate::output::feeder::Feeder;
 use crate::output::{OpenFormat, OutputBackend, StreamSpec};
-use crate::Result;
+use crate::{AudioSource, Error, Result};
 
 /// Egy adatcsomag hossza.
 pub(super) const BLOCK: Duration = Duration::from_millis(50);
@@ -46,12 +47,20 @@ impl Msg {
     }
 }
 
+/// A következő szám letöltése, előre elindítva (csak a szerver címeinél).
+struct Prefetch {
+    location: Location,
+    result: Receiver<Result<HttpBytes>>,
+}
+
 struct Decoder {
     data: SyncSender<Msg>,
     backend: Arc<dyn OutputBackend>,
     shared: Arc<Shared>,
     events: Sender<Event>,
-    queue: Vec<PathBuf>,
+    queue: Vec<Location>,
+    http: HttpOptions,
+    prefetch: Option<Prefetch>,
     /// Az éppen dekódolt szám.
     current: Option<(usize, Feeder)>,
     /// A kimenetnek legutóbb jelzett formátum.
@@ -76,6 +85,8 @@ pub(super) fn run(
         shared,
         events,
         queue: Vec::new(),
+        http: HttpOptions::default(),
+        prefetch: None,
         current: None,
         format: None,
         negotiated: HashMap::new(),
@@ -125,15 +136,21 @@ pub(super) fn run(
 impl Decoder {
     fn handle(&mut self, cmd: Cmd) {
         match cmd {
-            Cmd::Load { paths, start } => {
-                self.queue = paths;
+            Cmd::Http(options) => self.http = options,
+            Cmd::Load { items, start } => {
+                self.queue = items;
                 // Új sor: akkor is új szám, ha az indexe egyezik a régivel.
                 self.shared.index.store(usize::MAX, Ordering::Release);
                 self.goto(start, 0.0);
             }
-            Cmd::Append(paths) => {
+            Cmd::Append(items) => {
                 let first_new = self.queue.len();
-                self.queue.extend(paths);
+                self.queue.extend(items);
+                if let Some((i, _)) = &self.current
+                    && *i + 1 == first_new
+                {
+                    self.start_prefetch(first_new);
+                }
                 if self.ended && self.current.is_none() {
                     // A sor végén álltunk: folytatás az új számokkal, hézag nélkül ha lehet.
                     self.ended = false;
@@ -238,7 +255,7 @@ impl Decoder {
                         self.shared.rate.store(feeder.rate(), Ordering::Release);
                         self.shared.pos_frames.store(start, Ordering::Release);
                     }
-                    let track = TrackInfo { index, path: self.queue[index].clone(), info: feeder.info().clone() };
+                    let track = TrackInfo { index, location: self.queue[index].clone(), info: feeder.info().clone() };
                     self.outbox.push_back(Msg::Track { epoch: self.epoch, track, start_frame: start, seek });
                     return;
                 }
@@ -261,13 +278,41 @@ impl Decoder {
             self.announce(fmt);
             return Ok(());
         }
-        let source = crate::open(&self.queue[index])?;
+        let source = self.open(index)?;
         let spec = StreamSpec::of(source.info());
         let fmt = self.choose_format(&spec)?;
         let feeder = Feeder::for_output(source, &fmt)?;
         self.current = Some((index, feeder));
         self.announce(fmt);
+        self.start_prefetch(index + 1);
         Ok(())
+    }
+
+    /// A szám megnyitása; ha a letöltése már elindult, azt használja.
+    fn open(&mut self, index: usize) -> Result<Box<dyn AudioSource>> {
+        let location = &self.queue[index];
+        if let Some(p) = self.prefetch.take_if(|p| &p.location == location) {
+            let bytes: Box<dyn ByteSource> = match p.result.recv() {
+                Ok(r) => Box::new(r?),
+                Err(_) => return Err(Error::Network(format!("{location}: a letöltés leállt"))),
+            };
+            return crate::source::open_bytes(bytes, location.extension().as_deref(), &location.to_string());
+        }
+        crate::source::open_location(location, &self.http)
+    }
+
+    /// A `index`-edik szám letöltésének indítása a háttérben (hézagmentes váltáshoz).
+    fn start_prefetch(&mut self, index: usize) {
+        let Some(location @ Location::Url(url)) = self.queue.get(index) else { return };
+        if self.prefetch.as_ref().is_some_and(|p| &p.location == location) {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let (url, opts) = (url.clone(), self.http.clone());
+        let spawned = std::thread::Builder::new().name("vela-elotoltes".into()).spawn(move || {
+            let _ = tx.send(HttpBytes::open(&url, &opts));
+        });
+        self.prefetch = spawned.is_ok().then(|| Prefetch { location: location.clone(), result: rx });
     }
 
     fn format_for_current(&mut self) -> Result<OpenFormat> {
@@ -297,8 +342,8 @@ impl Decoder {
     }
 
     fn track_error(&self, index: usize, message: &str) {
-        log::warn!("{}: {message}", self.queue[index].display());
-        let _ = self.events.send(Event::TrackError { index, path: self.queue[index].clone(), message: message.into() });
+        log::warn!("{}: {message}", self.queue[index]);
+        let _ = self.events.send(Event::TrackError { index, location: self.queue[index].clone(), message: message.into() });
     }
 
     fn finish_queue(&mut self) {

@@ -1,18 +1,21 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vela/src/app.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vela/src/now_playing/now_playing_page.dart';
 import 'package:vela/src/now_playing/track_panel.dart';
 import 'package:vela/src/player_controller.dart';
+import 'package:vela/src/server/connection.dart';
+import 'package:vela/src/server/session.dart';
 import 'package:vela/src/settings.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import 'fakes.dart';
 
-const a = r'D:\Zene\Yello\A1 Homage To The Mountain.dsf';
-const b = r'D:\Zene\Yello\A2 On Track.dsf';
-const c = r'D:\Zene\Avenged\11. Exist.flac';
+// Kitalált mintaadatok (a tervek szerint).
+const a = r'E:\Zenetár\Lidia Mare\2021 - Fekete tenger\01 Partvonal.dsf';
+const b = r'E:\Zenetár\Lidia Mare\2021 - Fekete tenger\02 Só és szél.dsf';
+const c = r'E:\Zenetár\Kovács Trió\2019 - Csendes órák\03 Hajnal.flac';
 
 late List<FakeEngine> engines;
 late ProviderContainer container;
@@ -28,10 +31,12 @@ void main() {
     engines = [];
     container = ProviderContainer(overrides: [
       outputSettingsProvider.overrideWith(MemorySettings.new),
+      sessionProvider.overrideWith(() => FixedSession(const LoggedOut())),
+      connectionProvider.overrideWith(QuietMonitor.new),
       mediaLibraryProvider.overrideWithValue(FakeLibrary({
-        a: meta(a, title: 'Homage To The Mountain', artist: 'Yello', album: 'Baby', format: dsd128),
-        b: meta(b, title: 'On Track', artist: 'Yello', album: 'Baby', format: dsd128),
-        c: meta(c, title: 'Exist', artist: 'Avenged Sevenfold', format: flac2496),
+        a: meta(a, title: 'Partvonal', artist: 'Lidia Mare', album: 'Fekete tenger', format: dsd128),
+        b: meta(b, title: 'Só és szél', artist: 'Lidia Mare', album: 'Fekete tenger', format: dsd128),
+        c: meta(c, title: 'Hajnal', artist: 'Kovács Trió', format: flac2496),
       })),
       engineFactoryProvider.overrideWithValue(({deviceId, required hold}) {
         final e = FakeEngine(deviceId: deviceId, hold: hold);
@@ -40,12 +45,15 @@ void main() {
       }),
     ]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const VelaApp()));
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(theme: VelaTheme.dark(), home: const NowPlayingPage()),
+    ));
     await tester.pump();
   }
 
   Future<void> openAndStart(WidgetTester tester) async {
-    await container.read(playerProvider.notifier).openPaths([r'D:\Zene']);
+    await container.read(playerProvider.notifier).openPaths([r'E:\Zenetár']);
     engine.emit(const DeviceOpened(
       device: 'Hangszórók (FiiO BTR17)',
       output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true),
@@ -74,9 +82,9 @@ void main() {
     await openAndStart(tester);
 
     expect(engine.calls, ['load 3 0']);
-    expect(find.text('Homage To The Mountain'), findsWidgets);
-    expect(find.text('Yello'), findsOneWidget);
-    expect(find.text('Lejátszás innen: Baby · album'), findsOneWidget);
+    expect(find.text('Partvonal'), findsWidgets);
+    expect(find.text('Lidia Mare'), findsOneWidget);
+    expect(find.text('Lejátszás innen: Fekete tenger · album'), findsOneWidget);
     for (final t in ['DSD128', 'DSF · 5,6448 MHz · 1 bit', '2.0']) {
       final inPanel = find.descendant(of: find.byType(TrackPanel), matching: find.widgetWithText(FormatTag, t));
       expect(inPanel, findsOneWidget, reason: t);
@@ -107,7 +115,7 @@ void main() {
     await tester.tap(find.byType(VelaPlayButton));
     await tester.tap(find.byTooltip('Következő'));
     await tester.tap(find.byTooltip('Előző'));
-    await tester.tap(find.text('Exist'));
+    await tester.tap(find.text('Hajnal'));
     await tester.pump();
     expect(engine.calls.skip(1), ['togglePause', 'next', 'previous', 'jump 2']);
   });
@@ -118,7 +126,7 @@ void main() {
     engine.emit(const TrackFailed(index: 1, path: b, message: 'Hibás fájl'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Nem játszható: A2 On Track.dsf – Hibás fájl'), findsOneWidget);
+    expect(find.text('Nem játszható: 02 Só és szél.dsf – Hibás fájl'), findsOneWidget);
   });
 
   testWidgets('másik DAC: a régi lejátszó elenged, az új ugyanonnan folytatja', (tester) async {

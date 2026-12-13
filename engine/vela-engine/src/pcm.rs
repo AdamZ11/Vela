@@ -13,7 +13,6 @@
 //! ezt az utolsó FLAC-kerethez számolná, a keret ellenőrzőösszege elbukna, és az utolsó
 //! keret (néhány tized másodperc) elveszne. Ezért a FLAC-ot a címkék nélkül adjuk át neki.
 
-use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -28,6 +27,7 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{TimeBase, Timestamp};
 
 use crate::format::{SampleKind, StreamInfo};
+use crate::input::{ByteSource, Container, FileBytes};
 use crate::source::{AudioSource, Chunk};
 use crate::{Error, Result};
 
@@ -48,24 +48,49 @@ pub struct PcmSource {
 
 impl PcmSource {
     pub fn open(path: &Path) -> Result<Self> {
-        let mut file = File::open(path).map_err(|e| Error::io(path, e))?;
-        let is_flac = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("flac"));
-        let source: Box<dyn MediaSource> = if is_flac {
-            let len = audio_len_without_trailing_tags(&mut file).map_err(|e| Error::io(path, e))?;
-            Box::new(Bounded { file, len, pos: 0 })
+        let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+        let mut bytes = FileBytes::open(path)?;
+        let head = crate::input::read_head(&mut bytes, 64).map_err(|e| Error::io(path, e))?;
+        let container = match Container::sniff(&head) {
+            Container::Other => ext.as_deref().map_or(Container::Other, Container::from_extension),
+            c => c,
+        };
+        Self::open_bytes(Box::new(bytes), container, ext.as_deref(), &path.display().to_string())
+    }
+
+    /// Megnyitás tetszőleges bájtforrásból. `container`: a felismert tároló (a FLAC végén lévő
+    /// címkék levágásához és a felirathoz), `ext`: kiterjesztés-tipp a felismeréshez, `name`:
+    /// a hibaüzenetekhez.
+    pub fn open_bytes(mut bytes: Box<dyn ByteSource>, container: Container, ext: Option<&str>, name: &str) -> Result<Self> {
+        let source: Box<dyn MediaSource> = if container == Container::Flac {
+            let len = audio_len_without_trailing_tags(bytes.as_mut()).map_err(|e| Error::Network(format!("{name}: {e}")))?;
+            Box::new(Bounded { inner: bytes, len, pos: 0 })
         } else {
-            Box::new(file)
+            let len = bytes.len();
+            Box::new(Bounded { inner: bytes, len, pos: 0 })
         };
         let mss = MediaSourceStream::new(source, MediaSourceStreamOptions::default());
 
         let mut hint = Hint::new();
-        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-            hint.with_extension(ext);
+        match (ext, container) {
+            (Some(ext), _) => {
+                hint.with_extension(ext);
+            }
+            (None, Container::Flac) => {
+                hint.with_extension("flac");
+            }
+            (None, Container::Wav) => {
+                hint.with_extension("wav");
+            }
+            (None, Container::Aiff) => {
+                hint.with_extension("aiff");
+            }
+            _ => {}
         }
 
         let reader = symphonia::default::get_probe()
             .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
-            .map_err(|e| Error::Unsupported(format!("{}: {e}", path.display())))?;
+            .map_err(|e| Error::Unsupported(format!("{name}: {e}")))?;
 
         let track = reader
             .default_track(TrackType::Audio)
@@ -111,10 +136,9 @@ impl PcmSource {
         // Tömörítetlen PCM-nél a felületen a tároló neve az érdekes (WAV, AIFF), nem a kodeké.
         let mut codec = decoder.codec_info().short_name.to_string();
         if codec.starts_with("pcm_") {
-            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-            codec = match ext.as_str() {
-                "wav" | "wave" => "wav",
-                "aif" | "aiff" | "aifc" => "aiff",
+            codec = match container {
+                Container::Wav => "wav",
+                Container::Aiff => "aiff",
                 _ => "pcm",
             }
             .into();
@@ -249,8 +273,8 @@ impl AudioSource for PcmSource {
 }
 
 /// A fájl hossza a végén lévő ID3v1 („TAG”, 128 bájt) és APEv2 („APETAGEX”) címkék nélkül.
-fn audio_len_without_trailing_tags(file: &mut File) -> std::io::Result<u64> {
-    let mut len = file.metadata()?.len();
+fn audio_len_without_trailing_tags(file: &mut dyn ByteSource) -> std::io::Result<u64> {
+    let mut len = file.len();
     loop {
         if len >= 128 {
             let mut id = [0u8; 3];
@@ -282,9 +306,9 @@ fn audio_len_without_trailing_tags(file: &mut File) -> std::io::Result<u64> {
     Ok(len)
 }
 
-/// Egy fájl első `len` bájtja, kereshető forrásként.
+/// Egy bájtforrás első `len` bájtja, kereshető forrásként.
 struct Bounded {
-    file: File,
+    inner: Box<dyn ByteSource>,
     len: u64,
     pos: u64,
 }
@@ -296,7 +320,7 @@ impl Read for Bounded {
         if n == 0 {
             return Ok(0);
         }
-        let got = self.file.read(&mut buf[..n])?;
+        let got = self.inner.read(&mut buf[..n])?;
         self.pos += got as u64;
         Ok(got)
     }
@@ -313,7 +337,7 @@ impl Seek for Bounded {
             return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "negatív pozíció"));
         }
         let target = target as u64;
-        self.file.seek(SeekFrom::Start(target))?;
+        self.inner.seek(SeekFrom::Start(target))?;
         self.pos = target;
         Ok(target)
     }
@@ -375,9 +399,9 @@ mod tests {
         bytes.extend_from_slice(&id3);
         std::fs::write(&path, &bytes).unwrap();
 
-        let mut f = File::open(&path).unwrap();
+        let mut f = FileBytes::open(&path).unwrap();
         assert_eq!(audio_len_without_trailing_tags(&mut f).unwrap(), 1000);
-        let mut b = Bounded { file: f, len: 1000, pos: 0 };
+        let mut b = Bounded { inner: Box::new(f), len: 1000, pos: 0 };
         let mut all = Vec::new();
         b.read_to_end(&mut all).unwrap();
         assert_eq!(all, audio);
