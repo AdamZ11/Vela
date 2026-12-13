@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `of`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// A szám címkéi, borítója és formátuma. A borító miatt nem azonnali: háttérszálon fut.
 Future<TrackMeta> readTrack({required String path}) =>
@@ -23,6 +23,22 @@ bool isAudioFile({required String path}) =>
 
 /// Befordult-e az ASIO ebbe a buildbe (az ASIO SDK-val készült-e).
 bool asioAvailable() => RustLib.instance.api.crateApiLibraryAsioAvailable();
+
+/// A kimeneti eszköz hardveres hangereje (0,0–1,0), ha a DAC felkínálja; `None`: a hangerő a
+/// DAC gombjával állítható (ASIO-meghajtónál és Androidon mindig). [device]: az eszköz
+/// azonosítója vagy neve; `None` az alapértelmezett.
+Future<double?> deviceVolume({String? device}) =>
+    RustLib.instance.api.crateApiLibraryDeviceVolume(device: device);
+
+/// Az eszköz fajtája és képessége (lassú: formátum-próbák; eszközönként egyszer kérd).
+Future<DeviceProfile> deviceProfile({required String device}) =>
+    RustLib.instance.api.crateApiLibraryDeviceProfile(device: device);
+
+/// A hardveres hangerő beállítása (0,0–1,0); a jel bit-perfect marad.
+Future<void> setDeviceVolume({String? device, required double level}) => RustLib
+    .instance
+    .api
+    .crateApiLibrarySetDeviceVolume(device: device, level: level);
 
 /// Az aktív kimeneti eszközök, utánuk a telepített ASIO-meghajtók.
 Future<List<AudioDevice>> listDevices() =>
@@ -68,6 +84,49 @@ class AudioDevice {
           isDefault == other.isDefault &&
           asio == other.asio &&
           note == other.note;
+}
+
+/// Egy kimenet adatai a választóhoz (a felismert DAC jelöléséhez).
+class DeviceProfile {
+  /// `usb`, `display`, `spdif`, `bluetooth`, `virtual`, `internal`, `asio`, `android`.
+  final String kind;
+
+  /// Felismert DAC: külső USB-eszköz, kizárólagos módban legalább 88,2 kHz-cel.
+  final bool dac;
+
+  /// A legnagyobb bit-perfect mintavétel és bitmélység.
+  final int? maxRate;
+  final int? maxBits;
+
+  /// DSD DoP-pal.
+  final bool dop;
+
+  const DeviceProfile({
+    required this.kind,
+    required this.dac,
+    this.maxRate,
+    this.maxBits,
+    required this.dop,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      dac.hashCode ^
+      maxRate.hashCode ^
+      maxBits.hashCode ^
+      dop.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DeviceProfile &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          dac == other.dac &&
+          maxRate == other.maxRate &&
+          maxBits == other.maxBits &&
+          dop == other.dop;
 }
 
 /// Egy forrás (fájl) hangformátuma.

@@ -30,9 +30,16 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
   Widget build(BuildContext context) {
     ref.listen(playerProvider.select((s) => s.notice), (_, notice) {
       if (notice == null) return;
+      // A lejátszósáv fölött: alul a vezérlőit takarná.
+      final side = ((MediaQuery.sizeOf(context).width - 560) / 2).clamp(16.0, double.infinity);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice.text), duration: VelaMotion.toastVisible, width: 560));
+        ..showSnackBar(SnackBar(
+          content: Text(notice.text),
+          duration: VelaMotion.toastVisible,
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(side, 0, side, 120),
+        ));
     });
     final item = ref.watch(playerProvider.select((s) => s.current));
     final hasQueue = ref.watch(playerProvider.select((s) => s.hasQueue));

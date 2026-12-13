@@ -11,7 +11,11 @@ enum Quality {
   dsd,
   hires,
   cd,
-  lossy;
+  lossy,
+
+  /// Csak szűrő (`quality=mqa`): az MQA-albumok és -számok, minőségtől függetlenül. Egy album
+  /// vagy szám minősége sosem ez; azt az `mqa` mezője jelzi.
+  mqa;
 
   static Quality parse(String? s) => switch (s) {
         'dsd' => Quality.dsd,
@@ -26,6 +30,7 @@ enum Quality {
         Quality.hires => 'Hi-Res',
         Quality.cd => 'CD-minőség',
         Quality.lossy => 'Veszteséges',
+        Quality.mqa => 'MQA',
       };
 }
 
@@ -188,6 +193,8 @@ final class AlbumSummary with AudioFormat {
     required this.versionCount,
     this.addedAt,
     this.releaseType = ReleaseType.album,
+    this.mqa = false,
+    this.explicit = false,
   });
   factory AlbumSummary.fromJson(Json j) => AlbumSummary(
         id: _int(j['id'])!,
@@ -207,6 +214,8 @@ final class AlbumSummary with AudioFormat {
         versionCount: _int(j['versionCount']) ?? 1,
         addedAt: _date(j['addedAt']),
         releaseType: ReleaseType.parse(j['releaseType'] as String?),
+        mqa: j['mqa'] == true,
+        explicit: j['explicit'] == true,
       );
   final int id;
   final String title;
@@ -230,6 +239,12 @@ final class AlbumSummary with AudioFormat {
   final int versionCount;
   final DateTime? addedAt;
   final ReleaseType releaseType;
+
+  /// A legjobb verzió MQA.
+  final bool mqa;
+
+  /// Van benne szókimondó (EXPLICIT) szám.
+  final bool explicit;
 }
 
 final class AlbumVersion with AudioFormat {
@@ -250,6 +265,8 @@ final class AlbumVersion with AudioFormat {
     this.channels = 2,
     this.dir = '',
     this.catalogNumber,
+    this.mqa = false,
+    this.explicit = false,
   });
   factory AlbumVersion.fromJson(Json j) => AlbumVersion(
         id: _int(j['id'])!,
@@ -268,6 +285,8 @@ final class AlbumVersion with AudioFormat {
         channels: _int(j['channels']) ?? 2,
         dir: j['dir'] as String? ?? '',
         catalogNumber: j['catalogNumber'] as String?,
+        mqa: j['mqa'] == true,
+        explicit: j['explicit'] == true,
       );
   final int id;
   @override
@@ -292,6 +311,8 @@ final class AlbumVersion with AudioFormat {
   /// A verzió mappája a szerveren.
   final String dir;
   final String? catalogNumber;
+  final bool mqa;
+  final bool explicit;
 }
 
 final class Track with AudioFormat {
@@ -318,6 +339,9 @@ final class Track with AudioFormat {
     required this.albumTitle,
     required this.albumArtist,
     this.cover,
+    this.mqa = false,
+    this.mqaOriginalRate,
+    this.explicit = false,
   });
   factory Track.fromJson(Json j) => Track(
         id: _int(j['id'])!,
@@ -342,6 +366,9 @@ final class Track with AudioFormat {
         albumTitle: j['albumTitle'] as String? ?? '',
         albumArtist: j['albumArtist'] as String? ?? '',
         cover: j['cover'] as String?,
+        mqa: j['mqa'] == true,
+        mqaOriginalRate: _int(j['mqaOriginalRate']),
+        explicit: j['explicit'] == true,
       );
   final int id;
   final String title;
@@ -370,6 +397,15 @@ final class Track with AudioFormat {
   final String albumTitle;
   final String albumArtist;
   final String? cover;
+
+  /// MQA-fájl (a DAC bontja ki, ha bit-perfect kapja).
+  final bool mqa;
+
+  /// Az MQA eredeti (stúdió) mintavétele Hz-ben, ha a fájl megadja.
+  final int? mqaOriginalRate;
+
+  /// Szókimondó tartalom (EXPLICIT).
+  final bool explicit;
 
   /// A szám előadója, ha nincs, az albumé.
   String get shownArtist => (artist?.trim().isNotEmpty ?? false) ? artist!.trim() : albumArtist;

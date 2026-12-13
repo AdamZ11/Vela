@@ -28,6 +28,7 @@ pub mod format;
 pub mod http;
 pub mod input;
 pub mod meta;
+pub mod mqa;
 pub mod output;
 pub mod pack;
 pub mod pcm;

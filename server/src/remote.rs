@@ -575,6 +575,9 @@ mod tests {
             album_title: "Napfordító".into(),
             album_artist: "Lidia Mare".into(),
             cover: None,
+            mqa: false,
+            mqa_original_rate: None,
+            explicit: false,
         }
     }
 

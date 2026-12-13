@@ -33,6 +33,18 @@ final homeProvider = FutureProvider<Home>((ref) async {
 
 final serverInfoProvider = FutureProvider<ServerInfo>((ref) => load(ref, (api) => api.serverInfo()));
 
+/// A szám megfelelője egy (másik) albumverzió számai között: lemez és sorszám szerint, ha
+/// nincs ilyen, a cím szerint (kis- és nagybetű nélkül). `null`, ha nincs meg.
+int? matchingTrackIndex(List<Track> tracks, Track t) {
+  if (t.trackNo != null) {
+    final i = tracks.indexWhere((x) => x.trackNo == t.trackNo && (x.discNo ?? 1) == (t.discNo ?? 1));
+    if (i >= 0) return i;
+  }
+  final title = t.title.trim().toLowerCase();
+  final i = tracks.indexWhere((x) => x.title.trim().toLowerCase() == title);
+  return i >= 0 ? i : null;
+}
+
 final albumDetailProvider = FutureProvider.autoDispose.family<AlbumDetail, (int, int?)>((ref, arg) {
   final link = ref.keepAlive();
   final timer = Timer(const Duration(minutes: 3), link.close);

@@ -47,7 +47,8 @@
               "enum": [
                 "dsd",
                 "hires",
-                "cd"
+                "cd",
+                "mqa"
               ]
             }
           },
@@ -4180,7 +4181,8 @@
               "enum": [
                 "dsd",
                 "hires",
-                "cd"
+                "cd",
+                "mqa"
               ]
             }
           },
@@ -5239,7 +5241,9 @@
           "durationMs",
           "versionCount",
           "addedAt",
-          "releaseType"
+          "releaseType",
+          "mqa",
+          "explicit"
         ],
         "properties": {
           "addedAt": {
@@ -5276,6 +5280,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "explicit": {
+            "type": "boolean",
+            "description": "A legjobb verzióban van szókimondó (EXPLICIT) szám."
+          },
           "format": {
             "type": "string",
             "description": "A legjobb verzió formátuma, pl. „FLAC 24/96”, „DSD128”."
@@ -5289,6 +5297,10 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "mqa": {
+            "type": "boolean",
+            "description": "A legjobb verzió MQA (a DAC bontja ki, ha bit-perfect kapja)."
           },
           "quality": {
             "type": "string",
@@ -5344,7 +5356,9 @@
           "durationMs",
           "totalBytes",
           "dir",
-          "addedAt"
+          "addedAt",
+          "mqa",
+          "explicit"
         ],
         "properties": {
           "addedAt": {
@@ -5423,6 +5437,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "explicit": {
+            "type": "boolean",
+            "description": "Van benne szókimondó (EXPLICIT) szám."
+          },
           "format": {
             "type": "string"
           },
@@ -5441,6 +5459,10 @@
               "string",
               "null"
             ]
+          },
+          "mqa": {
+            "type": "boolean",
+            "description": "Van benne MQA-szám."
           },
           "quality": {
             "type": "string"
@@ -9055,7 +9077,9 @@
           "albumId",
           "versionId",
           "albumTitle",
-          "albumArtist"
+          "albumArtist",
+          "mqa",
+          "explicit"
         ],
         "properties": {
           "albumArtist": {
@@ -9122,6 +9146,10 @@
             ],
             "format": "int64"
           },
+          "explicit": {
+            "type": "boolean",
+            "description": "Szókimondó tartalom (EXPLICIT), a címke szerint."
+          },
           "fileName": {
             "type": "string"
           },
@@ -9135,6 +9163,19 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "mqa": {
+            "type": "boolean",
+            "description": "MQA-fájl (címke vagy a jel alapján)."
+          },
+          "mqaOriginalRate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Az MQA eredeti (stúdió) mintavétele Hz-ben, ha a címke megadja.",
+            "minimum": 0
           },
           "quality": {
             "type": "string"

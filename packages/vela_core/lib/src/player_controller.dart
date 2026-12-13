@@ -31,6 +31,17 @@ final devicesProvider = FutureProvider.autoDispose<List<AudioDevice>>(
   (ref) => ref.watch(mediaLibraryProvider).listDevices(),
 );
 
+/// Egy kimenet fajtája és képessége (felismert DAC?); eszközönként egyszer méri fel.
+final deviceProfileProvider = FutureProvider.family<DeviceProfile, String>(
+  (ref, id) => ref.watch(mediaLibraryProvider).deviceProfile(id),
+);
+
+/// A választott kimenet hardveres hangereje (0–1); `null`: a DAC gombjával állítható.
+final deviceVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
+  final id = ref.watch(outputSettingsProvider.select((s) => s.deviceId));
+  return ref.watch(mediaLibraryProvider).deviceVolume(id);
+});
+
 /// Egy szám a sorban: helyi fájl, vagy a szerver száma (ekkor a [location] a stream címe).
 @immutable
 final class QueueItem {
@@ -525,6 +536,26 @@ class PlayerController extends Notifier<PlayerViewState> {
       start = _random.nextInt(tracks.length);
     }
     _load(_serverItems(tracks), start.clamp(0, tracks.length - 1), from: from);
+  }
+
+  /// A most szóló szám cseréje egy másik verziójára (pl. 24/96 a CD helyett): a sor marad, és
+  /// ugyanonnan folytatódik (szünetben szünetben marad).
+  void swapCurrent(api.Track replacement) {
+    final s = state;
+    final index = s.index;
+    final engine = _engine;
+    if (s.remote != null || engine == null || index == null || index >= s.queue.length) return;
+    final made = _serverItems([replacement]);
+    if (made.isEmpty) return;
+    final old = s.queue[index];
+    final item = QueueItem.server(made.first.location, replacement, suggestion: old.suggestion);
+    final queue = [...s.queue]..[index] = item;
+    _ordered = _ordered?.map((q) => identical(q, old) ? item : q).toList();
+    engine.load([for (final q in queue) q.location], start: index);
+    if (s.position > const Duration(seconds: 1)) engine.seek(s.position);
+    if (s.state == PlaybackState.paused) engine.pause();
+    _await();
+    state = state.copyWith(queue: queue, source: () => null, verdict: () => null, outputError: () => null);
   }
 
   /// Az ajánló számainak lejátszása (rádió, napi mix, hangulat-mix): új sor, a számok mellett

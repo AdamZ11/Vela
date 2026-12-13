@@ -103,6 +103,17 @@ class FakeLibrary implements MediaLibrary {
         AudioDevice(id: 'btr', name: 'Hangszórók (FiiO BTR17)', isDefault: false, asio: false),
         AudioDevice(id: 'asio:FiiO ASIO Driver', name: 'FiiO ASIO Driver', isDefault: false, asio: true),
       ];
+  @override
+  Future<DeviceProfile> deviceProfile(String device) async => device == 'btr'
+      ? const DeviceProfile(kind: 'usb', dac: true, maxRate: 768000, maxBits: 32, dop: true)
+      : const DeviceProfile(kind: 'internal', dac: false, maxRate: 192000, maxBits: 24, dop: false);
+
+  /// A hardveres hangerő (`null`: nincs, a DAC gombjával).
+  double? volume;
+  @override
+  Future<double?> deviceVolume(String? device) async => volume;
+  @override
+  Future<void> setDeviceVolume(String? device, double level) async => volume = level;
 }
 
 TrackMeta meta(String path, {String? title, String? artist, String? album, SourceFormat? format}) => TrackMeta(
@@ -224,7 +235,7 @@ Map<String, Object?> loginJson({bool mustChange = false}) => {
       'token': 'tok-1',
     };
 
-Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String artist = 'Lidia Mare', String quality = 'dsd', String format = 'DSF DSD128'}) => {
+Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String artist = 'Lidia Mare', String quality = 'dsd', String format = 'DSF DSD128', bool mqa = false, bool explicit = false}) => {
       'id': id,
       'title': title,
       'artist': {'id': 30 + id, 'name': artist},
@@ -240,9 +251,12 @@ Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String a
       'versionCount': 1,
       'addedAt': '2026-12-01T10:00:00Z',
       'cover': 'c$id',
+      'mqa': mqa,
+      'explicit': explicit,
     };
 
-Map<String, Object?> trackJson(int id, {String title = 'Partvonal', int albumId = 1, int no = 1}) => {
+Map<String, Object?> trackJson(int id, {String title = 'Partvonal', int albumId = 1, int no = 1, bool explicit = false}) => {
+      'explicit': explicit,
       'id': id,
       'title': title,
       'artist': null,

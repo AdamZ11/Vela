@@ -97,6 +97,15 @@ abstract interface class MediaLibrary {
   /// A WASAPI-eszközök, utánuk az ASIO-meghajtók ([lib.AudioDevice.asio]).
   Future<List<lib.AudioDevice>> listDevices();
 
+  /// Egy kimenet fajtája és képessége (felismert DAC?). Lassú: eszközönként egyszer kérd.
+  Future<lib.DeviceProfile> deviceProfile(String device);
+
+  /// A kimenet hardveres hangereje (0–1); `null`: a DAC gombjával állítható.
+  Future<double?> deviceVolume(String? device);
+
+  /// A hardveres hangerő beállítása; a jel bit-perfect marad.
+  Future<void> setDeviceVolume(String? device, double level);
+
   /// Az ASIO befordult-e ebbe a buildbe (az ASIO SDK-val készült-e).
   bool get asioAvailable;
 }
@@ -169,6 +178,12 @@ final class RustMediaLibrary implements MediaLibrary {
   Future<lib.TrackMeta> readTrack(String path) => lib.readTrack(path: path);
   @override
   Future<List<lib.AudioDevice>> listDevices() => lib.listDevices();
+  @override
+  Future<lib.DeviceProfile> deviceProfile(String device) => lib.deviceProfile(device: device);
+  @override
+  Future<double?> deviceVolume(String? device) => lib.deviceVolume(device: device);
+  @override
+  Future<void> setDeviceVolume(String? device, double level) => lib.setDeviceVolume(device: device, level: level);
   @override
   bool get asioAvailable => lib.asioAvailable();
 }

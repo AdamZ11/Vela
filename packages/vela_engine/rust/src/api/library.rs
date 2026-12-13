@@ -115,6 +115,78 @@ pub fn asio_available() -> bool {
     vela_engine::output::asio::AVAILABLE
 }
 
+/// A kimeneti eszköz hardveres hangereje (0,0–1,0), ha a DAC felkínálja; `None`: a hangerő a
+/// DAC gombjával állítható (ASIO-meghajtónál és Androidon mindig). [device]: az eszköz
+/// azonosítója vagy neve; `None` az alapértelmezett.
+pub fn device_volume(device: Option<String>) -> anyhow::Result<Option<f32>> {
+    #[cfg(windows)]
+    {
+        if device.as_deref().is_some_and(vela_engine::output::is_asio_device) {
+            return Ok(None);
+        }
+        Ok(vela_engine::output::wasapi::hardware_volume(device.as_deref())?)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = device;
+        Ok(None)
+    }
+}
+
+/// Egy kimenet adatai a választóhoz (a felismert DAC jelöléséhez).
+#[derive(Debug, Clone)]
+pub struct DeviceProfile {
+    /// `usb`, `display`, `spdif`, `bluetooth`, `virtual`, `internal`, `asio`, `android`.
+    pub kind: String,
+    /// Felismert DAC: külső USB-eszköz, kizárólagos módban legalább 88,2 kHz-cel.
+    pub dac: bool,
+    /// A legnagyobb bit-perfect mintavétel és bitmélység.
+    pub max_rate: Option<u32>,
+    pub max_bits: Option<u32>,
+    /// DSD DoP-pal.
+    pub dop: bool,
+}
+
+/// Az eszköz fajtája és képessége (lassú: formátum-próbák; eszközönként egyszer kérd).
+pub fn device_profile(device: String) -> anyhow::Result<DeviceProfile> {
+    #[cfg(windows)]
+    {
+        use vela_engine::output::wasapi::{self, DeviceKind};
+        if vela_engine::output::is_asio_device(&device) {
+            // Az ASIO-meghajtót a DAC gyártója adja: mindig a DAC-hoz tartozik.
+            return Ok(DeviceProfile { kind: "asio".into(), dac: true, max_rate: None, max_bits: None, dop: false });
+        }
+        let p = wasapi::device_profile(Some(&device))?;
+        let kind = match p.kind {
+            DeviceKind::Usb => "usb",
+            DeviceKind::Display => "display",
+            DeviceKind::Spdif => "spdif",
+            DeviceKind::Bluetooth => "bluetooth",
+            DeviceKind::Virtual => "virtual",
+            DeviceKind::Internal => "internal",
+        };
+        Ok(DeviceProfile { kind: kind.into(), dac: p.is_dac(), max_rate: p.max_rate, max_bits: p.max_bits.map(u32::from), dop: p.dop })
+    }
+    #[cfg(not(windows))]
+    {
+        let dac = device.contains("usb");
+        Ok(DeviceProfile { kind: if dac { "usb" } else { "android" }.into(), dac, max_rate: None, max_bits: None, dop: false })
+    }
+}
+
+/// A hardveres hangerő beállítása (0,0–1,0); a jel bit-perfect marad.
+pub fn set_device_volume(device: Option<String>, level: f32) -> anyhow::Result<()> {
+    #[cfg(windows)]
+    {
+        Ok(vela_engine::output::wasapi::set_hardware_volume(device.as_deref(), level)?)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (device, level);
+        anyhow::bail!("ezen a rendszeren a hangerő a DAC-on állítható")
+    }
+}
+
 /// Az aktív kimeneti eszközök, utánuk a telepített ASIO-meghajtók.
 pub fn list_devices() -> anyhow::Result<Vec<AudioDevice>> {
     #[cfg(windows)]

@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_core/vela_core.dart';
-import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../lyrics/lyrics_page.dart';
 import '../open_files.dart';
 import '../shell/connect_pill.dart';
+import '../shell/output_picker.dart';
 import '../shell/queue_panel.dart';
 import 'empty_state.dart';
 import 'file_details.dart';
@@ -187,61 +187,14 @@ class _OpenMenu extends ConsumerWidget {
 class _OutputMenu extends ConsumerWidget {
   const _OutputMenu();
 
-  static const _holds = <(String, HoldPolicy)>[
-    ('Azonnal elengedi', HoldPolicy.releaseImmediately()),
-    ('30 másodpercig', HoldPolicy.forDuration(Duration(seconds: 30))),
-    ('5 percig', HoldPolicy.forDuration(Duration(minutes: 5))),
-    ('Amíg a Vela fut', HoldPolicy.forever()),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(outputSettingsProvider);
-    final (device, open) = ref.watch(playerProvider.select((s) => (s.device, s.deviceOpen)));
-    final devices = ref.watch(devicesProvider);
-    final notifier = ref.read(outputSettingsProvider.notifier);
-
-    final chosen = devices.value?.where((d) => d.id == settings.deviceId).firstOrNull;
-    final name = open && device != null
-        ? shortDeviceName(device)
-        : chosen != null
-            ? shortDeviceName(chosen.name)
-            : 'Alapértelmezett kimenet';
-    final label = open ? '$name · ${settings.asio ? 'ASIO' : 'kizárólagos mód'}' : name;
-
-    return MenuAnchor(
-      style: _menuStyle(context),
-      alignmentOffset: const Offset(0, VelaSpace.s2),
-      onOpen: () => ref.invalidate(devicesProvider),
-      menuChildren: [
-        _menuHeader(context, 'Kimeneti eszköz'),
-        _menuItem(context,
-            label: 'A Windows alapértelmezettje', checked: settings.deviceId == null, onPressed: () => notifier.setDevice(null)),
-        ...switch (devices) {
-          AsyncData(:final value) => [
-              for (final d in value.where((d) => !d.asio))
-                _menuItem(context,
-                    label: shortDeviceName(d.name),
-                    hint: d.isDefault ? 'alapértelmezett' : null,
-                    checked: d.id == settings.deviceId,
-                    onPressed: () => notifier.setDevice(d.id)),
-              if (value.any((d) => d.asio)) ...[
-                const Divider(),
-                _menuHeader(context, 'ASIO'),
-                for (final d in value.where((d) => d.asio))
-                  _menuItem(context,
-                      label: d.name, checked: d.id == settings.deviceId, onPressed: () => notifier.setDevice(d.id)),
-              ],
-            ],
-          AsyncError(:final error) => [_menuItem(context, label: 'Az eszközök nem olvashatók: $error')],
-          _ => [_menuItem(context, label: 'Eszközök keresése…')],
-        },
-        const Divider(),
-        _menuHeader(context, 'DAC megtartása szünetben'),
-        for (final (text, hold) in _holds)
-          _menuItem(context, label: text, checked: settings.hold == hold, onPressed: () => notifier.setHold(hold)),
-      ],
-      builder: (context, controller, _) => Tooltip(
+    final asio = ref.watch(outputSettingsProvider.select((s) => s.asio));
+    final open = ref.watch(playerProvider.select((s) => s.deviceOpen));
+    final name = outputName(ref);
+    final label = open ? '$name · ${asio ? 'ASIO' : 'kizárólagos mód'}' : name;
+    return OutputMenu(
+      builder: (context, controller) => Tooltip(
         message: 'Kimeneti eszköz és szünet',
         child: PillButton(
           icon: VelaIcons.dac,

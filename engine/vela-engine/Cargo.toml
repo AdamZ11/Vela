@@ -22,6 +22,17 @@ workspace = true
 
 [target."cfg(windows)".dependencies]
 wasapi = "0.28"
+# A DAC hardveres hangereje (IAudioEndpointVolume); ugyanaz a változat, amit a wasapi is használ.
+# és az eszköz fajtája (USB, monitor, S/PDIF, virtuális) a tulajdonságaiból.
+windows = { version = "0.62.2", features = [
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_Devices_FunctionDiscovery",
+] }
 
 [build-dependencies]
 # Az ASIO-réteg fordítása (csak ha meg van adva a VELA_ASIO_SDK).
