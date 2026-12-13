@@ -1,0 +1,8 @@
+# Csak a TESZT-buildhez (build-arg FFMPEG_TESZT=1): szintetikus hang és kép (lavfi: sine,
+# testsrc2), egy LGPL videókódoló (mpeg4) és az ffmetadata, hogy a borítókép, a fejezetek és
+# a HDR-címkék útja kipróbálható legyen mkv-n. A kiadott képben NINCSENEK benne.
+--enable-avdevice --enable-indev=lavfi
+--enable-filter=sine,testsrc2,anullsrc
+--enable-encoder=mpeg4
+--enable-decoder=wrapped_avframe,rawvideo  # a lavfi képkockáihoz
+--enable-demuxer=ffmetadata                # fejezetek a teszt-mkv-be

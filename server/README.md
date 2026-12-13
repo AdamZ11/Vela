@@ -99,8 +99,9 @@ kapcsolathoz a stream végpont átkódolva is adja (`/api/tracks/{id}/stream?for
 
 A DSD az átkódolt formátumokban PCM-re alakul. Átkódolásnál a tekerés a `start` paraméterrel
 megy (ms), a kimenet formátumát az `X-Vela-Format` fejléc mondja meg. Egyszerre legfeljebb 4
-átkódolás fut. Az ffmpeg nincs a szerverben: a Docker-kép a Debian csomagját tartalmazza, másutt
-a `PATH`-ban keresi (vagy `VELA_FFMPEG`). Ha nincs, vagy soxr nélkül fordult, az átkódolt kérések
+átkódolás fut. Az ffmpeg nincs a szerverben: a Docker-kép és a Windows-csomag a saját, csak LGPL-es
+buildünket tartalmazza (`tools/ffmpeg`); máshol a szerver mellett, majd a `PATH`-ban keresi (vagy
+`VELA_FFMPEG`). Ha nincs, vagy soxr nélkül fordult, az átkódolt kérések
 `503`-at adnak; az elérhető formátumokat a `/api/health` `transcoding` mezője sorolja fel.
 
 ## Dalszöveg
@@ -327,7 +328,8 @@ a szerverről szól azon az eszközön, amelyik játssza, így a minőség nem r
 | `VELA_LOG` | `info` | naplózási szűrő (`tracing` EnvFilter), pl. `debug,sqlx=warn` |
 | `VELA_NAME` | `Vela` | a szerver neve: a webes admin és az appok mutatják, a `/api/health` is visszaadja |
 | `VELA_WEB_DIR` | – (a Docker-képben `/app/web`) | a webes admin lefordított fájljai (`admin-web/dist`); ha nincs megadva, csak az API fut |
-| `VELA_FFMPEG` | `ffmpeg` (a `PATH`-ból) | az ffmpeg útja az átkódoláshoz, vagy `ki` |
+| `VELA_FFMPEG` | a szerver melletti `ffmpeg` (vagy `ffmpeg/ffmpeg`), különben a `PATH`-ból | az ffmpeg útja az átkódoláshoz, vagy `ki` |
+| `VELA_FFPROBE` | a `VELA_FFMPEG` mappájából, különben mint az ffmpeg | az ffprobe útja (videók adatai), vagy `ki` |
 | `VELA_LRCLIB_URL` | `https://lrclib.net` | az LRCLIB címe (csak ha az admin bekapcsolta az online dalszövegeket) |
 | `VELA_MUSICBRAINZ_URL` | `https://musicbrainz.org` | a MusicBrainz címe (csak ha az admin bekapcsolta az online metaadatokat) |
 | `VELA_COVERART_URL` | `https://coverartarchive.org` | a Cover Art Archive címe a borítókhoz |

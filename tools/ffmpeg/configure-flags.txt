@@ -1,0 +1,60 @@
+# A Vela saját FFmpeg-buildjének configure-kapcsolói. Ez az EGYETLEN hely, ahol a buildbe
+# kerülő részek fel vannak sorolva: a Linux (server/Dockerfile) és a Windows
+# (tools/ffmpeg/Dockerfile.windows) build is ezt olvassa a build-ffmpeg.sh-n keresztül.
+# A # utáni rész megjegyzés; egy sorban több kapcsoló is lehet. Ha valami bekerül vagy
+# kikerül, a tools/ffmpeg/README.md listáját is frissíteni kell.
+
+# --- Licenc: csak LGPL. Az --enable-gpl és az --enable-nonfree TILOS (x264/x265 sem).
+--disable-everything
+--disable-autodetect          # semmi ne kerüljön be magától (xlib, vaapi, iconv, sdl…); a szálkezelést
+                              # (Linuxon --enable-pthreads, Windowson --enable-w32threads) a Dockerfile adja
+--disable-network
+--disable-doc --disable-htmlpages --disable-manpages --disable-podpages --disable-txtpages
+--disable-ffplay
+--disable-avdevice            # nincs eszköz (kamera, hangkártya); a teszt-build bekapcsolja
+--disable-debug
+--enable-ffmpeg --enable-ffprobe
+--enable-avcodec --enable-avformat --enable-avfilter --enable-swresample --enable-swscale
+
+# --- Külső könyvtárak (megengedő licencűek vagy LGPL)
+--enable-libsoxr              # LGPL – jó minőségű átmintavételezés (átkódolás)
+--enable-libopus              # BSD – Opus kódoló (átkódolás mobilnetre)
+--enable-libdav1d             # BSD – AV1 dekódoló (videók borítóképe)
+--enable-libzimg              # WTFPL – zscale: HDR → SDR tónusleképezés a borítóképhez
+--enable-zlib                 # zlib – PNG-borítók, tömörített mkv-sávok, mov cmov
+
+# --- Be- és kimenet: csak helyi fájl és cső
+--enable-protocol=file,pipe
+
+# --- Demuxerek: a zenetár (flac, wav, aiff, m4a/alac, mka, dsf, dff, ogg, mp3) és a videók
+#     (mkv/webm, mp4/mov, m2ts/ts, mpg/vob), plusz a nyers hangsávfájlok
+--enable-demuxer=flac,wav,w64,aiff,caf,mov,matroska,ogg,mp3,aac,ac3,eac3,dts,dtshd,truehd,mlp
+--enable-demuxer=dsf,iff,mpegts,mpegps,wv,image2,mjpeg
+
+# --- Dekóderek: hang
+--enable-decoder=flac,alac,wavpack,aac,aac_latm,ac3,eac3,dca,truehd,mlp,opus,vorbis
+--enable-decoder=mp1,mp2,mp3,mp1float,mp2float,mp3float
+--enable-decoder=dsd_lsbf,dsd_msbf,dsd_lsbf_planar,dsd_msbf_planar
+--enable-decoder=pcm_s8,pcm_u8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be
+--enable-decoder=pcm_s16be_planar,pcm_s16le_planar,pcm_s24le_planar,pcm_s32le_planar,pcm_s8_planar
+--enable-decoder=pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be,pcm_bluray,pcm_dvd
+# --- Dekóderek: videó (borítókép) és képek (beágyazott borítók)
+--enable-decoder=h264,hevc,vp8,vp9,libdav1d,mpeg1video,mpeg2video,mpeg4,vc1,wmv3
+--enable-decoder=mjpeg,png
+
+# --- Kódolók: átkódolás (flac, libopus), hangkivonat (flac), borítókép (mjpeg),
+#     hangszint-elemzés (nyers PCM csőbe), -f null (wrapped_avframe)
+--enable-encoder=flac,libopus,mjpeg,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,wrapped_avframe
+
+# --- Muxerek
+--enable-muxer=flac,ogg,opus,matroska,wav,pcm_f32le,pcm_s16le,pcm_s32le,image2,image2pipe,mjpeg,null
+
+# --- Parserek (a demuxerek csomagjainak szétszedéséhez, ffprobe-hoz)
+--enable-parser=flac,aac,aac_latm,ac3,dca,mlp,opus,vorbis,mpegaudio
+--enable-parser=h264,hevc,vp8,vp9,av1,mpegvideo,mpeg4video,vc1,mjpeg,png
+
+# --- Szűrők: hang (átmintavételezés, keverés, elemzés)
+--enable-filter=aresample,aformat,anull,atrim,asetpts,pan,astats,ebur128,silencedetect,volumedetect
+# --- Szűrők: kép (borítókép, HDR → SDR, sorváltásos forrás, elforgatás)
+--enable-filter=scale,zscale,tonemap,format,null,trim,setpts,setparams,setsar,select,thumbnail,fps
+--enable-filter=bwdif,yadif,transpose,hflip,vflip,crop,pad

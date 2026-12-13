@@ -1,7 +1,7 @@
 //! Beállítások környezeti változókból (Dockerben a compose fájl adja őket).
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use chrono::NaiveTime;
@@ -28,9 +28,12 @@ pub struct Config {
     /// `VELA_WEB_DIR`: a webes admin felület lefordított fájljai (`admin-web/dist`). Ha nincs
     /// megadva, a szerver csak az API-t szolgálja ki.
     pub web_dir: Option<PathBuf>,
-    /// `VELA_FFMPEG`: az ffmpeg az átkódoláshoz; alapból a `PATH`-ban keresi, `ki` esetén
-    /// nincs átkódolás.
+    /// `VELA_FFMPEG`: az ffmpeg az átkódoláshoz; alapból a szerver mellettit (vagy az `ffmpeg`
+    /// almappáét) használja, ha van, különben a `PATH`-ban keresi; `ki` esetén nincs átkódolás.
     pub ffmpeg: Option<PathBuf>,
+    /// `VELA_FFPROBE`: az ffprobe (a videók adatai); alapból a `VELA_FFMPEG` mappájából, vagy
+    /// mint az ffmpeget (a szerver mellől, majd a `PATH`-ból); `ki` esetén nincs.
+    pub ffprobe: Option<PathBuf>,
     /// `VELA_MDNS`: hirdesse-e magát a helyi hálózaton (`igen`/`nem`), alapból igen.
     pub mdns: bool,
     /// `VELA_LRCLIB_URL`: az online dalszövegek forrása, alapból az lrclib.net. Csak akkor
@@ -59,9 +62,38 @@ fn yes_no(name: &str, value: Option<String>, default: bool) -> anyhow::Result<bo
     }
 }
 
+/// Egy ffmpeg-eszköz a megadott ffmpeg mappájából (pl. `/opt/ffmpeg/bin/ffprobe`); ha az
+/// ffmpegnek nincs mappája (vagy nincs ffmpeg), csak a neve (a `PATH`-ból).
+fn sibling_tool(ffmpeg: Option<&Path>, name: &str) -> PathBuf {
+    match ffmpeg.and_then(Path::parent).filter(|dir| !dir.as_os_str().is_empty()) {
+        Some(dir) => {
+            let ext = ffmpeg.and_then(Path::extension).map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+            dir.join(format!("{name}{ext}"))
+        }
+        None => PathBuf::from(name),
+    }
+}
+
+/// A szerver mellett (vagy az `ffmpeg` almappában) lévő eszköz, ha van.
+fn bundled_tool(name: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    [dir.join(&file), dir.join("ffmpeg").join(&file)].into_iter().find(|p| p.is_file())
+}
+
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
-        Self::from_vars(|name| std::env::var(name).ok().filter(|v| !v.trim().is_empty()))
+        let get = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
+        let mut config = Self::from_vars(get)?;
+        // Ha nincs megadva, a szerverrel együtt szállított ffmpeg/ffprobe az első (Windows-csomag).
+        if get("VELA_FFMPEG").is_none() {
+            config.ffmpeg = bundled_tool("ffmpeg").or(config.ffmpeg);
+        }
+        if get("VELA_FFMPEG").is_none() && get("VELA_FFPROBE").is_none() {
+            config.ffprobe = bundled_tool("ffprobe").or(config.ffprobe);
+        }
+        Ok(config)
     }
 
     pub fn from_vars(get: impl Fn(&str) -> Option<String>) -> anyhow::Result<Self> {
@@ -86,6 +118,11 @@ impl Config {
             Some(v) if ["ki", "off", "nem", "no"].contains(&v.trim().to_lowercase().as_str()) => None,
             Some(v) => Some(PathBuf::from(v.trim())),
         };
+        let ffprobe = match get("VELA_FFPROBE") {
+            None => Some(sibling_tool(ffmpeg.as_deref(), "ffprobe")),
+            Some(v) if ["ki", "off", "nem", "no"].contains(&v.trim().to_lowercase().as_str()) => None,
+            Some(v) => Some(PathBuf::from(v.trim())),
+        };
         let default_threads = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
         let scan_threads = match get("VELA_SCAN_THREADS") {
             None => default_threads,
@@ -103,6 +140,7 @@ impl Config {
             name,
             web_dir: get("VELA_WEB_DIR").map(PathBuf::from),
             ffmpeg,
+            ffprobe,
             mdns: yes_no("VELA_MDNS", get("VELA_MDNS"), true)?,
             lrclib_url: get("VELA_LRCLIB_URL").map_or_else(|| DEFAULT_LRCLIB_URL.to_owned(), |u| u.trim().to_owned()),
             musicbrainz_url: get("VELA_MUSICBRAINZ_URL").map_or_else(|| DEFAULT_MUSICBRAINZ_URL.to_owned(), |u| u.trim().to_owned()),
@@ -133,6 +171,7 @@ mod tests {
         assert!(c.scan_threads >= 1);
         assert_eq!((c.name.as_str(), c.web_dir), ("Vela", None));
         assert_eq!((c.ffmpeg, c.mdns), (Some(PathBuf::from("ffmpeg")), true));
+        assert_eq!(c.ffprobe, Some(PathBuf::from("ffprobe")));
     }
 
     #[test]
@@ -149,8 +188,13 @@ mod tests {
             ("VELA_MDNS", "nem"),
         ])
         .unwrap();
-        assert_eq!((c.ffmpeg.as_deref(), c.mdns), (None, false));
-        assert_eq!(config(&[("DATABASE_URL", "x"), ("VELA_FFMPEG", "/opt/ffmpeg/bin/ffmpeg")]).unwrap().ffmpeg, Some(PathBuf::from("/opt/ffmpeg/bin/ffmpeg")));
+        assert_eq!((c.ffmpeg.as_deref(), c.ffprobe.as_deref(), c.mdns), (None, Some(Path::new("ffprobe")), false));
+        let opt = config(&[("DATABASE_URL", "x"), ("VELA_FFMPEG", "/opt/ffmpeg/bin/ffmpeg")]).unwrap();
+        assert_eq!((opt.ffmpeg, opt.ffprobe), (Some(PathBuf::from("/opt/ffmpeg/bin/ffmpeg")), Some(PathBuf::from("/opt/ffmpeg/bin/ffprobe"))));
+        let exe = config(&[("DATABASE_URL", "x"), ("VELA_FFMPEG", "ffmpeg.exe"), ("VELA_FFPROBE", "ki")]).unwrap();
+        assert_eq!((exe.ffmpeg, exe.ffprobe), (Some(PathBuf::from("ffmpeg.exe")), None));
+        assert_eq!(sibling_tool(Some(Path::new("C:/Vela/ffmpeg/ffmpeg.exe")), "ffprobe"), PathBuf::from("C:/Vela/ffmpeg/ffprobe.exe"));
+        assert_eq!(config(&[("DATABASE_URL", "x"), ("VELA_FFPROBE", "/usr/bin/ffprobe")]).unwrap().ffprobe, Some(PathBuf::from("/usr/bin/ffprobe")));
         assert_eq!((c.name.as_str(), c.web_dir.as_deref()), ("vela-01", Some(std::path::Path::new("/app/web"))));
         assert_eq!(c.library, [PathBuf::from("/zene/Hi-Res"), PathBuf::from("/zene/CD-rip"), PathBuf::from("/zene/DSD")]);
         assert_eq!((c.scan_at, c.scan_on_start, c.scan_threads), (None, false, 3));

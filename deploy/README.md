@@ -52,8 +52,8 @@ csak az appokban a szerver címét kézzel kell megadni (`http://<gép-címe>:80
 
 ## Átkódolás
 
-A kép tartalmazza az ffmpeget (Debian-csomag): mobilneten az appok kérhetnek FLAC 16 bites vagy
-Opus változatot. Otthoni hálózaton mindig az eredeti fájl megy.
+A kép tartalmazza az ffmpeget (saját, csak LGPL-es build, lásd `tools/ffmpeg`): mobilneten az
+appok kérhetnek FLAC 16 bites vagy Opus változatot. Otthoni hálózaton mindig az eredeti fájl megy.
 
 ## Zeneelemzés
 
