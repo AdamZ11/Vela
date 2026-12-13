@@ -11,9 +11,10 @@ import 'package:vela_engine/vela_engine.dart';
 
 /// Álmotor: a hívásokat feljegyzi, az eseményeket a teszt küldi.
 class FakeEngine implements PlaybackEngine {
-  FakeEngine({this.deviceId, required HoldPolicy hold}) : holdPolicy = hold;
+  FakeEngine({this.deviceId, required HoldPolicy hold, this.nativeDsd = true}) : holdPolicy = hold;
 
   final String? deviceId;
+  final bool nativeDsd;
   HoldPolicy holdPolicy;
   final calls = <String>[];
   final _events = StreamController<EngineEvent>.broadcast();
@@ -68,8 +69,10 @@ const flac2496 = SourceFormat(codec: 'flac', label: 'FLAC 24/96', sampleRate: 96
 
 /// Álkönyvtár: a mappák helyett a megadott listát adja, a címkék a [tracks]-ből jönnek.
 class FakeLibrary implements MediaLibrary {
-  FakeLibrary(this.tracks);
+  FakeLibrary(this.tracks, {this.asioAvailable = true});
   final Map<String, TrackMeta> tracks;
+  @override
+  final bool asioAvailable;
 
   @override
   Future<List<String>> collectAudioFiles(List<String> paths) async => tracks.keys.toList();
@@ -77,8 +80,9 @@ class FakeLibrary implements MediaLibrary {
   Future<TrackMeta> readTrack(String path) async => tracks[path]!;
   @override
   Future<List<AudioDevice>> listDevices() async => const [
-        AudioDevice(id: 'spk', name: 'Hangszórók (Realtek)', isDefault: true),
-        AudioDevice(id: 'btr', name: 'Hangszórók (FiiO BTR17)', isDefault: false),
+        AudioDevice(id: 'spk', name: 'Hangszórók (Realtek)', isDefault: true, asio: false),
+        AudioDevice(id: 'btr', name: 'Hangszórók (FiiO BTR17)', isDefault: false, asio: false),
+        AudioDevice(id: 'asio:FiiO ASIO Driver', name: 'FiiO ASIO Driver', isDefault: false, asio: true),
       ];
 }
 
@@ -101,6 +105,9 @@ class MemorySettings extends OutputSettingsNotifier {
 
   @override
   Future<void> setHold(HoldPolicy hold) async => state = state.copyWith(hold: hold);
+
+  @override
+  Future<void> setNativeDsd(bool native) async => state = state.copyWith(nativeDsd: native);
 }
 
 /// Rögzített munkamenet (a beállítások tárolója nélkül).

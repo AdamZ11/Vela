@@ -11,6 +11,7 @@ import 'package:vela/src/server/covers.dart';
 import 'package:vela/src/server/session.dart';
 import 'package:vela/src/settings.dart';
 import 'package:vela/src/shell/shell.dart';
+import 'package:vela/src/shell/sidebar.dart';
 import 'package:vela/src/ui/widgets.dart';
 import 'package:vela_api/vela_api.dart' as api;
 import 'package:vela_engine/vela_engine.dart';
@@ -45,7 +46,7 @@ FakeServer library() => FakeServer({
       'POST /api/plays': (_) => null,
     });
 
-Future<void> pumpShell(WidgetTester tester, {Uri? url, Map<String, Object> prefs = const {}}) async {
+Future<void> pumpShell(WidgetTester tester, {Uri? url, Map<String, Object> prefs = const {}, bool asio = true}) async {
   tester.view.physicalSize = const Size(1440, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -62,9 +63,9 @@ Future<void> pumpShell(WidgetTester tester, {Uri? url, Map<String, Object> prefs
     coverCacheDirProvider.overrideWith((ref) async => null),
     coverImageProvider.overrideWith((ref, arg) => null),
     serverCoverColorProvider.overrideWith((ref, id) async => const Color(0xFF345678)),
-    mediaLibraryProvider.overrideWithValue(FakeLibrary(const {})),
-    engineFactoryProvider.overrideWithValue(({deviceId, required hold}) {
-      final e = FakeEngine(deviceId: deviceId, hold: hold);
+    mediaLibraryProvider.overrideWithValue(FakeLibrary(const {}, asioAvailable: asio)),
+    engineFactoryProvider.overrideWithValue(({deviceId, required hold, nativeDsd = true}) {
+      final e = FakeEngine(deviceId: deviceId, hold: hold, nativeDsd: nativeDsd);
       engines.add(e);
       return e;
     }),
@@ -78,6 +79,18 @@ Future<void> pumpShell(WidgetTester tester, {Uri? url, Map<String, Object> prefs
       home: const Shell(),
     ),
   ));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> openSettings(WidgetTester tester) async {
+  await tester.tap(find.descendant(of: find.byType(Sidebar), matching: find.text('Beállítások')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> tapAndSettle(WidgetTester tester, Finder f) async {
+  await tester.tap(f);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -155,5 +168,36 @@ void main() {
     expect(engine.calls.last, 'stop');
     expect(engine.serverToken, isNull);
     expect(container.read(playerProvider).queue, isEmpty);
+  });
+
+  testWidgets('beállítások: ASIO módra váltás, a DSD natívan vagy DoP-pal', (tester) async {
+    await pumpShell(tester);
+    await openSettings(tester);
+    expect(find.text('WASAPI kizárólagos'), findsOneWidget);
+    expect(find.text('Natív'), findsNothing, reason: 'WASAPI-n a DSD mindig DoP');
+
+    await tapAndSettle(tester, find.text('ASIO'));
+    expect(container.read(outputSettingsProvider).deviceId, 'asio:FiiO ASIO Driver');
+    expect(engine.deviceId, 'asio:FiiO ASIO Driver');
+    expect(engine.nativeDsd, isTrue);
+    expect(find.text('ASIO-meghajtó'), findsOneWidget);
+    expect(find.text('FiiO ASIO Driver'), findsOneWidget);
+    expect(find.text('A Windows alapértelmezettje'), findsNothing, reason: 'ASIO-módban csak meghajtók');
+
+    await tapAndSettle(tester, find.text('DoP'));
+    expect(engine.nativeDsd, isFalse);
+
+    await tapAndSettle(tester, find.text('WASAPI kizárólagos'));
+    expect(container.read(outputSettingsProvider).deviceId, isNull);
+    expect(find.text('A Windows alapértelmezettje'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('beállítások: ASIO nélküli buildben nincs ASIO mód', (tester) async {
+    await pumpShell(tester, asio: false);
+    await openSettings(tester);
+    expect(find.text('WASAPI kizárólagos'), findsOneWidget);
+    expect(find.text('ASIO'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

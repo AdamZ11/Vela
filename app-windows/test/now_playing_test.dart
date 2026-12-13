@@ -38,8 +38,8 @@ void main() {
         b: meta(b, title: 'Só és szél', artist: 'Lidia Mare', album: 'Fekete tenger', format: dsd128),
         c: meta(c, title: 'Hajnal', artist: 'Kovács Trió', format: flac2496),
       })),
-      engineFactoryProvider.overrideWithValue(({deviceId, required hold}) {
-        final e = FakeEngine(deviceId: deviceId, hold: hold);
+      engineFactoryProvider.overrideWithValue(({deviceId, required hold, nativeDsd = true}) {
+        final e = FakeEngine(deviceId: deviceId, hold: hold, nativeDsd: nativeDsd);
         engines.add(e);
         return e;
       }),
@@ -56,13 +56,13 @@ void main() {
     await container.read(playerProvider.notifier).openPaths([r'E:\Zenetár']);
     engine.emit(const DeviceOpened(
       device: 'Hangszórók (FiiO BTR17)',
-      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true),
+      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true, nativeDsd: false),
     ));
     engine.emit(const TrackStarted(
       index: 0,
       path: a,
       source: dsd128,
-      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true),
+      output: OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true, nativeDsd: false),
       verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: []),
     ));
     engine.emit(const StateChanged(PlaybackState.playing));
@@ -139,6 +139,44 @@ void main() {
     expect(engines, hasLength(2));
     expect(engine.deviceId, 'btr');
     expect(engine.calls, ['load 3 0', 'seek 121']);
+  });
+
+  testWidgets('ASIO: natív DSD a jelúton; a DSD módjának váltása csak ASIO-n nyit újra', (tester) async {
+    await start(tester);
+    final settings = container.read(outputSettingsProvider.notifier);
+    await settings.setDevice('asio:FiiO ASIO Driver');
+    await tester.pump();
+    expect(engines, hasLength(2));
+    expect((engine.deviceId, engine.nativeDsd), ('asio:FiiO ASIO Driver', true));
+
+    await container.read(playerProvider.notifier).openPaths([r'E:\Zenetár']);
+    const native = OutputFormat(rate: 705600, channels: 2, containerBits: 8, validBits: 8, dop: false, nativeDsd: true);
+    engine.emit(const DeviceOpened(device: 'FiiO ASIO Driver', output: native));
+    engine.emit(const TrackStarted(
+      index: 0,
+      path: a,
+      source: dsd128,
+      output: native,
+      verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: []),
+    ));
+    engine.emit(const StateChanged(PlaybackState.playing));
+    await tester.pumpAndSettle();
+    expect(find.text('Natív DSD · DSD128 · 5,6448 MHz'), findsOneWidget);
+    expect(find.text('FiiO ASIO Driver · ASIO · hangerő a DAC-on'), findsOneWidget);
+    expect(find.text('FiiO ASIO Driver · ASIO'), findsOneWidget);
+
+    await settings.setNativeDsd(false);
+    await tester.pump();
+    expect(engines, hasLength(3), reason: 'DoP-ra váltás: új kimenet');
+    expect((engine.deviceId, engine.nativeDsd), ('asio:FiiO ASIO Driver', false));
+    expect(engine.calls, ['load 3 0'], reason: 'ugyanonnan folytatja');
+
+    await settings.setDevice('btr');
+    await tester.pump();
+    await settings.setNativeDsd(true);
+    await tester.pump();
+    expect(engines, hasLength(4), reason: 'WASAPI-n a DSD mindig DoP: nincs újranyitás');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('tartási idő: a futó lejátszó azonnal megkapja', (tester) async {

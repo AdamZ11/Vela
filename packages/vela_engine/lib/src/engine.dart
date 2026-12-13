@@ -86,19 +86,30 @@ abstract interface class PlaybackEngine {
 abstract interface class MediaLibrary {
   Future<List<String>> collectAudioFiles(List<String> paths);
   Future<lib.TrackMeta> readTrack(String path);
+
+  /// A WASAPI-eszközök, utánuk az ASIO-meghajtók ([lib.AudioDevice.asio]).
   Future<List<lib.AudioDevice>> listDevices();
+
+  /// Az ASIO befordult-e ebbe a buildbe (az ASIO SDK-val készült-e).
+  bool get asioAvailable;
 }
 
 /// A Rust hangmotor betöltése; az app indulásakor egyszer kell.
 Future<void> initVelaEngine() => RustLib.init();
 
-/// A valódi lejátszó: a Rust motor WASAPI kizárólagos kimenettel.
+/// A valódi lejátszó: a Rust motor WASAPI kizárólagos vagy ASIO kimenettel.
 final class RustPlaybackEngine implements PlaybackEngine {
   RustPlaybackEngine._(this._player) : events = _player.events().map(EngineEvent.fromRust).asBroadcastStream();
 
-  /// Lejátszó a megadott eszközön (azonosító; `null`: a Windows alapértelmezettje).
-  factory RustPlaybackEngine.open({String? deviceId, HoldPolicy hold = const HoldPolicy.forDuration(Duration(seconds: 30))}) =>
-      RustPlaybackEngine._(VelaPlayer.open(device: deviceId, holdMs: hold.millis));
+  /// Lejátszó a megadott eszközön (azonosító; `null`: a Windows alapértelmezettje;
+  /// `asio:<név>`: ASIO-meghajtó). [nativeDsd]: ASIO-n a DSD natívan menjen, ha a meghajtó
+  /// tudja (különben DoP).
+  factory RustPlaybackEngine.open({
+    String? deviceId,
+    HoldPolicy hold = const HoldPolicy.forDuration(Duration(seconds: 30)),
+    bool nativeDsd = true,
+  }) =>
+      RustPlaybackEngine._(VelaPlayer.open(device: deviceId, holdMs: hold.millis, nativeDsd: nativeDsd));
 
   final VelaPlayer _player;
 
@@ -146,4 +157,6 @@ final class RustMediaLibrary implements MediaLibrary {
   Future<lib.TrackMeta> readTrack(String path) => lib.readTrack(path: path);
   @override
   Future<List<lib.AudioDevice>> listDevices() => lib.listDevices();
+  @override
+  bool get asioAvailable => lib.asioAvailable();
 }

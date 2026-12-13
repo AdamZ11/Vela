@@ -68,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1948948011;
+  int get rustContentHash => 1243476076;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -105,6 +105,7 @@ abstract class RustLibApi extends BaseApi {
   VelaPlayer crateApiPlayerVelaPlayerOpen({
     String? device,
     required PlatformInt64 holdMs,
+    required bool nativeDsd,
   });
 
   void crateApiPlayerVelaPlayerPause({required VelaPlayer that});
@@ -139,6 +140,8 @@ abstract class RustLibApi extends BaseApi {
   void crateApiPlayerVelaPlayerStop({required VelaPlayer that});
 
   void crateApiPlayerVelaPlayerTogglePause({required VelaPlayer that});
+
+  bool crateApiLibraryAsioAvailable();
 
   Future<List<String>> crateApiLibraryCollectAudioFiles({
     required List<String> paths,
@@ -345,6 +348,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   VelaPlayer crateApiPlayerVelaPlayerOpen({
     String? device,
     required PlatformInt64 holdMs,
+    required bool nativeDsd,
   }) {
     return handler.executeSync(
       SyncTask(
@@ -352,6 +356,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_opt_String(device, serializer);
           sse_encode_i_64(holdMs, serializer);
+          sse_encode_bool(nativeDsd, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
@@ -360,7 +365,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiPlayerVelaPlayerOpenConstMeta,
-        argValues: [device, holdMs],
+        argValues: [device, holdMs, nativeDsd],
         apiImpl: this,
       ),
     );
@@ -369,7 +374,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiPlayerVelaPlayerOpenConstMeta =>
       const TaskConstMeta(
         debugName: "VelaPlayer_open",
-        argNames: ["device", "holdMs"],
+        argNames: ["device", "holdMs", "nativeDsd"],
       );
 
   @override
@@ -666,6 +671,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  bool crateApiLibraryAsioAvailable() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiLibraryAsioAvailableConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryAsioAvailableConstMeta =>
+      const TaskConstMeta(debugName: "asio_available", argNames: []);
+
+  @override
   Future<List<String>> crateApiLibraryCollectAudioFiles({
     required List<String> paths,
   }) {
@@ -677,7 +704,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 18,
             port: port_,
           );
         },
@@ -710,7 +737,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 19,
             port: port_,
           );
         },
@@ -740,7 +767,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 20,
             port: port_,
           );
         },
@@ -765,7 +792,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -790,7 +817,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 22,
             port: port_,
           );
         },
@@ -818,7 +845,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 23,
             port: port_,
           );
         },
@@ -895,12 +922,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AudioDevice dco_decode_audio_device(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return AudioDevice(
       id: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
       isDefault: dco_decode_bool(arr[2]),
+      asio: dco_decode_bool(arr[3]),
     );
   }
 
@@ -1054,14 +1082,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   OutputFormat dco_decode_output_format(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return OutputFormat(
       rate: dco_decode_u_32(arr[0]),
       channels: dco_decode_u_16(arr[1]),
       containerBits: dco_decode_u_16(arr[2]),
       validBits: dco_decode_u_16(arr[3]),
       dop: dco_decode_bool(arr[4]),
+      nativeDsd: dco_decode_bool(arr[5]),
     );
   }
 
@@ -1255,7 +1284,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
     var var_isDefault = sse_decode_bool(deserializer);
-    return AudioDevice(id: var_id, name: var_name, isDefault: var_isDefault);
+    var var_asio = sse_decode_bool(deserializer);
+    return AudioDevice(
+      id: var_id,
+      name: var_name,
+      isDefault: var_isDefault,
+      asio: var_asio,
+    );
   }
 
   @protected
@@ -1488,12 +1523,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_containerBits = sse_decode_u_16(deserializer);
     var var_validBits = sse_decode_u_16(deserializer);
     var var_dop = sse_decode_bool(deserializer);
+    var var_nativeDsd = sse_decode_bool(deserializer);
     return OutputFormat(
       rate: var_rate,
       channels: var_channels,
       containerBits: var_containerBits,
       validBits: var_validBits,
       dop: var_dop,
+      nativeDsd: var_nativeDsd,
     );
   }
 
@@ -1720,6 +1757,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.name, serializer);
     sse_encode_bool(self.isDefault, serializer);
+    sse_encode_bool(self.asio, serializer);
   }
 
   @protected
@@ -1949,6 +1987,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_16(self.containerBits, serializer);
     sse_encode_u_16(self.validBits, serializer);
     sse_encode_bool(self.dop, serializer);
+    sse_encode_bool(self.nativeDsd, serializer);
   }
 
   @protected

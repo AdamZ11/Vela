@@ -28,12 +28,18 @@ abstract class VelaPlayer implements RustOpaqueInterface {
   void next();
 
   /// Új lejátszó a megadott kimeneti eszközön (azonosító vagy névrészlet; `None`: a Windows
-  /// alapértelmezettje). `hold_ms`: meddig tartsa meg a DAC-ot szünetben (negatív: örökre).
-  static VelaPlayer open({String? device, required PlatformInt64 holdMs}) =>
-      RustLib.instance.api.crateApiPlayerVelaPlayerOpen(
-        device: device,
-        holdMs: holdMs,
-      );
+  /// alapértelmezettje; `asio:<név>`: ASIO-meghajtó). `hold_ms`: meddig tartsa meg a DAC-ot
+  /// szünetben (negatív: örökre). `native_dsd`: ASIO-n a DSD natívan menjen, ha a meghajtó
+  /// tudja (különben DoP).
+  static VelaPlayer open({
+    String? device,
+    required PlatformInt64 holdMs,
+    required bool nativeDsd,
+  }) => RustLib.instance.api.crateApiPlayerVelaPlayerOpen(
+    device: device,
+    holdMs: holdMs,
+    nativeDsd: nativeDsd,
+  );
 
   void pause();
 
@@ -64,7 +70,8 @@ abstract class VelaPlayer implements RustOpaqueInterface {
 
 /// Amilyen formátumban a kimenet (DAC) megnyílt.
 class OutputFormat {
-  /// Mintavétel a kimeneten (DoP-nál a hordozó PCM mintavétele, pl. 352 800).
+  /// Keret másodpercenként a kimeneten: PCM-nél a mintavétel, DoP-nál a hordozó PCM
+  /// mintavétele (pl. 352 800), natív DSD-nél a DSD ráta nyolcada (bájt csatornánként).
   final int rate;
   final int channels;
 
@@ -77,12 +84,16 @@ class OutputFormat {
   /// DSD PCM keretekben (DoP).
   final bool dop;
 
+  /// Natív DSD (ASIO DSD módban).
+  final bool nativeDsd;
+
   const OutputFormat({
     required this.rate,
     required this.channels,
     required this.containerBits,
     required this.validBits,
     required this.dop,
+    required this.nativeDsd,
   });
 
   @override
@@ -91,7 +102,8 @@ class OutputFormat {
       channels.hashCode ^
       containerBits.hashCode ^
       validBits.hashCode ^
-      dop.hashCode;
+      dop.hashCode ^
+      nativeDsd.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -102,7 +114,8 @@ class OutputFormat {
           channels == other.channels &&
           containerBits == other.containerBits &&
           validBits == other.validBits &&
-          dop == other.dop;
+          dop == other.dop &&
+          nativeDsd == other.nativeDsd;
 }
 
 /// A jelút bit-perfect állapota.

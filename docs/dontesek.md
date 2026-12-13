@@ -156,3 +156,17 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Meghallgatás jelentése | 30 mp után (rövid számnál a fele után), számonként egyszer | ennyi kell a „Folytatás” és a „Nemrég játszott” sorhoz, és nem jelent minden belekattintást |
 | Kapcsolat elvesztése | 30 mp-enként ellenőriz; hiba után 5 mp-enként újrapróbál, 10 mp után sáv jelzi; a 401 a belépőképernyőre visz | a terv hibaállapotai; a lejátszás közben a letöltött rész szól tovább |
 | Borítók | a lemezen gyorsítótárazva (a borító azonosítója a tartalmából jön, nem avul el); az indítóképernyő a legutóbbiakat mutatja | gyors indulás és görgetés, offline is van kép |
+
+## 2026. december 11. – ASIO és natív DSD
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| ASIO SDK | a Steinberg ASIO SDK-t a **Steinberg-licenc** alapján használjuk (nem a GPLv3 alapján), és **nincs a repóban**: a build a `VELA_ASIO_SDK` mappából fordítja | a GPLv3 az egész appra kiterjedne; a Steinberg-licenc nem engedi az SDK továbbadását |
+| Kötés | saját, vékony C-felület (`engine/vela-engine/asio/vela_asio.cpp`), a `cc` crate fordítja; nincs bindgen | a bindgenhez LLVM kellene; a felület kicsi, kézzel is átlátható |
+| SDK nélkül | a motor és az app ugyanúgy fordul, csak nincs ASIO-eszköz | a CI-nak és más fejlesztőknek ne kelljen az SDK |
+| Szálak | minden ASIO-hívás egy saját szálon (COM, STA); a lejátszó és a meghajtó között zármentes gyűrűpuffer, a visszahívás nem vár és nem foglal memóriát | egyszerre egy meghajtó lehet betöltve, és a meghajtók COM-objektumok; a valós idejű szál nem akadhat el |
+| Mintatípusok | csak egész számos PCM (16, 24, 32 bit, kis-endian) és DSD; a 32 bites tárolóba a 24 bites forrás balra igazítva | a lebegőpontos vagy jobbra igazított típusokkal nem lenne garantált a bit-perfect lejátszás |
+| DSD ASIO-n | alapból **natívan** (`kAsioSetIoFormat` → DSD), ha a meghajtó tudja a rátát; különben DoP; a beállításban választható „Natív / DoP” | a natív DSD a pontos út; a DoP tartalék, ha a DAC natívan nem fogadja jól |
+| Adathiány | a visszahívás csenddel tölt: PCM-nél 0, natív DSD-nél `0x69`, DoP-nál a jelölők folytatásával | a DAC ne kattanjon, és DoP-nál ne essen ki a DSD-módból |
+| Mód a felületen | az eszköz azonosítója dönti el: `asio:<meghajtó>` → ASIO, egyébként WASAPI | nem kell külön mentett mód, és a „Most szól” eszközmenüjéből is választható |
+| Ellenőrzés | csak néma vizsgálat (meghajtó betöltése, képességek lekérdezése, `ASIOStart` nélkül); a hallgatásos próba a felhasználóé | a projekt szabálya: nincs hallható teszt |

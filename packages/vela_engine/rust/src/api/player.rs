@@ -39,7 +39,8 @@ impl From<PlayState> for PlaybackState {
 /// Amilyen formátumban a kimenet (DAC) megnyílt.
 #[derive(Debug, Clone)]
 pub struct OutputFormat {
-    /// Mintavétel a kimeneten (DoP-nál a hordozó PCM mintavétele, pl. 352 800).
+    /// Keret másodpercenként a kimeneten: PCM-nél a mintavétel, DoP-nál a hordozó PCM
+    /// mintavétele (pl. 352 800), natív DSD-nél a DSD ráta nyolcada (bájt csatornánként).
     pub rate: u32,
     pub channels: u16,
     /// Bitek mintánként a pufferben (16, 24, 32).
@@ -48,6 +49,8 @@ pub struct OutputFormat {
     pub valid_bits: u16,
     /// DSD PCM keretekben (DoP).
     pub dop: bool,
+    /// Natív DSD (ASIO DSD módban).
+    pub native_dsd: bool,
 }
 
 impl From<&OpenFormat> for OutputFormat {
@@ -58,6 +61,7 @@ impl From<&OpenFormat> for OutputFormat {
             container_bits: f.format.container_bits,
             valid_bits: f.format.valid_bits,
             dop: f.dop,
+            native_dsd: f.native_dsd,
         }
     }
 }
@@ -185,15 +189,17 @@ fn hold_policy(hold_ms: i64) -> HoldPolicy {
 
 impl VelaPlayer {
     /// Új lejátszó a megadott kimeneti eszközön (azonosító vagy névrészlet; `None`: a Windows
-    /// alapértelmezettje). `hold_ms`: meddig tartsa meg a DAC-ot szünetben (negatív: örökre).
+    /// alapértelmezettje; `asio:<név>`: ASIO-meghajtó). `hold_ms`: meddig tartsa meg a DAC-ot
+    /// szünetben (negatív: örökre). `native_dsd`: ASIO-n a DSD natívan menjen, ha a meghajtó
+    /// tudja (különben DoP).
     #[frb(sync)]
-    pub fn open(device: Option<String>, hold_ms: i64) -> anyhow::Result<VelaPlayer> {
+    pub fn open(device: Option<String>, hold_ms: i64, native_dsd: bool) -> anyhow::Result<VelaPlayer> {
         #[cfg(windows)]
         let backend: Arc<dyn vela_engine::output::OutputBackend> =
-            Arc::new(vela_engine::output::wasapi::WasapiBackend::new(device));
+            vela_engine::output::backend_for(device, native_dsd);
         #[cfg(not(windows))]
         let backend: Arc<dyn vela_engine::output::OutputBackend> = {
-            let _ = device;
+            let _ = (device, native_dsd);
             anyhow::bail!("Ezen a platformon még nincs kimenet.");
         };
         let config = PlayerConfig { hold: hold_policy(hold_ms), ..Default::default() };

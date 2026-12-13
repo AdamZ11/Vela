@@ -21,7 +21,8 @@ Az app a Vela-szerverről játszik (a jóváhagyott terv: `design/tervek/appok-1
   A számok streamként jönnek, hézagmentesen, a token a motor kéréseiben megy. Otthon mindig az
   eredeti fájl szól (bit-perfect); távoli elérésnél választható FLAC 16/48 vagy Opus 256.
   A meghallgatást (30 mp, vagy a szám fele) jelenti a szervernek.
-- **Beállítások:** kimeneti eszköz, a DAC megtartása szünetben, minőség távoli eléréskor; szerver,
+- **Beállítások:** mód (WASAPI kizárólagos vagy ASIO), kimeneti eszköz vagy ASIO-meghajtó, ASIO-n a
+  DSD módja (natív vagy DoP), a DAC megtartása szünetben, minőség távoli eléréskor; szerver,
   fiók, jelszócsere, bejelentkezett eszközök (kijelentkeztethetők), telefon párosítása, másik eszköz
   jóváhagyása, kijelentkezés.
 - **Kapcsolat:** ha a szerver nem érhető el, 10 mp után sáv jelzi, az app 5 mp-enként újrapróbál; a már
@@ -30,7 +31,7 @@ Az app a Vela-szerverről játszik (a jóváhagyott terv: `design/tervek/appok-1
   keresés, Alt + ← / → és az egér oldalsó gombjai vissza / előre, médiabillentyűk.
 
 A token a Windows saját titkosításával (DPAPI, a felhasználói fiókhoz kötve) tárolódik. A sor, a
-listák, az előadók és a mappák nézete, valamint az ASIO a következő lépésekben jön.
+listák, az előadók és a mappák nézete a következő lépésben jön.
 
 A helyi fájlok lejátszása (a „Most szól” megnyitás menüjéből) továbbra is megmaradt.
 
@@ -52,6 +53,16 @@ flutter build windows --release
 
 Az eredmény: `build\windows\x64\runner\Release\vela.exe`.
 
+ASIO-val (natív DSD) akkor fordul, ha a `VELA_ASIO_SDK` a Steinberg ASIO SDK mappájára mutat
+(részletek: [`engine/README.md`](../engine/README.md#asio)):
+
+```powershell
+$env:VELA_ASIO_SDK = "D:\Dev\asiosdk"
+flutter build windows --release
+```
+
+Nélküle a Beállításokban nincs ASIO mód.
+
 ## Tesztek
 
 ```powershell
@@ -61,4 +72,4 @@ flutter test
 A tesztek álmotorral és álszerverrel futnak (hang és hálózat nélkül): a munkamenet mentését és
 visszavonását, a belépés és a párosítás képernyőit, a kezdőlapot, az album lejátszását a szerverről
 (stream-címek, token, minőség), a meghallgatás jelentését, a „Most szól” tartalmát, a vezérlést, a
-tekerést, a hibaüzeneteket és az eszközváltást ellenőrzik.
+tekerést, a hibaüzeneteket, az eszközváltást és az ASIO-beállításokat ellenőrzik.

@@ -25,6 +25,8 @@ pub struct MemoryBackend {
     pub buffer_frames: usize,
     /// Ha meg van adva, az írás ennyiszeres sebességű valós időt szimulál (egyébként azonnali).
     pub pace: Option<f64>,
+    /// A DSD-t natívan fogadja (mint egy ASIO DSD-módú meghajtó), DoP helyett.
+    pub native_dsd: bool,
 }
 
 impl MemoryBackend {
@@ -68,7 +70,10 @@ impl OutputBackend for MemoryBackend {
             .into_iter()
             .next()
             .ok_or_else(|| Error::FormatNotSupported(spec.to_string()))?;
-        Ok(OpenFormat { rate: spec.rate, channels: spec.channels, format, dop: spec.dop })
+        if spec.dop && self.native_dsd {
+            return Ok(OpenFormat::native(spec.rate * 16, spec.channels));
+        }
+        Ok(OpenFormat::pcm(spec.rate, spec.channels, format, spec.dop))
     }
 
     fn open(&self, format: &OpenFormat) -> Result<(Box<dyn OutputStream>, DeviceInfo)> {

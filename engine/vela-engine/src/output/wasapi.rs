@@ -131,7 +131,7 @@ impl OutputBackend for WasapiBackend {
                         && acc.get_bitspersample() == fmt.container_bits
                         && acc.get_validbitspersample() == fmt.valid_bits =>
                 {
-                    return Ok(OpenFormat { rate: spec.rate, channels: spec.channels, format: fmt, dop: spec.dop });
+                    return Ok(OpenFormat::pcm(spec.rate, spec.channels, fmt, spec.dop));
                 }
                 _ => tried.push(fmt.label()),
             }

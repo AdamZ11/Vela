@@ -41,18 +41,26 @@ void main() {
     expect(sourceLine(cd), 'FLAC · 16 bit · 44,1 kHz');
     expect(decoderLine(dsd128), 'Natív DSD, átalakítás nélkül');
     expect(
-      transportLine(const OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true)),
+      transportLine(const OutputFormat(rate: 352800, channels: 2, containerBits: 32, validBits: 24, dop: true, nativeDsd: false)),
       'DoP · 24 bit / 352,8 kHz konténer',
     );
     expect(
-      transportLine(const OutputFormat(rate: 44100, channels: 2, containerBits: 32, validBits: 24, dop: false)),
+      transportLine(const OutputFormat(rate: 44100, channels: 2, containerBits: 32, validBits: 24, dop: false, nativeDsd: false)),
       'PCM · 24 bit, 32 bites tárolóban · 44,1 kHz',
     );
     expect(
-      transportLine(const OutputFormat(rate: 96000, channels: 2, containerBits: 24, validBits: 24, dop: false)),
+      transportLine(const OutputFormat(rate: 96000, channels: 2, containerBits: 24, validBits: 24, dop: false, nativeDsd: false)),
       'PCM · 24 bit · 96 kHz',
     );
     expect(outputLine('FiiO BTR17'), 'FiiO BTR17 · kizárólagos mód · hangerő a DAC-on');
+    expect(
+      transportLine(const OutputFormat(rate: 705600, channels: 2, containerBits: 8, validBits: 8, dop: false, nativeDsd: true)),
+      'Natív DSD · DSD128 · 5,6448 MHz',
+    );
+    expect(outputLine('FiiO ASIO Driver', asio: true), 'FiiO ASIO Driver · ASIO · hangerő a DAC-on');
+    expect(isAsioDevice('asio:FiiO ASIO Driver'), isTrue);
+    expect(isAsioDevice(r'{0.0.0.00000000}.{1234}'), isFalse);
+    expect(isAsioDevice(null), isFalse);
   });
 
   test('idő és méret', () {

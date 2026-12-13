@@ -174,6 +174,43 @@ fn dsd_then_pcm_keeps_dop_markers_continuous() {
 }
 
 #[test]
+fn native_dsd_is_bit_exact_and_reopens_only_on_format_change() {
+    let bytes = |n: u32, k: u32| -> Vec<u8> { (0..n).map(|i| (i * k + i / 300) as u8).collect() };
+    let (l1, r1) = (bytes(4096 * 2 + 100, 7), bytes(4096 * 2 + 100, 13));
+    let (l2, r2) = (bytes(5000, 3), bytes(5000, 11));
+    let (l3, r3) = (bytes(6001, 5), bytes(6001, 17));
+    let pcm = noise(2 * 999, 16, 12);
+    let files = vec![
+        temp_file("player-n1.dsf", &testfiles::dsf(2_822_400, &[l1.clone(), r1.clone()], 4096)),
+        temp_file("player-n2.dff", &testfiles::dff(2_822_400, &[l2.clone(), r2.clone()])),
+        temp_file("player-n3.dsf", &testfiles::dsf(5_644_800, &[l3.clone(), r3.clone()], 4096)),
+        wav_file("n-p", 44_100, 16, &pcm),
+    ];
+    let mut mem = MemoryBackend::new();
+    mem.native_dsd = true;
+    let config = PlayerConfig { position_interval: Duration::from_millis(10), ..Default::default() };
+    let (player, events) = Player::new(Arc::new(mem.clone()), config);
+    let mut h = Harness { mem, player, events, seen: Vec::new() };
+    h.player.load(files, 0);
+    h.wait_state(PlayState::Ended);
+
+    let interleave = |l: &[u8], r: &[u8]| -> Vec<u8> { l.iter().zip(r).flat_map(|(a, b)| [*a, *b]).collect() };
+    let seg = h.segments();
+    let formats: Vec<_> = seg.iter().map(|(f, _)| (f.native_dsd, f.dsd_rate())).collect();
+    assert_eq!(
+        formats,
+        [(true, Some(2_822_400)), (true, Some(5_644_800)), (false, None)],
+        "két azonos rátájú DSD szám egy megnyitáson; DSD128-ra és PCM-re újranyitás"
+    );
+    let mut first = interleave(&l1, &r1);
+    first.extend(interleave(&l2, &r2));
+    assert_eq!(seg[0].1, first, "DSD64: bájtra pontosan, hézag nélkül");
+    assert_eq!(seg[1].1, interleave(&l3, &r3), "DSD128");
+    assert_eq!(seg[2].1, packed(&[(&pcm, 16)]));
+    assert_eq!(h.started(), [0, 1, 2, 3]);
+}
+
+#[test]
 fn seek_jumps_exactly_and_discards_read_ahead() {
     let rate = 48_000;
     let s = noise(2 * 4 * rate, 24, 8);

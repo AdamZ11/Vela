@@ -12,6 +12,7 @@ Kész:
 - veszteségmentes csomagolás az eszköz formátumába
 - bit-perfect értékelő
 - WASAPI kizárólagos kimenet (Windows)
+- ASIO-kimenet (Windows), **natív DSD**-vel; csak ha a fordításkor megvan az ASIO SDK (lásd lent)
 - **lejátszó**:
   - lejátszási sor, lejátszás/szünet, mintapontos tekerés, következő/előző
   - hézagmentes váltás az azonos formátumú számok között
@@ -24,13 +25,14 @@ Kész:
   A `read_embedded` csak a fájlban lévő adatokat adja (a szerver maga keres borítót a mappában)
 - Dart-kötés a Flutter appoknak: [`packages/vela_engine`](../packages/vela_engine/)
 
-Még nincs: ASIO (natív DSD), EQ, ReplayGain, Automix, Android-kimenet.
+Még nincs: EQ, ReplayGain, Automix, Android-kimenet.
 
 ```text
 engine/
   vela-engine/       a motor (könyvtár)
     src/player/      lejátszó: dekódoló szál (előre dekódol) + kimeneti szál (DAC)
-    src/output/      kimenetek: WASAPI, memória (tesztekhez), feeder (szám → eszközformátum)
+    src/output/      kimenetek: WASAPI, ASIO, memória (tesztekhez), feeder (szám → eszközformátum)
+    asio/            vékony C-felület az ASIO SDK fölé (az SDK maga nincs a repóban)
   vela-engine-cli/   parancssori tesztelő (`vela-engine.exe`)
 ```
 
@@ -39,10 +41,12 @@ engine/
 ```powershell
 cargo run --release -p vela-engine-cli -- devices
 cargo run --release -p vela-engine-cli -- caps --device BTR17
-cargo run --release -p vela-engine-cli -- probe D:\Zene\album\01.flac
-cargo run --release -p vela-engine-cli -- tags D:\Zene\album
-cargo run --release -p vela-engine-cli -- verify D:\Zene
-cargo run --release -p vela-engine-cli -- play D:\Zene\album --device BTR17
+cargo run --release -p vela-engine-cli -- probe E:\Zenetár\album\01.flac
+cargo run --release -p vela-engine-cli -- tags E:\Zenetár\album
+cargo run --release -p vela-engine-cli -- verify E:\Zenetár
+cargo run --release -p vela-engine-cli -- play E:\Zenetár\album --device BTR17
+cargo run --release -p vela-engine-cli -- caps --device "asio:FiiO ASIO Driver"
+cargo run --release -p vela-engine-cli -- play E:\Zenetár\album --device "asio:FiiO ASIO Driver"
 ```
 
 - `verify`: fájlokat vagy egész mappát dekódol végig, és FLAC-nál összeveti a fejlécbe ágyazott MD5-tel. Ha egyezik, a dekódolás bit-pontos.
@@ -61,7 +65,32 @@ cargo run --release -p vela-engine-cli -- play D:\Zene\album --device BTR17
     | `q` | kilépés |
 
   - `--hold 30`: szünetben ennyi mp-ig tartja meg a DAC-ot (0 = azonnal elengedi, -1 = mindig tartja).
-- DSF/DFF: DoP-ként megy ki (DSD64 → 176,4 kHz, DSD128 → 352,8 kHz, DSD256 → 705,6 kHz). Csak olyan DAC-on próbáld, amelyik ismeri a DoP-t: amelyik nem, az hangos zajként szólaltatja meg.
+- DSF/DFF: WASAPI-n DoP-ként megy ki (DSD64 → 176,4 kHz, DSD128 → 352,8 kHz, DSD256 → 705,6 kHz). Csak olyan DAC-on próbáld, amelyik ismeri a DoP-t: amelyik nem, az hangos zajként szólaltatja meg.
+- `asio:<meghajtó neve>` eszköz: ASIO-n szól. A DSD natívan megy, ha a meghajtó tudja az adott rátát (`--dop`: mégis DoP-pal). A `caps` ilyenkor a meghajtó képességeit írja ki; betölti a meghajtót, de nem indít lejátszást.
+
+## ASIO
+
+A Steinberg ASIO SDK licence nem engedi, hogy a repóba kerüljön, ezért a build csak akkor fordítja
+be az ASIO-t, ha a `VELA_ASIO_SDK` környezeti változó a gépen lévő SDK mappájára mutat:
+
+1. Töltsd le az SDK-t: <https://www.steinberg.net/asiosdk> (a letöltéskor el kell fogadni a licencét).
+2. Csomagold ki egy repón kívüli mappába, pl. `D:\Dev\asiosdk`.
+3. Fordításkor (a motor, a parancssori tesztelő és a Flutter app is):
+
+   ```powershell
+   $env:VELA_ASIO_SDK = "D:\Dev\asiosdk"
+   cargo build --release -p vela-engine-cli
+   ```
+
+Kell hozzá a Visual Studio Build Tools C++ fordítója (a `cc` crate ezt keresi meg). Az SDK nélkül
+minden más ugyanúgy működik, csak nincs ASIO-eszköz.
+
+Működése: az ASIO visszahívásos, a meghajtó saját szála kéri a következő félpuffert, csatornánként
+külön. A lejátszó egy zármentes gyűrűpufferbe ír összefésült kereteket, a visszahívás innen olvas,
+szétválogatja a csatornákat, és ha nincs elég adat, csenddel tölt (PCM-nél 0, DSD-nél `0x69`, DoP-nál
+a jelölők folytatásával). Az ASIO-hívások egyetlen saját szálon futnak. Csak egész számos
+mintatípusok (16, 24, 32 bit) és a DSD-típusok támogatottak, mert a lebegőpontosakkal nem lehetne
+bit-perfect lejátszást garantálni.
 
 ## Tesztek
 

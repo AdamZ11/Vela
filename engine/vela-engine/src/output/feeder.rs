@@ -4,7 +4,7 @@
 //! a hangkártya pufferébe. A szám végén **nem** tölt ki csenddel (azt a lejátszó dönti el), így
 //! a következő szám hézag nélkül folytathatja.
 
-use super::{OpenFormat, StreamSpec};
+use super::{Carrier, OpenFormat, StreamSpec};
 use crate::bitperfect::Transport;
 use crate::dop::DopEncoder;
 use crate::pack::{self, DeviceFormat};
@@ -14,6 +14,8 @@ use crate::{Error, Result, StreamInfo};
 enum Mode {
     Pcm,
     Dop(DopEncoder),
+    /// A DSD bájtok változatlanul (natív DSD kimenet).
+    Native,
 }
 
 pub struct Feeder {
@@ -28,6 +30,8 @@ pub struct Feeder {
     frames_left: Option<u64>,
     /// A szám elejétől kiadott keretek (a kimenet mintavételén).
     position: u64,
+    /// Keretek másodpercenként a kimeneten (natív DSD-nél a DSD ráta nyolcada).
+    rate: u32,
 }
 
 impl Feeder {
@@ -42,7 +46,27 @@ impl Feeder {
             )));
         }
         let mode = if spec.dop { Mode::Dop(DopEncoder::new(usize::from(spec.channels))) } else { Mode::Pcm };
-        Ok(Self {
+        Ok(Self::build(source, format, mode, spec, spec.rate, max_secs))
+    }
+
+    /// Natív DSD kimenethez: a forrás DSD bájtjai változatlanul, csatornánként összefésülve.
+    pub fn native(source: Box<dyn AudioSource>, max_secs: Option<f64>) -> Result<Self> {
+        let spec = StreamSpec::of(source.info());
+        if !spec.dop {
+            return Err(Error::FormatNotSupported("natív DSD kimenetre csak DSD forrás mehet".into()));
+        }
+        Ok(Self::build(source, DeviceFormat::new(8, 8), Mode::Native, spec, spec.rate * 2, max_secs))
+    }
+
+    fn build(
+        source: Box<dyn AudioSource>,
+        format: DeviceFormat,
+        mode: Mode,
+        spec: StreamSpec,
+        rate: u32,
+        max_secs: Option<f64>,
+    ) -> Self {
+        Self {
             source,
             format,
             mode,
@@ -51,9 +75,10 @@ impl Feeder {
             pos: 0,
             scratch: Vec::new(),
             eof: false,
-            frames_left: max_secs.map(|s| (s * f64::from(spec.rate)).round() as u64),
+            frames_left: max_secs.map(|s| (s * f64::from(rate)).round() as u64),
             position: 0,
-        })
+            rate,
+        }
     }
 
     /// Megnyitott kimenethez: ellenőrzi, hogy a szám hézag nélkül mehet-e rajta.
@@ -61,6 +86,9 @@ impl Feeder {
         let spec = StreamSpec::of(source.info());
         if !out.accepts(&spec) {
             return Err(Error::FormatNotSupported(format!("{spec} nem megy a megnyitott {out} kimeneten")));
+        }
+        if out.native_dsd {
+            return Self::native(source, None);
         }
         Self::new(source, out.format, None)
     }
@@ -73,9 +101,18 @@ impl Feeder {
         self.spec
     }
 
-    /// A kimenethez szükséges mintavétel (DoP-nál a DSD ráta tizenhatoda).
+    /// Keretek másodpercenként a kimeneten (DoP-nál a DSD ráta tizenhatoda, natív DSD-nél a
+    /// nyolcada).
     pub fn rate(&self) -> u32 {
-        self.spec.rate
+        self.rate
+    }
+
+    fn carrier(&self) -> Carrier {
+        match self.mode {
+            Mode::Pcm => Carrier::Pcm,
+            Mode::Dop(_) => Carrier::Dop,
+            Mode::Native => Carrier::NativeDsd,
+        }
     }
 
     pub fn channels(&self) -> usize {
@@ -86,6 +123,7 @@ impl Feeder {
         match self.mode {
             Mode::Pcm => Transport::Pcm { rate: self.spec.rate, valid_bits: u32::from(self.format.valid_bits) },
             Mode::Dop(_) => Transport::Dop,
+            Mode::Native => Transport::NativeDsd,
         }
     }
 
@@ -96,7 +134,11 @@ impl Feeder {
     /// A szám hossza kimeneti keretben, ha ismert.
     pub fn total_frames(&self) -> Option<u64> {
         let total = self.source.info().total_frames?;
-        Some(if self.spec.dop { total.div_ceil(16) } else { total })
+        Some(match self.mode {
+            Mode::Pcm => total,
+            Mode::Dop(_) => total.div_ceil(16),
+            Mode::Native => total.div_ceil(8),
+        })
     }
 
     /// A szám elejétől kiadott keretek.
@@ -138,7 +180,7 @@ impl Feeder {
     pub fn fill(&mut self, frames: usize, out: &mut Vec<u8>) -> Result<usize> {
         let real = self.read(frames, out)?;
         if real < frames {
-            silence(&self.format, self.spec.dop, self.channels(), frames - real, out)?;
+            silence(&self.format, self.carrier(), self.channels(), frames - real, out)?;
         }
         Ok(real)
     }
@@ -152,6 +194,7 @@ impl Feeder {
                 *enc = DopEncoder::new(usize::from(self.spec.channels));
                 self.source.seek(frame * 16)? / 16
             }
+            Mode::Native => self.source.seek(frame * 8)? / 8,
         };
         self.pending.clear();
         self.pos = 0;
@@ -185,6 +228,20 @@ impl Feeder {
             }
             Some(Chunk::Dsd(bytes)) => match &mut self.mode {
                 Mode::Dop(enc) => enc.encode(bytes, &mut self.scratch),
+                Mode::Native => {
+                    let mut bytes = bytes;
+                    if let Some(left) = &mut self.frames_left {
+                        let frames = (bytes.len() / channels) as u64;
+                        if frames >= *left {
+                            bytes = &bytes[..*left as usize * channels];
+                            *left = 0;
+                        } else {
+                            *left -= frames;
+                        }
+                    }
+                    self.pending.extend_from_slice(bytes);
+                    return Ok(true);
+                }
                 Mode::Pcm => return Err(Error::Decode("DSD adat PCM forrásból".into())),
             },
         }
@@ -211,15 +268,23 @@ impl Feeder {
     }
 }
 
-/// `frames` keret csend az eszköz formátumában: PCM-nél nulla, DoP-nál DSD csend.
+/// `frames` keret csend az eszköz formátumában: PCM-nél nulla, DSD-nél DSD-csend (a nulla bájt
+/// DSD-ben teljes kitérés lenne, ami pattog).
 ///
 /// A DoP-jelölőket itt 0x05-re állítjuk; a kimenet úgyis minden keretre újraírja őket a saját
 /// számlálója szerint (lásd [`stamp_dop_markers`]), így a váltakozás számok, tekerés és szünet
 /// között sem törik meg.
-pub fn silence(format: &DeviceFormat, dop: bool, channels: usize, frames: usize, out: &mut Vec<u8>) -> Result<()> {
-    if !dop {
-        out.resize(out.len() + frames * channels * format.bytes_per_sample(), 0);
-        return Ok(());
+pub fn silence(format: &DeviceFormat, carrier: Carrier, channels: usize, frames: usize, out: &mut Vec<u8>) -> Result<()> {
+    match carrier {
+        Carrier::Pcm => {
+            out.resize(out.len() + frames * channels * format.bytes_per_sample(), 0);
+            return Ok(());
+        }
+        Carrier::NativeDsd => {
+            out.resize(out.len() + frames * channels, crate::dop::DSD_SILENCE);
+            return Ok(());
+        }
+        Carrier::Dop => {}
     }
     let mut sample = Vec::with_capacity(4);
     let s = (0x05 << 16) | (i32::from(crate::dop::DSD_SILENCE) << 8) | i32::from(crate::dop::DSD_SILENCE);
@@ -405,10 +470,45 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn native_dsd_passes_bytes_through_and_seeks() {
+        let left: Vec<u8> = (0..4096u32 * 2 + 37).map(|i| (i * 7 + i / 256) as u8).collect();
+        let right: Vec<u8> = (0..4096u32 * 2 + 37).map(|i| (i * 13 + 5) as u8).collect();
+        for (name, bytes) in [
+            ("feeder-n.dsf", testfiles::dsf(2_822_400, &[left.clone(), right.clone()], 4096)),
+            ("feeder-n.dff", testfiles::dff(2_822_400, &[left.clone(), right.clone()])),
+        ] {
+            let path = temp_file(name, &bytes);
+            let mut feeder = Feeder::native(open(&path).unwrap(), None).unwrap();
+            assert_eq!(feeder.rate(), 352_800, "{name}: bájtkeret másodpercenként");
+            assert_eq!(feeder.transport(), Transport::NativeDsd);
+            assert_eq!(feeder.total_frames(), Some(left.len() as u64), "{name}");
+            let out = drain(&mut feeder, 1000);
+            let want: Vec<u8> = left.iter().zip(&right).flat_map(|(l, r)| [*l, *r]).collect();
+            assert_eq!(out[..want.len()], want, "{name}: bájtra pontosan");
+            assert!(out[want.len()..].iter().all(|&b| b == 0x69), "{name}: a periódus vége DSD-csend");
+
+            for target in [3000u64, 0, 4095, 4096, 8228] {
+                assert_eq!(feeder.seek(target).unwrap(), target, "{name}");
+                let mut got = Vec::new();
+                let n = feeder.read(5, &mut got).unwrap();
+                let t = target as usize;
+                assert_eq!(got, want[2 * t..2 * (t + n)], "{name}: ugrás ide: {target}");
+            }
+        }
+    }
+
+    #[test]
+    fn native_dsd_silence_is_idle_pattern() {
+        let mut out = Vec::new();
+        silence(&DeviceFormat::new(8, 8), Carrier::NativeDsd, 2, 3, &mut out).unwrap();
+        assert_eq!(out, [0x69; 6]);
+    }
+
+    #[test]
     fn markers_are_restamped_continuously() {
         let fmt = DeviceFormat::new(24, 24);
         let mut bytes = Vec::new();
-        silence(&fmt, true, 2, 3, &mut bytes).unwrap();
+        silence(&fmt, Carrier::Dop, 2, 3, &mut bytes).unwrap();
         let mut phase = 1;
         stamp_dop_markers(&fmt, 2, &mut bytes, &mut phase);
         let markers: Vec<u8> = bytes.as_chunks::<3>().0.iter().map(|s| s[2]).collect();
