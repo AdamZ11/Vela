@@ -115,9 +115,18 @@ pub fn asio_available() -> bool {
     vela_engine::output::asio::AVAILABLE
 }
 
+/// A saját USB-meghajtó (Android) be- vagy kikapcsolása. Bekapcsolva az USB DAC-ot a Vela
+/// közvetlenül hajtja meg (bit-perfect, a rendszer keverője nélkül); kikapcsolva a rendszer
+/// útján szól. A következő megnyitott számtól érvényes.
+#[frb(sync)]
+pub fn set_usb_direct(enabled: bool) {
+    vela_engine::output::usb::set_enabled(enabled);
+}
+
 /// A kimeneti eszköz hardveres hangereje (0,0–1,0), ha a DAC felkínálja; `None`: a hangerő a
-/// DAC gombjával állítható (ASIO-meghajtónál és Androidon mindig). [device]: az eszköz
-/// azonosítója vagy neve; `None` az alapértelmezett.
+/// DAC gombjával állítható (ASIO-meghajtónál mindig). Androidon a saját USB-meghajtó adja,
+/// amíg a Vela használja a DAC-ot. [device]: az eszköz azonosítója vagy neve; `None` az
+/// alapértelmezett.
 pub fn device_volume(device: Option<String>) -> anyhow::Result<Option<f32>> {
     #[cfg(windows)]
     {
@@ -126,11 +135,24 @@ pub fn device_volume(device: Option<String>) -> anyhow::Result<Option<f32>> {
         }
         Ok(vela_engine::output::wasapi::hardware_volume(device.as_deref())?)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    {
+        if !android_usb_route(device.as_deref()) {
+            return Ok(None);
+        }
+        Ok(vela_engine::output::usb::volume())
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
     {
         let _ = device;
         Ok(None)
     }
+}
+
+/// Androidon a kimenet a saját USB-meghajtón mehet-e (automatikus vagy USB kimenet).
+#[cfg(target_os = "android")]
+fn android_usb_route(device: Option<&str>) -> bool {
+    matches!(device, None | Some("android:usb"))
 }
 
 /// Egy kimenet adatai a választóhoz (a felismert DAC jelöléséhez).
@@ -174,13 +196,88 @@ pub fn device_profile(device: String) -> anyhow::Result<DeviceProfile> {
     }
 }
 
+/// Egy sor a DAC-adatlapon.
+#[derive(Debug, Clone)]
+pub struct DacInfoRow {
+    pub label: String,
+    pub value: String,
+}
+
+/// A kimenet (DAC) adatlapja: mit tud, és hogyan hajtja a Vela. Üres, ha nincs mit mondani.
+/// Lassú lehet (formátum-próbák; Androidon a DAC egy pillanatra megnyílik), egyszer kérd.
+pub fn dac_info(device: Option<String>) -> anyhow::Result<Vec<DacInfoRow>> {
+    let rows = dac_rows(device)?;
+    Ok(rows.into_iter().map(|r| DacInfoRow { label: r.label, value: r.value }).collect())
+}
+
+#[cfg(windows)]
+fn dac_rows(device: Option<String>) -> anyhow::Result<Vec<vela_engine::output::dacinfo::InfoRow>> {
+    use vela_engine::output::dacinfo::{self, row};
+    use vela_engine::output::wasapi::{self, DeviceKind};
+    let id = device.as_deref();
+    if id.is_some_and(vela_engine::output::is_asio_device) {
+        let name = id.unwrap_or_default().trim_start_matches("asio:").to_owned();
+        return Ok(vec![
+            row("Eszköz", name),
+            row("Hajtás", "ASIO: a DAC gyártójának meghajtója, bit-perfect"),
+            row("DSD", "natívan, ha a meghajtó tudja (különben DoP)"),
+            row("Hangerő", "a DAC gombjával vagy a gyártó programjában"),
+        ]);
+    }
+    let (info, list) = wasapi::probe_capabilities(id, 2)?;
+    let profile = wasapi::device_profile(id)?;
+    let kind = match profile.kind {
+        DeviceKind::Usb => "USB",
+        DeviceKind::Display => "HDMI / DisplayPort",
+        DeviceKind::Spdif => "S/PDIF (optikai vagy koax)",
+        DeviceKind::Bluetooth => "Bluetooth",
+        DeviceKind::Virtual => "virtuális eszköz",
+        DeviceKind::Internal => "beépített",
+    };
+    let rates: Vec<u32> = list.iter().map(|(r, _)| *r).collect();
+    let bits: Vec<u16> = list.iter().map(|(_, f)| f.valid_bits).collect();
+    let volume = match wasapi::hardware_volume(id).ok().flatten() {
+        Some(v) => format!("hardveres, most {}%", (v * 100.0).round()),
+        None => "nincs: a DAC gombjával állítható".into(),
+    };
+    Ok(vec![
+        row("Eszköz", info.name),
+        row("Kapcsolat", kind),
+        row("Hajtás", "WASAPI kizárólagos mód: bit-perfect, a Windows keverője nélkül"),
+        row("Mintavételek", dacinfo::rates(&rates)),
+        row("Bitmélység", if bits.is_empty() { "nincs adat".into() } else { dacinfo::bits(&bits) }),
+        row("DSD", dacinfo::dop_levels(&rates).unwrap_or_else(|| "nincs".into())),
+        row("Hangerő", volume),
+    ])
+}
+
+#[cfg(target_os = "android")]
+fn dac_rows(device: Option<String>) -> anyhow::Result<Vec<vela_engine::output::dacinfo::InfoRow>> {
+    if !android_usb_route(device.as_deref()) {
+        return Ok(Vec::new());
+    }
+    Ok(vela_engine::output::usb::info().unwrap_or_default())
+}
+
+#[cfg(not(any(windows, target_os = "android")))]
+fn dac_rows(_device: Option<String>) -> anyhow::Result<Vec<vela_engine::output::dacinfo::InfoRow>> {
+    Ok(Vec::new())
+}
+
 /// A hardveres hangerő beállítása (0,0–1,0); a jel bit-perfect marad.
 pub fn set_device_volume(device: Option<String>, level: f32) -> anyhow::Result<()> {
     #[cfg(windows)]
     {
         Ok(vela_engine::output::wasapi::set_hardware_volume(device.as_deref(), level)?)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    {
+        if !android_usb_route(device.as_deref()) {
+            anyhow::bail!("ezen a kimeneten a hangerő a telefonon állítható");
+        }
+        Ok(vela_engine::output::usb::set_volume(level)?)
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
     {
         let _ = (device, level);
         anyhow::bail!("ezen a rendszeren a hangerő a DAC-on állítható")

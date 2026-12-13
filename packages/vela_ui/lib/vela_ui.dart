@@ -8,6 +8,7 @@ export 'src/widgets/automix.dart';
 export 'src/widgets/buttons.dart';
 export 'src/widgets/common.dart';
 export 'src/widgets/connect.dart';
+export 'src/widgets/dac_info.dart';
 export 'src/widgets/format_tag.dart';
 export 'src/widgets/glow_background.dart';
 export 'src/widgets/logo.dart';

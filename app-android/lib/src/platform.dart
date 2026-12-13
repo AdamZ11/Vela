@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:vela_core/vela_core.dart';
+import 'package:vela_engine/vela_engine.dart' show setUsbDirect;
 
 const _system = MethodChannel('hu.vela/system');
 
@@ -39,6 +40,35 @@ Future<void> setMulticastLock(bool on) async {
 
 /// Az Android API-szintje (a `main` adja meg).
 final sdkIntProvider = Provider<int>((ref) => 34);
+
+/// A saját USB-meghajtó (alapból be): az USB DAC-ot a Vela közvetlenül hajtja meg, minden
+/// telefonon bit-perfect. Kikapcsolva a rendszer útján szól (Android 14-től bit-perfect, ha a
+/// telefon engedi). A motor a következő számtól követi.
+final usbDirectProvider = NotifierProvider<UsbDirectNotifier, bool>(UsbDirectNotifier.new);
+
+class UsbDirectNotifier extends Notifier<bool> {
+  static const _key = 'output.usbDirect';
+
+  @override
+  bool build() {
+    final on = ref.watch(preferencesProvider).getBool(_key) ?? true;
+    _apply(on);
+    return on;
+  }
+
+  Future<void> set(bool on) async {
+    state = on;
+    _apply(on);
+    await ref.read(preferencesProvider).setBool(_key, on);
+  }
+
+  /// A motornak; ha nem fut (tesztben), a beállítás attól még megmarad.
+  static void _apply(bool on) {
+    try {
+      setUsbDirect(enabled: on);
+    } on Object catch (_) {}
+  }
+}
 
 /// A bit-perfect USB-lejátszás Android 14-től működik.
 const bitPerfectMinSdk = 34;

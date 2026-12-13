@@ -36,6 +36,11 @@ final deviceProfileProvider = FutureProvider.family<DeviceProfile, String>(
   (ref, id) => ref.watch(mediaLibraryProvider).deviceProfile(id),
 );
 
+/// Egy kimenet (DAC) adatlapja; `null` az alapértelmezett kimenet.
+final dacInfoProvider = FutureProvider.autoDispose.family<List<DacInfoRow>, String?>(
+  (ref, id) => ref.watch(mediaLibraryProvider).dacInfo(id),
+);
+
 /// A választott kimenet hardveres hangereje (0–1); `null`: a DAC gombjával állítható.
 final deviceVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
   final id = ref.watch(outputSettingsProvider.select((s) => s.deviceId));

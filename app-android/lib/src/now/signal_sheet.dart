@@ -9,6 +9,8 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../platform.dart';
+
 import '../settings/settings_page.dart' show mixerDeviceId;
 import '../widgets.dart';
 
@@ -95,6 +97,16 @@ class OutputPicker extends ConsumerWidget {
             onTap: d.id == chosen ? null : () => settings.setDevice(d.id),
           ),
         ),
+      const DacVolume(),
+      if (usb != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => showVelaSheet<void>(context, scrollable: true, builder: (_) => const DacInfoSheet()),
+            icon: Icon(Icons.info_outline, size: 18, color: c.qualityHires),
+            label: Text('DAC-adatlap', style: VelaTypography.body.copyWith(color: c.qualityHires)),
+          ),
+        ),
       if (missing)
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
@@ -104,13 +116,104 @@ class OutputPicker extends ConsumerWidget {
           ),
         ),
       Padding(
+        padding: const EdgeInsets.fromLTRB(6, 6, 0, 0),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Saját USB-meghajtó', style: VelaTypography.body.copyWith(color: c.textPrimary)),
+              Text('Az USB DAC-ot a Vela közvetlenül hajtja meg: bit-perfect minden telefonon.',
+                  style: VelaTypography.bodySm.copyWith(color: c.textMuted, height: 1.4)),
+            ]),
+          ),
+          Switch(value: ref.watch(usbDirectProvider), onChanged: ref.read(usbDirectProvider.notifier).set),
+        ]),
+      ),
+      Padding(
         padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
         child: Text(
-          'Bit-perfect csak USB DAC-on lehet (Android 14-től, ha a telefon engedi). Bluetooth-on a rendszer mindig újrakódolja a jelet.',
+          'Bit-perfect USB DAC-on lehet: a saját meghajtóval mindig, nélküle Android 14-től, ha a telefon engedi. Bluetooth-on a rendszer mindig újrakódolja a jelet.',
           style: VelaTypography.bodySm.copyWith(color: c.textMuted, height: 1.45),
         ),
       ),
     ]);
+  }
+}
+
+/// A DAC hardveres hangereje, amíg a saját USB-meghajtón szól (a lejátszás változásakor újra
+/// lekérdezi: a DAC-ot csak lejátszás közben és utána a tartási időben fogja a Vela).
+final _dacVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
+  ref.watch(playerProvider.select((s) => (s.current, s.verdict?.bitPerfect, s.outputError)));
+  final id = ref.watch(outputSettingsProvider.select((o) => o.deviceId));
+  return ref.watch(mediaLibraryProvider).deviceVolume(id);
+});
+
+/// A DAC adatlapja alsó lapon (a saját USB-meghajtó szerint).
+class DacInfoSheet extends ConsumerWidget {
+  const DacInfoSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final info = ref.watch(dacInfoProvider('android:usb'));
+    final devices = ref.watch(devicesProvider).value ?? const <AudioDevice>[];
+    final name = devices.where((d) => outputKind(d.id) == 'usb').firstOrNull?.name ?? 'USB DAC';
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+      child: DacInfoList(
+        title: name,
+        rows: info.value?.map((r) => (r.label, r.value)).toList(),
+        error: info.hasError ? '${info.error}' : null,
+      ),
+    );
+  }
+}
+
+/// Hangerő-csúszka a DAC-hoz: a DAC saját hangerejét állítja, a jel bit-perfect marad. Csak
+/// akkor látszik, ha a DAC felkínálja, és épp a Velánál van.
+class DacVolume extends ConsumerStatefulWidget {
+  const DacVolume({super.key});
+
+  @override
+  ConsumerState<DacVolume> createState() => _DacVolumeState();
+}
+
+class _DacVolumeState extends ConsumerState<DacVolume> {
+  double? _dragging;
+
+  void _set(double v) {
+    setState(() => _dragging = v);
+    final id = ref.read(outputSettingsProvider).deviceId;
+    ref.read(mediaLibraryProvider).setDeviceVolume(id, v).catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final volume = ref.watch(_dacVolumeProvider).value;
+    if (volume == null) return const SizedBox.shrink();
+    final value = (_dragging ?? volume).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('A DAC hangereje', style: VelaTypography.body.copyWith(color: c.textPrimary)),
+          const Spacer(),
+          Text('${(value * 100).round()}%', style: VelaTypography.mono.copyWith(fontSize: 12, color: c.textSecondary)),
+        ]),
+        Semantics(
+          label: 'A DAC hangereje',
+          child: Slider(
+            value: value,
+            onChanged: _set,
+            onChangeEnd: (_) {
+              setState(() => _dragging = null);
+              ref.invalidate(_dacVolumeProvider);
+            },
+          ),
+        ),
+        Text('A DAC-ban állítja: a jel bit-perfect marad.',
+            style: VelaTypography.bodySm.copyWith(color: c.textMuted, height: 1.4)),
+      ]),
+    );
   }
 }
 
