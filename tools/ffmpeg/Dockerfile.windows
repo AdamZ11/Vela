@@ -1,0 +1,76 @@
+# syntax=docker/dockerfile:1
+
+# A saját, csak LGPL-es ffmpeg.exe és ffprobe.exe Windows x64-re (statikus, mingw-w64
+# keresztfordítás); a Windows-szervercsomagba kerül. A kapcsolók ugyanazok, mint a Linux-képé
+# (configure-flags.txt). A tools/ffmpeg mappából épül, a kimenet fájlokba megy:
+#   docker build -f tools/ffmpeg/Dockerfile.windows -o dist/ffmpeg-windows tools/ffmpeg
+# (vagy: sh tools/ffmpeg/windows-build.sh)
+
+FROM debian:trixie-slim AS build
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
+       libz-mingw-w64-dev make nasm pkg-config meson ninja-build cmake autoconf automake libtool \
+       curl ca-certificates xz-utils
+ENV HOST=x86_64-w64-mingw32 PREFIX=/opt/win
+# A pkg-config csak a keresztfordított könyvtárakat lássa.
+ENV PKG_CONFIG_LIBDIR=/opt/win/lib/pkgconfig PKG_CONFIG_PATH=
+WORKDIR /src
+COPY forrasok.env letolt.sh /src/tools/
+# Források: rögzített verzió és SHA-256.
+RUN . tools/forrasok.env \
+    && sh tools/letolt.sh "$FFMPEG_URL" "$FFMPEG_SHA256" ffmpeg.tar.xz \
+    && sh tools/letolt.sh "$OPUS_URL" "$OPUS_SHA256" opus.tar.gz \
+    && sh tools/letolt.sh "$DAV1D_URL" "$DAV1D_SHA256" dav1d.tar.xz \
+    && sh tools/letolt.sh "$ZIMG_URL" "$ZIMG_SHA256" zimg.tar.gz \
+    && sh tools/letolt.sh "$SOXR_URL" "$SOXR_SHA256" soxr.tar.xz \
+    && for n in ffmpeg opus dav1d zimg soxr; do mkdir $n && tar -xf $n.tar.* -C $n --strip-components=1 && rm $n.tar.*; done
+
+# Opus (BSD)
+RUN cd opus \
+    && ./configure --host=$HOST --prefix=$PREFIX --enable-static --disable-shared --disable-doc \
+       --disable-extra-programs --disable-stack-protector \
+    && make -j"$(nproc)" && make install
+
+# soxr (LGPL), OpenMP nélkül (ne kelljen hozzá DLL)
+RUN cmake -S soxr -B soxr/b -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=$HOST-gcc \
+       -DCMAKE_RC_COMPILER=$HOST-windres -DCMAKE_INSTALL_PREFIX=$PREFIX -DCMAKE_BUILD_TYPE=Release \
+       -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF \
+       -DWITH_OPENMP=OFF -DWITH_LSR_BINDINGS=OFF -DWITH_VR32=OFF \
+    && cmake --build soxr/b -j"$(nproc)" && cmake --install soxr/b
+
+# dav1d (BSD)
+RUN printf '%s\n' "[binaries]" "c = '$HOST-gcc'" "cpp = '$HOST-g++'" "ar = '$HOST-ar'" \
+       "strip = '$HOST-strip'" "windres = '$HOST-windres'" "nasm = 'nasm'" "[host_machine]" \
+       "system = 'windows'" "cpu_family = 'x86_64'" "cpu = 'x86_64'" "endian = 'little'" > cross.txt \
+    && meson setup dav1d/b dav1d --cross-file cross.txt --prefix=$PREFIX --libdir=lib --buildtype=release \
+       --default-library=static -Denable_tools=false -Denable_tests=false -Denable_examples=false \
+    && ninja -C dav1d/b install
+
+# zimg (WTFPL)
+RUN cd zimg && ./autogen.sh \
+    && ./configure --host=$HOST --prefix=$PREFIX --enable-static --disable-shared \
+    && make -j"$(nproc)" && make install
+
+# FFmpeg: statikus exe-k, minden könyvtár beleforrva (csak a Windows rendszer-DLL-jei kellenek).
+COPY . /src/tools/
+RUN sh tools/build-ffmpeg.sh /src/ffmpeg /opt/ffmpeg \
+       --enable-w32threads --arch=x86_64 --target-os=mingw32 --cross-prefix=$HOST- --pkg-config=pkg-config \
+       --pkg-config-flags=--static --extra-cflags=-I$PREFIX/include \
+       --extra-ldflags="-L$PREFIX/lib -static" --extra-libs="-lstdc++" \
+    && mkdir -p /out/licenszek \
+    && $HOST-strip -o /out/ffmpeg.exe /opt/ffmpeg/bin/ffmpeg.exe \
+    && $HOST-strip -o /out/ffprobe.exe /opt/ffmpeg/bin/ffprobe.exe \
+    && cp tools/LICENSE-ffmpeg.txt /out/ \
+    && cp tools/configure-flags.txt tools/forrasok.env /out/licenszek/ \
+    && cp ffmpeg/COPYING.LGPLv2.1 /out/licenszek/FFmpeg-COPYING.LGPLv2.1.txt \
+    && cp soxr/COPYING.LGPL /out/licenszek/soxr-COPYING.LGPL.txt \
+    && cp opus/COPYING /out/licenszek/opus-COPYING.txt \
+    && cp dav1d/COPYING /out/licenszek/dav1d-COPYING.txt \
+    && cp zimg/COPYING /out/licenszek/zimg-COPYING.txt \
+    && cp /usr/share/doc/libz-mingw-w64-dev/copyright /out/licenszek/zlib-copyright.txt
+
+FROM scratch
+COPY --from=build /out/ /

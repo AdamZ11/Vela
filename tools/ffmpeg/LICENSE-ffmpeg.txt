@@ -1,0 +1,37 @@
+Vela – a mellékelt ffmpeg és ffprobe licence
+=============================================
+
+Az ffmpeg és az ffprobe az FFmpeg projekt (https://ffmpeg.org) programjai, a Vela számára
+fordított, szűkített változatban. Az FFmpeg a GNU Lesser General Public License 2.1 (vagy
+későbbi változata) alatt érhető el; a licenc szövege: COPYING.LGPLv2.1 (Windows-csomagban:
+licenszek/FFmpeg-COPYING.LGPLv2.1.txt). A build NEM tartalmaz GPL-es vagy „nonfree” részt
+(nincs --enable-gpl, --enable-nonfree).
+
+A Vela szerver ezeket külön folyamatként indítja; a szerver nem tartalmaz FFmpeg-kódot.
+
+Forrás
+------
+- A pontos upstream forrás (URL és SHA-256): forrasok.env
+- A configure kapcsolói: configure-flags.txt (a Windows-build ezen felül:
+  --enable-w32threads és a mingw-w64 keresztfordítás kapcsolói; Linuxon --enable-pthreads)
+- A build leírása és a fordítás menete: https://github.com/AdamZ11/Vela/tree/main/tools/ffmpeg
+  (README.md, build-ffmpeg.sh, Dockerfile.windows, server/Dockerfile)
+Az FFmpeg forrását nem módosítottuk.
+
+Beépített külső könyvtárak
+--------------------------
+- libsoxr   – LGPL 2.1+     (https://sourceforge.net/projects/soxr/)
+- libopus   – BSD (3 záradékos) (https://opus-codec.org)
+- libdav1d  – BSD (2 záradékos) (https://code.videolan.org/videolan/dav1d)
+- zimg      – WTFPL         (https://github.com/sekrit-twc/zimg)
+- zlib      – zlib-licenc   (https://zlib.net)
+A Linux-képben ezek a Debian csomagjai (megosztott könyvtárként, licencük a
+/usr/share/doc/<csomag>/copyright fájlban), a Windows-csomagban az exe-kbe statikusan
+fordított változatuk (licencük a licenszek mappában).
+
+English summary
+---------------
+This ffmpeg/ffprobe is an unmodified build of FFmpeg (https://ffmpeg.org), licensed under the
+GNU LGPL v2.1 or later. It is built without any GPL or nonfree components. The exact upstream
+source tarball (URL + SHA-256) is listed in forrasok.env and the configure options in
+configure-flags.txt; build scripts are at https://github.com/AdamZ11/Vela/tree/main/tools/ffmpeg.

@@ -1,5 +1,5 @@
-# A Docker-kép (server/Dockerfile) a Rust-munkaterületből, a webes admin forrásából és a hozzá
-# kellő design-fájlokból épül: minden más kimarad.
+# A Docker-kép (server/Dockerfile) a Rust-munkaterületből, a webes admin forrásából, a hozzá
+# kellő design-fájlokból és a saját ffmpeg build-leírásából épül: minden más kimarad.
 *
 !Cargo.toml
 !Cargo.lock
@@ -10,6 +10,7 @@
 !admin-web/
 !design/tokens/build/
 !design/arculat/02-ikonok/web-admin/
+!tools/ffmpeg/
 **/target/
 admin-web/node_modules/
 admin-web/dist/

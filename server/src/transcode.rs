@@ -9,8 +9,8 @@
 //! A DSD minden profilban PCM-re alakul (44,1 kHz-es családba). Az eredeti fájl változatlanul,
 //! a stream végponton jön (`format` nélkül).
 //!
-//! Az ffmpeg nincs a szerverben: a Docker-kép a Debian csomagját telepíti, másutt a
-//! `VELA_FFMPEG` adja meg az útját. Ha nincs, az átkódolt kérések hibát adnak.
+//! Az ffmpeg nincs a szerverben: a Docker-kép és a Windows-csomag a saját, csak LGPL-es
+//! buildünket viszi (`tools/ffmpeg`), másutt a `VELA_FFMPEG` adja meg az útját. Ha nincs, az átkódolt kérések hibát adnak.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;

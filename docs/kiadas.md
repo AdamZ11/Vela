@@ -88,10 +88,18 @@ A verzió a gyökér `Cargo.toml` `[workspace.package]` részéből jön.
 2. **Linux-bináris**: a képből (`docker create`, majd `docker cp <id>:/usr/local/bin/vela-server`).
    Debian 13 (trixie) vagy újabb glibc kell hozzá.
 3. **Windows-bináris**: `cargo build --release -p vela-server` (SQLX_OFFLINE=true).
-4. A bináris mellé a webes admin (`admin-web/dist`, `npm run build`) kerül `web` néven; a szerver
-   a `VELA_WEB_DIR`-ből szolgálja ki. Csomagok: `vela-server-X.Y.Z-windows-x64.zip`,
+4. **Windows-ffmpeg**: `sh tools/ffmpeg/windows-build.sh` (Dockerben, mingw-w64): a kimenet a
+   `dist/ffmpeg-windows` mappa (`ffmpeg.exe`, `ffprobe.exe`, `LICENSE-ffmpeg.txt`, `licenszek/`).
+   Ellenőrzés: `dist/ffmpeg-windows/ffmpeg.exe -hide_banner -L` LGPL-t írjon. Csak akkor kell
+   újraépíteni, ha a `tools/ffmpeg` változott.
+5. A bináris mellé a webes admin (`admin-web/dist`, `npm run build`) kerül `web` néven; a szerver
+   a `VELA_WEB_DIR`-ből szolgálja ki. A Windows-csomagba a `dist/ffmpeg-windows` teljes tartalma
+   `ffmpeg` mappaként kerül (licencekkel együtt – az LGPL miatt kötelező): a szerver magától
+   megtalálja (`ffmpeg/ffmpeg.exe`, `ffmpeg/ffprobe.exe` a `vela-server.exe` mellett), nem kell
+   `VELA_FFMPEG`. A Linux-csomag nem visz ffmpeget (a disztribúcióét vagy a Docker-képet kell
+   használni). Csomagok: `vela-server-X.Y.Z-windows-x64.zip`,
    `vela-server-X.Y.Z-linux-x64.tar.gz`, mellé `.sha256`.
-5. `gh release create server-vX.Y.Z <csomagok> --title "Vela szerver X.Y.Z" --notes-file jegyzet.md --latest=false`
+6. `gh release create server-vX.Y.Z <csomagok> --title "Vela szerver X.Y.Z" --notes-file jegyzet.md --latest=false`
 
 A szerver frissítője (a webes admin Frissítés oldala, `server/src/update.rs`) erre épít, ezért
 ezek ne változzanak:
