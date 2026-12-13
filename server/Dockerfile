@@ -23,6 +23,8 @@ ENV SQLX_OFFLINE=true CARGO_TERM_COLOR=never
 COPY Cargo.toml Cargo.lock ./
 COPY engine/ engine/
 COPY packages/vela_engine/rust/ packages/vela_engine/rust/
+# A munkaterület tagja (a Windows-telepítő); a szerverhez nem fordul, de a cargo-nak kell.
+COPY installer/ installer/
 COPY server/ server/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \

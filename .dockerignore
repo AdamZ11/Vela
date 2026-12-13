@@ -5,6 +5,7 @@
 !Cargo.lock
 !engine/
 !packages/vela_engine/rust/
+!installer/
 !server/
 !admin-web/
 !design/tokens/build/

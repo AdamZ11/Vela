@@ -1,7 +1,11 @@
 # Vela szerver + PostgreSQL (pgvector). Indítás ebből a mappából:
 #
 #   cp .env.example .env      # majd töltsd ki
-#   docker compose up -d --build
+#   docker compose up -d --build        # helyben épít a forrásból
+#
+# vagy a kész szerverképpel (ghcr.io, a VELA_VERSION a .env-ben, alapból a legújabb):
+#
+#   docker compose pull server && docker compose up -d
 #
 # A zenei mappát csak olvasásra kapja meg a szerver. Távoli elérés csak VPN-en át
 # (Tailscale / WireGuard); a portot ne nyisd ki az internet felé.
@@ -31,7 +35,7 @@ services:
     build:
       context: ..
       dockerfile: server/Dockerfile
-    image: vela-server:local
+    image: ghcr.io/adamz11/vela-server:${VELA_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       db:
