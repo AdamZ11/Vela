@@ -2536,6 +2536,88 @@
         ]
       }
     },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "Szerver"
+        ],
+        "summary": "A szerver beállításai.",
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Szerver"
+        ],
+        "summary": "Beállítások módosítása; a válasz az új állapot.",
+        "operationId": "update_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/setup": {
       "get": {
         "tags": [
@@ -2752,6 +2834,57 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/tracks/{id}/lyrics": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "A szám dalszövege.",
+        "description": "Sorrend: a szám melletti `.lrc` fájl, a fájl címkéje, végül (ha a beállításokban be van\nkapcsolva) az LRCLIB. Az online eredményt a szerver megjegyzi. 404 `no_lyrics`, ha nincs.",
+        "operationId": "track_lyrics",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lyrics"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nincs ilyen szám (`not_found`) vagy nincs dalszöveg (`no_lyrics`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4194,6 +4327,67 @@
           }
         }
       },
+      "LyricLine": {
+        "type": "object",
+        "description": "A dalszöveg egy sora.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A sor kezdete ezredmásodpercben a szám elejétől; sima szövegnél `null`.",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "Lyrics": {
+        "type": "object",
+        "description": "Egy szám dalszövege.",
+        "required": [
+          "source",
+          "synced",
+          "instrumental",
+          "lines"
+        ],
+        "properties": {
+          "instrumental": {
+            "type": "boolean",
+            "description": "Az LRCLIB szerint instrumentális szám: nincs szövege (a `lines` üres)."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LyricLine"
+            },
+            "description": "A sorok sorrendben. Időzített szövegnél az üres sor zenei szünet; sima szövegnél\nversszakhatár."
+          },
+          "source": {
+            "$ref": "#/components/schemas/LyricsSource",
+            "description": "Honnan van a szöveg."
+          },
+          "synced": {
+            "type": "boolean",
+            "description": "Időzített (szinkronizált) szöveg: ekkor minden sornak van kezdőideje."
+          }
+        }
+      },
+      "LyricsSource": {
+        "type": "string",
+        "description": "A dalszöveg forrása.",
+        "enum": [
+          "file",
+          "embedded",
+          "lrclib"
+        ]
+      },
       "Me": {
         "type": "object",
         "required": [
@@ -5040,6 +5234,29 @@
           "app",
           "web"
         ]
+      },
+      "Settings": {
+        "type": "object",
+        "description": "A szerver beállításai.",
+        "properties": {
+          "onlineLyrics": {
+            "type": "boolean",
+            "description": "Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott\nszöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.\nAlapból ki van kapcsolva.",
+            "default": false
+          }
+        }
+      },
+      "SettingsPatch": {
+        "type": "object",
+        "description": "A módosítandó beállítások; ami hiányzik, az marad.",
+        "properties": {
+          "onlineLyrics": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
       },
       "SetupRequest": {
         "type": "object",

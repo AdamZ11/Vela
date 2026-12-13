@@ -4,6 +4,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../lyrics/lyrics_page.dart';
 import '../now_playing/signal_popup.dart';
 import 'nav.dart';
 import 'queue_panel.dart';
@@ -165,6 +166,14 @@ class _Playing extends ConsumerWidget {
                 const Flexible(child: VerdictChip()),
               ],
               const SizedBox(width: VelaSpace.s2),
+              VelaIconButton(
+                icon: VelaIcons.lyrics,
+                label: 'Dalszöveg',
+                size: 36,
+                iconSize: 18,
+                active: ref.watch(navProvider.select((n) => n.current is LyricsDest)) && !ref.watch(nowPlayingOpenProvider),
+                onPressed: () => toggleLyrics(ref),
+              ),
               VelaIconButton(
                 icon: VelaIcons.queue,
                 label: 'Lejátszási sor',

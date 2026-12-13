@@ -22,7 +22,7 @@ mdns-sd = { version = "0.22.1", default-features = false }
 rand = "0.10.5"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate", "chrono"] }
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate", "chrono", "json"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = "0.7.20"
@@ -31,6 +31,7 @@ tower-http = { version = "0.7.1", features = ["fs", "trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-normalization = "0.1.26"
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
 utoipa = { version = "6.0.0", features = ["axum_extras", "chrono"] }
 vela-engine = { version = "0.1.0", path = "../engine/vela-engine" }
 walkdir = "2.5"

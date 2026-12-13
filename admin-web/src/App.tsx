@@ -16,6 +16,7 @@ import { Issues } from './pages/Issues';
 import { Library } from './pages/Library';
 import { NotFound } from './pages/NotFound';
 import { Overview } from './pages/Overview';
+import { Settings } from './pages/Settings';
 import { Users } from './pages/Users';
 
 const sectionOf = (path: string) => path.split('/')[1] ?? '';
@@ -31,6 +32,8 @@ function Page({ path, me, firstRun, onLogout }: { path: string; me: Me; firstRun
       return <Issues tab={sub} />;
     case 'felhasznalok':
       return <Users me={me} />;
+    case 'beallitasok':
+      return <Settings />;
     case 'fiok':
       return <Account me={me} onLogout={onLogout} />;
     default:

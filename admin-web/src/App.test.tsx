@@ -146,3 +146,27 @@ describe('lejárt munkamenet', () => {
     expect(await screen.findByText(/A munkamenet lejárt/)).toBeInTheDocument();
   });
 });
+
+describe('beállítások', () => {
+  it('az online dalszövegek kapcsolója elmenti a beállítást', async () => {
+    let onlineLyrics = false;
+    const calls = mockApi({
+      ...emptyServer,
+      'GET /api/setup': { needed: false },
+      'GET /api/me': { user: user(), session: session() },
+      'GET /api/settings': () => ({ onlineLyrics }),
+      'PATCH /api/settings': (body: { onlineLyrics?: boolean }) => {
+        onlineLyrics = body.onlineLyrics ?? onlineLyrics;
+        return { onlineLyrics };
+      },
+    });
+    history.replaceState(null, '', '/beallitasok');
+    renderApp();
+    const toggle = await screen.findByRole('switch', { name: 'Dalszövegek az LRCLIB-ről' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(toggle);
+    expect(await screen.findByText('Az online dalszövegek bekapcsolva.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ onlineLyrics: true });
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+  });
+});

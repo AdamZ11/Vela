@@ -4,6 +4,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../lyrics/lyrics_page.dart';
 import '../open_files.dart';
 import '../shell/queue_panel.dart';
 import 'empty_state.dart';
@@ -65,6 +66,10 @@ class TopBar extends ConsumerWidget {
         Expanded(child: item == null ? const SizedBox() : _PlayingFrom(item: item)),
         const SizedBox(width: VelaSpace.s3),
         if (item != null) ...[
+          if (item.track != null) ...[
+            VelaIconButton(icon: VelaIcons.lyrics, label: 'Dalszöveg', size: 40, iconSize: 18, onPressed: () => toggleLyrics(ref)),
+            const SizedBox(width: VelaSpace.s2),
+          ],
           PillButton(icon: VelaIcons.queue, label: 'Sor', onPressed: ref.read(queuePanelOpenProvider.notifier).toggle),
           const SizedBox(width: VelaSpace.s2),
           VelaIconButton(icon: VelaIcons.info, label: 'Fájl és jelút (I)', size: 40, iconSize: 18, onPressed: () => showFileDetails(context)),

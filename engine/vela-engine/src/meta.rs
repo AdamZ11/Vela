@@ -84,6 +84,18 @@ pub fn read_embedded(path: &Path) -> Result<Tags> {
     })
 }
 
+/// A fájlba írt dalszöveg (Vorbis `LYRICS`, ID3v2 `USLT`, MP4 `©lyr`, APE `Lyrics`), ahogy van:
+/// lehet sima szöveg vagy LRC (időbélyeges sorok). `None`, ha nincs vagy a fájl nem olvasható.
+pub fn read_lyrics(path: &Path) -> Option<String> {
+    let file = lofty::read_from_path(path).ok()?;
+    let primary = file.primary_tag().into_iter();
+    let others = file.tags().iter().filter(|t| Some(t.tag_type()) != file.primary_tag().map(Tag::tag_type));
+    // Az ID3v2 USLT keretét a lofty `UnsyncLyrics`-ként adja (attól még lehet benne LRC).
+    primary.chain(others).find_map(|t| {
+        [ItemKey::Lyrics, ItemKey::UnsyncLyrics].into_iter().find_map(|k| t.get_string(k).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned))
+    })
+}
+
 /// Borítókép a mappában (`cover.jpg`, `folder.jpg`, `front.png` …).
 pub fn folder_cover(dir: &Path) -> Option<Cover> {
     folder_cover_file(dir).map(|(_, cover)| cover)
@@ -163,6 +175,24 @@ mod tests {
         let c = t.cover.unwrap();
         assert_eq!(c.mime, "image/jpeg");
         assert_eq!(c.data, [0xFF, 0xD8, 0xFF], "az előlap, nem az első kép");
+    }
+
+    #[test]
+    fn reads_embedded_lyrics() {
+        use lofty::TextEncoding;
+        use lofty::id3::v2::{Frame, Id3v2Tag, UnsynchronizedTextFrame};
+        let path = temp_file("lyrics.wav", &wav(44_100, 16, &[0i32; 64]));
+        assert_eq!(read_lyrics(&path), None);
+        // ID3v2 USLT keret (a lofty általános címkéje nem írja ki, mert nyelv kell hozzá).
+        let mut tag = Id3v2Tag::new();
+        tag.insert(Frame::UnsynchronizedText(UnsynchronizedTextFrame::new(
+            TextEncoding::UTF8,
+            *b"hun",
+            String::new(),
+            String::from("[00:01.00]Lassan süllyed a város\n"),
+        )));
+        lofty::tag::TagExt::save_to_path(&tag, &path, WriteOptions::default()).unwrap();
+        assert_eq!(read_lyrics(&path).as_deref(), Some("[00:01.00]Lassan süllyed a város"));
     }
 
     #[test]

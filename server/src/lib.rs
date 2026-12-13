@@ -14,9 +14,11 @@ pub mod api;
 pub mod auth;
 pub mod config;
 pub mod covers;
+pub mod lyrics;
 pub mod mdns;
 pub mod pair;
 pub mod scan;
+pub mod settings;
 pub mod text;
 pub mod transcode;
 
@@ -61,11 +63,21 @@ pub struct Options {
     pub web_dir: Option<PathBuf>,
     /// Az átkódoló, ha van megfelelő ffmpeg ([`transcode::Transcoder::detect`]).
     pub transcoder: Option<Arc<transcode::Transcoder>>,
+    /// Az LRCLIB címe az online dalszövegekhez (`VELA_LRCLIB_URL`).
+    pub lrclib_url: String,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { name: "Vela".into(), scan_threads: 2, scan_at: None, setup: None, web_dir: None, transcoder: None }
+        Self {
+            name: "Vela".into(),
+            scan_threads: 2,
+            scan_at: None,
+            setup: None,
+            web_dir: None,
+            transcoder: None,
+            lrclib_url: config::DEFAULT_LRCLIB_URL.into(),
+        }
     }
 }
 
@@ -83,6 +95,7 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         web: opts.web_dir.map(|dir| Arc::new(api::web::WebUi::new(dir))),
         pairing: Arc::new(pair::Pairing::new()),
         transcoder: opts.transcoder,
+        lrclib: Arc::new(lyrics::Lrclib::new(&opts.lrclib_url)),
     };
     (api::router(state), scanner)
 }

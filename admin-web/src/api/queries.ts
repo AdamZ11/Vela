@@ -16,6 +16,8 @@ import type {
   ScanStatus,
   ServerInfo,
   Session,
+  Settings,
+  SettingsPatch,
   SetupStatus,
   TemporaryPassword,
   User,
@@ -32,6 +34,7 @@ export const keys = {
   issues: ['issues'] as const,
   users: ['users'] as const,
   sessions: ['sessions'] as const,
+  settings: ['settings'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -85,6 +88,7 @@ export const useIssues = () => useQuery({ queryKey: keys.issues, queryFn: get<Li
 export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: get<User[]>('/api/users') });
 export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: get<Session[]>('/api/sessions'), refetchInterval: 60_000 });
 export const useMySessions = () => useQuery({ queryKey: keys.mySessions, queryFn: get<Session[]>('/api/me/sessions') });
+export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: get<Settings>('/api/settings') });
 
 /** A javítandó tételek száma (a menüben is látszik). */
 export function issueCount(i: LibraryIssues | undefined): number {
@@ -108,6 +112,9 @@ function useAction<A, R>(fn: (a: A) => Promise<R>, invalidate: readonly (readonl
     onSettled: () => Promise.all(invalidate.map((queryKey) => qc.invalidateQueries({ queryKey }))),
   });
 }
+
+// Beállítások
+export const useUpdateSettings = () => useAction((patch: SettingsPatch) => api<Settings>('PATCH', '/api/settings', patch), [keys.settings]);
 
 // Zenetár és szkennelés
 export const useStartScan = () => useAction((folderId?: number) => api('POST', '/api/scan', folderId ? { folderId } : {}), [keys.scan, keys.folders]);

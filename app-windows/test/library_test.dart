@@ -11,7 +11,9 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:vela/src/library/album_page.dart';
 import 'package:vela/src/library/artists_page.dart';
 import 'package:vela/src/library/lists_page.dart';
+import 'package:vela/src/lyrics/lyrics_page.dart';
 import 'package:vela/src/shell/nav.dart';
+import 'package:vela/src/shell/player_bar.dart';
 import 'package:vela/src/shell/shell.dart';
 import 'package:vela/src/shell/sidebar.dart';
 import 'package:vela_api/vela_api.dart' as api;
@@ -99,6 +101,15 @@ FakeServer library() => FakeServer({
       'DELETE /api/playlists/5/items/51': (_) => null,
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac', 'opus256']},
       'POST /api/plays': (_) => null,
+      '/api/tracks/11/lyrics': (_) => {
+            'source': 'file',
+            'synced': true,
+            'instrumental': false,
+            'lines': [
+              {'ms': 0, 'text': 'Lassan süllyed a part'},
+              {'ms': 8000, 'text': 'a hullámok alatt'},
+            ],
+          },
     });
 
 Future<void> pumpShell(WidgetTester tester, {Uri? url, Map<String, Object> prefs = const {}, bool asio = true}) async {
@@ -188,6 +199,29 @@ void main() {
       'http://vela.local:8080/api/tracks/12/stream',
     ]);
     expect(container.read(playerProvider).from?.name, 'Fekete tenger');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dalszöveg: a lejátszósávról nyílik, forrással és késleltetéssel; újra megnyomva vissza', (tester) async {
+    await pumpShell(tester);
+    container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
+    engine.emit(const PositionChanged(index: 0, secs: 9));
+    await tester.pump();
+    await tester.tap(find.descendant(of: find.byType(PlayerBar), matching: find.byTooltip('Dalszöveg')));
+    await settle(tester);
+    expect(find.byType(LyricsPage), findsOneWidget);
+    expect(find.text('Szinkronizált · .lrc a mappából'), findsOneWidget);
+    expect(find.text('a hullámok alatt'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('A szöveg fél másodperccel később'));
+    await settle(tester);
+    expect(find.text('Késleltetés +0,5 s'), findsOneWidget);
+    expect(container.read(preferencesProvider).getInt('lyrics.offset.11'), 500);
+
+    await tester.tap(find.descendant(of: find.byType(PlayerBar), matching: find.byTooltip('Dalszöveg')));
+    await settle(tester);
+    expect(find.byType(LyricsPage), findsNothing);
+    expect(container.read(navProvider).current, const HomeDest());
     expect(tester.takeException(), isNull);
   });
 

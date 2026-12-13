@@ -21,6 +21,9 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
 - **Hallgatói funkciók**: lejátszási listák (sorrend húzással), kedvenc számok és albumok,
   lejátszási előzmények, kezdőlap (folytatás, nemrég hozzáadva, nemrég hallgatva). Mind
   felhasználónként külön.
+- **Dalszöveg**: a szám melletti `.lrc` fájlból (időzítve) vagy a fájl címkéjéből
+  (`/api/tracks/{id}/lyrics`). Ha az admin a Beállítások oldalon bekapcsolja, ami helyben nincs,
+  azt az LRCLIB-ről kéri (lásd lent).
 - **Párosítás**: új eszköz belépése jelszó nélkül, egy bejelentkezett eszköz 6 jegyű kódjával
   vagy QR-kódjával (lásd lent).
 - **Felismerés a helyi hálózaton**: a szerver mDNS-en hirdeti magát (`_vela._tcp`), az appok
@@ -87,6 +90,21 @@ megy (ms), a kimenet formátumát az `X-Vela-Format` fejléc mondja meg. Egyszer
 a `PATH`-ban keresi (vagy `VELA_FFMPEG`). Ha nincs, vagy soxr nélkül fordult, az átkódolt kérések
 `503`-at adnak; az elérhető formátumokat a `/api/health` `transcoding` mezője sorolja fel.
 
+## Dalszöveg
+
+A `GET /api/tracks/{id}/lyrics` sorrendben keres:
+
+1. a hangfájl melletti, azonos nevű `.lrc` fájl (UTF-8, UTF-16 vagy Latin-1);
+2. a fájl címkéje (FLAC/Vorbis `LYRICS`, ID3 `USLT`, MP4 `©lyr`);
+3. ha az admin bekapcsolta az **online dalszövegeket** (Beállítások → Online források), az
+   [LRCLIB](https://lrclib.net). A választ (azt is, ha nem talált) eltárolja: a talált szöveget
+   végleg, a „nincs” választ 30 napig. Hálózati hibát nem tárol. A kérésben csak a cím, az
+   előadó, az album és a hossz megy el, a `User-Agent` a Vela neve és a repó címe.
+
+A válasz `{source, synced, instrumental, lines: [{ms, text}]}`; ha nincs szöveg, `404 no_lyrics`.
+Az LRC-ből a több időbélyeges sorokat, az `[offset:]` fejlécet és a szónkénti `<mm:ss.xx>`
+jeleket is kezeli. Az online forrás alapból ki van kapcsolva.
+
 ## Parancsok
 
 | Parancs | Leírás |
@@ -132,6 +150,7 @@ Dockerben: `docker compose exec server vela-server reset-password <név>`.
 | `VELA_NAME` | `Vela` | a szerver neve: a webes admin és az appok mutatják, a `/api/health` is visszaadja |
 | `VELA_WEB_DIR` | – (a Docker-képben `/app/web`) | a webes admin lefordított fájljai (`admin-web/dist`); ha nincs megadva, csak az API fut |
 | `VELA_FFMPEG` | `ffmpeg` (a `PATH`-ból) | az ffmpeg útja az átkódoláshoz, vagy `ki` |
+| `VELA_LRCLIB_URL` | `https://lrclib.net` | az LRCLIB címe (csak ha az admin bekapcsolta az online dalszövegeket) |
 | `VELA_MDNS` | `igen` | hirdesse-e magát a helyi hálózaton (mDNS, `_vela._tcp`); Dockerben csak gazdagép-hálózattal működik |
 
 ## Futtatás fejlesztéshez

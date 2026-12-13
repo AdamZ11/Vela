@@ -16,6 +16,7 @@ import '../library/lists_page.dart';
 import '../library/search_page.dart';
 import '../library/settings_page.dart';
 import '../library/tracks_page.dart';
+import '../lyrics/lyrics_page.dart';
 import '../now_playing/cover_background.dart';
 import '../now_playing/now_playing_page.dart';
 import 'nav.dart';
@@ -138,6 +139,7 @@ class Shell extends ConsumerWidget {
         PlaylistsDest() => const PlaylistsPage(),
         PlaylistDest() => PlaylistPage(dest: d),
         SettingsDest() => const SettingsPage(),
+        LyricsDest() => const LyricsPage(),
       };
 }
 
