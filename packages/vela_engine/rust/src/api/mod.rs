@@ -4,6 +4,7 @@
 pub mod discovery;
 pub mod library;
 pub mod player;
+pub mod system;
 
 #[flutter_rust_bridge::frb(init)]
 pub fn init_app() {

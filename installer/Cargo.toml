@@ -1,0 +1,38 @@
+[package]
+name = "vela-setup"
+description = "A Vela Windows-telepítője: egyetlen .exe, amely kicsomagolja az appot, és elindítja a telepítő képernyőit"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# A telepítő: a végére fűzött csomagot kicsomagolja egy ideiglenes mappába, és onnan elindítja
+# a Velát telepítő módban (a képernyőket maga az app rajzolja).
+[[bin]]
+name = "vela-setup"
+path = "src/main.rs"
+
+# A csomagoló: a telepítő végére fűzi a Windows-build mappáját.
+[[bin]]
+name = "vela-pack"
+path = "src/pack.rs"
+
+[lib]
+name = "vela_setup"
+path = "src/lib.rs"
+
+[dependencies]
+flate2 = "1.1"
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+# Ikon és manifeszt a telepítőbe (a manifeszt nélkül a Windows a „setup” nevű fájlt
+# rendszergazdaként indítaná, pedig a felhasználó saját mappájába telepítünk).
+embed-resource = "3"
+
+[lints]
+workspace = true

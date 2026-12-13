@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,10 +8,19 @@ import 'package:vela_engine/vela_engine.dart';
 
 import 'src/app.dart';
 import 'src/server/dpapi_token_store.dart';
+import 'src/setup/installer.dart';
+import 'src/setup/setup_app.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await initVelaEngine();
+  // Telepítő mód (a Vela-Setup indítja, vagy az eltávolítás): a telepítő képernyői.
+  if (SetupArgs.parse(args) case final setup?) {
+    // A munkamappa ne a cserélendő Vela-mappában legyen (különben nem nevezhető át).
+    Directory.current = Directory.systemTemp;
+    runApp(SetupApp(args: setup, system: const WindowsIntegration(), source: File(Platform.resolvedExecutable).parent.path));
+    return;
+  }
   final prefs = await SharedPreferencesWithCache.create(cacheOptions: const SharedPreferencesWithCacheOptions());
   runApp(ProviderScope(
     overrides: [
