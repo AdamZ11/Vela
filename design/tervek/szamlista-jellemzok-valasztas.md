@@ -2,7 +2,7 @@
 
 Terv: `szamlista-jellemzok-otletek.html`. Választás: **J2 stílusa (címkék), de mindhárom külön oszlopban** (mint J1).
 
-- Oszlopok: **BPM** („128 BPM” címke), **Hangnem** (címke: színes Camelot-kód + magyar név, pl. „9A · e-moll”), **Hangosság** („−7,3 dB” címke; az elemzés integrált LUFS-értéke).
+- Oszlopok: **BPM** („128 BPM” címke), **Hangnem** (csak a színes Camelot-kód, pl. „9A”; a hangnév a súgóban), **Hangosság** („−7,3 dB” címke; az elemzés integrált LUFS-értéke).
 - Ha a szám még nincs elemezve: halvány „–”.
 - **Rendezés az oszlopfejre kattintva**, minden oszlopnál (cím, album, BPM, hangnem, hangosság, formátum, idő):
   1. kattintás: növekvő, 2.: csökkenő, 3.: vissza az alapértelmezett (album/lista) sorrendhez.

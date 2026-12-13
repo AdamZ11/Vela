@@ -371,7 +371,7 @@ String trackFileLine(Track t) {
 String _trimmed(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1).replaceAll('.', ',');
 
 const double _bpmWidth = 92;
-const double _keyWidth = 128;
+const double _keyWidth = 84;
 const double _loudWidth = 104;
 
 /// Egy kis címke a számlista elemzés-oszlopaiban (J2 stílus).
@@ -388,20 +388,17 @@ Widget _missing(VelaColorScheme c) => Text('–', style: VelaTypography.mono.cop
 
 Widget _bpmChip(Track t, VelaColorScheme c) => t.bpm == null ? _missing(c) : _chip('${t.bpm!.round()} BPM', c);
 
+/// A hangnem csak a Camelot-kóddal („9B”, színesen); a hangnév a súgóban.
 Widget _keyChip(Track t, VelaColorScheme c) {
-  final name = t.keyName;
-  if (name == null) return _missing(c);
   final cam = t.camelot;
-  return Tooltip(
-    message: cam == null ? name : '$name · Camelot $cam',
-    child: _chip(name, c,
-        lead: cam == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Text(cam, style: VelaTypography.mono.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: camelotColor(cam))),
-              )),
+  if (cam == null) return _missing(c);
+  final name = t.keyName;
+  final chip = Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(color: const Color(0xFF1A1A1F), borderRadius: BorderRadius.circular(VelaRadius.pill)),
+    child: Text(cam, style: VelaTypography.mono.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: camelotColor(cam))),
   );
+  return name == null ? chip : Tooltip(message: name, child: chip);
 }
 
 Widget _loudChip(Track t, VelaColorScheme c) => t.loudness == null ? _missing(c) : _chip('${formatDb(t.loudness!)} dB', c);
