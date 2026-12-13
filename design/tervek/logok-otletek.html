@@ -91,13 +91,8 @@ h1{margin:0;font-size:30px;letter-spacing:-.8px}
 .chip.ok{color:var(--okt);border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.07)}
 .chip.dsd{color:var(--dsd);border-color:rgba(196,181,253,.35);background:rgba(167,139,250,.08)}
 .chip.warn{color:var(--warn);border-color:rgba(251,191,119,.35);background:rgba(251,191,119,.07)}
-.q{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 6px;border-radius:4px;font:500 11px/1 var(--mono);border:1px solid;white-space:nowrap}
-.q.hr{color:var(--amber);border-color:rgba(240,196,106,.45)}.q.cd{color:#D4D4D8;border-color:rgba(212,212,216,.35)}
 .lg{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
-.lg b{font-size:13.5px}.lg small{font-size:11px;color:var(--t3);line-height:1.35;max-width:150px}
-.grid10{display:grid;grid-template-columns:repeat(7,1fr);gap:26px 14px;padding:26px 10px}
-@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
-@keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.lg b{font-size:13.5px}.lg small{font-size:11px;color:var(--t3);line-height:1.35}
 .dot{width:7px;height:7px;border-radius:99px;background:var(--ok);box-shadow:0 0 8px var(--ok);flex:none}
 .dot.w{background:var(--warn);box-shadow:0 0 8px var(--warn)}
 .tm{display:flex;justify-content:space-between;font:500 11.5px var(--mono);color:var(--t3);margin-top:6px}
@@ -137,39 +132,37 @@ h1{margin:0;font-size:30px;letter-spacing:-.8px}
 </head>
 <body>
 <div class="top"><div class="in"><b>Logók · ötletek</b><nav>
-<a href="#csalad">1 · Stílus</a><a href="#nevek">2 · Nevek</a><a href="#szinek">3 · Színek</a><a href="#hasznalat">4 · Használatban</a><a href="#mozgas">5 · Mozgás</a><a href="#valasz">Válasz</a>
+<a href="#alap">1 · Az alap</a><a href="#valtozatok">2 · Összetevők</a><a href="#csalad">3 · Együtt</a><a href="#hasznalat">4 · Használatban</a><a href="#mozgas">5 · Mozgás</a><a href="#valasz">Válasz</a>
 </nav></div></div>
+<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="vs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0C46A"/><stop offset=".35" stop-color="#F5906B"/><stop offset=".7" stop-color="#EC6F9B"/><stop offset="1" stop-color="#A78BFA"/></linearGradient><linearGradient id="vu" gradientUnits="userSpaceOnUse" x1="6" y1="0" x2="58" y2="0"><stop offset="0" stop-color="#F0C46A"/><stop offset=".35" stop-color="#F5906B"/><stop offset=".7" stop-color="#EC6F9B"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs></svg>
 <div class="page">
 <h1>A Vela összetevőinek logói</h1>
-<p class="lead">Minden fő összetevő saját jelet kap. Az <b>L0</b> a mostani app-ikonokból indul ki, és ugyanabban a stílusban egészíti ki őket (a sarokban „új” jelzi, amit most rajzoltam). Az L1–L4 másfajta, a Vela vitorlájára és a négy színsávra épülő irányok, összehasonlításnak. Így a jelútban, a beállításokban, az admin áttekintésében és a névjegyben egy pillantásra látszik, melyik rész dolgozik. Válassz <b>stíluscsaládot</b> (mindegyik mind a tizennégy logót megrajzolja), aztán a neveket és a színeket.</p>
+<p class="lead">A meglévő funkcióikonok nyelvén (design/arculat/05-funkcio-ikonok): 64×64-es rács, vastag, lekerekített vonalak, szürkésfehér alap, és egy kiemelt rész a márka színátmenetével (borostyán → korall → rózsa → ibolya) vagy a négy színnel; néha a Vela vitorlája. Ami már megvan, marad; a hiányzókhoz két-két változatot rajzoltam. <b>Kattints arra, amelyik tetszik</b>: lent minden ezzel frissül.</p>
 
-<section class="sec" id="csalad"><h2><span class="n">1</span>Stíluscsalád</h2>
-<div class="picks" id="picks" style="grid-template-columns:repeat(5,1fr)"></div>
-<div class="opt" style="margin-top:16px"><div class="grid10" id="family"></div></div>
-<div class="opts" id="sizes" style="margin-top:16px;grid-template-columns:1fr 1fr"></div>
+<section class="sec" id="alap"><h2><span class="n">1</span>A meglévő funkcióikonok</h2>
+<div class="opt"><div class="grid10" id="existing" style="display:grid;grid-template-columns:repeat(11,1fr);gap:14px;padding:22px 12px"></div></div>
 </section>
 
-<section class="sec" id="nevek"><h2><span class="n">2</span>Nevek</h2>
-<p class="lead">Hogyan nevezzük az összetevőket a felületen. Az FFmpeg és az ffprobe nyílt forrású (LGPL) programok, ezért a saját logójuk mellett a névjegyben mindig ott áll, hogy FFmpeg-alapúak, és hol a forrásuk; az FFmpeg saját logóját nem használjuk.</p>
-<div class="opts" id="names" style="grid-template-columns:repeat(3,1fr)"></div>
+<section class="sec" id="valtozatok"><h2><span class="n">2</span>Az összetevők</h2>
+<div class="opts" id="cards" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))"></div>
 </section>
 
-<section class="sec" id="szinek"><h2><span class="n">3</span>Színek</h2>
-<div class="opts" id="colors" style="grid-template-columns:repeat(3,1fr)"></div>
+<section class="sec" id="csalad"><h2><span class="n">3</span>Együtt</h2>
+<div class="opt"><div id="family" style="display:grid;grid-template-columns:repeat(7,1fr);gap:24px 12px;padding:26px 12px"></div></div>
+<div class="opts" id="variants" style="margin-top:16px;grid-template-columns:1fr 1fr"></div>
 </section>
 
 <section class="sec" id="hasznalat"><h2><span class="n">4</span>Használatban</h2>
-<p class="lead">A kiválasztott stílussal (fent átváltható).</p>
 <div class="opts" id="context" style="grid-template-columns:1fr 1fr"></div>
 </section>
 
 <section class="sec" id="mozgas"><h2><span class="n">5</span>Mozgás</h2>
-<p class="lead">Amikor egy összetevő éppen dolgozik, a logója finoman mozog (a „Visszafogott” tempóban; a mozgáscsökkentés beállításnál áll).</p>
+<p class="lead">Amíg egy összetevő dolgozik, a logója finoman mozog (a „Visszafogott” tempóban; csökkentett mozgásnál áll).</p>
 <div class="opts" id="motion" style="grid-template-columns:repeat(5,1fr)"></div>
 </section>
 
 <section class="sec" id="valasz"><h2><span class="n">✓</span>Hogyan válassz</h2>
-<div class="note">Elég egy sor, pl.: <b>„L0, N1, C1, mozgás kell”</b>. Ha egy-egy logó nem tetszik, írd meg melyik (pl. „a Frissítő legyen más”).</div>
+<div class="note">Kattints a tetsző változatokra, aztán a gombra: kimásolja a választást, és elég beillesztened. Vagy írd meg röviden, pl. <b>„Motor a, USB b, a többi az első”</b>. <button id="copy" class="pill" style="margin-left:10px;height:32px;background:var(--t1);color:#0A0A0C;border:0;cursor:pointer">Választás másolása</button><div id="copyOut" style="margin-top:8px;font:500 12px var(--mono);color:var(--t2)"></div></div>
 </section>
 </div>
 <script>
@@ -255,109 +248,86 @@ const AL = [
 const TR = [['Partvonal','4:58'],['Só és szél','5:21'],['Fekete tenger','6:07'],['Világítótorony','4:44'],['Mélyvíz','5:52'],['Hullámtörő','4:16'],['Esti komp','5:03'],['Kagyló','3:49'],['Ködkürt','6:12'],['Hazaút','5:38']];
 const qb = (a, txt) => `<span class="q ${a.qc}">${txt || a.q}</span>`;
 
-/* ---------- Összetevők ---------- */
-const C = { a: '#F0C46A', c: '#F5906B', p: '#EC6F9B', v: '#A78BFA', s: '#7DD3FC', g: '#86EFAC' };
-// glyph: 24x24, stroke alapú
-const G = {
-  motor: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5v-5M11 16v-8M13.5 14.5v-5M16 13v-2"/>',
-  usb: '<path d="M12 3v14"/><path d="M9.5 5.5 12 3l2.5 2.5"/><path d="M12 13 7.5 10.5V8.5"/><circle cx="7.5" cy="7.5" r="1.3"/><path d="M12 11l4.5-2.5V6.5"/><rect x="15.3" y="4.5" width="2.4" height="2.2" rx=".4"/><circle cx="12" cy="19" r="2"/>',
-  atkodolo: '<path d="M3 9c1.5-3 3-3 4.5 0s3 3 4.5 0"/><path d="M14 9h6m-2.2-2.2L20 9l-2.2 2.2"/><path d="M4 19v-3M7 19v-5M10 19v-2"/><path d="M13 17h7"/>',
-  szonda: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M7 11h1.2l1-2.5 1.6 5 1.2-2.5H14"/>',
-  elemzo: '<path d="M4 20V14M8 20V9M12 20V12M16 20V6"/><path d="m14.5 4 1.5 1.5L19.5 2"/><path d="M3 20h18"/>',
-  automix: '<path d="M3 7c5 0 7 10 18 10"/><path d="M3 17c5 0 7-10 18-10"/><circle cx="12" cy="12" r="1.6"/>',
-  connect: '<rect x="3" y="6" width="9" height="13" rx="2"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/><circle cx="7.5" cy="15.5" r="1"/>',
-  cimkezo: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/><path d="M11 14h4M13 12v4"/>',
-  frissito: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/><path d="M12 16V9m-2.5 2.5L12 9l2.5 2.5"/>',
-  video: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10 8.5v5l4-2.5z"/><path d="M7 20h10"/>',
-  dalszoveg: '<path d="M4 6h10M4 10h13M4 14h8"/><path d="M17 13v6.2"/><circle cx="15.3" cy="19.3" r="1.7"/><path d="M17 13l3 1"/>',
-  ajanlo: '<path d="M12 3c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7z"/><path d="M19 16v4M17 18h4"/>',
-  felfedezo: '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
-  szerver: '<rect x="4" y="3.5" width="16" height="6" rx="2"/><rect x="4" y="13.5" width="16" height="6" rx="2"/><path d="M8 6.5h1M8 16.5h1M13 6.5h4M13 16.5h4"/><path d="M12 9.5v4"/>',
+/* ---------- A funkcióikonok nyelve: 64×64, #F4F4F5 alap, 4.5–5 vonal, márka-színátmenet (vs) ---------- */
+const W = '#F4F4F5', A = '#F0C46A', K = '#F5906B', P = '#EC6F9B', V = '#A78BFA';
+const SAIL = (x, y, s = 1, f = W) => `<path d="M${x} ${y} L${x + 13 * s} ${y + 27 * s} L${x + 13 * s} ${y + 4 * s} Z" fill="${f}" stroke="${f}" stroke-width="2" stroke-linejoin="round"/>`;
+const NEW = {
+  'motor-a': `<circle cx="32" cy="32" r="25" fill="none" stroke="${W}" stroke-width="4.5"/><rect x="19" y="24" width="4.5" height="16" rx="2.25" fill="${A}"/><rect x="26.5" y="17" width="4.5" height="30" rx="2.25" fill="${K}"/><rect x="34" y="21" width="4.5" height="22" rx="2.25" fill="${P}"/><rect x="41.5" y="27" width="4.5" height="10" rx="2.25" fill="${V}"/>`,
+  'motor-b': `${SAIL(14, 17, 1.1)}<path d="M36 20 A14 14 0 0 1 36 44" fill="none" stroke="url(#vu)" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="32" r="27" fill="none" stroke="${W}" stroke-opacity=".25" stroke-width="2.5"/><path d="M32 5 A27 27 0 0 1 59 32" fill="none" stroke="${W}" stroke-width="3" stroke-linecap="round"/>`,
+  'usb-a': `<path d="M32 8 V46" stroke="${W}" stroke-width="5" stroke-linecap="round"/><path d="M25 15 L32 8 L39 15" fill="none" stroke="${W}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 36 L18 28 V22 M32 30 L46 22 V17" fill="none" stroke="url(#vu)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="20" r="3.5" fill="${A}"/><rect x="42.5" y="11" width="7" height="6" rx="1.5" fill="${V}"/><circle cx="32" cy="52" r="5" fill="none" stroke="${W}" stroke-width="4.5"/>`,
+  'usb-b': `<rect x="20" y="6" width="24" height="18" rx="4" fill="none" stroke="${W}" stroke-width="4.5"/><path d="M27 13 H29 M35 13 H37" stroke="${W}" stroke-width="4" stroke-linecap="round"/><path d="M24 24 H40 V32 Q40 38 34 38 H30 Q24 38 24 32 Z" fill="${W}"/><path d="M32 38 V44 C32 52 20 50 14 58 M32 44 C32 52 44 50 50 58" fill="none" stroke="url(#vu)" stroke-width="4.5" stroke-linecap="round"/>`,
+  'atkodolo-a': `<path d="M5 32 C8.5 21 12 21 15.5 32 S22.5 43 26 32" fill="none" stroke="${W}" stroke-width="4.5" stroke-linecap="round"/><path d="M30 32 H40 M35.5 27 L40.5 32 L35.5 37" fill="none" stroke="url(#vu)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="45" y="20" width="4.5" height="24" rx="2.25" fill="${K}"/><rect x="51.5" y="24" width="4.5" height="16" rx="2.25" fill="${P}"/><rect x="58" y="28" width="4.5" height="8" rx="2.25" fill="${V}"/>`,
+  'atkodolo-b': `<rect x="6" y="10" width="28" height="28" rx="7" fill="none" stroke="${W}" stroke-width="4.5"/><rect x="30" y="26" width="28" height="28" rx="7" fill="none" stroke="url(#vu)" stroke-width="4.5"/><path d="M14 24 H26 M14 30 H22" stroke="${W}" stroke-width="4" stroke-linecap="round"/><rect x="37" y="36" width="4" height="10" rx="2" fill="${A}"/><rect x="43" y="33" width="4" height="16" rx="2" fill="${P}"/><rect x="49" y="38" width="4" height="6" rx="2" fill="${V}"/>`,
+  'szonda-a': `<circle cx="27" cy="27" r="19" fill="none" stroke="${W}" stroke-width="5"/><path d="M41 41 L56 56" stroke="${W}" stroke-width="6" stroke-linecap="round"/><path d="M15 28 H19 L22 20 L27 36 L31 24 L34 28 H39" fill="none" stroke="url(#vu)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'szonda-b': `<rect x="10" y="30" width="4.5" height="14" rx="2.25" fill="${W}" opacity=".45"/><rect x="18" y="22" width="4.5" height="30" rx="2.25" fill="${W}" opacity=".45"/><rect x="26" y="16" width="4.5" height="42" rx="2.25" fill="${A}"/><rect x="34" y="24" width="4.5" height="26" rx="2.25" fill="${W}" opacity=".45"/><rect x="42" y="28" width="4.5" height="18" rx="2.25" fill="${W}" opacity=".45"/><rect x="50" y="32" width="4.5" height="10" rx="2.25" fill="${W}" opacity=".45"/><path d="M28.25 6 V10" stroke="url(#vu)" stroke-width="4.5" stroke-linecap="round"/><path d="M20 8 H36" stroke="url(#vu)" stroke-width="4.5" stroke-linecap="round"/>`,
+  'cimkezo-a': `<path d="M8 30 V10 H28 L56 38 L36 58 Z" fill="none" stroke="${W}" stroke-width="4.5" stroke-linejoin="round"/><circle cx="19" cy="21" r="4" fill="${A}"/><path d="M30 38 L36 44 L46 33" fill="none" stroke="url(#vu)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'cimkezo-b': `<path d="M10 18 H34 M10 30 H30 M10 42 H22" stroke="${W}" stroke-width="5" stroke-linecap="round"/><path d="M36 32 V24 H44 L58 38 L48 48 Z" fill="url(#vu)"/><circle cx="41" cy="29" r="2.2" fill="#0A0A0C"/>`,
+  'frissito-a': `<path d="M54 32 A22 22 0 1 1 47.6 16.4" fill="none" stroke="${W}" stroke-width="5" stroke-linecap="round"/><path d="M54 8 V20 H42" fill="none" stroke="${W}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 42 V24 M24 31 L32 23 L40 31" fill="none" stroke="url(#vu)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'frissito-b': `<path d="M54 32 A22 22 0 1 1 47.6 16.4" fill="none" stroke="url(#vu)" stroke-width="5" stroke-linecap="round"/><path d="M54 8 V20 H42" fill="none" stroke="${V}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>${SAIL(24, 19, 1)}`,
+  'szerver-a': `<rect x="8" y="8" width="48" height="20" rx="6" fill="none" stroke="${W}" stroke-width="4.5"/><rect x="8" y="36" width="48" height="20" rx="6" fill="none" stroke="${W}" stroke-width="4.5"/><circle cx="18" cy="18" r="3" fill="${A}"/><circle cx="18" cy="46" r="3" fill="${V}"/><path d="M28 18 H46 M28 46 H46" stroke="url(#vu)" stroke-width="4.5" stroke-linecap="round"/>`,
+  'szerver-b': `<ellipse cx="32" cy="44" rx="24" ry="9" fill="none" stroke="${W}" stroke-opacity=".45" stroke-width="4.5"/><ellipse cx="32" cy="32" rx="24" ry="9" fill="none" stroke="${W}" stroke-opacity=".75" stroke-width="4.5"/><ellipse cx="32" cy="20" rx="24" ry="9" fill="none" stroke="url(#vu)" stroke-width="5"/><circle cx="32" cy="20" r="3" fill="${W}"/>`,
+  'video-a': `<rect x="6" y="10" width="52" height="34" rx="7" fill="none" stroke="${W}" stroke-width="4.5"/><path d="M27 19 L40 27 L27 35 Z" fill="url(#vu)" stroke="url(#vu)" stroke-width="3" stroke-linejoin="round"/><path d="M8 54 H20 M24 54 H34 M38 54 H56" stroke-width="4.5" stroke-linecap="round" stroke="${W}" stroke-opacity=".45"/><path d="M8 54 H20 M24 54 H30" stroke="url(#vu)" stroke-width="4.5" stroke-linecap="round"/>`,
+  'video-b': `<path d="M8 12 L34 32 L8 52 Z" fill="${W}" stroke="${W}" stroke-width="3" stroke-linejoin="round"/><rect x="38" y="14" width="20" height="13" rx="3" fill="${A}"/><rect x="38" y="31" width="20" height="9" rx="3" fill="${P}"/><rect x="38" y="44" width="20" height="6" rx="3" fill="${V}"/>`,
 };
-// A mostani app-ikonok (VelaIcons), ahol egy összetevőnek már van jele
-const NOW = { usb: I.usb, connect: I.cast, frissito: I.refresh, elemzo: I.eq, video: I.monitor, dalszoveg: I.msg, ajanlo: I.sparkle, felfedezo: I.qr, szonda: I.search };
+const EX = {"automatikus-folytatas": "<path d=\"M10 18 L27 32 L10 46 Z\" fill=\"#F4F4F5\" stroke=\"#F4F4F5\" stroke-width=\"3\" stroke-linejoin=\"round\"/><rect x=\"33\" y=\"20\" width=\"4.5\" height=\"24\" rx=\"2.25\" fill=\"#F0C46A\"/><rect x=\"40.5\" y=\"23\" width=\"4.5\" height=\"18\" rx=\"2.25\" fill=\"#F5906B\" opacity=\".85\"/><rect x=\"48\" y=\"26\" width=\"4.5\" height=\"12\" rx=\"2.25\" fill=\"#EC6F9B\" opacity=\".7\"/><rect x=\"55.5\" y=\"29\" width=\"4.5\" height=\"6\" rx=\"2.25\" fill=\"#A78BFA\" opacity=\".55\"/>", "automix": "<path d=\"M8 20 C26 20 38 44 56 44\" fill=\"none\" stroke=\"#F4F4F5\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M8 44 C26 44 38 20 56 20\" fill=\"none\" stroke=\"url(#vs)\" stroke-width=\"5\" stroke-linecap=\"round\"/>", "bit-perfect-dac": "<rect x=\"14\" y=\"14\" width=\"36\" height=\"36\" rx=\"8\" fill=\"none\" stroke=\"#F4F4F5\" stroke-width=\"4\"/><path d=\"M7 24 H14 M7 32 H14 M7 40 H14 M50 24 H57 M50 32 H57 M50 40 H57\" stroke=\"#F4F4F5\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><path d=\"M22 33 L29 40 L42 25\" fill=\"none\" stroke=\"url(#vs)\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "connect": "<path d=\"M7 21 L20 48 L20 25 Z\" fill=\"#F4F4F5\" stroke=\"#F4F4F5\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M29 26 A12 12 0 0 1 29 46\" fill=\"none\" stroke=\"#F0C46A\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><path d=\"M37 19 A21 21 0 0 1 37 53\" fill=\"none\" stroke=\"#EC6F9B\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><path d=\"M45 12 A30 30 0 0 1 45 60\" fill=\"none\" stroke=\"#A78BFA\" stroke-width=\"4.5\" stroke-linecap=\"round\"/>", "dalszoveg": "<g stroke-width=\"4.5\" stroke-linecap=\"round\"><path d=\"M12.7 16 H40\" stroke=\"#F4F4F5\"/><path d=\"M17.3 24 H52\" stroke=\"#F4F4F5\"/><path d=\"M22 32 H56\" stroke=\"url(#vs)\"/><path d=\"M26.7 40 H46\" stroke=\"#F4F4F5\" stroke-opacity=\".45\"/><path d=\"M31.3 48 H38\" stroke=\"#F4F4F5\" stroke-opacity=\".45\"/></g>", "felfedezes": "<path d=\"M32 6 L37.5 26.5 L32 32 L26.5 26.5 Z\" fill=\"#F0C46A\"/><path d=\"M58 32 L37.5 37.5 L32 32 L37.5 26.5 Z\" fill=\"#F4F4F5\"/><path d=\"M32 58 L26.5 37.5 L32 32 L37.5 37.5 Z\" fill=\"#F4F4F5\" opacity=\".8\"/><path d=\"M6 32 L26.5 26.5 L32 32 L26.5 37.5 Z\" fill=\"#F4F4F5\" opacity=\".6\"/>", "hangszinszabalyzo": "<path d=\"M16 10 V54 M32 10 V54 M48 10 V54\" stroke=\"#3F3F46\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M16 38 C24 38 24 20 32 20 S40 32 48 32\" fill=\"none\" stroke=\"#F4F4F5\" stroke-opacity=\".7\" stroke-width=\"2\"/><circle cx=\"16\" cy=\"38\" r=\"6\" fill=\"#F0C46A\"/><circle cx=\"32\" cy=\"20\" r=\"6\" fill=\"#EC6F9B\"/><circle cx=\"48\" cy=\"32\" r=\"6\" fill=\"#A78BFA\"/>", "helyi-elemzes": "<circle cx=\"32\" cy=\"32\" r=\"28\" fill=\"none\" stroke=\"#F4F4F5\" stroke-opacity=\".2\" stroke-width=\"2.5\"/><path d=\"M32 4 A28 28 0 0 1 60 32\" fill=\"none\" stroke=\"#F4F4F5\" stroke-width=\"3\" stroke-linecap=\"round\"/><rect x=\"14\" y=\"26\" width=\"4\" height=\"12\" rx=\"2\" fill=\"#F0C46A\"/><rect x=\"21\" y=\"20\" width=\"4\" height=\"24\" rx=\"2\" fill=\"#F0C46A\"/><rect x=\"28\" y=\"14\" width=\"4\" height=\"36\" rx=\"2\" fill=\"#F5906B\"/><rect x=\"35\" y=\"18\" width=\"4\" height=\"28\" rx=\"2\" fill=\"#EC6F9B\"/><rect x=\"42\" y=\"23\" width=\"4\" height=\"18\" rx=\"2\" fill=\"#A78BFA\"/><rect x=\"49\" y=\"27\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#A78BFA\"/>", "offline": "<path d=\"M32 9 V37 M22 27 L32 37 L42 27\" fill=\"none\" stroke=\"#F4F4F5\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 42 V50 H52 V42\" fill=\"none\" stroke=\"url(#vs)\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "okos-keveres": "<path d=\"M8 44 H17 C29 44 33 20 45 20 H54\" fill=\"none\" stroke=\"#F4F4F5\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M48 13 L55 20 L48 27\" fill=\"none\" stroke=\"#F4F4F5\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8 20 H17 C22 20 25 24 28 28 M35 36 C38 40 41 44 45 44 H54\" fill=\"none\" stroke=\"url(#vs)\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M48 37 L55 44 L48 51\" fill=\"none\" stroke=\"#A78BFA\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 3 Q13 9 19 10 Q13 11 12 17 Q11 11 5 10 Q11 9 12 3 Z\" fill=\"#F0C46A\"/>", "okos-lista": "<path d=\"M10 18 H38 M10 30 H38 M10 42 H26\" stroke=\"#F4F4F5\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M47 28 Q48.6 40.4 61 42 Q48.6 43.6 47 56 Q45.4 43.6 33 42 Q45.4 40.4 47 28 Z\" fill=\"url(#vs)\"/>"};
 const COMP = [
-  ['motor', 'Vela-motor', 'Lejátszás, bit-perfect, lekeverés', 'a', ['Motor', 'Szív', 'Vela Core']],
-  ['usb', 'Vela USB', 'Saját USB-meghajtó a DAC-hoz', 'v', ['USB', 'Híd', 'Vela Link']],
-  ['atkodolo', 'Átkódoló', 'Saját FFmpeg 8.1 (LGPL)', 'c', ['Átkódoló', 'Kohó', 'Vela Forge']],
-  ['szonda', 'Szonda', 'Saját ffprobe: fájlvizsgálat', 's', ['Szonda', 'Lupe', 'Vela Probe']],
-  ['elemzo', 'Elemző', 'Minőség, valódi hi-res, hangerő', 'g', ['Elemző', 'Fül', 'Vela Scope']],
-  ['automix', 'Automix', 'Átúsztatás a számok között', 'p', ['Automix', 'Áramlás', 'Vela Flow']],
-  ['connect', 'Vela Connect', 'Lejátszás másik eszközön', 'v', ['Connect', 'Távirányító', 'Vela Connect']],
-  ['cimkezo', 'Címkéző', 'Metaadat, MusicBrainz, borítók', 'c', ['Címkéző', 'Könyvtáros', 'Vela Tag']],
-  ['frissito', 'Frissítő', 'A szerver és az appok frissítése', 'g', ['Frissítő', 'Szél', 'Vela Update']],
-  ['szerver', 'Vela Szerver', 'A zenetár és az API', 'a', ['Szerver', 'Kikötő', 'Vela Harbor']],
-  ['video', 'Videó', 'Klipek, koncertek, számokra bontva', 'c', ['Videó', 'Vászon', 'Vela Screen']],
-  ['dalszoveg', 'Dalszöveg', 'Szinkronizált dalszöveg', 'p', ['Dalszöveg', 'Kotta', 'Vela Lyrics']],
-  ['ajanlo', 'Ajánló', 'Napi és heti mixek, rádió', 'p', ['Ajánló', 'Iránytű', 'Vela Mix']],
-  ['felfedezo', 'Felfedező', 'Szerver keresése a hálózaton, párosítás', 's', ['Felfedező', 'Jelzőfény', 'Vela Beacon']],
+  ['motor', 'Vela-motor', 'Lejátszás, bit-perfect, lekeverés', ['n:motor-a', 'n:motor-b']],
+  ['usb', 'Vela USB', 'Saját USB-meghajtó a DAC-hoz', ['n:usb-a', 'n:usb-b', 'e:bit-perfect-dac']],
+  ['atkodolo', 'Átkódoló', 'Saját FFmpeg 8.1 (LGPL)', ['n:atkodolo-a', 'n:atkodolo-b']],
+  ['szonda', 'Szonda', 'Saját ffprobe: fájlvizsgálat', ['n:szonda-a', 'n:szonda-b']],
+  ['elemzo', 'Elemző', 'Minőség, valódi hi-res, hangerő', ['e:helyi-elemzes']],
+  ['automix', 'Automix', 'Átúsztatás a számok között', ['e:automix']],
+  ['connect', 'Vela Connect', 'Lejátszás másik eszközön', ['e:connect']],
+  ['cimkezo', 'Címkéző', 'Metaadat, MusicBrainz, borítók', ['n:cimkezo-a', 'n:cimkezo-b']],
+  ['frissito', 'Frissítő', 'A szerver és az appok frissítése', ['n:frissito-a', 'n:frissito-b']],
+  ['szerver', 'Vela Szerver', 'A zenetár és az API', ['n:szerver-a', 'n:szerver-b']],
+  ['video', 'Videó', 'Klipek, koncertek, számokra bontva', ['n:video-a', 'n:video-b']],
+  ['dalszoveg', 'Dalszöveg', 'Szinkronizált dalszöveg', ['e:dalszoveg']],
+  ['ajanlo', 'Ajánló', 'Napi és heti mixek, rádió', ['e:okos-lista', 'e:okos-keveres']],
+  ['felfedezo', 'Felfedező', 'Szerver keresése, párosítás', ['e:felfedezes']],
 ];
-const BRAND = ['a', 'c', 'p', 'v'];
-let fam = 'L0', pal = 'C1';
-const col = (k, i) => pal === 'C1' ? C[k] : pal === 'C2' ? C[BRAND[i % 4]] : '#F4F4F5';
-const g = (k, s, c, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${glyph(k)}</svg>`;
-const sail = (h, fill = '#F4F4F5') => `<svg width="${h * .5}" height="${h}" viewBox="7 8 24 48"><path d="M8.75 10 L29.75 54 L29.75 18 Z" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/></svg>`;
-const bars4 = (h, cols) => `<span style="display:flex;gap:${h * .06}px;align-items:flex-end;height:${h}px">${[1, .72, .45, .18].map((f, i) => `<i style="width:${h * .1}px;height:${h * f}px;border-radius:9px;background:${cols ? cols[i] : [C.a, C.c, C.p, C.v][i]}"></i>`).join('')}</span>`;
-
-const glyph = k => (fam === 'L0' && NOW[k]) || G[k];
-const FAM = {
-  L0: { t: 'A mostani ikonok, bővítve', w: 'Az appokban most használt vonalas ikonok (VelaIcons) maradnak; ahol egy összetevőnek még nincs jele, ugyanebben a stílusban rajzolok újat.',
-    r: (k, i, s = 64) => { const c = col(COMP[i][3], i); const pad = s >= 36; return `<span style="position:relative;width:${s}px;height:${s}px;display:grid;place-items:center;${pad ? `border-radius:${s * .3}px;background:${c}14;box-shadow:inset 0 0 0 1px ${c}33` : ''}">${g(k, pad ? s * .54 : s, c, 1.8)}${s >= 56 && !NOW[k] ? `<span style="position:absolute;right:-4px;top:-4px;font:600 9px var(--mono);color:#0A0A0C;background:var(--amber);border-radius:4px;padding:1px 4px">új</span>` : ''}</span>`; } },
-  L1: { t: 'Vitorla + jel', w: 'A Vela vitorlája, mellette a színsávok helyén az összetevő jele. A legszorosabb rokonság a fő logóval.',
-    r: (k, i, s = 64) => `<span style="display:flex;align-items:center;gap:${s * .06}px;height:${s}px">${sail(s * .9)}<span style="width:${s * .62}px;height:${s * .62}px;border-radius:${s * .16}px;display:grid;place-items:center;background:${col(COMP[i][3], i)}22;box-shadow:inset 0 0 0 1.5px ${col(COMP[i][3], i)}66">${g(k, s * .42, col(COMP[i][3], i))}</span></span>` },
-  L2: { t: 'Színes csempe', w: 'Lekerekített négyzet, sötét üveg, a szín fénye alulról; benne vonalas jel, a sarokban apró vitorla. Úgy néz ki, mint egy app ikon.',
-    r: (k, i, s = 64) => { const c = col(COMP[i][3], i); return `<span style="position:relative;width:${s}px;height:${s}px;border-radius:${s * .26}px;display:grid;place-items:center;background:radial-gradient(90% 70% at 50% 110%,${c}55,transparent 70%),linear-gradient(160deg,#1E1E24,#121216);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 ${s * .1}px ${s * .3}px ${c}22">${g(k, s * .5, c, 1.7)}<span style="position:absolute;right:${s * .1}px;top:${s * .08}px;opacity:.55">${sail(s * .2)}</span></span>`; } },
-  L3: { t: 'Érme', w: 'Kör, a peremén a négy színsáv íve (a Vela színei), középen fehér vonalas jel. Mint egy pecsét vagy jelvény.',
-    r: (k, i, s = 64) => { const c = col(COMP[i][3], i), r = s / 2 - 3, L = 2 * Math.PI * r; const arcs = [C.a, C.c, C.p, C.v].map((cc, j) => `<circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${pal === 'C3' ? '#F4F4F5' : (j === BRAND.indexOf(COMP[i][3]) || pal === 'C2' ? cc : cc + '55')}" stroke-width="3" stroke-dasharray="${L / 4 - 5} ${L}" stroke-dashoffset="${-j * L / 4}" stroke-linecap="round"/>`).join(''); return `<span style="position:relative;width:${s}px;height:${s}px;display:grid;place-items:center"><svg width="${s}" height="${s}" style="position:absolute;inset:0;transform:rotate(-90deg)">${arcs}</svg><span style="width:${s - 14}px;height:${s - 14}px;border-radius:99px;background:#141418;display:grid;place-items:center">${g(k, s * .44, pal === 'C3' ? '#F4F4F5' : c, 1.7)}</span></span>`; } },
-  L4: { t: 'Monogram', w: 'Betűjel, mint a periódusos rendszerben: kétbetűs rövidítés, alatta vékony színes sáv. Szöveges, nagyon jól olvasható kicsiben is.',
-    r: (k, i, s = 64) => { const c = col(COMP[i][3], i); const ab = { video: 'Vi', dalszoveg: 'Ds', ajanlo: 'Aj', felfedezo: 'Ff', motor: 'Mo', usb: 'Us', atkodolo: 'Ák', szonda: 'Sz', elemzo: 'El', automix: 'Am', connect: 'Co', cimkezo: 'Ci', frissito: 'Fr', szerver: 'Sv' }[k]; return `<span style="position:relative;width:${s}px;height:${s}px;border-radius:${s * .14}px;background:#141418;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);display:flex;flex-direction:column;justify-content:center;align-items:center"><span style="position:absolute;left:${s * .1}px;top:${s * .07}px;font:500 ${s * .14}px var(--mono);color:var(--t3)">${i + 1}</span><b style="font:700 ${s * .38}px var(--ui);letter-spacing:-.5px;color:#F4F4F5">${ab}</b><i style="position:absolute;left:${s * .14}px;right:${s * .14}px;bottom:${s * .12}px;height:${Math.max(2, s * .05)}px;border-radius:9px;background:${c}"></i></span>`; } },
-};
-const L = (k, i, s) => FAM[fam].r(k, i, s);
+const body = id => id.startsWith('n:') ? NEW[id.slice(2)] : EX[id.slice(2)];
+const mono = (svg, c = '#FFFFFF') => svg.replace(/#F4F4F5|#F0C46A|#F5906B|#EC6F9B|#A78BFA|#3F3F46|url\(#v[su]\)/g, c);
+const icon = (id, s = 64, m) => `<svg width="${s}" height="${s}" viewBox="0 0 64 64">${m ? mono(body(id), m) : body(id)}</svg>`;
+const pick = {}; COMP.forEach(c => pick[c[0]] = c[3][0]);
+const L = (k, s) => icon(pick[k], s);
+const nm = k => COMP.find(c => c[0] === k);
+const letter = i => String.fromCharCode(97 + i);
 
 const render = () => {
-  document.getElementById('picks').innerHTML = Object.entries(FAM).map(([k, f]) => `<button class="pick ${k === fam ? 'on' : ''}" data-k="${k}"><span class="tp"><span class="let">${k}</span><b>${f.t}</b></span><span class="w">${f.w}</span></button>`).join('');
-  document.querySelectorAll('#picks .pick').forEach(b => b.onclick = () => { fam = b.dataset.k; render(); });
-  document.getElementById('family').innerHTML = COMP.map(([k, n, d], i) => `<div class="lg">${L(k, i, 72)}<b>${n}</b><small>${d}</small></div>`).join('');
-  document.getElementById('sizes').innerHTML = `<div class="opt"><div class="pv" style="height:150px;display:flex;gap:22px;align-items:flex-end;justify-content:center;padding-bottom:30px">${[96, 64, 40, 28, 20].map(s => `<div class="lg">${L('motor', 0, s)}<small>${s} px</small></div>`).join('')}</div><div class="meta"><div class="hd"><b>Méretek</b></div><span class="d">Névjegytől (96) a jelútig (20). A kicsiknél a jel egyszerűsödik.</span></div></div>
-  <div class="opt"><div class="pv" style="height:150px;background:#F4F4F5;display:flex;gap:22px;align-items:center;justify-content:center">${[0, 1, 4, 8].map(i => L(COMP[i][0], i, 56)).join('')}</div><div class="meta"><div class="hd"><b>Világos háttéren</b></div><span class="d">A GitHub-oldalon és a dokumentációban.</span></div></div>`;
+  document.getElementById('cards').innerHTML = COMP.map(([k, n, d, vs]) => `<div class="opt"><div class="pv" style="height:150px;display:flex;gap:16px;justify-content:center;align-items:center">${vs.map((v, i) => `<button data-k="${k}" data-v="${v}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border-radius:14px;${pick[k] === v ? 'background:#18181C;box-shadow:inset 0 0 0 1.5px rgba(244,244,245,.7)' : 'box-shadow:inset 0 0 0 1px var(--b2)'}">${icon(v, 64)}<span style="font:600 11px var(--mono);color:${pick[k] === v ? 'var(--t1)' : 'var(--t3)'}">${vs.length > 1 ? letter(i) : ''}${v.startsWith('e:') ? (vs.length > 1 ? ' · ' : '') + 'már megvan' : ''}</span></button>`).join('')}</div><div class="meta"><div class="hd"><b>${n}</b>${vs.every(v => v.startsWith('e:')) ? '<span class="tg">meglévő</span>' : vs.some(v => v.startsWith('e:')) ? '<span class="tg">új + meglévő</span>' : '<span class="tg pk">új</span>'}</div><span class="d">${d}</span></div></div>`).join('');
+  document.querySelectorAll('#cards button').forEach(b => b.onclick = () => { pick[b.dataset.k] = b.dataset.v; render(); });
+  document.getElementById('family').innerHTML = COMP.map(([k, n]) => `<div class="lg">${L(k, 56)}<b style="font-size:12.5px">${n}</b></div>`).join('');
+  document.getElementById('variants').innerHTML = [
+    ['Sötét háttéren', '#0A0A0C', k => L(k, 44)],
+    ['Egyszínű fehér', '#0A0A0C', k => icon(pick[k], 44, '#FFFFFF')],
+    ['Világos háttéren (egyszínű)', '#F4F4F5', k => icon(pick[k], 44, '#18181B')],
+  ].map(([t, bg, f]) => `<div class="opt"><div class="pv" style="height:auto;padding:20px;background:${bg};display:grid;grid-template-columns:repeat(7,1fr);gap:16px;place-items:center">${COMP.map(c => f(c[0])).join('')}</div><div class="meta"><div class="hd"><b>${t}</b></div></div></div>`).join('') + `<div class="opt"><div class="pv" style="height:150px;display:flex;gap:22px;align-items:flex-end;justify-content:center;padding-bottom:30px">${[96, 64, 40, 28, 20].map(s => `<div class="lg">${L('motor', s)}<small>${s} px</small></div>`).join('')}</div><div class="meta"><div class="hd"><b>Méretek</b></div><span class="d">Névjegytől (96) a jelútig (20).</span></div></div>`;
   ctx();
-  document.getElementById('motion').innerHTML = MOT.map(([k, i, n, d, a]) => `<div class="opt"><div class="pv" style="height:150px"><span style="display:inline-block;${a}">${L(k, i, 64)}</span></div><div class="meta"><div class="hd"><b>${n}</b></div><span class="d">${d}</span></div></div>`).join('');
+  document.getElementById('motion').innerHTML = MOT.map(([k, n, d, a]) => `<div class="opt"><div class="pv" style="height:140px"><span style="display:inline-block;${a}">${L(k, 64)}</span></div><div class="meta"><div class="hd"><b>${n}</b></div><span class="d">${d}</span></div></div>`).join('');
 };
 
-/* ---------- 2. Nevek ---------- */
-document.getElementById('names').innerHTML = [
-  ['N1', 'Magyar, egyszerű', 'Ami a dolga: Motor, Átkódoló, Szonda, Elemző, Címkéző, Frissítő. Senkinek nem kell magyarázni.', 0, ['ajánlott', 'pk']],
-  ['N2', 'Magyar, képes', 'Saját karakterű nevek a vitorlás-tengeri világból: Szív, Kohó, Lupe, Fül, Kikötő…', 1],
-  ['N3', 'Angol, „Vela X”', 'Termékszerű nevek: Vela Core, Vela Forge, Vela Probe, Vela Harbor… A GitHubon és nemzetközi közönségnek ismerősebb.', 2],
-].map(([c, n, d, j, t]) => `<div class="opt"><div class="pv" style="height:auto;padding:14px 16px;display:block;width:100%;box-sizing:border-box">${COMP.map(x => `<div style="width:100%;display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;font-size:13px;padding:4px 0;border-bottom:1px solid var(--b1)">${g(x[0], 16, '#8A8A93')}<span style="color:var(--t3);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x[2]}</span><b>${x[4][j]}</b></div>`).join('')}</div><div class="meta"><div class="hd"><span class="code">${c}</span><b>${n}</b>${t ? `<span class="tg ${t[1]}">${t[0]}</span>` : ''}</div><span class="d">${d}</span></div></div>`).join('');
-
-/* ---------- 3. Színek ---------- */
-const colorsRender = () => { document.getElementById('colors').innerHTML = [
-  ['C1', 'Szín a szerep szerint', 'Hang = borostyán, kapcsolat = ibolya, átalakítás = korall, vizsgálat = égkék, karbantartás = zöld, Automix = rózsa (mint a hullámformán).', ['ajánlott', 'pk']],
-  ['C2', 'Csak a márka négy színe', 'Sorban borostyán, korall, rózsa, ibolya; egységesebb, de a szín nem jelent semmit.'],
-  ['C3', 'Egyszínű', 'Fehér jel, nincs szín; a színt csak az állapot adja (zöld = működik, sárga = figyelmeztet).'],
-].map(([c, n, d, t]) => { const keep = pal; pal = c; const h = `<div class="opt" data-c="${c}" style="cursor:pointer;${c === keep ? 'border-color:rgba(244,244,245,.6)' : ''}"><div class="pv" style="height:120px;display:flex;gap:12px;justify-content:center;align-items:center">${[0, 1, 2, 4, 5, 8].map(i => L(COMP[i][0], i, 42)).join('')}</div><div class="meta"><div class="hd"><span class="code">${c}</span><b>${n}</b>${t ? `<span class="tg ${t[1]}">${t[0]}</span>` : ''}</div><span class="d">${d} <i style="color:var(--t3)">(kattints a kipróbáláshoz)</i></span></div></div>`; pal = keep; return h; }).join('');
-  document.querySelectorAll('#colors .opt').forEach(o => o.onclick = () => { pal = o.dataset.c; render(); colorsRender(); }); };
-
-/* ---------- 4. Használatban ---------- */
+/* ---------- Használatban ---------- */
 const ctx = () => {
-  const chain = `<div style="width:520px;background:#0E0E11;border:1px solid var(--b2);border-radius:16px;padding:16px"><div style="font:600 10.5px var(--mono);color:var(--t3);letter-spacing:1px;margin-bottom:12px">JELÚT · BIT-PERFECT</div><div style="display:flex;align-items:center;gap:8px">${[['szerver', 9, 'Vela Szerver', 'FLAC 24/96'], ['motor', 0, 'Vela-motor', 'kizárólagos'], ['usb', 1, 'Vela USB', 'aszinkron'], [null, 0, 'BTR17', 'DAC']].map(([k, i, n, d], j) => `${j ? `<span style="flex:1;height:2px;background:linear-gradient(90deg,${C.a},${C.v});border-radius:2px"></span>` : ''}<div class="lg" style="gap:5px">${k ? L(k, i, 40) : `<span style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#141418;color:var(--okt)">${ic('usb', 20)}</span>`}<b style="font-size:12px">${n}</b><small style="font:500 10px var(--mono)">${d}</small></div>`).join('')}</div></div>`;
-  const about = `<div style="width:520px;background:#0E0E11;border:1px solid var(--b2);border-radius:16px;padding:18px"><div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">${LOGO(90)}<span style="color:var(--t3);font:500 12px var(--mono)">Windows 0.1.4</span></div><div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--t3);margin-bottom:6px">Összetevők</div>${[[0, '0.9.0'], [1, '0.3.2'], [2, '8.1.4-vela · FFmpeg-alapú, LGPL 2.1 · forrás'], [3, '8.1.4-vela · FFmpeg-alapú, LGPL 2.1'], [6, '1.2']].map(([i, v]) => `<div style="display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--b1)">${L(COMP[i][0], i, 30)}<div style="flex:1;line-height:1.3"><b style="font-size:13.5px">${COMP[i][1]}</b><br><span style="font-size:11.5px;color:var(--t3)">${COMP[i][2]}</span></div><span style="font:500 11px var(--mono);color:var(--t2);max-width:180px;text-align:right">${v}</span></div>`).join('')}</div>`;
-  const admin = `<div style="width:520px;display:grid;grid-template-columns:1fr 1fr;gap:10px">${[[9, 'Fut · 3 nap', 'ok'], [7, '412 album rendezve', 'ok'], [4, '38 gyanús hi-res', 'warn'], [8, 'Új verzió: 0.2.0', 'warn'], [2, 'FLAC, Opus 256/128', 'ok'], [3, 'Videók: 4 kész', 'ok']].map(([i, s, st]) => `<div style="background:#0E0E11;border:1px solid var(--b2);border-radius:14px;padding:12px;display:flex;gap:11px;align-items:center">${L(COMP[i][0], i, 38)}<div style="line-height:1.3"><b style="font-size:13px">${COMP[i][1]}</b><br><span style="font-size:11.5px;color:${st === 'ok' ? 'var(--okt)' : 'var(--warn)'}">● ${s}</span></div></div>`).join('')}</div>`;
-  const toast = `<div style="width:520px;display:flex;flex-direction:column;gap:10px">${[[8, 'Frissítés kész', 'A szerver újraindult: 0.2.0'], [5, 'Automix bekapcsolva', '6 mp átúsztatás · tempóhoz igazítva'], [6, 'Átváltva: Nappali hangfal', 'Vela Connect · a lejátszás folytatódik']].map(([i, t, d]) => `<div class="glass" style="border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;background:rgba(24,24,30,.85)">${L(COMP[i][0], i, 34)}<div style="line-height:1.35"><b style="font-size:13.5px">${t}</b><br><span style="font-size:12px;color:var(--t2)">${d}</span></div></div>`).join('')}</div>`;
-  document.getElementById('context').innerHTML = [['Jelút', 'A lejátszó jelút-lapján: minden lépésnél az összetevő logója.', chain], ['Névjegy', 'Beállítások → Névjegy: verziók, és az FFmpeg licencének jelzése.', about], ['Admin áttekintés', 'Állapotkártyák összetevőnként.', admin], ['Értesítések', 'Az értesítések ikonja az az összetevő, amelyikről szól.', toast]].map(([n, d, h]) => `<div class="opt"><div class="pv" style="height:330px">${h}</div><div class="meta"><div class="hd"><b>${n}</b></div><span class="d">${d}</span></div></div>`).join('');
+  const chain = `<div style="width:540px;background:#0E0E11;border:1px solid var(--b2);border-radius:16px;padding:16px"><div style="font:600 10.5px var(--mono);color:var(--t3);letter-spacing:1px;margin-bottom:12px">JELÚT · BIT-PERFECT</div><div style="display:flex;align-items:center;gap:8px">${[['szerver', 'Vela Szerver', 'FLAC 24/96'], ['motor', 'Vela-motor', 'kizárólagos'], ['usb', 'Vela USB', 'aszinkron'], [null, 'BTR17', 'DAC']].map(([k, n, d], j) => `${j ? `<span style="flex:1;height:2px;background:linear-gradient(90deg,${A},${V});border-radius:2px"></span>` : ''}<div class="lg" style="gap:5px">${k ? L(k, 36) : icon('e:bit-perfect-dac', 36)}<b style="font-size:12px">${n}</b><small style="font:500 10px var(--mono)">${d}</small></div>`).join('')}</div></div>`;
+  const about = `<div style="width:540px;background:#0E0E11;border:1px solid var(--b2);border-radius:16px;padding:18px"><div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">${LOGO(90)}<span style="color:var(--t3);font:500 12px var(--mono)">Windows 0.1.4</span></div><div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--t3);margin-bottom:6px">Összetevők</div>${[['motor', '0.9.0'], ['usb', '0.3.2'], ['atkodolo', '8.1.4-vela · FFmpeg-alapú, LGPL 2.1'], ['szonda', '8.1.4-vela · FFmpeg-alapú, LGPL 2.1'], ['connect', '1.2']].map(([k, v]) => `<div style="display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--b1)">${L(k, 30)}<div style="flex:1;line-height:1.3"><b style="font-size:13.5px">${nm(k)[1]}</b><br><span style="font-size:11.5px;color:var(--t3)">${nm(k)[2]}</span></div><span style="font:500 11px var(--mono);color:var(--t2);max-width:190px;text-align:right">${v}</span></div>`).join('')}</div>`;
+  const admin = `<div style="width:540px;display:grid;grid-template-columns:1fr 1fr;gap:10px">${[['szerver', 'Fut · 3 nap', 'ok'], ['cimkezo', '412 album rendezve', 'ok'], ['elemzo', '38 gyanús hi-res', 'warn'], ['frissito', 'Új verzió: 0.2.0', 'warn'], ['atkodolo', 'FLAC, Opus 256/128', 'ok'], ['video', '4 videó kész', 'ok']].map(([k, s, st]) => `<div style="background:#0E0E11;border:1px solid var(--b2);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center">${L(k, 36)}<div style="line-height:1.3"><b style="font-size:13px">${nm(k)[1]}</b><br><span style="font-size:11.5px;color:${st === 'ok' ? 'var(--okt)' : 'var(--warn)'}">● ${s}</span></div></div>`).join('')}</div>`;
+  const toast = `<div style="width:540px;display:flex;flex-direction:column;gap:10px">${[['frissito', 'Frissítés kész', 'A szerver újraindult: 0.2.0'], ['automix', 'Automix bekapcsolva', '6 mp átúsztatás · tempóhoz igazítva'], ['connect', 'Átváltva: Nappali hangfal', 'Vela Connect · a lejátszás folytatódik'], ['ajanlo', 'Elkészült a heti mixed', '25 szám · a hét kedvencei alapján']].map(([k, t, d]) => `<div class="glass" style="border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;background:rgba(24,24,30,.85)">${L(k, 32)}<div style="line-height:1.35"><b style="font-size:13.5px">${t}</b><br><span style="font-size:12px;color:var(--t2)">${d}</span></div></div>`).join('')}</div>`;
+  document.getElementById('context').innerHTML = [['Jelút', 'A lejátszó jelút-lapján minden lépésnél az összetevő logója.', chain], ['Névjegy', 'Beállítások → Névjegy: verziók és az FFmpeg licencének jelzése.', about], ['Admin áttekintés', 'Állapotkártyák összetevőnként.', admin], ['Értesítések', 'Az értesítés ikonja az az összetevő, amelyikről szól.', toast]].map(([n, d, h]) => `<div class="opt"><div class="pv" style="height:340px">${h}</div><div class="meta"><div class="hd"><b>${n}</b></div><span class="d">${d}</span></div></div>`).join('');
 };
 
-/* ---------- 5. Mozgás ---------- */
+/* ---------- Mozgás ---------- */
 const MOT = [
-  ['motor', 0, 'Motor szól', 'Lassan „lélegzik” a fénye, a ritmus a hangerőből.', 'animation:breathe 2.4s ease-in-out infinite'],
-  ['atkodolo', 2, 'Átkódol', 'Lassú fénycsík fut át rajta, amíg dolgozik.', 'animation:shine 1.8s linear infinite;-webkit-mask-image:linear-gradient(100deg,#000 40%,rgba(0,0,0,.45) 50%,#000 60%);-webkit-mask-size:300% 100%'],
-  ['frissito', 8, 'Frissít', 'A nyíl körbefordul, a végén egy pipa.', 'animation:spin 2.2s cubic-bezier(.6,0,.4,1) infinite'],
-  ['connect', 6, 'Kapcsolódik', 'Hullámok indulnak belőle, mint a rádió.', 'animation:breathe 1.4s ease-in-out infinite'],
-  ['elemzo', 4, 'Elemez', 'A sávok egymás után felugranak.', 'animation:breathe 1s ease-in-out infinite'],
+  ['motor', 'Motor szól', 'A sávok a zene ütemére finoman mozognak.', 'animation:breathe 1.6s ease-in-out infinite'],
+  ['frissito', 'Frissít', 'A nyíl körbefordul.', 'animation:spin 2.2s cubic-bezier(.6,0,.4,1) infinite'],
+  ['connect', 'Kapcsolódik', 'A hullámok sorban felvillannak.', 'animation:breathe 1.2s ease-in-out infinite'],
+  ['atkodolo', 'Átkódol', 'Fénycsík fut át rajta.', 'animation:breathe 2s ease-in-out infinite'],
+  ['elemzo', 'Elemez', 'A gyűrű körbefut, mint egy töltés.', 'animation:spin 3s linear infinite'],
 ];
-document.head.insertAdjacentHTML('beforeend', '<style>@keyframes breathe{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.06);filter:brightness(1.35)}}@keyframes shine{from{-webkit-mask-position:100% 0}to{-webkit-mask-position:0 0}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>');
-render(); colorsRender();
+document.head.insertAdjacentHTML('beforeend', '<style>@keyframes breathe{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.06);filter:brightness(1.3)}}@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>');
+document.getElementById('existing').innerHTML = Object.keys(EX).map(k => `<div class="lg">${icon('e:' + k, 52)}<small>${k}</small></div>`).join('');
+render();
+document.getElementById('copy').onclick = () => { const t = COMP.map(c => `${c[1]}: ${c[3].length > 1 ? letter(c[3].indexOf(pick[c[0]])) : 'meglévő'}`).join(', '); navigator.clipboard?.writeText(t); document.getElementById('copyOut').textContent = t; };
 </script>
 </body>
 </html>
