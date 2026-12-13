@@ -1,0 +1,82 @@
+# Operációs rendszer, szerkesztők
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Titkok, helyi beállítások
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+local.properties
+key.properties
+*.jks
+*.keystore
+
+# Rust
+target/
+**/*.rs.bk
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+!design/tokens/build/
+*.g.dart.tmp
+coverage/
+
+# Android (natív részek)
+.gradle/
+**/android/captures/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+*.apk
+*.aab
+
+# Windows build
+*.msix
+*.msixbundle
+*.appx
+
+# Node / admin-web
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Külső SDK-k és licencelt könyvtárak – buildeléskor töltődnek le, NEM kerülhetnek a repóba
+third_party/asio-sdk/
+third_party/downloads/
+
+# Teszt médiafájlok (szerzői jogvédett zene nem kerülhet a repóba)
+test-media/
+*.dsf
+*.dff
+*.flac
+*.wav
+*.aiff
+*.aif
+*.m4a
+*.mka
+*.mkv
+*.mp4
+!design/arculat/03-splash/*.mp4

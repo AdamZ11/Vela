@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#0A0A0C</color>
+    <color name="vela_background">#0A0A0C</color>
+    <color name="vela_white">#F4F4F5</color>
+    <color name="vela_amber">#F0C46A</color>
+    <color name="vela_coral">#F5906B</color>
+    <color name="vela_pink">#EC6F9B</color>
+    <color name="vela_violet">#A78BFA</color>
+</resources>

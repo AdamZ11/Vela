@@ -1,0 +1,195 @@
+{
+  "color": {
+    "background": {
+      "base": "#0A0A0C",
+      "card": "#111114",
+      "popover": "#1B1B1F",
+      "elevated": "#2A2A2F",
+      "sidebar": "#0C0C0E"
+    },
+    "text": {
+      "primary": "#F4F4F5",
+      "secondary": "#A1A1AA",
+      "muted": "#8A8A93",
+      "disabled": "#52525B",
+      "on-light": "#0A0A0C"
+    },
+    "border": {
+      "subtle": "rgba(255,255,255,0.06)",
+      "default": "rgba(255,255,255,0.08)",
+      "strong": "rgba(255,255,255,0.16)"
+    },
+    "brand": {
+      "sail": "#F4F4F5",
+      "amber": "#F0C46A",
+      "coral": "#F5906B",
+      "pink": "#EC6F9B",
+      "violet": "#A78BFA",
+      "gradient": "linear-gradient(90deg, #F0C46A 0%, #F5906B 35%, #EC6F9B 70%, #A78BFA 100%)"
+    },
+    "brand-on-light": {
+      "sail": "#0A0A0C",
+      "amber": "#C7861A",
+      "coral": "#E0663D",
+      "pink": "#D04479",
+      "violet": "#7353DB"
+    },
+    "quality": {
+      "hires": "#F0C46A",
+      "hires-bg": "rgba(240,196,106,0.10)",
+      "dsd": "#C4B5FD",
+      "dsd-bg": "rgba(196,181,253,0.10)",
+      "cd": "#D4D4D8",
+      "cd-bg": "rgba(255,255,255,0.06)"
+    },
+    "status": {
+      "success": "#4ADE80",
+      "success-text": "#86EFAC",
+      "warning": "#FBBF77",
+      "danger": "#F87171",
+      "info": "#60A5FA"
+    },
+    "mood": {
+      "nyugalom": [
+        "#0E7490",
+        "#0B1F3A"
+      ],
+      "energia": [
+        "#F59E0B",
+        "#B4231F"
+      ],
+      "fokusz": [
+        "#7C3AED",
+        "#1E1B4B"
+      ],
+      "esti": [
+        "#DB2777",
+        "#1E1035"
+      ]
+    },
+    "action": {
+      "primary": "#F4F4F5",
+      "on-primary": "#0A0A0C",
+      "accent": "#F0C46A",
+      "on-accent": "#0A0A0C"
+    }
+  },
+  "typography": {
+    "family": {
+      "display": "'Inter Display', Inter, 'Segoe UI Variable Display', system-ui, sans-serif",
+      "ui": "Inter, 'Segoe UI Variable Text', system-ui, sans-serif",
+      "mono": "'JetBrains Mono', ui-monospace, Consolas, monospace"
+    },
+    "size": {
+      "caption": 11,
+      "small": 12,
+      "body-sm": 13,
+      "body": 14,
+      "body-lg": 16,
+      "title-sm": 18,
+      "title": 22,
+      "h2": 28,
+      "h1": 36,
+      "display": 48,
+      "hero": 56
+    },
+    "weight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "letter-spacing": {
+      "display": "-1.5px",
+      "h1": "-0.8px",
+      "label-caps": "1.5px"
+    },
+    "line-height": {
+      "tight": 1.05,
+      "heading": 1.2,
+      "body": 1.5,
+      "long-text": 1.65
+    },
+    "features": {
+      "numbers": "tnum (táblázatos számok idő- és formátumadatoknál)"
+    }
+  },
+  "radius": {
+    "chip": 4,
+    "control": 8,
+    "cover-small": 6,
+    "card": 12,
+    "cover-large": 12,
+    "panel": 16,
+    "sheet": 24,
+    "pill": 999
+  },
+  "space": {
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 20,
+    "6": 24,
+    "8": 32,
+    "10": 40
+  },
+  "layout": {
+    "sidebar": 240,
+    "queue-panel": 400,
+    "player-bar-height": 80,
+    "mobile-tabbar": 82,
+    "content-max": 1360
+  },
+  "theme-light": {
+    "background": {
+      "base": "#F7F7F8",
+      "card": "#FFFFFF",
+      "popover": "#FFFFFF",
+      "elevated": "#EDEDF0"
+    },
+    "text": {
+      "primary": "#0A0A0C",
+      "secondary": "#52525B",
+      "muted": "#6B6B74",
+      "disabled": "#A1A1AA"
+    },
+    "border": {
+      "subtle": "rgba(10,10,12,0.06)",
+      "default": "rgba(10,10,12,0.10)",
+      "strong": "rgba(10,10,12,0.18)"
+    },
+    "action": {
+      "primary": "#0A0A0C",
+      "on-primary": "#FFFFFF",
+      "accent-text": "#8A5A00",
+      "accent-graphic": "#C7861A"
+    },
+    "brand": {
+      "sail": "#0A0A0C",
+      "amber": "#C7861A",
+      "coral": "#E0663D",
+      "pink": "#D04479",
+      "violet": "#7353DB"
+    },
+    "quality": {
+      "hires": "#8A5A00",
+      "dsd": "#6D28D9",
+      "cd": "#52525B"
+    },
+    "status": {
+      "success": "#15803D",
+      "warning": "#B45309",
+      "danger": "#B91C1C",
+      "info": "#1D4ED8"
+    }
+  },
+  "breakpoints": {
+    "phone": 0,
+    "phone-large": 420,
+    "tablet": 600,
+    "desktop-compact": 900,
+    "desktop": 1200,
+    "desktop-wide": 1440
+  }
+}

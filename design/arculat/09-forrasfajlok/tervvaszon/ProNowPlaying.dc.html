@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Vela Windows – most szól, jelúttal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}*{box-sizing:border-box}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.q{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:4px;font:500 12px/1 'JetBrains Mono',monospace;border:1px solid;white-space:nowrap}
+.dsd{color:#C4B5FD;background:rgba(196,181,253,.12);border-color:rgba(196,181,253,.4)}
+.cd{color:#D4D4D8;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
+.ib{width:48px;height:48px;border-radius:50%;border:0;background:transparent;color:#E4E4E7;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.st{display:grid;grid-template-columns:20px minmax(0,1fr);gap:14px;position:relative;padding-bottom:16px}
+.st:before{content:"";position:absolute;left:9px;top:18px;bottom:0;width:2px;background:rgba(196,181,253,.25)}
+.st:last-child:before{display:none}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid #C4B5FD;background:#0A0A0C}
+.tab{background:transparent;border:0;color:#A1A1AA;font:500 14px Inter,sans-serif;padding:10px 0;cursor:pointer;border-bottom:2px solid transparent}
+a{color:#C4B5FD}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; overflow: hidden; background: #08080A; font-family: 'Inter', sans-serif; color: #F4F4F5">
+<div style="position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at 20% 40%, rgba(29,78,122,0.75), transparent 70%), radial-gradient(ellipse 40% 50% at 80% 80%, rgba(154,209,255,0.18), transparent 70%), radial-gradient(ellipse 50% 60% at 70% 10%, rgba(18,50,79,0.8), transparent 70%)"></div>
+<div style="flex: 1 1 100%; height: 36px; display: flex; align-items: center; gap: 10px; padding-left: 14px; background: #0A0A0C; border-bottom: 1px solid rgba(255,255,255,0.06); font: 12px Inter, sans-serif; color: #A1A1AA; position: relative; z-index: 1"><svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 7 L15 25 L15 10 Z" fill="#F4F4F5" stroke="#F4F4F5" stroke-width="1.2" stroke-linejoin="round"/><rect x="17.5" y="9.8" width="2.6" height="12.4" rx="1.3" fill="#F0C46A"/><rect x="21.3" y="8.6" width="2.6" height="7.6" rx="1.3" fill="#EC6F9B"/><rect x="25.1" y="7.4" width="2.6" height="3.2" rx="1.3" fill="#A78BFA"/></svg><span>Vela</span><div style="flex: 1"></div><button aria-label="Kis méret" style="width: 46px; height: 36px; border: 0; background: transparent; color: #A1A1AA; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5 H10" stroke="currentColor"/></svg></button><button aria-label="Teljes méret" style="width: 46px; height: 36px; border: 0; background: transparent; color: #A1A1AA; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor"/></svg></button><button aria-label="Bezárás" style="width: 46px; height: 36px; border: 0; background: transparent; color: #A1A1AA; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0 L10 10 M10 0 L0 10" stroke="currentColor"/></svg></button></div>
+<div style="position: relative; max-width: 1360px; margin: 0 auto; padding: 20px 40px 32px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<button class="ib" aria-label="Bezárás" style="background: rgba(0,0,0,0.3); width: 40px; height: 40px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<span style="font-size: 13px; color: #D4D4D8">Lejátszás innen: <a href="#" style="color: #F4F4F5; font-weight: 600; text-decoration: none">Fekete tenger</a> · album</span>
+<div style="flex: 1"></div>
+<button style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.3); color: #F4F4F5; font: 500 13px Inter, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="7" r="1"/></svg>USB DAC · kizárólagos mód</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<div style="flex: 1 1 420px; max-width: 560px; aspect-ratio: 1; border-radius: 12px; background: radial-gradient(circle at 30% 70%, #9AD1FF 0 10%, transparent 11%), radial-gradient(ellipse at 50% 110%, #1D4E7A 0 40%, transparent 41%), linear-gradient(170deg, #12324F, #071624); box-shadow: 0 40px 90px rgba(0,0,0,0.6)"></div>
+
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<div>
+<h1 style="margin: 0; font-size: 56px; line-height: 1.05; font-weight: 700; letter-spacing: -1.8px">Fekete tenger</h1>
+<p style="margin: 8px 0 0; font-size: 18px; color: #D4D4D8">Lidia Mare</p>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><span class="q dsd">DSD128</span><span class="q cd">DSF · 5,6448 MHz · 1 bit</span><span class="q cd">2.0</span></div>
+
+<div style="padding: 20px 22px 6px; border-radius: 14px; background: rgba(10,10,12,0.55); border: 1px solid rgba(255,255,255,0.09)">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Jelút</h2>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #86EFAC"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80"></span>Bit-perfect</span>
+</div>
+<div class="st"><span class="dot"></span><div><div style="font-size: 14px; font-weight: 600">Forrás</div><div style="font: 500 12px 'JetBrains Mono', monospace; color: #A1A1AA; margin-top: 3px">DSF · DSD128 · 5,6448 MHz · 1 bit</div></div></div>
+<div class="st"><span class="dot"></span><div><div style="font-size: 14px; font-weight: 600">Szerver</div><div style="font: 500 12px 'JetBrains Mono', monospace; color: #A1A1AA; margin-top: 3px">Natív DSD továbbítás, átalakítás nélkül</div></div></div>
+<div class="st"><span class="dot"></span><div><div style="font-size: 14px; font-weight: 600">Átvitel</div><div style="font: 500 12px 'JetBrains Mono', monospace; color: #A1A1AA; margin-top: 3px">DoP · 24 bit / 352,8 kHz konténer</div></div></div>
+<div class="st"><span class="dot" style="background: #C4B5FD"></span><div><div style="font-size: 14px; font-weight: 600">Kimenet</div><div style="font: 500 12px 'JetBrains Mono', monospace; color: #A1A1AA; margin-top: 3px">USB DAC · kizárólagos mód · hangerő a DAC-on</div></div></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="height: 5px; border-radius: 5px; background: rgba(255,255,255,0.15)"><div style="width: 33%; height: 5px; border-radius: 5px; background: #F4F4F5"></div></div>
+<div style="display: flex; justify-content: space-between; font: 500 12px 'JetBrains Mono', monospace; color: #A1A1AA"><span>2:01</span><span>6:07</span></div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+<button class="ib" aria-label="Keverés"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+<button class="ib" aria-label="Előző"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg></button>
+<button aria-label="Szünet" style="width: 72px; height: 72px; border-radius: 50%; border: 0; background: #F4F4F5; color: #0A0A0C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; stroke-width: 2.6"><path d="M8 5v14M16 5v14"/></svg></button>
+<button class="ib" aria-label="Következő"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg></button>
+<button class="ib" aria-label="Ismétlés"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+</div>
+</div>
+</div>
+
+<div style="display: flex; gap: 28px; border-bottom: 1px solid rgba(255,255,255,0.1)">
+<button class="tab" style="color: #F4F4F5; border-bottom-color: #F4F4F5">Következik</button>
+<button class="tab">Dalszöveg</button>
+<button class="tab">Közreműködők</button>
+<button class="tab">Fájl és jelút</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":936}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

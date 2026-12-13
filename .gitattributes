@@ -1,0 +1,21 @@
+# Szöveges fájlok LF sorvéggel a repóban
+* text=auto eol=lf
+
+# Windows-specifikus szkriptek CRLF-fel
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Bináris fájlok
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.mp4 binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+
+# Generált fájlok: diffben összecsukva
+design/tokens/build/** linguist-generated=true

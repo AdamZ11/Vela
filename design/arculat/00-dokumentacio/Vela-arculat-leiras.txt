@@ -1,0 +1,570 @@
+================================================================================
+  VELA – ARCULATI KÉZIKÖNYV ÉS FÁJLLEÍRÁS
+  Logó, ikonok, töltő splash, UI elemek
+  Verzió: 1.0 · 2026. december 7.
+================================================================================
+
+TARTALOM
+  1.  Áttekintés
+  2.  A név és a koncepció
+  3.  A logójel felépítése (geometria)
+  4.  A betűkép (wordmark)
+  5.  Színek
+  6.  Logótípusok – melyiket mikor
+  7.  Védőzóna és minimális méretek
+  8.  Helyes és helytelen használat
+  9.  Platformikonok
+      9.1 Windows app
+      9.2 Android app
+      9.3 iOS app
+      9.4 Webes admin felület
+  10. Töltő splash animáció
+  11. UI elemek (loader, lejátszásjelző, animált jel)
+  12. Javasolt tipográfia a felületekhez
+  13. Fájllista
+  14. Megjegyzések, következő lépések
+
+
+--------------------------------------------------------------------------------
+1. ÁTTEKINTÉS
+--------------------------------------------------------------------------------
+
+A Vela egy saját üzemeltetésű, Tidal-szintű zenelejátszó rendszer saját,
+túlnyomórészt veszteségmentes zenetárhoz (FLAC, MKA, DSF, DFF, AIFF, M4A/ALAC)
+és videoklipekhez.
+
+A rendszer három felületből áll:
+  - Windows app:      lejátszás, zenetár, videoklipek (admin rész nincs benne)
+  - Mobil app:        lejátszás, zenetár, videoklipek (admin rész nincs benne)
+  - Webes felület:    csak admin (szerver, zenetár-szkennelés, metaadatok,
+                      felhasználók és eszközök, beállítások). Lejátszás nincs.
+
+Ez a csomag a teljes vizuális azonosítót tartalmazza mindhárom felülethez:
+logóváltozatok, platformikonok, splash animáció és kisebb UI elemek.
+Minden grafika vektoros SVG forrásból készült, a PNG/ICO fájlok ezekből
+vannak renderelve, így bármikor újragenerálhatók.
+
+
+--------------------------------------------------------------------------------
+2. A NÉV ÉS A KONCEPCIÓ
+--------------------------------------------------------------------------------
+
+A név:
+  „Vela” latinul azt jelenti: vitorlák. A déli égbolt Vitorla csillagképe
+  (Vela) is erről kapta a nevét; eredetileg az Argo hajó vitorlája volt.
+  Rövid, nemzetközileg kimondható, könnyen megjegyezhető.
+
+A logójel két felből áll, amelyek együtt egy „V” betűt rajzolnak:
+  - BAL FÉL – tömör vitorla: a név jelentése, a stabilitás, a „hajó”,
+    amely a gyűjteményt viszi.
+  - JOBB FÉL – négy hangszintsáv: a vitorla másik fele hanggá bomlik.
+    A sávok lefelé lógnak, az alsó végpontjaik a V jobb szárát rajzolják ki.
+  - A két fél közötti rés az árboc helye.
+  - A sávok spektrumszínűek (borostyán → korall → rózsa → ibolya), ami a
+    frekvenciaspektrumra utal, egyben a márka egyetlen színes eleme.
+
+Üzenet: „a szél hanggá válik” – természetes, tiszta hang, semmi nem vész el.
+A veszteségmentes zene és az audiofil precizitás egy játékos, de letisztult
+jelben.
+
+A legkisebb (4.) sáv szándékosan majdnem pont alakú: ez a „csúcsérték”,
+egyben egy csillag is a Vitorla csillagképre utalva.
+
+
+--------------------------------------------------------------------------------
+3. A LOGÓJEL FELÉPÍTÉSE (GEOMETRIA)
+--------------------------------------------------------------------------------
+
+Rács: 64 × 64 egység (viewBox="0 0 64 64"). A jel optikailag középre van
+igazítva, a látható tartalom kb. x: 7,75–56,25 és y: 9–55 között van.
+
+Vitorla (háromszög):
+  Csúcsok: (8,75 ; 10) – (29,75 ; 54) – (29,75 ; 18)
+  A sarkok lekerekítése: azonos színű, 2 egység vastag körvonal,
+  stroke-linejoin="round". Ettől a sarkok finoman lekerekítettek, és
+  harmonizálnak a sávok lekerekített végeivel.
+
+Hangszintsávok (mind 4 egység széles, rx=2, tehát teljesen lekerekített):
+  1. sáv: x=35,75  y=17,2  magasság=32,6   (borostyán)
+  2. sáv: x=41,25  y=15,1  magasság=23,2   (korall)
+  3. sáv: x=46,75  y=13,1  magasság=13,7   (rózsa)
+  4. sáv: x=52,25  y=11,0  magasság=4,3    (ibolya)
+  A sávok közötti hézag 1,5 egység. A sávok teteje és alja egy tükrözött
+  vitorla két élére esik, ezért a jobb oldal is pontos háromszögformát ad ki.
+
+Rés a vitorla és az első sáv között (árboc): kb. 5 egység.
+
+Egyszerűsített kis jel („glyph”, 32 × 32-es rács):
+  16–32 px-en a négy sáv összefolyna, ezért külön, egyszerűsített rajz készült
+  3 vastagabb sávval. Ezt használja a favicon, a Windows tálcaikon és az
+  Android értesítési ikon.
+    Vitorla: (6;7) – (15;25) – (15;10)
+    Sávok (2,6 széles, rx=1,3): x=17,5 y=9,8 h=12,4 · x=21,3 y=8,6 h=7,6 ·
+                                x=25,1 y=7,4 h=3,2
+    Színes változatban a sávok: borostyán, rózsa, ibolya.
+
+
+--------------------------------------------------------------------------------
+4. A BETŰKÉP (WORDMARK)
+--------------------------------------------------------------------------------
+
+A „vela” felirat egyedi, egyvonalas (monoline) geometriai rajz, nem betűtípus,
+ezért nincs szükség fontra a megjelenítéséhez, és mindenhol pontosan ugyanúgy
+néz ki.
+
+  - Rács: 119 × 44 egység, alapvonal y=40, x-magasság y=12,5–40,
+    felnyúló (l) teteje y=3.
+  - Vonalvastagság: 5,5 egység, lekerekített végek és sarkok
+    (a jel lekerekített sávjainak „rokona”).
+  - Betűk: v (két egyenes), e (kör + teljes átmérőjű vízszintes vonal,
+    nyitott jobb alsó résszel), l (egyenes), a (teljes kör + jobb oldali szár).
+  - Kisbetűs írásmód szándékos: barátságos, modern, nem hivalkodó.
+
+Admin betűkép: „admin” ugyanazzal a monoline rajzolattal (161 × 44 rács),
+szürke színben, a logótól függőleges elválasztóvonallal.
+
+Ha valahol szövegként kell kiírni a nevet (pl. ablakcím, App Store név):
+„Vela” – nagy kezdőbetűvel. A logóban mindig kisbetűs.
+
+
+--------------------------------------------------------------------------------
+5. SZÍNEK
+--------------------------------------------------------------------------------
+
+Alapszínek (sötét felület – ez az elsődleges megjelenés):
+  Háttér / Éjfekete     #0A0A0C   RGB 10, 10, 12
+  Vitorla / Fehér       #F4F4F5   RGB 244, 244, 245
+  1. sáv – Borostyán    #F0C46A   RGB 240, 196, 106
+  2. sáv – Korall       #F5906B   RGB 245, 144, 107
+  3. sáv – Rózsa        #EC6F9B   RGB 236, 111, 155
+  4. sáv – Ibolya       #A78BFA   RGB 167, 139, 250
+
+Világos háttérre (mélyebb árnyalatok a jobb kontrasztért):
+  Vitorla / Tinta       #0A0A0C   RGB 10, 10, 12
+  1. sáv                #C7861A   RGB 199, 134, 26
+  2. sáv                #E0663D   RGB 224, 102, 61
+  3. sáv                #D04479   RGB 208, 68, 121
+  4. sáv                #7353DB   RGB 115, 83, 219
+
+Szürkeárnyalatos (iOS „tinted” ikon, egyszínű nyomtatás árnyalatokkal):
+  #E4E4E7 · #CACACF · #AFAFB6 · #94949C
+
+Kapcsolódó felületi színek (a UI tervekből):
+  Felület 1             #131316   kártyák, panelek
+  Felület 2             #1B1B1F   kijelölt menüpont, hover
+  Másodlagos szöveg     #A1A1AA
+  Halvány szöveg        #8A8A93
+  Hi-Res címke          #F0C46A   (= 1. sáv, a minőségjelzés és a logó egy
+                                   színrendszer)
+  DSD címke             #C4B5FD   (az ibolya világosabb árnyalata)
+  Online / bit-perfect  #4ADE80
+
+Színhasználati szabály: a felület alapvetően fekete-fehér, a spektrumszínek
+csak a logóban, a minőségcímkékben és a lejátszásjelzőkben jelennek meg.
+Így a szín mindig jelentést hordoz.
+
+
+--------------------------------------------------------------------------------
+6. LOGÓTÍPUSOK – MELYIKET MIKOR
+--------------------------------------------------------------------------------
+
+  vela-mark-dark / -light
+      A logójel önmagában. Appikonok alapja, oldalsáv teteje ha kevés a hely,
+      profilkép, közösségi avatar.
+
+  vela-lockup-horizontal-dark / -light
+      Jel + betűkép egymás mellett. Ez az ELSŐDLEGES logó. App fejléc,
+      Windows ablak bal felső sarka, weboldal fejléc, dokumentumok.
+
+  vela-lockup-stacked-dark / -light
+      Jel fölül, betűkép alul. Splash képernyők, névjegy oldal, négyzetes
+      felületek (LargeTile), nyomtatott anyagok közepe.
+
+  vela-admin-lockup-dark / -light
+      Vízszintes logó + „| admin”. Kizárólag a webes admin felület fejlécében
+      és bejelentkező oldalán.
+
+  vela-wordmark-dark / -light
+      Csak a felirat. Ahol a jel már máshol látszik (pl. a jel az ikonban,
+      a felirat mellette), vagy nagyon széles, alacsony helyen.
+
+  vela-mark-mono-white / -black, vela-lockup-horizontal-mono-*
+      Egyszínű változatok: fotó vagy színes háttér fölé, gravírozás, egyszínű
+      nyomtatás, rendszerszintű helyek ahol a szín nem megengedett.
+
+  vela-mark-grayscale
+      iOS „tinted” módhoz és szürkeárnyalatos nyomtatáshoz.
+
+  vela-glyph-white / -black
+      Egyszerűsített kis jel 16–32 px-hez: tálcaikon, értesítés, státuszsor.
+
+  04-ui-elemek/vela-mark-animated-*
+      Animált jel: a vitorla finoman ring, a sávok a zenére mozognak.
+      Hosszabb betöltéskor, „Most szól” fejlécben, névjegy oldalon.
+
+
+--------------------------------------------------------------------------------
+7. VÉDŐZÓNA ÉS MINIMÁLIS MÉRETEK
+--------------------------------------------------------------------------------
+
+Védőzóna:
+  A logó körül minden oldalon legalább akkora üres helyet kell hagyni,
+  mint a vitorla felső élének hossza (kb. a jel magasságának 45%-a; a 64-es
+  rácsban ~21 egység). Ebbe a zónába nem kerülhet szöveg, kép vagy más elem.
+  Szűkös helyen (pl. app fejléc) a minimum a jel magasságának 25%-a.
+
+Minimális méretek képernyőn:
+  Logójel (teljes, 4 sávos)        24 px magasság alatt a glyph-et használd
+  Glyph (egyszerűsített)           16 px
+  Vízszintes logó                  96 px szélesség
+  Álló logó                        64 px szélesség
+  Betűkép önmagában                48 px szélesség
+  Admin logó                       160 px szélesség
+
+Minimális méretek nyomtatásban:
+  Logójel 8 mm, vízszintes logó 25 mm szélesség.
+
+
+--------------------------------------------------------------------------------
+8. HELYES ÉS HELYTELEN HASZNÁLAT
+--------------------------------------------------------------------------------
+
+Helyes:
+  + Sötét (#0A0A0C) vagy nagyon sötét semleges háttéren a „dark” változat.
+  + Fehér vagy nagyon világos háttéren a „light” változat.
+  + Fotón vagy színes háttéren az egyszínű fehér vagy fekete változat.
+  + Arányos méretezés, mindig az SVG fájlból.
+
+Helytelen:
+  - A sávok sorrendjének vagy színeinek felcserélése.
+  - A sávok számának megváltoztatása a teljes jelben (4 sáv; a 3 sávos
+    változat csak a kis glyph-ben megengedett).
+  - A vitorla elforgatása, tükrözése, torzítása, nyújtása.
+  - Árnyék, ragyogás, körvonal, 3D hatás hozzáadása a hivatalos jelhez.
+    (Kivétel: az animált jel és a splash, ahogy ebben a csomagban szerepel.)
+  - A „dark” változat világos háttéren (a fehér vitorla eltűnik).
+  - A betűkép újragépelése valamilyen betűtípussal.
+  - Az „admin” felirat használata a Windows vagy mobil appban.
+
+
+--------------------------------------------------------------------------------
+9. PLATFORMIKONOK
+--------------------------------------------------------------------------------
+
+Az appikon felépítése (minden platformon azonos):
+  - Háttér: függőleges, nagyon finom színátmenet #17171B → #0A0A0C.
+  - A lekerekített változaton 1 px-es, 7%-os fehér belső perem (prémium
+    „üveglap” hatás, sötét tálcán is elválik a háttértől).
+  - A jel a 64-es rács szerint, 1024 px-en 640 × 640-es dobozban,
+    középre igazítva (a jel kb. az ikon 47%-a).
+
+9.1 WINDOWS APP  (02-ikonok/windows/)
+-------------------------------------
+  vela.ico
+      Az alkalmazás fő ikonja (exe, parancsikon, tálca, Start menü).
+      Méretek benne: 16, 20, 24, 32 (egyszerűsített glyph, lekerekített sötét
+      lapon) és 40, 48, 64, 96, 128, 256 (teljes appikon).
+      WPF: <Window Icon="vela.ico">  ·  WinUI 3: AppWindow.SetIcon("vela.ico")
+      Electron: new BrowserWindow({ icon: 'vela.ico' })
+      .NET projekt: <ApplicationIcon>vela.ico</ApplicationIcon>
+
+  vela-16/32/48/256.png
+      Ugyanezek külön PNG-ként (pl. ablak fejlécébe, névjegy oldalra).
+
+  tray/vela-tray-white.ico és vela-tray-black.ico  (+ 16/20/24/32 PNG)
+      Értesítési terület (tálca jobb oldala) ikonja. Egyszínű glyph,
+      ahogy a Windows 11 ajánlja.
+      - Sötét Windows témánál a FEHÉR, világos témánál a FEKETE változat.
+      - Téma lekérdezése: registry
+        HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize
+        SystemUsesLightTheme (1 = világos → fekete ikon).
+      - Lejátszás közben javasolt: a tálcaikon helyett/mellett a média
+        vezérlőket a Windows System Media Transport Controls (SMTC)
+        kezelje, ott a borító jelenik meg.
+
+  msix-assets/   (ha MSIX csomagként terjeszted, pl. Microsoft Store)
+      Square44x44Logo.scale-100/200/400       tálca, Start lista
+      Square44x44Logo.targetsize-16/24/32/48/256
+      Square150x150Logo.scale-100/200/400     közepes csempe
+      SmallTile.scale-100/200/400             kis csempe (71×71)
+      Wide310x150Logo.scale-100/200           széles csempe (vízszintes logó)
+      LargeTile.scale-100/200                 nagy csempe (álló logó)
+      StoreLogo.scale-100/200                 Store lista
+      SplashScreen.scale-100/200              MSIX indítóképernyő (átlátszó
+                                              háttér, vízszintes logó)
+      Package.appxmanifest részlet:
+        <uap:VisualElements DisplayName="Vela" Description="Vela zenelejátszó"
+            BackgroundColor="#0A0A0C"
+            Square150x150Logo="Assets\Square150x150Logo.png"
+            Square44x44Logo="Assets\Square44x44Logo.png">
+          <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png"
+              Square71x71Logo="Assets\SmallTile.png"
+              Square310x310Logo="Assets\LargeTile.png"/>
+          <uap:SplashScreen Image="Assets\SplashScreen.png"
+              BackgroundColor="#0A0A0C"/>
+        </uap:VisualElements>
+      (A .scale-xxx és .targetsize-xx utótagokat a Windows automatikusan
+      választja, a manifestben utótag nélkül kell hivatkozni.)
+
+9.2 ANDROID APP  (02-ikonok/android/)
+-------------------------------------
+  A res/ mappa tartalma közvetlenül bemásolható az app/src/main/res/ alá.
+
+  mipmap-*/ic_launcher.png          régi (Android 7 és korábbi) indítóikon,
+                                    48/72/96/144/192 px
+  mipmap-*/ic_launcher_round.png    kerek indítóikon ugyanezekben a méretekben
+  mipmap-*/ic_launcher_foreground.png
+                                    adaptív ikon előtér (108 dp vászon:
+                                    108/162/216/324/432 px). A jel a 66 dp-s
+                                    biztonsági körön belül van, így bármilyen
+                                    maszkformánál (kör, squircle, csepp) ép marad.
+  mipmap-*/ic_launcher_monochrome.png
+                                    Android 13+ „témás ikon”: fehér sziluett,
+                                    a rendszer színezi a háttérkép színeire.
+  mipmap-anydpi-v26/ic_launcher.xml és ic_launcher_round.xml
+                                    az adaptív ikon leírója (háttér + előtér
+                                    + monokróm).
+  values/vela_colors.xml            ic_launcher_background (#0A0A0C) és a
+                                    márkaszínek Android erőforrásként.
+  drawable-*/ic_stat_vela.png       értesítési ikon (24 dp: 24/36/48/72/96 px),
+                                    fehér sziluett átlátszó háttéren, ahogy az
+                                    Android megköveteli. Lejátszási értesítésnél
+                                    (MediaStyle) ez jelenik meg a státuszsorban.
+                                    Kotlin: .setSmallIcon(R.drawable.ic_stat_vela)
+                                    .setColor(0xFFF0C46A.toInt())
+  drawable-*/splash_icon.png        Android 12+ SplashScreen API ikon
+                                    (288 dp vászon, a jel a 192 dp-s körön belül).
+  play-store-icon-512.png           Google Play áruház ikon (512 px, nem átlátszó).
+
+  Splash beállítás (themes.xml, Android 12+ / core-splashscreen könyvtár):
+    <style name="Theme.Vela.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/vela_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Vela</item>
+    </style>
+  Ezután az app saját első képernyőjén lehet lejátszani a teljes, animált
+  splasht (10. fejezet), amíg a zenetár betölt.
+
+9.3 iOS APP  (02-ikonok/ios/)
+-----------------------------
+  AppIcon-1024.png          fő ikon, 1024×1024, NEM átlátszó, NINCS lekerekítve
+                            (az iOS maga kerekíti le).
+  AppIcon-1024-dark.png     iOS 18+ sötét mód ikon: átlátszó háttér, a
+                            rendszer teszi alá a sötét lapot.
+  AppIcon-1024-tinted.png   iOS 18+ színezett mód: szürkeárnyalatos jel,
+                            a rendszer színezi.
+  Contents.json             kész leíró: a három fájllal együtt bemásolható
+                            az Assets.xcassets/AppIcon.appiconset mappába.
+  launch-screen/vela-launch-logo(@2x,@3x).png
+                            álló logó a LaunchScreen.storyboard-hoz (144 pt
+                            széles). Háttérszín: #0A0A0C.
+  Flutter / React Native esetén ugyanezek a fájlok használhatók
+  (pl. flutter_launcher_icons, react-native-bootsplash).
+
+9.4 WEBES ADMIN FELÜLET  (02-ikonok/web-admin/)
+-----------------------------------------------
+  favicon.ico               16/32/48 px, régi böngészőkhöz
+  favicon.svg               modern böngészőkhöz (éles minden méretben)
+  apple-touch-icon.png      180 px, iOS kezdőképernyőre mentéshez
+  icon-192.png, icon-512.png, icon-maskable-512.png
+                            PWA / „telepíthető webapp” ikonok
+  site.webmanifest          kész manifest („Vela Admin”, #0A0A0C témaszín)
+  vela-admin-logo.svg       az admin fejléc logója
+
+  HTML <head> részlet:
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#0A0A0C">
+
+
+--------------------------------------------------------------------------------
+10. TÖLTŐ SPLASH ANIMÁCIÓ  (03-splash/)
+--------------------------------------------------------------------------------
+
+Fájlok:
+  vela-splash.html            teljes képernyős, önálló splash (sötét háttér,
+                              animált álló logó, „ZENETÁR BETÖLTÉSE” felirat).
+                              Közvetlenül használható WebView2 / Electron /
+                              Tauri alapú Windows appban, vagy mintaként.
+  vela-splash-animated.svg    ugyanez az animáció önálló SVG-ként (átlátszó
+                              háttér), bármilyen SVG-t támogató felületre.
+  vela-splash-elonezet.mp4    előnézeti videó (640×480, 30 fps, 4,6 mp)
+  vela-splash-elonezet.gif    ugyanez GIF-ként
+  statikus/                   állóképes splash: Windows 1280×720,
+                              Android 1080×2400, iPhone 1290×2796,
+                              tablet 2048×1536.
+
+Az animáció menete (időzítés):
+  0,10 – 0,80 s   A vitorla alulról beúszik és kissé felnagyobbodik
+                  (opacitás 0→1, eltolás 10→0, méret 90%→100%),
+                  görbe: cubic-bezier(.2,.9,.3,1)
+  0,55 s          1. sáv „lenő” felülről (scaleY 0→1, enyhe túllövéssel,
+                  cubic-bezier(.3,1.5,.5,1), 0,45 s)
+  0,68 s          2. sáv
+  0,81 s          3. sáv
+  0,94 s          4. sáv (pont)
+  1,15 – 1,75 s   A „vela” felirat beúszik (opacitás + 6 egység eltolás)
+  1,60 s          A „ZENETÁR BETÖLTÉSE” felirat megjelenik (csak HTML-ben)
+  1,90 s-tól      Betöltési ciklus: a sávok egymás után, eltolva pulzálnak
+                  (scaleY 1 → 0,5 → 1, 1,2 s-os ciklus, 0,3 s eltolással),
+                  amíg az app be nem tölt.
+  Kilépés javaslat: amikor kész a betöltés, az egész splash 250 ms alatt
+  áttűnik a kezdőlapra (opacity 1→0).
+
+Akadálymentesség: ha a rendszerben be van kapcsolva a „Csökkentett mozgás”
+(prefers-reduced-motion), az animáció kikapcsol és a statikus logó látszik.
+
+Beépítési tippek:
+  - Windows (WPF/WinUI, natív): a statikus/splash-windows-1280x720.png
+    azonnal megjelenik, utána egy WebView2 vezérlőben a vela-splash.html,
+    vagy a sávok animációja natív Storyboard-dal újraépíthető a 3. fejezet
+    koordinátáiból.
+  - Android: rendszer splash (9.2), majd az app első képernyőjén ugyanez az
+    animáció (Compose: animateFloatAsState a sávok scaleY értékére).
+  - iOS: LaunchScreen statikus logóval, majd SwiftUI nézetben az animáció.
+  - Flutter / React Native: az SVG koordináták és időzítések alapján egy
+    Lottie fájl is készíthető, ha kéred.
+
+
+--------------------------------------------------------------------------------
+11. UI ELEMEK  (04-ui-elemek/)
+--------------------------------------------------------------------------------
+
+  vela-loader.svg
+      Négy álló spektrumsáv, eltolva pulzálnak. Általános betöltésjelző
+      (lista betöltése, keresés, szkennelés). A szokásos forgó kör helyett
+      ezt használd: a márka része.
+
+  vela-playing-indicator.svg
+      Három apró sáv (borostyán, rózsa, ibolya). A számlistában az épp szóló
+      dal sorszáma helyén jelenik meg. Szüneteltetéskor álló sávok.
+
+  vela-mark-animated-dark.svg / -light.svg
+      A teljes logó animálva: a vitorla finoman ring (±3°, 3,2 s),
+      a sávok pulzálnak (1,2 s). Hosszabb várakozáshoz, névjegy oldalhoz.
+
+Mindhárom tiszta SVG + CSS animáció, külső függőség nélkül, és tiszteletben
+tartja a „csökkentett mozgás” beállítást.
+
+
+--------------------------------------------------------------------------------
+12. JAVASOLT TIPOGRÁFIA A FELÜLETEKHEZ
+--------------------------------------------------------------------------------
+
+  Felületi betűtípus:   Inter (400, 500, 600, 700) – ingyenes, kiváló
+                        képernyőn, teljes magyar ékezetkészlet (ő, ű).
+  Technikai adatok:     JetBrains Mono (500) – formátumcímkék
+                        (FLAC 24/96, DSD128), időtartamok, fájlútvonalak.
+                        A monospace betű „műszeres” hatást ad, ami illik az
+                        audiofil világhoz.
+  Címsorok:             Inter 700, enyhén szűkített betűköz (-1 … -2 px
+                        nagy méretnél).
+  Windows natív app esetén alternatíva: Segoe UI Variable (rendszerbetű).
+
+
+--------------------------------------------------------------------------------
+13. FÁJLLISTA
+--------------------------------------------------------------------------------
+
+Vela-arculat/
+  Vela-arculat-leiras.txt              ez a leírás
+  vela-arculat-attekinto.html          vizuális áttekintő (böngészőben nyisd
+                                       meg, az élő splash animáció is benne van)
+
+  01-logo/svg/                         VEKTOROS MESTERFÁJLOK
+    vela-mark-dark.svg                 logójel, sötét alapra
+    vela-mark-light.svg                logójel, világos alapra
+    vela-mark-mono-white.svg           logójel, fehér
+    vela-mark-mono-black.svg           logójel, fekete
+    vela-mark-grayscale.svg            logójel, szürkeárnyalatos
+    vela-glyph-white.svg               egyszerűsített kis jel, fehér
+    vela-glyph-black.svg               egyszerűsített kis jel, fekete
+    vela-wordmark-dark.svg             betűkép, sötét alapra
+    vela-wordmark-light.svg            betűkép, világos alapra
+    vela-lockup-horizontal-dark.svg    vízszintes logó, sötét alapra (ELSŐDLEGES)
+    vela-lockup-horizontal-light.svg   vízszintes logó, világos alapra
+    vela-lockup-horizontal-mono-white.svg
+    vela-lockup-horizontal-mono-black.svg
+    vela-lockup-stacked-dark.svg       álló logó, sötét alapra
+    vela-lockup-stacked-light.svg      álló logó, világos alapra
+    vela-admin-lockup-dark.svg         admin logó, sötét alapra
+    vela-admin-lockup-light.svg        admin logó, világos alapra
+  01-logo/png/                         ugyanezek nagy felbontású, átlátszó
+                                       hátterű PNG-ként (512–1752 px széles)
+
+  02-ikonok/forras-svg/                az ikonok vektoros forrásai
+    vela-app-icon-rounded.svg          lekerekített appikon (Windows, Android, web)
+    vela-app-icon-square.svg           négyzetes appikon (iOS, Play Store)
+    vela-app-icon-round.svg            kerek appikon (Android)
+    vela-favicon.svg                   favicon / kis ikon
+    android-adaptive-foreground.svg    Android adaptív előtér
+    android-adaptive-monochrome.svg    Android témás ikon
+    android-notification.svg           Android értesítési ikon
+    android-splash-icon.svg            Android 12+ splash ikon
+    ios-app-icon-dark.svg              iOS sötét mód ikon
+    ios-app-icon-tinted.svg            iOS színezett ikon
+    windows-tray-white.svg             Windows tálcaikon, fehér
+    windows-tray-black.svg             Windows tálcaikon, fekete
+
+  02-ikonok/windows/
+    vela.ico                           fő alkalmazásikon (16–256 px)
+    vela-16.png, vela-32.png, vela-48.png, vela-256.png
+    tray/vela-tray-white.ico           tálcaikon sötét témához
+    tray/vela-tray-black.ico           tálcaikon világos témához
+    tray/vela-tray-{white,black}-{16,20,24,32}.png
+    msix-assets/                       MSIX / Store csempék (lásd 9.1)
+
+  02-ikonok/android/
+    play-store-icon-512.png
+    res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/
+        ic_launcher.png, ic_launcher_round.png,
+        ic_launcher_foreground.png, ic_launcher_monochrome.png
+    res/mipmap-anydpi-v26/ic_launcher.xml, ic_launcher_round.xml
+    res/drawable-{mdpi…xxxhdpi}/ic_stat_vela.png, splash_icon.png
+    res/values/vela_colors.xml
+
+  02-ikonok/ios/
+    AppIcon-1024.png, AppIcon-1024-dark.png, AppIcon-1024-tinted.png
+    Contents.json
+    launch-screen/vela-launch-logo.png, @2x, @3x
+
+  02-ikonok/web-admin/
+    favicon.ico, favicon.svg, apple-touch-icon.png
+    icon-192.png, icon-512.png, icon-maskable-512.png
+    site.webmanifest, vela-admin-logo.svg
+
+  03-splash/
+    vela-splash.html                   animált splash (önálló HTML)
+    vela-splash-animated.svg           animált splash (SVG)
+    vela-splash-elonezet.mp4           előnézeti videó
+    vela-splash-elonezet.gif           előnézeti GIF
+    statikus/splash-windows-1280x720.png
+    statikus/splash-android-1080x2400.png
+    statikus/splash-iphone-1290x2796.png
+    statikus/splash-tablet-2048x1536.png
+
+  04-ui-elemek/
+    vela-loader.svg                    betöltésjelző
+    vela-playing-indicator.svg         „most szól” jelző a listákban
+    vela-mark-animated-dark.svg        animált logójel, sötét alapra
+    vela-mark-animated-light.svg       animált logójel, világos alapra
+
+
+--------------------------------------------------------------------------------
+14. MEGJEGYZÉSEK, KÖVETKEZŐ LÉPÉSEK
+--------------------------------------------------------------------------------
+
+  - A felületek (Windows app, mobil app, webes admin) tervei a közös
+    tervvásznon készülnek, ugyanezzel a logóval és színrendszerrel.
+  - Ha a Windows app natív (WPF/WinUI) lesz, a logó XAML Path adatként is
+    elkészíthető; mobilhoz Android VectorDrawable és Lottie animáció is
+    kérhető.
+  - Minden PNG az SVG forrásokból készült; ha bármelyik méret hiányzik,
+    a forrás-SVG-ből tetszőleges méretben exportálható (pl. Inkscape,
+    rsvg-convert, Figma).
+  - A név és a logó saját, otthoni használatra kész. Ha a projekt valaha
+    nyilvános lesz, érdemes védjegy- és domainellenőrzést végezni.
+
+================================================================================

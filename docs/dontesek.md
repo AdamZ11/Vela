@@ -1,0 +1,68 @@
+# Döntési napló
+
+Itt van minden olyan döntés, ami a kódból nem derül ki. Új döntésnél új sort írunk; régit nem
+törlünk, hanem „felülírva: …” megjegyzéssel jelöljük.
+
+## 2026. december 10. – Alapok
+
+### Platformok és felépítés
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Repó | Monorepo; a szerver, a Windows app és az Android app külön projekt, saját mappában | egy helyen a közös kód (motor, tokenek, API), mégis külön buildelhető |
+| Lejátszó felület | **Flutter**, a két app közös csomagokkal (`packages/`) | egy felületi kód, azonos megjelenés és animáció mindkét platformon |
+| Hangmotor | **Rust**, közös a két appban (`engine/`) | a hangminőség nem a felületen múlik; egy motor, natív sebesség |
+| Windows hang | WASAPI kizárólagos + megosztott, **ASIO** (natív DSD), DoP tartalékként | audiofil DAC-okhoz a natív DSD-hez ASIO kell |
+| Android | **Android 10+**; bit-perfect USB csak 14+ (rendszerszintű keverő-beállítás); saját USB-meghajtó **nincs** | a saját USB Audio Class meghajtó túl nagy munka és kockázat |
+| iOS | **nem készül** | – |
+| Szerver | **Rust (axum)**, Dockerben, Debian/Ubuntu | közös kód a motorral, kis bináris |
+| Adatbázis | **PostgreSQL + pgvector**; keresés: unaccent + pg_trgm | hasonlósági keresés (ajánló, rádió), ékezet- és elgépelés-tűrő keresés |
+| Zeneelemzés | külön Python-konténer, **Essentia**, CPU-n | BPM, ütemrács, hangnem (Camelot), hangulat, EBU R128, beágyazási vektor – helyben |
+| Webes admin | **React + Vite + TypeScript** | a CSS tokenek közvetlenül használhatók |
+| Távoli elérés | **csak VPN** (Tailscale / WireGuard) | a szerver nincs kitéve az internetre |
+| Mobiladat | állítható: Eredeti · FLAC 16/48 · Opus 256 · Opus 128; alapból FLAC 16/48. Wi-Fin mindig az eredeti | |
+
+### Környezet (a méretezéshez)
+
+- Szerver: mini PC / NUC, GPU nélkül → az elemzés éjszaka, korlátozott magszámmal fut.
+- Zenetár: 20–100 ezer dal, helyi lemezen **és** NAS-on (SMB/NFS) → a szkennelés nem
+  támaszkodhat csak fájlrendszer-figyelésre, kell időzített / kézi szkennelés is.
+- Felhasználók: 1–5.
+- Teszt DAC: **FiiO BTR17** (USB: PCM és natív DSD; Bluetooth: LDAC). Bluetooth-kimenet soha
+  nem bit-perfect – a jelút ezt pontosan jelzi.
+
+### Termék
+
+| Téma | Döntés |
+|---|---|
+| Szlogen | **nincs**; a leíró mondat marad: „A saját zenetárad, veszteség nélkül.” |
+| Szintmérő vizualizáció | későbbi verzió (a motor kiadja majd a spektrumadatot) |
+| Világos téma | **1.1**; a kód már téma-független tokenekkel készül |
+| Videoklipek | az 1.0 végén, natív videónézettel (valódi HDR) |
+| Extra az 1.0-ban | A/B verzióváltó (ugyanaz az album több minőségben) |
+| Későbbre jegyezve | koncertfilm-fejezetek |
+| Hiányzó képernyők | előbb megnézhető terv, jóváhagyás után kód |
+
+### Munkamód és jog
+
+- Git: minden lépés külön ágon, pull requestként; a tulajdonos nézi át és mergeli.
+- A repó nyilvános, **licenc nélkül** (minden jog fenntartva). Ezért a repóba nem kerül
+  GPL/AGPL kód és nem kerül be az ASIO SDK: ezek buildeléskor töltődnek le, saját használatra.
+  (Érintett: Steinberg ASIO SDK, Essentia – AGPL, Rubber Band – GPL. A tempóillesztés
+  könyvtárát az Automix fejlesztésekor választjuk ki.)
+
+### Az arculati csomag ellentmondásai – feloldás
+
+A csomag szerint a `Vela-arculati-alapok-es-design-rendszer.txt` az irányadó; ennek megfelelően:
+
+1. **Mozgás:** a tokenfájl értékei érvényesek (120 / 200 / 280 / 320 ms, rugó
+   `cubic-bezier(0.3, 1.15, 0.6, 1)`). A funkcióspecifikáció régebbi számai (140 / 220 / 320 /
+   380 ms, erős rugó, hoverre 1,02-es nagyítás) helyett ezek. Az okos keverés ikonjának
+   „0 → 1,2 → 1” csillanása helyett „0 → 1” a rugóval.
+2. **Tipográfia:** a stílusonkénti betűköz és sormagasság a design rendszer 4.3 táblázatából
+   (H1 −1,0 px, H2 −0,6 px stb.); a régi tokenfájl −0,8 px-es H1 értéke elavult.
+3. **Hiányzó tokenek pótolva** a leírásokból: hullámforma szürke (#3F3F46), lejátszófej,
+   sötétítés (45%), félig átlátszó panel (60%), árnyékok, ikonméretek, elrendezési méretek,
+   „veszteséges” minőségszín (a halvány szövegszín).
+4. **Világos téma feltételezései** (a csomag nem adta meg, 1.1-ben ellenőrizni): oldalsáv =
+   alap háttér, hullámforma szürke #D4D4D8, panel fehér 60%.

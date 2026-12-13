@@ -1,0 +1,602 @@
+================================================================================
+  VELA – ARCULATI ALAPOK ÉS DESIGN RENDSZER
+  1. Alapok · 2. Logó · 3. Színek · 4. Tipográfia · 5. Formavilág ·
+  6. Mozgás · 7. Kulcsképernyők
+  Verzió: 1.0 · 2026. december 10.
+================================================================================
+
+Ez a dokumentum a Vela arculatának és felületi rendszerének „alkotmánya”:
+minden döntés egy helyen, indoklással, pontos értékekkel. Ha két dokumentum
+ellentmond egymásnak, ez az irányadó.
+
+Kapcsolódó dokumentumok (ugyanebben a mappában):
+  - Vela-arculat-leiras.txt                 logó geometria, ikonfájlok,
+                                            splash, beépítés platformonként
+  - Vela-funkciok-es-animaciok-leiras.txt   funkciók és teljes animációs
+                                            specifikáció
+  - Vela-lejatszo-leiras.txt                a lejátszó részletesen
+Tokenfájlok: 07-design-tokenek/ (vela-design-tokens.*, vela-motion-tokens.*)
+
+
+DÖNTÉSI NAPLÓ (2026. december 10.)
+  Név és írásmód ......... „Vela” (szövegben), „vela” (a logó betűképe)
+  Személyiség ............ precíz · audiofil · technikai
+  Hangnem ................ tegező
+  Nyelvek ................ magyar (alap) + angol
+  Téma ................... az 1.0 sötét; a világos téma színei most
+                           elkészültek, egy későbbi verzióban kerül be
+  Logó ................... „B – fél vitorla, fél hang”, spektrum kidolgozás
+  Online dalszövegforrás . LRCLIB
+  Szlogen ................ JAVASLAT, jóváhagyásra vár (1.4 pont)
+
+
+================================================================================
+1. ALAPOK
+================================================================================
+
+1.1 MÁRKANÉV ÉS ÍRÁSMÓD
+  - Folyó szövegben, menüben, ablakcímben, áruházban:  Vela
+      „A Vela szervere elérhető.”   „Vela for Windows”
+  - A logó betűképe mindig kisbetűs:  vela   (ez rajz, nem gépelt szöveg)
+  - Csupa nagybetűs „VELA”: NEM használjuk – a technikai, visszafogott
+    karakterhez a kiabálós forma nem illik. Kivétel nincs; a kis, ritkított
+    nagybetűs címkék (pl. „MOST SZÓL”) felirattípusok, nem a márkanév.
+  - Ragozás: Vela, Velát, Velával, Velában, Vela-szerver (kötőjellel
+    összetett szóban: Vela-fiók, Vela-app).
+  - Admin felület neve: „Vela Admin” (szövegben), logóban „vela | admin”.
+  - Platformnevek: „Vela Windowsra”, „Vela Androidra”, „Vela iOS-re”;
+    angolul „Vela for Windows / Android / iOS”.
+  - Domain/szervernév példák: vela-01, vela.sajatdomain.hu.
+
+1.2 SZEMÉLYISÉG: PRECÍZ · AUDIOFIL · TECHNIKAI
+  A Vela egy műszer a zenéhez: pontosan megmondja, mi szól, milyen
+  minőségben és milyen úton – és utána nem áll a zene útjába.
+
+  Jelző        Amit jelent                          Amit NEM jelent
+  ----------   ----------------------------------   ---------------------------
+  Precíz       pontos számok mértékegységgel,       hideg, bonyolult, túlzsúfolt
+               következetes elnevezések,            táblázat-felület
+               semmi „kb.” ahol tudjuk a pontosat
+  Audiofil     a hangminőség mindig látható         sznob, kirekesztő, szakzsargon
+               (formátum, jelút, bit-perfect),      magyarázat nélkül
+               a hang elsőbbséget kap a díszítéssel
+               szemben
+  Technikai    műszeres megjelenés: monospace       gépies, személytelen, rideg
+               adatok, egyenes vonalak, rövid,
+               határozott mozgás
+
+  A személyiségből következik:
+    - Szöveg: rövid, tárgyszerű, pontos; a szakkifejezés mellé – ahol kell
+      – egy rövid magyarázat (1.3, glosszárium).
+    - Szín: a felület fekete-fehér; a szín információ (minőség, állapot,
+      aktív elem), nem dekoráció. A spektrum a márka „jelzőfénye”.
+    - Mozgás: gyors (120–320 ms), pontos, minimális túllövéssel; nincs
+      pattogás, nincs hoverre nagyítás (6. fejezet).
+    - Képi világ: a borítók és a hullámforma adják a látványt; a felület
+      keretez, nem versenyez velük.
+
+1.3 HANGNEM: TEGEZŐ, TÁRGYSZERŰ
+  Alapszabályok:
+    - Tegezünk, de nem haverkodunk. „Válassz szervert.” – nem „Hé, válassz
+      egy szervert! 🎉”.
+    - Gombon ige vagy főnév, röviden: „Lejátszás”, „Mentés”, „Belépés”,
+      „Átmenet kihagyása”. Nem: „Kattints ide a mentéshez”.
+    - Hibaüzenet = mi történt + mit tehetsz. „Az USB DAC leválasztva. A
+      lejátszás szünetel.” + [Folytatás a hangszórón].
+    - Nincs felkiáltójel rendszerüzenetben, nincs emoji.
+    - Szakkifejezés első előfordulásnál magyarázattal (súgóbuborék):
+      „Bit-perfect – a jel módosítás nélkül jut el a DAC-ig.”
+
+  Számok, mértékegységek (magyar felület):
+    - tizedesvessző: 5,6448 MHz · 2,1 TB · −4 dB
+    - ezres tagolás nem törő szóközzel: 16 902 dal
+    - mintavétel: kHz (44,1 kHz), DSD-nél MHz is (DSD128 · 5,6448 MHz)
+    - formátumcímke: FLAC 24/96, ALAC 24/48, DSD128 – perjellel,
+      a mintavétel kHz nélkül (szakmai rövidítés)
+    - idő: 6:07, 1:32:10; hátralévő: −4:06
+    - dátum: 2026. dec. 10.; relatív: „ma 04:12”, „tegnap”, „3 napja”
+    - tempó, hangnem: 92 BPM · 8A (Camelot)
+  Angol felületen: tizedespont (5.6448 MHz), vessző ezres tagolás
+  (16,902), dátum: Dec 10, 2026.
+
+  Mintamondatok:
+    Üres zenetár:   „Még nincs zene a zenetárban. Adj hozzá egy mappát az
+                     admin felületen.”
+    Szkennelés:     „Szkennelés folyamatban · 2 418 / 3 960 fájl”
+    Siker:          „Mentve.” / „Hozzáadva a listához: Hi-Res esti
+                     válogatás”
+    Hiba:           „A fájl nem található: 03 Fekete tenger.dsf. Ugrás a
+                     következőre.”
+    Megerősítés:    „Törlöd a listát? A dalok a zenetárban maradnak.”
+                     [Törlés] [Mégse]
+
+  Glosszárium (magyar → angol felületi kifejezések):
+    Zenetár → Library · Lejátszási sor → Queue · Lejátszási lista →
+    Playlist · Okos lista → Smart playlist · Okos keverés → Smart shuffle ·
+    Automix → Automix · Átúsztatás → Crossfade · Automatikus folytatás →
+    Autoplay · Felfedezés → Discover · Napi mix → Daily mix · Végtelen
+    rádió → Endless radio · Dalszöveg → Lyrics · Jelút → Signal path ·
+    Bit-perfect → Bit-perfect · Kimeneti eszköz → Output device ·
+    Hangszínszabályzó → Equalizer · Hangerő-kiegyenlítés → Volume leveling
+    (ReplayGain) · Hézagmentes lejátszás → Gapless playback · Mintavétel →
+    Sample rate · Bitmélység → Bit depth · Szkennelés → Scan · Helyi
+    elemzés → Local analysis · Átkódolás → Transcoding · Kizárólagos mód →
+    Exclusive mode.
+  Márkanevesített funkciók (nem fordítjuk): Automix, Connect.
+
+1.4 SZLOGEN (JAVASLAT – JÓVÁHAGYÁSRA VÁR)
+  Fő szlogen (rövid):         Bitről bitre.           EN: Bit for bit.
+    Miért: a bit-perfect lényegét mondja ki két szóban, pontos és
+    technikai, és mindkét nyelven ugyanazt jelenti. Splash alá, áruházi
+    alcímbe, névjegy oldalra.
+  Leíró mondat (hosszabb):    A saját zenetárad, veszteség nélkül.
+                              EN: Your library, lossless.
+    Belépő képernyő, áruházi leírás első mondata, admin bejelentkezés.
+  Alternatíva:                Úgy szól, ahogy felvették.
+                              EN: As it was recorded.
+  Használat: a szlogen sosem kerül a logóba, mindig külön szövegsor,
+  Inter 400, másodlagos színben, a logótól legalább a jel magasságának
+  felével lejjebb.
+
+1.5 NYELVEK
+  - Alap: magyar; választható: angol. A nyelv a Beállításokban állítható,
+    alapértéke a rendszer nyelve (magyar rendszeren magyar, minden más
+    esetben angol).
+  - A webes admin is kétnyelvű, felhasználónként külön beállítással.
+  - Fordítás kulcsalapú (pl. player.automix.skip), külön nyelvi fájlokban;
+    a dalok, előadók, albumok nevét soha nem fordítjuk.
+  - Tervezési szabály: minden szövegnek legyen +30% hely (az angol és a
+    magyar hossza eltér; a magyar összetett szavak hosszúak, pl.
+    „Hangerő-kiegyenlítés”). Gombok, chipek nem vághatnak le szót –
+    tördelés vagy rövidebb változat (külön kulcs) kell.
+  - Számok, dátumok, mértékegységek a nyelv szerint formázódnak (1.3).
+  - Később bővíthető (pl. német) új nyelvi fájllal, kód változtatása
+    nélkül.
+
+1.6 CÉLKÖZÖNSÉG
+  Elsődleges: a tulajdonos – saját szervert üzemeltető, igényes hallgató,
+  akinek a gyűjteménye nagyrészt veszteségmentes (FLAC, DSD, AIFF, ALAC),
+  DAC-ot használ, és fontos neki, hogy pontosan tudja, mi szól.
+  Másodlagos: a család és ismerősök, akik meghívóval kapnak hozzáférést –
+  nekik egyszerűen kell működnie, a technikai részletek ne zavarjanak
+  (a jelút-adatok ott vannak, de nem tolakodnak).
+  Szituációk: esti hallgatás DAC-kal a nappaliban (Windows), útközben
+  offline letöltéssel (mobil), a telefon mint távirányító (Connect).
+
+1.7 VERSENYTÁRSAK ÉS MEGKÜLÖNBÖZTETÉS
+  Akikhez a felhasználó viszonyít:
+    - Streaming szolgáltatások (Tidal, Qobuz, Spotify, Apple Music):
+      kényelmes felület, ajánlás – de nem a saját fájljaid, előfizetés,
+      és nem a te kezedben van a gyűjtemény.
+    - Audiofil könyvtárkezelők (pl. Roon): erős zenetár-kezelés, de
+      fizetős, zárt ökoszisztéma.
+    - Saját üzemeltetésű lejátszók (pl. Jellyfin, Navidrome, Plex /
+      Plexamp): szabad, otthoni – de a hangminőség és a vizuális
+      kidolgozás többnyire másodlagos.
+  A Vela pozíciója: a streaming szolgáltatások kényelme és a profi
+  felület, a saját gyűjteményen, audiofil pontossággal, felhő nélkül.
+  Megkülönböztető elemek:
+    1. Látható hangminőség: formátum, jelút, bit-perfect, natív DSD –
+       mindig, minden szinten.
+    2. Helyi AI: Automix tempó- és hangnem-illesztéssel, okos keverés,
+       ajánló – mind a saját szerveren, adat nem megy ki.
+    3. Zene és videoklip egy helyen, ugyanazzal a minőségi szemlélettel.
+    4. Saját, felismerhető arculat (vitorla + spektrumsávok), nem egy
+       általános „sötét zenei app”.
+
+
+================================================================================
+2. LOGÓ
+================================================================================
+
+2.1 VÁLTOZATOK  (01-logo/svg/)
+  Teljes logó, vízszintes (ELSŐDLEGES) .. vela-lockup-horizontal-*.svg
+      jel + betűkép egymás mellett – fejlécek, oldalsáv, dokumentumok
+  Teljes logó, álló ..................... vela-lockup-stacked-*.svg
+      jel fölül, betűkép alatta – splash, névjegy, négyzetes helyek
+  Csak a jel ............................ vela-mark-*.svg
+      appikon, profilkép, ahol a név máshol már látszik
+  Egyszerűsített kis jel ................ vela-glyph-*.svg
+      16–32 px: favicon, tálcaikon, értesítés (3 sáv a 4 helyett)
+  Csak a felirat (betűkép) .............. vela-wordmark-*.svg
+      széles, alacsony helyek, ahol a jel már látszik
+  Admin logó ............................ vela-admin-lockup-*.svg
+      kizárólag a webes admin felületen
+
+2.2 SZÍNVÁLTOZATOK
+  Színes, sötét alapra (-dark) ..... fehér vitorla + spektrum sávok
+                                     (#F4F4F5; #F0C46A #F5906B #EC6F9B #A78BFA)
+  Színes, világos alapra (-light) .. fekete vitorla + mélyebb spektrum
+                                     (#0A0A0C; #C7861A #E0663D #D04479 #7353DB)
+  Egyszínű fehér (-mono-white) ..... fotó vagy színes háttér fölé
+  Egyszínű fekete (-mono-black) .... egyszínű nyomtatás, gravírozás
+  Szürkeárnyalatos (-grayscale) .... iOS színezett ikon, szürke nyomtatás
+
+2.3 SZABÁLYOK
+  Szabad tér (védőzóna):
+    - Alapszabály: a logó körül minden oldalon legalább a jel
+      magasságának 45%-a üresen marad.
+    - Szűkös felületi helyen (fejléc, oldalsáv) a minimum a jel
+      magasságának 25%-a.
+  Minimális méretek képernyőn:
+    teljes jel (4 sávos) 24 px magas · kis jel 16 px · vízszintes logó
+    96 px széles · álló logó 64 px széles · betűkép 48 px · admin logó
+    160 px.
+  Nyomtatásban: jel 8 mm, vízszintes logó 25 mm.
+  Tilos: sávok sorrendjének/színének cseréje, forgatás, torzítás,
+  árnyék/ragyogás a hivatalos jelen, sötét változat világos alapon,
+  a betűkép újragépelése betűtípussal, a szlogen beépítése a logóba.
+
+2.4 FÁJLFORMÁTUMOK
+  - Mester: SVG (01-logo/svg/) – a weben, az admin felületen és minden
+    újraméretezéshez ezt használd.
+  - PNG: átlátszó háttérrel, nagy felbontásban (01-logo/png/).
+  - Platformformátumok: ICO (Windows), Android res mappák, iOS appiconset,
+    favicon.ico + favicon.svg + PWA ikonok (02-ikonok/).
+  - Az SVG-k betűtípus nélküliek (a betűkép is rajzolt útvonal), így
+    bárhol pontosan ugyanúgy jelennek meg.
+
+
+================================================================================
+3. SZÍNEK
+================================================================================
+
+3.1 SZEREPEK
+  Elsődleges akció: FEHÉR (#F4F4F5) – a lejátszás gomb, a fő gomb
+    („Belépés”, „Mentés”), rajta fekete (#0A0A0C) ikon/szöveg (18,0 : 1).
+    Miért fehér és nem színes: a technikai, visszafogott karakterhez a
+    monokróm akció illik; így a szín megmarad információnak.
+  Kiemelő szín: BOROSTYÁN (#F0C46A) – aktív állapot (Automix be,
+    kiválasztott elem kerete, ejtési hely húzáskor), Hi-Res címke, linkek.
+  Márkaspektrum: borostyán → korall → rózsa → ibolya – CSAK a logóban,
+    a funkciójelekben, a hullámforma lejátszott részén, a loaderben és a
+    „most szól” jelzőben. Felületi hátterekre, gombokra nem.
+  Minőségcímkék: Hi-Res = borostyán · DSD = világos ibolya (#C4B5FD) ·
+    CD-minőség = szürke (#D4D4D8) · veszteséges = halvány szürke.
+
+3.2 SÖTÉT TÉMA (1.0)
+  Háttérrétegek:
+    alap ............ #0A0A0C   az ablak/képernyő háttere
+    oldalsáv ........ #0C0C0E   (Windows oldalsáv, admin oldalsáv)
+    kártya .......... #111114   kártyák, lejátszósáv, panelek
+    felugró ......... #1B1B1F   menük, felugró ablakok, alsó lapok,
+                                kijelölt menüpont
+    kiemelt ......... #2A2A2F   aktív szegmens, húzott elem, hover a
+                                felugrón belül
+  Szegélyek: fehér 6% (finom), 8% (alap), 16% (erős – gombok).
+  Szöveg:
+    elsődleges ...... #F4F4F5
+    másodlagos ...... #A1A1AA
+    halvány ......... #8A8A93   (metaadat, időbélyeg, felirat)
+    letiltott ....... #52525B   (letiltott elem; nem kell kontraszt-
+                                követelménynek megfelelnie)
+  Állapotszínek:
+    siker ........... #4ADE80   (szövegként a világosabb #86EFAC)
+    figyelmeztetés .. #FBBF77
+    hiba ............ #F87171
+    információ ...... #60A5FA
+  Állapot-háttér: az állapotszín 8–10%-on a kártya felett, szegély 30–35%.
+
+3.3 VILÁGOS TÉMA (megtervezve, későbbi verzióban kerül be)
+  Háttér: alap #F7F7F8 · kártya #FFFFFF · felugró #FFFFFF (finom
+    árnyékkal) · kiemelt #EDEDF0
+  Szöveg: elsődleges #0A0A0C · másodlagos #52525B · halvány #6B6B74 ·
+    letiltott #A1A1AA
+  Elsődleges akció: FEKETE (#0A0A0C) fehér ikonnal.
+  Kiemelő: szövegként #8A5A00 (sötét borostyán), grafikában (ikon, keret,
+    hullámforma) #C7861A.
+  Spektrum (logó, jelek): #C7861A · #E0663D · #D04479 · #7353DB
+  Minőség: Hi-Res #8A5A00 · DSD #6D28D9 · CD #52525B
+  Állapot: siker #15803D · figyelmeztetés #B45309 · hiba #B91C1C ·
+    információ #1D4ED8
+  Váltás: Beállítások → Megjelenés → Sötét / Világos / Rendszer szerint.
+  Technika: a CSS tokenek [data-theme="light"] alatt felülíródnak
+  (07-design-tokenek/vela-design-tokens.css).
+
+3.4 KONTRASZT-ELLENŐRZÉS (WCAG 2.x, mért értékek)
+  Követelmény: normál szöveg ≥ 4,5 : 1 (AA), nagy szöveg (≥ 24 px, vagy
+  ≥ 18,66 px félkövér) és UI-elemek ≥ 3 : 1, AAA = ≥ 7 : 1.
+
+  SÖTÉT TÉMA           alap     kártya   felugró  kiemelt   minősítés (kártyán)
+                       #0A0A0C  #111114  #1B1B1F  #2A2A2F
+  elsődleges #F4F4F5    18,00    17,15    15,62    12,99    AAA
+  másodlagos #A1A1AA     7,72     7,35     6,70     5,57    AAA
+  halvány    #8A8A93     5,78     5,51     5,02     4,17    AA (!)
+  borostyán  #F0C46A    12,07    11,50    10,47     8,71    AAA
+  korall     #F5906B     8,56     8,15     7,43     6,18    AAA
+  rózsa      #EC6F9B     6,89     6,56     5,98     4,97    AA
+  ibolya     #A78BFA     7,27     6,93     6,31     5,25    AA
+  DSD        #C4B5FD    10,71    10,21     9,30     7,73    AAA
+  siker      #4ADE80    11,35    10,82     9,85     8,19    AAA
+  siker sz.  #86EFAC    14,09    13,42    12,23    10,17    AAA
+  figyelm.   #FBBF77    12,08    11,51    10,48     8,72    AAA
+  hiba       #F87171     7,15     6,81     6,21     5,16    AA
+  info       #60A5FA     7,78     7,41     6,75     5,62    AAA
+  letiltott  #52525B     2,56     2,44     2,22     1,85    (letiltott, mentes)
+  Fekete ikon a fehér lejátszás gombon: 18,00 : 1.
+  (!) SZABÁLY: a halvány szöveg a „kiemelt” (#2A2A2F) felületen csak
+      4,17 : 1 – ott a másodlagos (#A1A1AA) színt kell használni.
+
+  Minőségcímkék (szín a saját 10%-os hátterén, a kártya felett):
+    Hi-Res 9,53 · DSD 8,59 · CD 11,12 · siker 11,22 · figyelmeztetés 9,58
+    – mind AAA.
+
+  VILÁGOS TÉMA         alap     kártya   felugró  kiemelt   minősítés (kártyán)
+                       #F7F7F8  #FFFFFF  #FFFFFF  #EDEDF0
+  elsődleges #0A0A0C    18,48    19,78    19,78    16,93    AAA
+  másodlagos #52525B     7,22     7,73     7,73     6,62    AAA
+  halvány    #6B6B74     4,93     5,28     5,28     4,52    AA
+  borostyán szöveg #8A5A00 5,54  5,93     5,93     5,07    AA
+  borostyán grafika #C7861A 2,86 3,06     3,06     2,62    csak grafika/UI (!)
+  korall     #C2410C     4,84     5,18     5,18     4,43    AA (kiemelten nem)
+  rózsa      #BE185D     5,64     6,04     6,04     5,17    AA
+  ibolya     #6D28D9     6,64     7,10     7,10     6,08    AAA
+  siker      #15803D     4,68     5,02     5,02     4,29    AA (kiemelten nem)
+  figyelm.   #B45309     4,69     5,02     5,02     4,30    AA (kiemelten nem)
+  hiba       #B91C1C     6,04     6,47     6,47     5,54    AA
+  info       #1D4ED8     6,26     6,70     6,70     5,74    AA
+  (!) A #C7861A borostyán világos alapon csak ikonra, keretre, grafikára
+      jó (UI 3 : 1 a kártyán), szövegre a #8A5A00 kell. Korall, siker és
+      figyelmeztetés szöveg a „kiemelt” felületen nem éri el a 4,5-öt –
+      ott ikon + elsődleges szöveg legyen.
+
+  A szín soha nem az egyetlen jelzés: minden állapotnak szövege vagy
+  ikonja is van (pl. „Bit-perfect” felirat, nem csak zöld szín).
+
+3.5 BORÍTÓSZÍN MINT HÁTTÉR
+  A teljes lejátszó, az album fejléc és a dalszöveg nézet hátterét a
+  borító színeiből számoljuk:
+    1. a borítóból 2–3 domináns szín (k-means, kis felbontáson),
+    2. a színek világossága max. 35%-ra, telítettsége max. 70%-ra
+       korlátozva (sötét téma), hogy a fehér szöveg kontrasztja ≥ 7 : 1
+       maradjon,
+    3. nagy, elmosott radiális foltokként az alap (#0A0A0C) fölött,
+    4. dalváltáskor 600 ms áttűnés.
+  A számolást a szerver végzi a szkenneléskor (a borító mellé mentve),
+  így az app azonnal használhatja.
+
+
+================================================================================
+4. TIPOGRÁFIA
+================================================================================
+
+4.1 BETŰTÍPUSOK
+  Címek: Inter Display (az Inter család optikai „kijelző” változata –
+    nagy méretben szorosabb, karakteresebb).
+  Szövegtörzs és felület: Inter.
+  Technikai adatok: JetBrains Mono – formátumcímkék (FLAC 24/96,
+    DSD128), időtartamok, BPM/hangnem, fájlútvonalak, szervercímek.
+    Ez adja a „műszeres” karaktert.
+  Ékezetek: mindhárom családban teljes magyar készlet (á é í ó ö ő ú ü ű,
+    nagybetűvel is) – ellenőrizve a tervekben.
+  Tartalék (fallback):
+    Windows natív app: Segoe UI Variable (Display / Text), Consolas
+    Android: Roboto / rendszer · iOS: SF Pro / SF Mono (rendszer)
+    Web: system-ui, ui-monospace
+
+4.2 LICENC
+  - Inter és Inter Display: SIL Open Font License 1.1
+  - JetBrains Mono: SIL Open Font License 1.1
+  Mindhárom szabadon használható weben, asztali és mobil appban,
+  beágyazva is, ingyen. Elérhetők a Google Fontsban is.
+  Javaslat: a betűfájlokat a Vela SAJÁT MAGA szolgálja ki (az appba és a
+  szerverre csomagolva, woff2 formátumban), nem a Google szervereiről –
+  így internet nélkül is működik, és nem megy ki kérés harmadik félhez.
+  A licencszöveget (OFL.txt) az app névjegy / licencek oldalán meg kell
+  jeleníteni.
+
+4.3 MÉRETSKÁLA (px; sötét és világos témában azonos)
+  Szerep            Méret  Betű              Vastagság  Sormagasság  Betűköz
+  ----------------  -----  ----------------  ---------  -----------  -------
+  Hős cím (lejátszó)  56   Inter Display     700        1,05         −1,8 px
+  Kijelző (album)     48   Inter Display     700        1,05         −1,5 px
+  H1 oldalcím         36   Inter Display     700        1,1          −1,0 px
+  H2 szakaszcím       28   Inter Display     700        1,2          −0,6 px
+  Cím (kártya, panel) 22   Inter             700        1,25         −0,3 px
+  Kis cím             18   Inter             600        1,3          0
+  Szöveg nagy         16   Inter             400        1,5          0
+  Szöveg (alap)       14   Inter             400/500    1,5          0
+  Szöveg kicsi        13   Inter             400        1,45         0
+  Metaadat            12   Inter             400/500    1,4          0
+  Felirat / címke     11   Inter             500        1,3          +1,5 px*
+  Technikai adat    11–14  JetBrains Mono    500        1,3          0
+  * NAGYBETŰS kis címkéknél (pl. „MOST SZÓL”) +1,2–1,5 px ritkítás.
+  Mobilon a skála ugyanaz, kivéve: hős cím 24–28, kijelző 26–34.
+  Minimum: olvasandó szöveg 12 px; 11 px csak nagybetűs címke és
+  monospace címke lehet.
+
+4.4 PARAMÉTEREK
+  - Vastagságok: 400 (szöveg), 500 (kiemelt szöveg, gomb), 600 (kis
+    cím), 700 (címek). 300 csak a zárolt képernyős óránál.
+  - Számok: táblázatos számjegyek (font-variant-numeric: tabular-nums)
+    minden időnél, számlálónál, táblázatban – így nem „ugrálnak”
+    a számjegyek lejátszás közben.
+  - Sorhossz: hosszú szövegben (leírás, súgó) max. 72 karakter.
+  - Csonkolás: egysoros címeknél „…” a végén, a teljes cím súgóban;
+    előadónév soha nem csonkolódik egy szónál rövidebbre.
+  - Dalszöveg: Inter Display 700, aktív sor 34–44 px, a többi 26–30 px.
+
+
+================================================================================
+5. FORMAVILÁG
+================================================================================
+
+5.1 SARKOK (lekerekítés, px)
+  címke / minőségchip 4 · vezérlő (gomb, mező) 8 · kis borító (≤ 56 px) 6 ·
+  kártya 12 · nagy borító 10–14 · panel (sorpanel, felugró) 16 ·
+  alsó lap (mobil) 24 felül · pill (chip, Automix gomb) 999 · kör (lejátszás
+  gomb, avatar).
+  Karakter: enyhén kerek – a technikai karakterhez nem túl puha; a
+  lekerekítés a logó lekerekített sávjait visszhangozza.
+
+5.2 TÉRKÖZRENDSZER
+  4 px-es alaprács: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48.
+  Tipikus értékek: elemen belüli rés 8–12 · kártya belső margó 16–20 ·
+  szakaszok között 24–32 · oldal széle 24 (mobil 20), 40 (asztali).
+  Érintési célterület: legalább 44 × 44 px (mobil és Windows érintés).
+
+5.3 MÉLYSÉG
+  - Rétegszín az elsődleges eszköz (3.2): minél „feljebb” van valami,
+    annál világosabb a felülete.
+  - Árnyék csak lebegő elemen: felugró menü, mini lejátszó, alsó lap,
+    nagy borító a lejátszóban (0 24–40 px 60–90 px, fekete 50–60%).
+  - Üveghatás (glassmorphism): NEM része az arculatnak. Egyetlen
+    kivétel: a borítószínű háttér fölötti panelek (lejátszó jobb panel,
+    dalszöveg) félig átlátszó sötét réteget kapnak (#0A0A0C 55–60%),
+    elmosás nélkül.
+  - Szegély: 1 px, fehér 6–16% – ez választja el a rétegeket, nem az
+    árnyék.
+
+5.4 IKONOK
+  - Felületi ikonok: vonalas (outline), 24 px rács, 1,7 px vonal,
+    lekerekített vég és sarok. Ajánlott család: Lucide (ISC licenc,
+    ingyenes, nagy készlet, pont ez a stílus); a terveken használt
+    ikonok ezzel egyeznek.
+  - Kitöltött ikon csak aktív állapotban: lejátszás ▶ (a fehér
+    gombon), kedvenc szív (kitöltve rózsa színnel), lejátszás előző /
+    következő a lejátszó nagy gombjainál.
+  - Funkciójelek (05-funkcio-ikonok/): a Vela saját 11 jele (Automix,
+    okos keverés, dalszöveg…) – ezek NEM cserélhetők Lucide ikonra,
+    ezek a márka részei.
+  - Méretek: 16 (sűrű lista), 18–20 (gomb), 22–24 (fő vezérlők).
+
+5.5 ALBUMBORÍTÓK
+  - Arány mindig 1:1, vágás középről, sosem torzítva.
+  - Keret nincs; finom 1 px fehér 6% szegély csak sötét borítóknál
+    (hogy elváljon a háttértől).
+  - Lekerekítés méret szerint (5.1).
+  - Árnyék csak a hős borítón (lejátszó, album fejléc).
+  - Helyőrző (nincs borító): a #1B1B1F felületen a Vela kis jel 30%-on,
+    vagy az album nevéből generált kétszínű minta.
+  - A borító színe háttérként: IGEN – teljes lejátszó, album fejléc,
+    dalszöveg nézet, mobil lejátszó (szabályok: 3.5). Listákban,
+    rácsokban nem.
+  - Videoklipek: 16:9, lekerekítés 10, bal felső sarokban felbontás
+    címke (4K HDR), jobb alsóban időtartam.
+
+
+================================================================================
+6. MOZGÁS
+================================================================================
+
+6.1 KARAKTER: GYORS, PONTOS, NEM PATTOGÓS
+  A technikai személyiséghez igazítva (a tokenek frissítve):
+    gyors 120 ms (hover, kapcsoló) · alap 200 ms (áttűnés) ·
+    lassú 280 ms (panel, átrendeződés) · oldal 320 ms · környezeti 1200 ms
+  Görbék: standard cubic-bezier(0.2, 0, 0, 1) · belépés (0.05, 0.7, 0.1, 1)
+    · kilépés (0.3, 0, 0.8, 0.15) · rugó (0.3, 1.15, 0.6, 1) – csak
+    minimális túllövés, csak „beálláskor” (pl. húzott sor elengedése).
+  Nincs: hoverre nagyítás, pattogó gombok, díszítő parallax, pulzáló
+    lejátszás gomb.
+  Csökkentett mozgás rendszerbeállításnál minden elmozdulás kikapcsol.
+
+6.2 ZENEI ELEMEK
+  Hullámforma-tekerő: IGEN – a lejátszó fő eleme (a helyi elemzés
+    hangossági burkolójából), az Automix-szakasz jelölésével.
+  „Most szól” jelző: IGEN – 3 spektrumsáv a listában, 0,9 s ciklus.
+  Hangvizualizáció: OPCIONÁLIS – „Szintmérő” mód a teljes lejátszóban
+    (valódi, valós idejű spektrum, 4 spektrumszínű oszlopcsoport,
+    műszeres megjelenés), alapból kikapcsolva. Díszítő, nem valós adatra
+    épülő vizualizáció nincs.
+  Pulzáló lejátszás gomb: NEM – a gomb statikus; az élő jelzést a
+    hullámforma és a „most szól” sávok adják.
+  Márkás betöltés: Vela loader (4 sáv) és a töltő splash.
+
+  A részletes, képernyőnkénti specifikáció: Vela-funkciok-es-animaciok-
+  leiras.txt 5. fejezet és Vela-lejatszo-leiras.txt 10. fejezet. Az ott
+  szereplő időtartamokat a fenti értékekre kell kerekíteni (pl. 220 → 200,
+  320 → 280, 380 → 320 ms); a tokenfájlok már a frissített értékeket
+  tartalmazzák.
+
+
+================================================================================
+7. KULCSKÉPERNYŐK
+================================================================================
+
+7.1 ÁLLAPOT – MI VAN KÉSZ ÉS MI HIÁNYZIK
+  Jelmagyarázat: [KÉSZ] megtervezve · [RÉSZBEN] van, de bővítendő ·
+  [HIÁNYZIK] még nincs terv
+
+  Képernyő                         Windows      Mobil        Admin (web)
+  -------------------------------  -----------  -----------  -----------
+  Belépés                          KÉSZ         KÉSZ         KÉSZ
+  Regisztráció (meghívóval)        HIÁNYZIK     HIÁNYZIK     HIÁNYZIK*
+  Főoldal (ajánlás, legutóbbi)     KÉSZ         KÉSZ         –
+  Felfedezés / ajánló              KÉSZ         HIÁNYZIK     –
+  Keresés, kategóriánként          HIÁNYZIK     HIÁNYZIK     –
+  Album oldal                      KÉSZ         KÉSZ         (metaadat KÉSZ)
+  Előadó oldal                     HIÁNYZIK     HIÁNYZIK     –
+  Előadók listája szűréssel        KÉSZ         RÉSZBEN**    –
+  Lejátszási lista oldal           KÉSZ (szerk.) HIÁNYZIK    –
+  Lejátszósáv + teljes lejátszó    KÉSZ         KÉSZ         –
+  Dalszöveg                        KÉSZ         KÉSZ         –
+  Saját könyvtár (zenetár)         RÉSZBEN***   KÉSZ         –
+  Videoklipek                      KÉSZ         KÉSZ         –
+  Beállítások                      KÉSZ (hang)  KÉSZ         KÉSZ
+  Connect eszközválasztó           RÉSZBEN      KÉSZ         –
+  Hiba- és üres állapotok          RÉSZBEN      HIÁNYZIK     –
+  * az admin oldalon a meghívó létrehozása; ** a mobil zenetár
+  „Előadók” füle; *** a Windows oldalsáv Albumok / Dalok / Mappák nézete
+
+7.2 A HIÁNYZÓ KÉPERNYŐK TARTALMA (tervezési feladatlista)
+  Regisztráció meghívóval
+    A Vela zárt rendszer: nincs nyílt regisztráció. Az admin meghívó
+    linket vagy QR-kódot készít (érvényesség, szerepkör, minőségi
+    korlátok). A meghívott: link megnyitása → név, felhasználónév,
+    jelszó (erősségjelző) → nyelv → kész, automatikus belépés.
+    Admin oldalon: „Meghívó link” ablak (lejárat, egyszer / többször
+    használható, szerepkör).
+  Keresés kategóriánként
+    Mező fókuszban: legutóbbi keresések, gyors szűrők. Gépelés közben
+    élő találatok: „Legjobb találat” nagy kártya, majd szekciók: Dalok ·
+    Albumok · Előadók · Lejátszási listák · Videoklipek · Dalszövegben
+    (szövegrészlet kiemelve). Szűrő chipek a kategóriákhoz és a
+    minőséghez. Ékezetfüggetlen, elgépelés-tűrő. Üres találat:
+    javaslatok.
+  Előadó oldal
+    Fejléc (kép vagy generált avatar, név, albumszám, összes hallgatás),
+    „Lejátszás” és „Rádió” gomb, Népszerű dalok (saját hallgatás
+    alapján), Albumok (évszám, minőség), Kislemezek/EP, Videoklipek,
+    Közreműködések, Hasonló előadók (helyi elemzésből).
+  Lejátszási lista oldal (olvasó nézet, mobil)
+    A Windows szerkesztő mobil párja: mozaik borító, cím, leírás,
+    Lejátszás / Okos keverés / Automix / Letöltés, számlista; szerkesztés
+    gombra a húzható nézet.
+  Saját könyvtár (Windows)
+    Albumok rács (rendezés, minőségszűrő), Dalok táblázat (oszlopok:
+    cím, előadó, album, formátum, BPM, hangnem, idő, hallgatás;
+    oszlopok ki-be kapcsolhatók), Mappák (a szerver mappaszerkezete
+    böngészhetően).
+  Mobil Felfedezés
+    A Windows felfedezés mobil változata: Napi mix kártyák vízszintes
+    sorban, végtelen rádió, hangulat chipek.
+  Hiba- és üres állapotok
+    Nincs kapcsolat a szerverrel (újrapróbálás visszaszámlálóval,
+    offline zenék elérhetők) · üres zenetár · üres lista · keresés
+    találat nélkül · fájl nem található · DAC leválasztva (kész) ·
+    elemzés folyamatban (Automix korlátozott).
+
+7.3 RESZPONZÍV ELRENDEZÉS (töréspontok)
+  telefon        0–419 px     egyoszlopos, alsó tabsáv, mini lejátszó
+  nagy telefon   420–599 px   2 oszlopos rácsok
+  tablet         600–899 px   oldalsáv ikonokra szűkül, 3–4 oszlop
+  kompakt asztali 900–1199 px  oldalsáv teljes, a lejátszó jobb panele
+                               a borító alá kerül
+  asztali        1200–1439 px teljes elrendezés
+  széles         1440 px-től  tartalom max. 1360 px, középre igazítva
+  Szabály: semmi nem lóghat ki vízszintesen; széles táblázat saját
+  görgetődobozban; a gombsorok tördelődnek; az oldalsáv keskeny
+  kijelzőn a tartalom fölé kerül.
+
+
+================================================================================
+NYITOTT KÉRDÉSEK (egyeztetésre)
+================================================================================
+  1. Szlogen: „Bitről bitre.” jóváhagyása (vagy másik a 1.4 pontból).
+  2. A hiányzó képernyők (7.2) sorrendje – javaslat: Keresés → Előadó
+     oldal → Regisztráció meghívóval → hiba- és üres állapotok →
+     Saját könyvtár (Windows) → mobil Felfedezés és lista oldal.
+  3. „Szintmérő” vizualizáció: kell-e az 1.0-ba, vagy később.
+  4. A világos téma bevezetésének ideje (1.1 vagy 2.0).
+
+================================================================================

@@ -1,0 +1,29 @@
+:root {
+  --vela-duration-instant: 80ms;
+  --vela-duration-fast: 120ms;
+  --vela-duration-base: 200ms;
+  --vela-duration-slow: 280ms;
+  --vela-duration-slower: 480ms;
+  --vela-duration-page: 320ms;
+  --vela-duration-ambient: 1200ms;
+  --vela-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --vela-easing-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --vela-easing-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --vela-easing-spring: cubic-bezier(0.3, 1.15, 0.6, 1);
+  --vela-easing-linear: linear;
+  --vela-easing-sine: cubic-bezier(0.37, 0, 0.63, 1);
+  --vela-distance-xs: 4px;
+  --vela-distance-sm: 8px;
+  --vela-distance-md: 16px;
+  --vela-distance-lg: 24px;
+  --vela-distance-xl: 48px;
+  --vela-stagger-list: 30ms;
+  --vela-stagger-grid: 40ms;
+  --vela-stagger-max-items: 12;
+  --vela-scale-press: 0.97;
+  --vela-scale-hover: 1.0;
+  --vela-scale-cover-open: 1.0;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --vela-duration-fast: 0ms; --vela-duration-base: 0ms; --vela-duration-slow: 0ms; --vela-duration-slower: 0ms; --vela-duration-page: 0ms; --vela-distance-sm: 0px; --vela-distance-md: 0px; --vela-distance-lg: 0px; --vela-distance-xl: 0px; }
+}

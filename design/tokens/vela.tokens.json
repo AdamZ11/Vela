@@ -1,0 +1,252 @@
+{
+  "$comment": "A Vela design tokenek EGYETLEN forrása. Ebből generál a tools/tokens/generate.py (CSS, Dart). Ha két dokumentum ellentmond egymásnak, a design/arculat/00-dokumentacio/Vela-arculati-alapok-es-design-rendszer.txt az irányadó; ez a fájl azt követi. Színek: #RRGGBB vagy #RRGGBBAA (AA = átlátszatlanság).",
+  "version": "1.0.0",
+
+  "color": {
+    "themes": {
+      "dark": {
+        "background": {
+          "base": "#0A0A0C",
+          "sidebar": "#0C0C0E",
+          "card": "#111114",
+          "popover": "#1B1B1F",
+          "elevated": "#2A2A2F"
+        },
+        "text": {
+          "primary": "#F4F4F5",
+          "secondary": "#A1A1AA",
+          "muted": "#8A8A93",
+          "disabled": "#52525B"
+        },
+        "border": {
+          "subtle": "#FFFFFF0F",
+          "default": "#FFFFFF14",
+          "strong": "#FFFFFF29"
+        },
+        "action": {
+          "primary": "#F4F4F5",
+          "onPrimary": "#0A0A0C",
+          "accent": "#F0C46A",
+          "accentText": "#F0C46A",
+          "onAccent": "#0A0A0C"
+        },
+        "brand": {
+          "sail": "#F4F4F5",
+          "amber": "#F0C46A",
+          "coral": "#F5906B",
+          "pink": "#EC6F9B",
+          "violet": "#A78BFA"
+        },
+        "quality": {
+          "hires": "#F0C46A",
+          "dsd": "#C4B5FD",
+          "cd": "#D4D4D8",
+          "lossy": "#8A8A93"
+        },
+        "status": {
+          "success": "#4ADE80",
+          "successText": "#86EFAC",
+          "warning": "#FBBF77",
+          "danger": "#F87171",
+          "info": "#60A5FA"
+        },
+        "player": {
+          "waveformRemaining": "#3F3F46",
+          "playhead": "#F4F4F5",
+          "scrim": "#00000073",
+          "overlayPanel": "#0A0A0C99"
+        }
+      },
+      "light": {
+        "background": {
+          "base": "#F7F7F8",
+          "sidebar": "#F7F7F8",
+          "card": "#FFFFFF",
+          "popover": "#FFFFFF",
+          "elevated": "#EDEDF0"
+        },
+        "text": {
+          "primary": "#0A0A0C",
+          "secondary": "#52525B",
+          "muted": "#6B6B74",
+          "disabled": "#A1A1AA"
+        },
+        "border": {
+          "subtle": "#0A0A0C0F",
+          "default": "#0A0A0C1A",
+          "strong": "#0A0A0C2E"
+        },
+        "action": {
+          "primary": "#0A0A0C",
+          "onPrimary": "#FFFFFF",
+          "accent": "#C7861A",
+          "accentText": "#8A5A00",
+          "onAccent": "#0A0A0C"
+        },
+        "brand": {
+          "sail": "#0A0A0C",
+          "amber": "#C7861A",
+          "coral": "#E0663D",
+          "pink": "#D04479",
+          "violet": "#7353DB"
+        },
+        "quality": {
+          "hires": "#8A5A00",
+          "dsd": "#6D28D9",
+          "cd": "#52525B",
+          "lossy": "#6B6B74"
+        },
+        "status": {
+          "success": "#15803D",
+          "successText": "#15803D",
+          "warning": "#B45309",
+          "danger": "#B91C1C",
+          "info": "#1D4ED8"
+        },
+        "player": {
+          "waveformRemaining": "#D4D4D8",
+          "playhead": "#0A0A0C",
+          "scrim": "#00000073",
+          "overlayPanel": "#FFFFFF99"
+        }
+      }
+    },
+    "tint": {
+      "$comment": "Állapot- és minőségcímkék: háttér = a szín ennyi átlátszatlansággal a kártya felett, szegély ugyanígy (design rendszer 3.2).",
+      "backgroundAlpha": 0.10,
+      "borderAlpha": 0.35
+    },
+    "spectrumStops": [0, 0.35, 0.70, 1],
+    "mood": {
+      "nyugalom": ["#0E7490", "#0B1F3A"],
+      "energia": ["#F59E0B", "#B4231F"],
+      "fokusz": ["#7C3AED", "#1E1B4B"],
+      "esti": ["#DB2777", "#1E1035"]
+    },
+    "coverBackground": {
+      "$comment": "Borítóból számolt háttér (design rendszer 3.5): max. világosság és telítettség, áttűnés dalváltáskor.",
+      "maxLightness": 0.35,
+      "maxSaturation": 0.70,
+      "crossfadeMs": 600
+    }
+  },
+
+  "typography": {
+    "families": {
+      "display": { "name": "Inter Display", "fallback": ["Inter", "Segoe UI Variable Display", "Roboto", "system-ui", "sans-serif"] },
+      "ui": { "name": "Inter", "fallback": ["Segoe UI Variable Text", "Roboto", "system-ui", "sans-serif"] },
+      "mono": { "name": "JetBrains Mono", "fallback": ["Consolas", "ui-monospace", "monospace"] }
+    },
+    "styles": {
+      "hero":      { "family": "display", "size": 56, "weight": 700, "lineHeight": 1.05, "letterSpacing": -1.8 },
+      "display":   { "family": "display", "size": 48, "weight": 700, "lineHeight": 1.05, "letterSpacing": -1.5 },
+      "h1":        { "family": "display", "size": 36, "weight": 700, "lineHeight": 1.1,  "letterSpacing": -1.0 },
+      "h2":        { "family": "display", "size": 28, "weight": 700, "lineHeight": 1.2,  "letterSpacing": -0.6 },
+      "title":     { "family": "ui",      "size": 22, "weight": 700, "lineHeight": 1.25, "letterSpacing": -0.3 },
+      "titleSm":   { "family": "ui",      "size": 18, "weight": 600, "lineHeight": 1.3,  "letterSpacing": 0 },
+      "bodyLg":    { "family": "ui",      "size": 16, "weight": 400, "lineHeight": 1.5,  "letterSpacing": 0 },
+      "body":      { "family": "ui",      "size": 14, "weight": 400, "lineHeight": 1.5,  "letterSpacing": 0 },
+      "bodySm":    { "family": "ui",      "size": 13, "weight": 400, "lineHeight": 1.45, "letterSpacing": 0 },
+      "meta":      { "family": "ui",      "size": 12, "weight": 400, "lineHeight": 1.4,  "letterSpacing": 0 },
+      "caption":   { "family": "ui",      "size": 11, "weight": 500, "lineHeight": 1.3,  "letterSpacing": 0 },
+      "labelCaps": { "family": "ui",      "size": 11, "weight": 500, "lineHeight": 1.3,  "letterSpacing": 1.5, "uppercase": true },
+      "mono":      { "family": "mono",    "size": 12, "weight": 500, "lineHeight": 1.3,  "letterSpacing": 0, "tabularNumbers": true }
+    },
+    "mobileOverrides": {
+      "$comment": "Mobilon a skála ugyanaz, kivéve ezeket (design rendszer 4.3).",
+      "hero": 26,
+      "display": 30
+    },
+    "weights": { "regular": 400, "medium": 500, "semibold": 600, "bold": 700 },
+    "minReadableSize": 12,
+    "longTextMaxChars": 72
+  },
+
+  "radius": {
+    "chip": 4,
+    "control": 8,
+    "coverSmall": 6,
+    "video": 10,
+    "card": 12,
+    "coverLarge": 12,
+    "panel": 16,
+    "sheet": 24,
+    "pill": 999
+  },
+
+  "space": { "1": 4, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24, "8": 32, "10": 40, "12": 48 },
+
+  "layout": {
+    "sidebar": 240,
+    "queuePanel": 400,
+    "nowPlayingPanel": 380,
+    "playerBarHeight": 80,
+    "mobileTabbar": 82,
+    "contentMax": 1360,
+    "pageMarginDesktop": 40,
+    "pageMarginTablet": 24,
+    "pageMarginPhone": 20,
+    "touchTarget": 44,
+    "heroCoverMax": 440,
+    "miniPlayerCompactWidth": 380,
+    "miniPlayerCompactHeight": 96,
+    "miniPlayerCardWidth": 300,
+    "miniPlayerCardHeight": 470
+  },
+
+  "breakpoints": {
+    "phone": 0,
+    "phoneLarge": 420,
+    "tablet": 600,
+    "desktopCompact": 900,
+    "desktop": 1200,
+    "desktopWide": 1440
+  },
+
+  "icon": {
+    "strokeWidth": 1.7,
+    "sizeDense": 16,
+    "sizeButton": 20,
+    "sizeMain": 24,
+    "featureMinSize": 14
+  },
+
+  "elevation": {
+    "$comment": "Árnyék csak lebegő elemen (design rendszer 5.3). A rétegeket a szegély választja el, nem az árnyék.",
+    "floating": { "offsetY": 24, "blur": 60, "color": "#00000080" },
+    "hero":     { "offsetY": 40, "blur": 90, "color": "#00000099" }
+  },
+
+  "motion": {
+    "duration": {
+      "instant": 80,
+      "fast": 120,
+      "base": 200,
+      "slow": 280,
+      "page": 320,
+      "slower": 480,
+      "ambient": 1200
+    },
+    "easing": {
+      "standard": [0.2, 0, 0, 1],
+      "enter": [0.05, 0.7, 0.1, 1],
+      "exit": [0.3, 0, 0.8, 0.15],
+      "spring": [0.3, 1.15, 0.6, 1],
+      "sine": [0.37, 0, 0.63, 1]
+    },
+    "distance": { "xs": 4, "sm": 8, "md": 16, "lg": 24, "xl": 48 },
+    "stagger": { "list": 30, "grid": 40, "maxItems": 12 },
+    "scale": { "press": 0.97 },
+    "special": {
+      "coverBackgroundCrossfade": 600,
+      "lyricsScroll": 420,
+      "nowPlayingIndicatorCycle": 900,
+      "connectHandoffMax": 600,
+      "toastVisible": 4000,
+      "toastUndoVisible": 6000,
+      "tooltipDelay": 500,
+      "automixDefaultCrossfadeSeconds": 8
+    },
+    "reducedMotionMaxFade": 120
+  }
+}

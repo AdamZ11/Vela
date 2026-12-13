@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Vela admin – felhasználók és eszközök</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}*{box-sizing:border-box}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.nv{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;color:#A1A1AA;text-decoration:none;font-size:14px}
+.nv:hover{background:#1B1B1F;color:#F4F4F5}
+.sh{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#8A8A93;padding:20px 12px 6px}
+.card{background:#111114;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:20px}
+.k{font-size:13px;color:#A1A1AA}.v{font-size:30px;font-weight:700;letter-spacing:-1px;margin-top:6px}
+.m{font:500 12px 'JetBrains Mono',monospace}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px}
+.btn{height:38px;padding:0 16px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#F4F4F5;font:500 13px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl th{text-align:left;font-weight:500;color:#8A8A93;font-size:12px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08)}.tbl td{padding:12px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle}.q{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:4px;font:500 11px/1 'JetBrains Mono',monospace;border:1px solid;white-space:nowrap}.hr{color:#F0C46A;background:rgba(240,196,106,.10);border-color:rgba(240,196,106,.35)}.dsd{color:#C4B5FD;background:rgba(196,181,253,.10);border-color:rgba(196,181,253,.35)}.cd{color:#D4D4D8;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)}.ok{color:#86EFAC;background:rgba(74,222,128,.10);border-color:rgba(74,222,128,.35)}.warn{color:#FBBF77;background:rgba(251,191,119,.10);border-color:rgba(251,191,119,.35)}.fl{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#A1A1AA}.in{height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#0C0C0E;color:#F4F4F5;font:14px Inter,sans-serif;padding:0 12px;width:100%}.tg{width:36px;height:20px;border-radius:999px;background:#3F3F46;position:relative;display:inline-block;border:0;padding:0;cursor:pointer}.tg span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#F4F4F5}.tg.on{background:#4ADE80}.tg.on span{left:18px}
+a{color:#F0C46A}a:hover{color:#fff}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; background: #0A0A0C; font-family: 'Inter', sans-serif; color: #F4F4F5">
+
+<aside style="flex: 1 1 248px; max-width: 100%; padding: 22px 12px; border-right: 1px solid rgba(255,255,255,0.07); display: flex; flex-direction: column; background: #0C0C0E">
+<div style="padding: 0 12px 20px"><svg width="150" height="33" viewBox="0 0 292 64" role="img" aria-label="Vela admin"><path d="M8.75 10 L29.75 54 L29.75 18 Z" fill="#F4F4F5" stroke="#F4F4F5" stroke-width="2" stroke-linejoin="round"/><rect x="35.75" y="17.2" width="4" height="32.6" rx="2" fill="#F0C46A"/><rect x="41.25" y="15.1" width="4" height="23.2" rx="2" fill="#F5906B"/><rect x="46.75" y="13.1" width="4" height="13.7" rx="2" fill="#EC6F9B"/><rect x="52.25" y="11" width="4" height="4.3" rx="2" fill="#A78BFA"/><g transform="translate(76 14.4) scale(0.82)"><g fill="none" stroke="#F4F4F5" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 L14 40 L25 12"/><path d="M35.5 26 H62.5 A13.5 13.5 0 1 0 58.5 35.5"/><path d="M74.5 3 V40"/><path d="M86.5 26 A13.5 13.5 0 1 0 113.5 26 A13.5 13.5 0 1 0 86.5 26"/><path d="M113.5 12.5 V40"/></g></g><path d="M186 20 V48" stroke="#3F3F46" stroke-width="1.5" stroke-linecap="round"/><g transform="translate(198 25.2) scale(0.55)"><g fill="none" stroke="#A1A1AA" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 26 A13.5 13.5 0 1 0 30 26 A13.5 13.5 0 1 0 3 26"/><path d="M30 12.5 V40"/><path d="M38.5 26 A13.5 13.5 0 1 0 65.5 26 A13.5 13.5 0 1 0 38.5 26"/><path d="M65.5 3 V40"/><path d="M76 12.5 V40"/><path d="M76 22 A9 9 0 0 1 94 22 V40"/><path d="M94 22 A9 9 0 0 1 112 22 V40"/><path d="M123 12.5 V40"/><path d="M134 12.5 V40"/><path d="M134 24 A11 11 0 0 1 156 24 V40"/></g><circle cx="123" cy="3.2" r="3.2" fill="#A1A1AA"/></g></svg></div>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Áttekintés</a>
+<div class="sh">Tartalom</div>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Zenetár és szkennelés</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>Metaadatok</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videoklipek</a>
+<div class="sh">Rendszer</div>
+<a class="nv" href="#" style="background: #1B1B1F; color: #F4F4F5"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/></svg>Felhasználók és eszközök</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6M17 14l3 3-3 3"/></svg>Átkódolás</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/></svg>Naplók</a>
+<a class="nv" href="#"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Beállítások</a>
+<div style="flex: 1; min-height: 24px"></div>
+<div style="margin: 0 4px; padding: 12px 14px; border-radius: 10px; background: #131316; border: 1px solid rgba(255,255,255,0.07); font-size: 12px; color: #A1A1AA; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; align-items: center; gap: 8px; color: #F4F4F5; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80"></span>vela-01 · online</span>
+<span class="m" style="color: #8A8A93">v1.0.0 · 23 napja fut</span>
+</div>
+</aside>
+
+<main style="flex: 999 1 640px; min-width: 0; padding: 26px 40px 40px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+<div style="flex: 1 1 300px"><h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.8px">Felhasználók és eszközök</h1><p style="margin: 6px 0 0; font-size: 14px; color: #A1A1AA">Ki férhet hozzá a zenetárhoz, milyen eszközökről és milyen minőségben.</p></div>
+<button class="btn">Meghívó link</button>
+<button class="btn" style="background: #F4F4F5; color: #0A0A0C; border-color: #F4F4F5"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Új felhasználó</button>
+</div>
+
+<div class="card" style="padding: 8px 8px 4px">
+<div style="padding: 12px 12px 6px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Felhasználók</h2></div>
+<div style="overflow-x: auto">
+<table class="tbl" style="min-width: 820px">
+<thead><tr><th>Név</th><th>Szerepkör</th><th>Eszközök</th><th>Minőség otthoni hálózaton</th><th>Minőség mobilneten</th><th>Utoljára aktív</th><th></th></tr></thead>
+<tbody>
+<tr><td><span style="display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #3F3F46, #71717A)"></span><span><span style="display: block; font-weight: 600">Péter</span><span style="font-size: 12px; color: #8A8A93">te</span></span></span></td><td><span class="q hr">Admin</span></td><td class="m">3</td><td>Eredeti (bit-perfect)</td><td>Eredeti</td><td class="m" style="color: #86EFAC">most</td><td><a href="#">Szerkesztés</a></td></tr>
+<tr><td><span style="display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #F5906B, #EC6F9B)"></span><span style="font-weight: 600">Anna</span></span></td><td><span class="q cd">Hallgató</span></td><td class="m">2</td><td>Eredeti (bit-perfect)</td><td>FLAC 16/44.1</td><td class="m" style="color: #86EFAC">most</td><td><a href="#">Szerkesztés</a></td></tr>
+<tr><td><span style="display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #A78BFA, #22D3EE)"></span><span style="font-weight: 600">Bence</span></span></td><td><span class="q cd">Hallgató</span></td><td class="m">1</td><td>FLAC 24/96</td><td>AAC 256 kbps</td><td class="m">3 napja</td><td><a href="#">Szerkesztés</a></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div class="card" style="flex: 3 1 480px; min-width: 0; padding: 8px 8px 4px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 12px 12px 6px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Bejelentkezett eszközök</h2><span class="k">6 eszköz</span></div>
+<div style="overflow-x: auto">
+<table class="tbl" style="min-width: 560px">
+<thead><tr><th>Eszköz</th><th>Felhasználó</th><th>App</th><th>Offline letöltések</th><th>Állapot</th><th></th></tr></thead>
+<tbody>
+<tr><td><span style="display: flex; align-items: center; gap: 10px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></svg>Nappali PC</span></td><td>Péter</td><td class="m">Windows 1.0.0</td><td class="m">–</td><td><span class="q ok">Lejátszás</span></td><td><a href="#">Kijelentkeztetés</a></td></tr>
+<tr><td><span style="display: flex; align-items: center; gap: 10px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>Pixel telefon</span></td><td>Péter</td><td class="m">Android 1.0.0</td><td class="m">38 album · 41 GB</td><td><span class="q cd">Online</span></td><td><a href="#">Kijelentkeztetés</a></td></tr>
+<tr><td><span style="display: flex; align-items: center; gap: 10px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>Anna telefonja</span></td><td>Anna</td><td class="m">Android 1.0.0</td><td class="m">6 album · 4 GB</td><td><span class="q ok">Lejátszás</span></td><td><a href="#">Kijelentkeztetés</a></td></tr>
+<tr><td><span style="display: flex; align-items: center; gap: 10px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>iPhone</span></td><td>Bence</td><td class="m">iOS 1.0.0</td><td class="m">–</td><td><span class="q cd">3 napja</span></td><td><a href="#">Kijelentkeztetés</a></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="card" style="flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Új felhasználó alapértelmezései</h2>
+<label class="fl">Minőség otthoni hálózaton<select class="in"><option>Eredeti (bit-perfect)</option><option>FLAC 24/96</option><option>FLAC 16/44.1</option></select></label>
+<label class="fl">Minőség mobilneten<select class="in"><option>FLAC 16/44.1</option><option>Eredeti</option><option>AAC 256 kbps</option></select></label>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px"><span>Offline letöltés engedélyezése</span><button class="tg on" aria-label="Offline letöltés bekapcsolva"><span></span></button></div>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px"><span>Videoklipek elérése</span><button class="tg on" aria-label="Videoklipek elérése bekapcsolva"><span></span></button></div>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px"><span>DSD átkódolása PCM-re, ha az eszköz nem támogatja</span><button class="tg on" aria-label="DSD átkódolás bekapcsolva"><span></span></button></div>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

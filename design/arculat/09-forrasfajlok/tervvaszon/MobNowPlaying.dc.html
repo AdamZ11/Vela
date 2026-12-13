@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Vela mobil – most szól</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}*{box-sizing:border-box}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ib{width:48px;height:48px;border-radius:50%;border:0;background:transparent;color:#F4F4F5;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.mono{font:500 12px 'JetBrains Mono',monospace}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #08080A; font-family: 'Inter', sans-serif; color: #F4F4F5">
+<div style="position: absolute; inset: 0; background: radial-gradient(ellipse 90% 50% at 30% 25%, rgba(29,78,122,0.8), transparent 70%), radial-gradient(ellipse 70% 40% at 80% 70%, rgba(154,209,255,0.14), transparent 70%)"></div>
+<div style="position: relative; height: 844px; display: flex; flex-direction: column; padding: 10px 24px 30px">
+<div style="display: flex; align-items: center; margin: 0 -12px">
+<button class="ib" aria-label="Most szól bezárása"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<div style="flex: 1; text-align: center; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: #A1A1AA">Lejátszás innen</span><span style="font-size: 13px; font-weight: 600">Fekete tenger</span></div>
+<button class="ib" aria-label="További lehetőségek"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+</div>
+
+<div style="margin-top: 18px; width: 342px; height: 342px; border-radius: 12px; background: radial-gradient(circle at 30% 70%, #9AD1FF 0 10%, transparent 11%), radial-gradient(ellipse at 50% 110%, #1D4E7A 0 40%, transparent 41%), linear-gradient(170deg, #12324F, #071624); box-shadow: 0 30px 60px rgba(0,0,0,0.55)"></div>
+
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 28px">
+<div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px">Fekete tenger</h1><p style="margin: 4px 0 0; font-size: 15px; color: #D4D4D8">Lidia Mare</p></div>
+<button class="ib" aria-label="Kedvencekhez ad" style="margin-right: -12px; color: #EC6F9B"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill: #EC6F9B"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg></button>
+</div>
+
+<button style="margin-top: 14px; align-self: flex-start; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(196,181,253,0.4); background: rgba(196,181,253,0.10); color: #C4B5FD; cursor: pointer" class="mono"><span style="width: 7px; height: 7px; border-radius: 50%; background: #4ADE80"></span>DSD128 · natív · bit-perfect<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px"><path d="M9 18l6-6-6-6"/></svg></button>
+
+<div style="margin-top: 22px; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 5px; border-radius: 5px; background: rgba(255,255,255,0.16)"><div style="position: relative; width: 33%; height: 5px; border-radius: 5px; background: #F4F4F5"><span style="position: absolute; right: -6px; top: -4px; width: 13px; height: 13px; border-radius: 50%; background: #F4F4F5"></span></div></div>
+<div class="mono" style="display: flex; justify-content: space-between; color: #A1A1AA"><span>2:01</span><span>−4:06</span></div>
+</div>
+
+<div style="margin-top: 12px; display: flex; align-items: center; justify-content: space-between">
+<button class="ib" aria-label="Keverés" style="color: #A1A1AA"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+<button class="ib" aria-label="Előző"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 30px; height: 30px; fill: #F4F4F5"><path d="M19 20L9 12l10-8v16zM5 19V5"/></svg></button>
+<button aria-label="Szünet" style="width: 76px; height: 76px; border-radius: 50%; border: 0; background: #F4F4F5; color: #0A0A0C; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 30px; height: 30px; stroke-width: 2.8"><path d="M8 5v14M16 5v14"/></svg></button>
+<button class="ib" aria-label="Következő"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 30px; height: 30px; fill: #F4F4F5"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg></button>
+<button class="ib" aria-label="Ismétlés" style="color: #A1A1AA"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+</div>
+
+<div style="flex: 1"></div>
+<div style="display: flex; align-items: center; justify-content: space-between">
+<button style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 10px; border-radius: 999px; border: 0; background: rgba(74,222,128,0.12); color: #86EFAC; font: 500 12px Inter, sans-serif; cursor: pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="14" r="3.5"/></svg>USB-C DAC</button>
+<div style="display: flex; gap: 4px; margin-right: -10px">
+<button class="ib" aria-label="Dalszöveg"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg></button>
+<button class="ib" aria-label="Lejátszási sor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h8M18 15v6M15 18h6"/></svg></button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

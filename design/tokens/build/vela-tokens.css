@@ -1,0 +1,283 @@
+/* GENERÁLT FÁJL – ne szerkeszd kézzel. Forrás: design/tokens/vela.tokens.json, generátor: tools/tokens/generate.py */
+
+:root {
+  color-scheme: dark;
+  --vela-color-background-base: #0A0A0C;
+  --vela-color-background-sidebar: #0C0C0E;
+  --vela-color-background-card: #111114;
+  --vela-color-background-popover: #1B1B1F;
+  --vela-color-background-elevated: #2A2A2F;
+  --vela-color-text-primary: #F4F4F5;
+  --vela-color-text-secondary: #A1A1AA;
+  --vela-color-text-muted: #8A8A93;
+  --vela-color-text-disabled: #52525B;
+  --vela-color-border-subtle: rgba(255,255,255,0.06);
+  --vela-color-border-default: rgba(255,255,255,0.08);
+  --vela-color-border-strong: rgba(255,255,255,0.16);
+  --vela-color-action-primary: #F4F4F5;
+  --vela-color-action-on-primary: #0A0A0C;
+  --vela-color-action-accent: #F0C46A;
+  --vela-color-action-accent-text: #F0C46A;
+  --vela-color-action-on-accent: #0A0A0C;
+  --vela-color-brand-sail: #F4F4F5;
+  --vela-color-brand-amber: #F0C46A;
+  --vela-color-brand-coral: #F5906B;
+  --vela-color-brand-pink: #EC6F9B;
+  --vela-color-brand-violet: #A78BFA;
+  --vela-color-quality-hires: #F0C46A;
+  --vela-color-quality-dsd: #C4B5FD;
+  --vela-color-quality-cd: #D4D4D8;
+  --vela-color-quality-lossy: #8A8A93;
+  --vela-color-status-success: #4ADE80;
+  --vela-color-status-success-text: #86EFAC;
+  --vela-color-status-warning: #FBBF77;
+  --vela-color-status-danger: #F87171;
+  --vela-color-status-info: #60A5FA;
+  --vela-color-player-waveform-remaining: #3F3F46;
+  --vela-color-player-playhead: #F4F4F5;
+  --vela-color-player-scrim: rgba(0,0,0,0.45);
+  --vela-color-player-overlay-panel: rgba(10,10,12,0.6);
+  --vela-color-status-success-bg: rgba(74,222,128,0.1);
+  --vela-color-status-success-border: rgba(74,222,128,0.35);
+  --vela-color-status-warning-bg: rgba(251,191,119,0.1);
+  --vela-color-status-warning-border: rgba(251,191,119,0.35);
+  --vela-color-status-danger-bg: rgba(248,113,113,0.1);
+  --vela-color-status-danger-border: rgba(248,113,113,0.35);
+  --vela-color-status-info-bg: rgba(96,165,250,0.1);
+  --vela-color-status-info-border: rgba(96,165,250,0.35);
+  --vela-color-quality-hires-bg: rgba(240,196,106,0.1);
+  --vela-color-quality-hires-border: rgba(240,196,106,0.35);
+  --vela-color-quality-dsd-bg: rgba(196,181,253,0.1);
+  --vela-color-quality-dsd-border: rgba(196,181,253,0.35);
+  --vela-color-quality-cd-bg: rgba(212,212,216,0.1);
+  --vela-color-quality-cd-border: rgba(212,212,216,0.35);
+  --vela-color-quality-lossy-bg: rgba(138,138,147,0.1);
+  --vela-color-quality-lossy-border: rgba(138,138,147,0.35);
+  --vela-gradient-spectrum: linear-gradient(90deg, #F0C46A 0%, #F5906B 35%, #EC6F9B 70%, #A78BFA 100%);
+  --vela-gradient-mood-nyugalom: linear-gradient(135deg, #0E7490, #0B1F3A);
+  --vela-gradient-mood-energia: linear-gradient(135deg, #F59E0B, #B4231F);
+  --vela-gradient-mood-fokusz: linear-gradient(135deg, #7C3AED, #1E1B4B);
+  --vela-gradient-mood-esti: linear-gradient(135deg, #DB2777, #1E1035);
+
+  --vela-font-display: 'Inter Display', 'Inter', 'Segoe UI Variable Display', 'Roboto', system-ui, sans-serif;
+  --vela-font-ui: 'Inter', 'Segoe UI Variable Text', 'Roboto', system-ui, sans-serif;
+  --vela-font-mono: 'JetBrains Mono', 'Consolas', ui-monospace, monospace;
+  --vela-text-hero-size: 56px;
+  --vela-text-hero-weight: 700;
+  --vela-text-hero-line-height: 1.05;
+  --vela-text-hero-letter-spacing: -1.8px;
+  --vela-text-display-size: 48px;
+  --vela-text-display-weight: 700;
+  --vela-text-display-line-height: 1.05;
+  --vela-text-display-letter-spacing: -1.5px;
+  --vela-text-h1-size: 36px;
+  --vela-text-h1-weight: 700;
+  --vela-text-h1-line-height: 1.1;
+  --vela-text-h1-letter-spacing: -1px;
+  --vela-text-h2-size: 28px;
+  --vela-text-h2-weight: 700;
+  --vela-text-h2-line-height: 1.2;
+  --vela-text-h2-letter-spacing: -0.6px;
+  --vela-text-title-size: 22px;
+  --vela-text-title-weight: 700;
+  --vela-text-title-line-height: 1.25;
+  --vela-text-title-letter-spacing: -0.3px;
+  --vela-text-title-sm-size: 18px;
+  --vela-text-title-sm-weight: 600;
+  --vela-text-title-sm-line-height: 1.3;
+  --vela-text-title-sm-letter-spacing: 0px;
+  --vela-text-body-lg-size: 16px;
+  --vela-text-body-lg-weight: 400;
+  --vela-text-body-lg-line-height: 1.5;
+  --vela-text-body-lg-letter-spacing: 0px;
+  --vela-text-body-size: 14px;
+  --vela-text-body-weight: 400;
+  --vela-text-body-line-height: 1.5;
+  --vela-text-body-letter-spacing: 0px;
+  --vela-text-body-sm-size: 13px;
+  --vela-text-body-sm-weight: 400;
+  --vela-text-body-sm-line-height: 1.45;
+  --vela-text-body-sm-letter-spacing: 0px;
+  --vela-text-meta-size: 12px;
+  --vela-text-meta-weight: 400;
+  --vela-text-meta-line-height: 1.4;
+  --vela-text-meta-letter-spacing: 0px;
+  --vela-text-caption-size: 11px;
+  --vela-text-caption-weight: 500;
+  --vela-text-caption-line-height: 1.3;
+  --vela-text-caption-letter-spacing: 0px;
+  --vela-text-label-caps-size: 11px;
+  --vela-text-label-caps-weight: 500;
+  --vela-text-label-caps-line-height: 1.3;
+  --vela-text-label-caps-letter-spacing: 1.5px;
+  --vela-text-mono-size: 12px;
+  --vela-text-mono-weight: 500;
+  --vela-text-mono-line-height: 1.3;
+  --vela-text-mono-letter-spacing: 0px;
+
+  --vela-radius-chip: 4px;
+  --vela-radius-control: 8px;
+  --vela-radius-cover-small: 6px;
+  --vela-radius-video: 10px;
+  --vela-radius-card: 12px;
+  --vela-radius-cover-large: 12px;
+  --vela-radius-panel: 16px;
+  --vela-radius-sheet: 24px;
+  --vela-radius-pill: 999px;
+  --vela-space-1: 4px;
+  --vela-space-2: 8px;
+  --vela-space-3: 12px;
+  --vela-space-4: 16px;
+  --vela-space-5: 20px;
+  --vela-space-6: 24px;
+  --vela-space-8: 32px;
+  --vela-space-10: 40px;
+  --vela-space-12: 48px;
+  --vela-layout-sidebar: 240px;
+  --vela-layout-queue-panel: 400px;
+  --vela-layout-now-playing-panel: 380px;
+  --vela-layout-player-bar-height: 80px;
+  --vela-layout-mobile-tabbar: 82px;
+  --vela-layout-content-max: 1360px;
+  --vela-layout-page-margin-desktop: 40px;
+  --vela-layout-page-margin-tablet: 24px;
+  --vela-layout-page-margin-phone: 20px;
+  --vela-layout-touch-target: 44px;
+  --vela-layout-hero-cover-max: 440px;
+  --vela-layout-mini-player-compact-width: 380px;
+  --vela-layout-mini-player-compact-height: 96px;
+  --vela-layout-mini-player-card-width: 300px;
+  --vela-layout-mini-player-card-height: 470px;
+  --vela-breakpoints-phone: 0px;
+  --vela-breakpoints-phone-large: 420px;
+  --vela-breakpoints-tablet: 600px;
+  --vela-breakpoints-desktop-compact: 900px;
+  --vela-breakpoints-desktop: 1200px;
+  --vela-breakpoints-desktop-wide: 1440px;
+  --vela-icon-stroke-width: 1.7;
+  --vela-icon-size-dense: 16px;
+  --vela-icon-size-button: 20px;
+  --vela-icon-size-main: 24px;
+  --vela-icon-feature-min-size: 14px;
+  --vela-shadow-floating: 0 24px 60px rgba(0,0,0,0.5);
+  --vela-shadow-hero: 0 40px 90px rgba(0,0,0,0.6);
+
+  --vela-duration-instant: 80ms;
+  --vela-duration-fast: 120ms;
+  --vela-duration-base: 200ms;
+  --vela-duration-slow: 280ms;
+  --vela-duration-page: 320ms;
+  --vela-duration-slower: 480ms;
+  --vela-duration-ambient: 1200ms;
+  --vela-duration-cover-background-crossfade: 600ms;
+  --vela-duration-lyrics-scroll: 420ms;
+  --vela-duration-now-playing-indicator-cycle: 900ms;
+  --vela-duration-connect-handoff-max: 600ms;
+  --vela-duration-toast-visible: 4000ms;
+  --vela-duration-toast-undo-visible: 6000ms;
+  --vela-duration-tooltip-delay: 500ms;
+  --vela-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --vela-easing-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --vela-easing-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --vela-easing-spring: cubic-bezier(0.3, 1.15, 0.6, 1);
+  --vela-easing-sine: cubic-bezier(0.37, 0, 0.63, 1);
+  --vela-distance-xs: 4px;
+  --vela-distance-sm: 8px;
+  --vela-distance-md: 16px;
+  --vela-distance-lg: 24px;
+  --vela-distance-xl: 48px;
+  --vela-stagger-list: 30ms;
+  --vela-stagger-grid: 40ms;
+  --vela-scale-press: 0.97;
+}
+
+/* Világos téma (1.1-től): <html data-theme="light"> */
+[data-theme="light"] {
+  color-scheme: light;
+  --vela-color-background-base: #F7F7F8;
+  --vela-color-background-sidebar: #F7F7F8;
+  --vela-color-background-card: #FFFFFF;
+  --vela-color-background-popover: #FFFFFF;
+  --vela-color-background-elevated: #EDEDF0;
+  --vela-color-text-primary: #0A0A0C;
+  --vela-color-text-secondary: #52525B;
+  --vela-color-text-muted: #6B6B74;
+  --vela-color-text-disabled: #A1A1AA;
+  --vela-color-border-subtle: rgba(10,10,12,0.06);
+  --vela-color-border-default: rgba(10,10,12,0.1);
+  --vela-color-border-strong: rgba(10,10,12,0.18);
+  --vela-color-action-primary: #0A0A0C;
+  --vela-color-action-on-primary: #FFFFFF;
+  --vela-color-action-accent: #C7861A;
+  --vela-color-action-accent-text: #8A5A00;
+  --vela-color-action-on-accent: #0A0A0C;
+  --vela-color-brand-sail: #0A0A0C;
+  --vela-color-brand-amber: #C7861A;
+  --vela-color-brand-coral: #E0663D;
+  --vela-color-brand-pink: #D04479;
+  --vela-color-brand-violet: #7353DB;
+  --vela-color-quality-hires: #8A5A00;
+  --vela-color-quality-dsd: #6D28D9;
+  --vela-color-quality-cd: #52525B;
+  --vela-color-quality-lossy: #6B6B74;
+  --vela-color-status-success: #15803D;
+  --vela-color-status-success-text: #15803D;
+  --vela-color-status-warning: #B45309;
+  --vela-color-status-danger: #B91C1C;
+  --vela-color-status-info: #1D4ED8;
+  --vela-color-player-waveform-remaining: #D4D4D8;
+  --vela-color-player-playhead: #0A0A0C;
+  --vela-color-player-scrim: rgba(0,0,0,0.45);
+  --vela-color-player-overlay-panel: rgba(255,255,255,0.6);
+  --vela-color-status-success-bg: rgba(21,128,61,0.1);
+  --vela-color-status-success-border: rgba(21,128,61,0.35);
+  --vela-color-status-warning-bg: rgba(180,83,9,0.1);
+  --vela-color-status-warning-border: rgba(180,83,9,0.35);
+  --vela-color-status-danger-bg: rgba(185,28,28,0.1);
+  --vela-color-status-danger-border: rgba(185,28,28,0.35);
+  --vela-color-status-info-bg: rgba(29,78,216,0.1);
+  --vela-color-status-info-border: rgba(29,78,216,0.35);
+  --vela-color-quality-hires-bg: rgba(138,90,0,0.1);
+  --vela-color-quality-hires-border: rgba(138,90,0,0.35);
+  --vela-color-quality-dsd-bg: rgba(109,40,217,0.1);
+  --vela-color-quality-dsd-border: rgba(109,40,217,0.35);
+  --vela-color-quality-cd-bg: rgba(82,82,91,0.1);
+  --vela-color-quality-cd-border: rgba(82,82,91,0.35);
+  --vela-color-quality-lossy-bg: rgba(107,107,116,0.1);
+  --vela-color-quality-lossy-border: rgba(107,107,116,0.35);
+  --vela-gradient-spectrum: linear-gradient(90deg, #C7861A 0%, #E0663D 35%, #D04479 70%, #7353DB 100%);
+}
+
+/* Csökkentett mozgás: minden elmozdulás 0, az áttűnések legfeljebb 120 ms (design rendszer 6.1, funkcióspecifikáció 5.14). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --vela-duration-fast: 120ms;
+    --vela-duration-base: 120ms;
+    --vela-duration-slow: 0ms;
+    --vela-duration-page: 0ms;
+    --vela-duration-slower: 0ms;
+    --vela-duration-ambient: 0ms;
+    --vela-distance-xs: 0px;
+    --vela-distance-sm: 0px;
+    --vela-distance-md: 0px;
+    --vela-distance-lg: 0px;
+    --vela-distance-xl: 0px;
+    --vela-scale-press: 1;
+  }
+}
+
+/* Szövegstílusok */
+.vela-text-hero { font-family: var(--vela-font-display); font-size: var(--vela-text-hero-size); font-weight: var(--vela-text-hero-weight); line-height: var(--vela-text-hero-line-height); letter-spacing: var(--vela-text-hero-letter-spacing); }
+.vela-text-display { font-family: var(--vela-font-display); font-size: var(--vela-text-display-size); font-weight: var(--vela-text-display-weight); line-height: var(--vela-text-display-line-height); letter-spacing: var(--vela-text-display-letter-spacing); }
+.vela-text-h1 { font-family: var(--vela-font-display); font-size: var(--vela-text-h1-size); font-weight: var(--vela-text-h1-weight); line-height: var(--vela-text-h1-line-height); letter-spacing: var(--vela-text-h1-letter-spacing); }
+.vela-text-h2 { font-family: var(--vela-font-display); font-size: var(--vela-text-h2-size); font-weight: var(--vela-text-h2-weight); line-height: var(--vela-text-h2-line-height); letter-spacing: var(--vela-text-h2-letter-spacing); }
+.vela-text-title { font-family: var(--vela-font-ui); font-size: var(--vela-text-title-size); font-weight: var(--vela-text-title-weight); line-height: var(--vela-text-title-line-height); letter-spacing: var(--vela-text-title-letter-spacing); }
+.vela-text-title-sm { font-family: var(--vela-font-ui); font-size: var(--vela-text-title-sm-size); font-weight: var(--vela-text-title-sm-weight); line-height: var(--vela-text-title-sm-line-height); letter-spacing: var(--vela-text-title-sm-letter-spacing); }
+.vela-text-body-lg { font-family: var(--vela-font-ui); font-size: var(--vela-text-body-lg-size); font-weight: var(--vela-text-body-lg-weight); line-height: var(--vela-text-body-lg-line-height); letter-spacing: var(--vela-text-body-lg-letter-spacing); }
+.vela-text-body { font-family: var(--vela-font-ui); font-size: var(--vela-text-body-size); font-weight: var(--vela-text-body-weight); line-height: var(--vela-text-body-line-height); letter-spacing: var(--vela-text-body-letter-spacing); }
+.vela-text-body-sm { font-family: var(--vela-font-ui); font-size: var(--vela-text-body-sm-size); font-weight: var(--vela-text-body-sm-weight); line-height: var(--vela-text-body-sm-line-height); letter-spacing: var(--vela-text-body-sm-letter-spacing); }
+.vela-text-meta { font-family: var(--vela-font-ui); font-size: var(--vela-text-meta-size); font-weight: var(--vela-text-meta-weight); line-height: var(--vela-text-meta-line-height); letter-spacing: var(--vela-text-meta-letter-spacing); }
+.vela-text-caption { font-family: var(--vela-font-ui); font-size: var(--vela-text-caption-size); font-weight: var(--vela-text-caption-weight); line-height: var(--vela-text-caption-line-height); letter-spacing: var(--vela-text-caption-letter-spacing); }
+.vela-text-label-caps { font-family: var(--vela-font-ui); font-size: var(--vela-text-label-caps-size); font-weight: var(--vela-text-label-caps-weight); line-height: var(--vela-text-label-caps-line-height); letter-spacing: var(--vela-text-label-caps-letter-spacing); text-transform: uppercase; }
+.vela-text-mono { font-family: var(--vela-font-mono); font-size: var(--vela-text-mono-size); font-weight: var(--vela-text-mono-weight); line-height: var(--vela-text-mono-line-height); letter-spacing: var(--vela-text-mono-letter-spacing); font-variant-numeric: tabular-nums; }
+.vela-tabular { font-variant-numeric: tabular-nums; }
