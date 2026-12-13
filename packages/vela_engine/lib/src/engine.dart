@@ -78,6 +78,9 @@ abstract interface class PlaybackEngine {
   void stop();
   set hold(HoldPolicy policy);
 
+  /// Az Automix-átmenetek (az eddigieket lecseréli; üres lista: nincs Automix).
+  void setTransitions(List<AutomixTransition> transitions);
+
   /// A szerverről játszott számokhoz: a bejelentkezés tokenje és az ideiglenes letöltések
   /// mappája. A következő megnyitásoktól érvényes.
   void setServerAuth(String? token, {String? cacheDir});
@@ -144,6 +147,9 @@ final class RustPlaybackEngine implements PlaybackEngine {
   void jump(int index) => _player.jump(index: index);
   @override
   void stop() => _player.stop();
+
+  @override
+  void setTransitions(List<AutomixTransition> transitions) => _player.setTransitions(transitions: transitions);
   @override
   set hold(HoldPolicy policy) => _player.setHoldMs(holdMs: policy.millis);
   @override

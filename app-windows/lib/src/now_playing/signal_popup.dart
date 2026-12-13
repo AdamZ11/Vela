@@ -66,6 +66,8 @@ class VerdictChip extends ConsumerWidget {
       _ => (c.textMuted, s.playing ? 'Megnyitás…' : ''),
     };
     if (text.isEmpty) return const SizedBox();
+    // Automix-átmenet közben arany jelzés: szándékos, átmeneti keverés.
+    final automix = s.outputError == null && s.verdict != null && s.automix.active != null;
     return Tooltip(
       message: 'A jelút',
       child: Semantics(
@@ -77,9 +79,13 @@ class VerdictChip extends ConsumerWidget {
             onTap: () => showSignalPopup(context),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(VelaRadius.pill), color: const Color(0x0AFFFFFF)),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(VelaRadius.pill),
+                color: automix ? c.brandAmber.withValues(alpha: 0.1) : const Color(0x0AFFFFFF),
+                border: automix ? Border.all(color: c.brandAmber.withValues(alpha: 0.4)) : null,
+              ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                StatusDot(color: dot, size: 7),
+                StatusDot(color: automix ? c.brandAmber : dot, size: 7),
                 const SizedBox(width: 7),
                 Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: color ?? c.textPrimary))),
               ]),

@@ -9,7 +9,8 @@ use flutter_rust_bridge::frb;
 use vela_engine::Location;
 use vela_engine::http::HttpOptions;
 use vela_engine::output::OpenFormat;
-use vela_engine::player::{Event, HoldPolicy, PlayState, Player, PlayerConfig};
+use vela_engine::bitperfect::Verdict;
+use vela_engine::player::{Curve, Event, HoldPolicy, PlayState, Player, PlayerConfig, Transition};
 
 use super::library::SourceFormat;
 use crate::frb_generated::StreamSink;
@@ -79,6 +80,27 @@ pub struct PathVerdict {
     pub reasons: Vec<String>,
 }
 
+impl From<Verdict> for PathVerdict {
+    fn from(v: Verdict) -> Self {
+        Self { bit_perfect: v.is_bit_perfect(), chip_text: v.chip_text(), reasons: v.reasons.iter().map(ToString::to_string).collect() }
+    }
+}
+
+/// Automix-átmenet két egymást követő szám között (a szerver számolja az elemzésből).
+#[derive(Debug, Clone)]
+pub struct AutomixTransition {
+    /// A kimenő és a bejövő szám (helyi út vagy a szerver stream címe, mint a sorban).
+    pub from: String,
+    pub to: String,
+    /// Az átmenet kezdete a kimenő számban, a bejövő kezdőpontja és a hossz (másodperc).
+    pub out_at: f64,
+    pub in_at: f64,
+    pub length: f64,
+    /// Tempóillesztés: a kimenő és a bejövő szám tempója (BPM), ha a kettő illeszthető.
+    pub from_bpm: Option<f64>,
+    pub to_bpm: Option<f64>,
+}
+
 /// Az esemény fajtája; a hozzá tartozó adatok az [`PlayerEvent`] mezőiben.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerEventKind {
@@ -98,6 +120,11 @@ pub enum PlayerEventKind {
     TrackError,
     /// A kimenet hibája: `message`; a lejátszó szünetel.
     OutputError,
+    /// Automix-átmenet kezdődött: `index` (a bejövő szám), `from` (a kimenő), `secs` (hossz).
+    /// Közvetlenül utána jön a bejövő szám `TrackStarted` eseménye.
+    Transition,
+    /// Megváltozott a szóló szám jelútja (pl. véget ért az átmenet): `index`, `verdict`.
+    PathChanged,
 }
 
 /// Egy lejátszó-esemény. A mezők közül csak a fajtához tartozók vannak kitöltve.
@@ -105,6 +132,8 @@ pub enum PlayerEventKind {
 pub struct PlayerEvent {
     pub kind: PlayerEventKind,
     pub index: Option<u32>,
+    /// Automix-átmenetnél a kimenő szám indexe.
+    pub from: Option<u32>,
     pub secs: Option<f64>,
     pub path: Option<String>,
     pub source: Option<SourceFormat>,
@@ -120,6 +149,7 @@ impl PlayerEvent {
         Self {
             kind,
             index: None,
+            from: None,
             secs: None,
             path: None,
             source: None,
@@ -139,11 +169,7 @@ impl PlayerEvent {
                 path: Some(track.location.to_string()),
                 source: Some(SourceFormat::of(&track.info)),
                 output: Some((&output).into()),
-                verdict: Some(PathVerdict {
-                    bit_perfect: verdict.is_bit_perfect(),
-                    chip_text: verdict.chip_text(),
-                    reasons: verdict.reasons.iter().map(ToString::to_string).collect(),
-                }),
+                verdict: Some(verdict.into()),
                 ..Self::new(K::TrackStarted)
             },
             Event::Seeked { index, secs } => Self { index: Some(index as u32), secs: Some(secs), ..Self::new(K::Seeked) },
@@ -162,6 +188,15 @@ impl PlayerEvent {
                 ..Self::new(K::TrackError)
             },
             Event::OutputError(message) => Self { message: Some(message), ..Self::new(K::OutputError) },
+            Event::Transition { from, to, secs } => Self {
+                index: Some(to as u32),
+                from: from.map(|i| i as u32),
+                secs: Some(secs),
+                ..Self::new(K::Transition)
+            },
+            Event::PathChanged { index, verdict } => {
+                Self { index: Some(index as u32), verdict: Some(verdict.into()), ..Self::new(K::PathChanged) }
+            }
         }
     }
 }
@@ -253,6 +288,27 @@ impl VelaPlayer {
     #[frb(sync)]
     pub fn set_upcoming(&self, after: u32, paths: Vec<String>) {
         self.player.set_upcoming(after as usize, paths.iter().map(|p| Location::parse(p)));
+    }
+
+    /// Az Automix-átmenetek (az eddigieket lecseréli; üres lista: nincs Automix). Csak ott
+    /// keveredik, ahol a két szám ugyanazon a kimeneten mehet (DSD-nél, eltérő mintavételnél
+    /// hézagmentes váltás marad); az átmenet előtt és után a jel bit-perfect.
+    #[frb(sync)]
+    pub fn set_transitions(&self, transitions: Vec<AutomixTransition>) {
+        self.player.set_transitions(
+            transitions
+                .into_iter()
+                .map(|t| Transition {
+                    from: Location::parse(&t.from),
+                    to: Location::parse(&t.to),
+                    out_at: t.out_at,
+                    in_at: t.in_at,
+                    length: t.length,
+                    curve: Curve::EqualPower,
+                    tempo: t.from_bpm.zip(t.to_bpm),
+                })
+                .collect(),
+        );
     }
 
     /// A szerverről játszott számok beállításai: a bejelentkezés tokenje (`Authorization:

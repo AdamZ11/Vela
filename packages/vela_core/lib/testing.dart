@@ -64,6 +64,15 @@ class FakeEngine implements PlaybackEngine {
   void stop() => calls.add('stop');
   @override
   set hold(HoldPolicy policy) => holdPolicy = policy;
+
+  /// A legutóbb beállított Automix-átmenetek.
+  List<AutomixTransition> transitions = const [];
+  @override
+  void setTransitions(List<AutomixTransition> transitions) {
+    this.transitions = transitions;
+    calls.add('transitions ${transitions.length}');
+  }
+
   String? serverToken;
   @override
   void setServerAuth(String? token, {String? cacheDir}) => serverToken = token;
@@ -118,6 +127,21 @@ class MemorySettings extends OutputSettingsNotifier {
 
   @override
   Future<void> setNativeDsd(bool native) async => state = state.copyWith(nativeDsd: native);
+}
+
+/// Automix-beállítások tároló nélkül.
+class MemoryAutomix extends AutomixSettingsNotifier {
+  MemoryAutomix([this.initial = const AutomixSettings()]);
+  final AutomixSettings initial;
+
+  @override
+  AutomixSettings build() => initial;
+
+  @override
+  Future<void> setOn(bool on) async => state = AutomixSettings(on: on, length: state.length);
+
+  @override
+  Future<void> setLength(int seconds) async => state = AutomixSettings(on: state.on, length: seconds);
 }
 
 /// Rögzített munkamenet (a beállítások tárolója nélkül).

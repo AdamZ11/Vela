@@ -14,6 +14,13 @@
 //!
 //! Szünetkor a kimenet a beállítás szerint ([`HoldPolicy`]) még csendet küld (azonnali
 //! folytatás, a DAC DSD/PCM módja nem vált), majd elengedi az eszközt.
+//!
+//! **Automix:** ha a felület két egymást követő számhoz átmenetet ad ([`Transition`]), a
+//! dekódoló a kimenő szám megadott pontján elindítja a következőt, és az átmenet idejére a
+//! kettőt összekeveri. Csak akkor, ha a következő szám ugyanazon a megnyitott PCM-kimeneten
+//! mehet (azonos mintavétel és csatornaszám; DSD-nél, eltérő formátumnál nincs keverés, marad
+//! a hézagmentes váltás). Az átmenet előtt és után a jel érintetlen; a jelút az átmenet idejére
+//! „Automix · PCM”, utána újra bit-perfect ([`Event::Transition`], [`Event::PathChanged`]).
 
 mod decode;
 mod render;
@@ -26,6 +33,7 @@ use std::time::Duration;
 
 use crate::bitperfect::Verdict;
 use crate::http::HttpOptions;
+pub use crate::output::crossfade::Curve;
 use crate::input::Location;
 use crate::output::{DeviceInfo, OpenFormat, OutputBackend};
 use crate::StreamInfo;
@@ -113,6 +121,26 @@ impl PlayState {
     }
 }
 
+/// Automix-átmenet két egymást követő szám között. A pontokat a felület adja (a szerver az
+/// elemzésből számolja: ütemre igazítva, az outro és az intro szerint).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Transition {
+    /// A kimenő szám.
+    pub from: Location,
+    /// A bejövő szám (a sorban közvetlenül a kimenő után).
+    pub to: Location,
+    /// Az átmenet kezdete a kimenő számban (másodperc).
+    pub out_at: f64,
+    /// Ahonnan a bejövő szám indul (másodperc).
+    pub in_at: f64,
+    /// Az átmenet hossza (másodperc).
+    pub length: f64,
+    pub curve: Curve,
+    /// Tempóillesztés: a kimenő és a bejövő szám tempója (BPM; a bejövőé szükség esetén
+    /// felezve vagy duplázva, hogy a kettő közel legyen). Legfeljebb 6,5% eltérésnél él.
+    pub tempo: Option<(f64, f64)>,
+}
+
 /// Egy szám a sorból.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrackInfo {
@@ -138,6 +166,11 @@ pub enum Event {
     Seeked { index: usize, secs: f64 },
     /// Lejátszási pozíció a számon belül.
     Position { index: usize, secs: f64 },
+    /// Automix-átmenet kezdődött: a `from` szám a következő `secs` másodpercben elhalkul, a `to`
+    /// szám már szól (a rá vonatkozó [`Event::TrackStarted`] közvetlenül utána jön).
+    Transition { from: Option<usize>, to: usize, secs: f64 },
+    /// Megváltozott a szóló szám jelútja (pl. véget ért az Automix-átmenet, újra bit-perfect).
+    PathChanged { index: usize, verdict: Verdict },
     State(PlayState),
     /// Megnyitotta a kimenetet (új formátumban).
     DeviceOpened { device: DeviceInfo, format: OpenFormat },
@@ -167,6 +200,7 @@ enum Cmd {
     Previous,
     Seek(f64),
     Stop,
+    Transitions(Vec<Transition>),
     Quit,
 }
 
@@ -315,6 +349,12 @@ impl Player {
 
     pub fn stop(&self) {
         self.send(Cmd::Stop);
+    }
+
+    /// Az Automix-átmenetek (az összes eddigit lecseréli; üres lista: nincs Automix). Egy már
+    /// elkezdett átmenet végigmegy.
+    pub fn set_transitions(&self, transitions: Vec<Transition>) {
+        self.send(Cmd::Transitions(transitions));
     }
 
     pub fn set_hold(&self, hold: HoldPolicy) {

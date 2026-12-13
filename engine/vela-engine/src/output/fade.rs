@@ -46,7 +46,7 @@ pub fn apply(bytes: &mut [u8], format: &DeviceFormat, channels: usize, first: us
     }
 }
 
-fn read(s: &[u8]) -> i64 {
+pub(super) fn read(s: &[u8]) -> i64 {
     match s.len() {
         2 => i64::from(i16::from_le_bytes([s[0], s[1]])),
         3 => i64::from(i32::from_le_bytes([0, s[0], s[1], s[2]]) >> 8),
@@ -54,7 +54,7 @@ fn read(s: &[u8]) -> i64 {
     }
 }
 
-fn write(s: &mut [u8], v: i64) {
+pub(super) fn write(s: &mut [u8], v: i64) {
     let b = (v as i32).to_le_bytes();
     match s.len() {
         2 => s.copy_from_slice(&b[..2]),
@@ -63,11 +63,11 @@ fn write(s: &mut [u8], v: i64) {
     }
 }
 
-fn max(w: usize) -> i64 {
+pub(super) fn max(w: usize) -> i64 {
     (1i64 << (8 * w - 1)) - 1
 }
 
-fn min(w: usize) -> i64 {
+pub(super) fn min(w: usize) -> i64 {
     -(1i64 << (8 * w - 1))
 }
 

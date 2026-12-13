@@ -747,3 +747,91 @@ final class MixDetail {
   factory MixDetail.fromJson(Json j) =>
       MixDetail(mood: Mood.parse(j['mood'] as String?) ?? Mood.calm, name: j['name'] as String? ?? '', tracks: _suggestions(j));
 }
+
+/// Milyen váltás jön két szám között (Automix).
+enum TransitionKind {
+  /// Automix-átmenet.
+  mix,
+
+  /// Rövid átúsztatás (ütköző hangnemek).
+  short,
+
+  /// Nincs átmenet: egy album egymást követő számai (az album eredeti átmenetei szólnak).
+  album,
+
+  /// Nincs átmenet: a két szám nem mehet ugyanazon a kimeneten (DSD, eltérő mintavétel),
+  /// a váltás bit-perfect és hézagmentes marad.
+  format,
+
+  /// Nincs átmenet (ismeretlen hossz, vagy túl rövid számok).
+  none;
+
+  static TransitionKind parse(String? s) => values.firstWhere((v) => v.name == s, orElse: () => none);
+
+  /// Keverés lesz-e.
+  bool get mixes => this == mix || this == short;
+}
+
+/// Az átmenet két szám között.
+final class AutomixStep {
+  const AutomixStep({
+    required this.from,
+    required this.to,
+    required this.kind,
+    this.outAt,
+    this.inAt,
+    this.length,
+    this.fromBpm,
+    this.toBpm,
+    this.fromKey,
+    this.toKey,
+    this.syncBpm,
+  });
+  final int from;
+  final int to;
+  final TransitionKind kind;
+
+  /// Az átmenet kezdete a kimenő számban, a bejövő kezdőpontja és a hossz (mp).
+  final double? outAt;
+  final double? inAt;
+  final double? length;
+  final double? fromBpm;
+  final double? toBpm;
+  final String? fromKey;
+  final String? toKey;
+
+  /// Tempóillesztésnél a bejövő tempója a kimenőéhez mérve (felezve vagy duplázva).
+  final double? syncBpm;
+
+  factory AutomixStep.fromJson(Json j) => AutomixStep(
+        from: _int(j['from'])!,
+        to: _int(j['to'])!,
+        kind: TransitionKind.parse(j['kind'] as String?),
+        outAt: (j['outAt'] as num?)?.toDouble(),
+        inAt: (j['inAt'] as num?)?.toDouble(),
+        length: (j['length'] as num?)?.toDouble(),
+        fromBpm: (j['fromBpm'] as num?)?.toDouble(),
+        toBpm: (j['toBpm'] as num?)?.toDouble(),
+        fromKey: j['fromKey'] as String?,
+        toKey: j['toKey'] as String?,
+        syncBpm: (j['syncBpm'] as num?)?.toDouble(),
+      );
+}
+
+/// Az átmenetek a sorhoz, és a szerver Automix-beállításai.
+final class AutomixPlan {
+  const AutomixPlan({required this.tempoMatch, required this.keyMatch, required this.skipAlbums, required this.length, required this.steps});
+  final bool tempoMatch;
+  final bool keyMatch;
+  final bool skipAlbums;
+  final double length;
+  final List<AutomixStep> steps;
+
+  factory AutomixPlan.fromJson(Json j) => AutomixPlan(
+        tempoMatch: j['tempoMatch'] as bool? ?? true,
+        keyMatch: j['keyMatch'] as bool? ?? true,
+        skipAlbums: j['skipAlbums'] as bool? ?? true,
+        length: (j['length'] as num?)?.toDouble() ?? 8,
+        steps: [for (final t in (j['transitions'] as List? ?? const [])) AutomixStep.fromJson(t as Json)],
+      );
+}

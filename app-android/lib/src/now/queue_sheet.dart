@@ -8,6 +8,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../actions/track_sheet.dart';
+import '../settings/automix_page.dart';
 import '../widgets.dart';
 
 Future<void> showQueueSheet(BuildContext context) => showVelaSheet<void>(
@@ -32,6 +33,13 @@ class QueueView extends ConsumerWidget {
     final current = s.current;
     final upcoming = s.upcoming;
     final base = (s.index ?? -1) + 1;
+    final automixOn = ref.watch(automixSettingsProvider.select((a) => a.on));
+    // Az Automix-átmenet a sor i. és i+1. eleme között (albumon belül nincs mit írni).
+    String? transition(int i) {
+      if (!automixOn || i + 1 >= s.queue.length) return null;
+      final step = s.automix.between(s.queue[i], s.queue[i + 1]);
+      return step == null ? null : automixStepLabel(step);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(pageMargin, 0, pageMargin, 6),
@@ -55,9 +63,11 @@ class QueueView extends ConsumerWidget {
           onSelected: player.setShuffle,
         ),
       ),
+      const Padding(padding: EdgeInsets.fromLTRB(pageMargin, 12, pageMargin, 0), child: AutomixCard()),
       if (current != null) ...[
         const SmallCaps('Most szól'),
         _QueueRow(item: current, playing: s.playing, current: true),
+        if (transition(s.index!) case final t?) TransitionLine(t, active: s.automix.active != null),
       ],
       SmallCaps(upcoming.isEmpty ? 'Következik' : 'Következik · ${upcoming.length} szám'),
       if (upcoming.isEmpty)
@@ -92,7 +102,10 @@ class QueueView extends ConsumerWidget {
                 onLongPress: item.track == null
                     ? null
                     : () => showTrackSheet(context, ref, TrackTarget.track(item.track!, remove: () => _remove(ref, base + i, title), removeLabel: 'Eltávolítás a sorból', suggested: item.suggested)),
-                child: _QueueRow(item: item, handle: handle),
+                child: switch (transition(base + i)) {
+                  final t? => Column(mainAxisSize: MainAxisSize.min, children: [_QueueRow(item: item, handle: handle), TransitionLine(t)]),
+                  null => _QueueRow(item: item, handle: handle),
+                },
               ),
             );
           },

@@ -8,7 +8,7 @@ import 'library.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `from_engine`, `hold_policy`, `new`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VelaPlayer>>
 abstract class VelaPlayer implements RustOpaqueInterface {
@@ -63,6 +63,11 @@ abstract class VelaPlayer implements RustOpaqueInterface {
   /// A következő megnyitásoktól érvényes.
   void setHttpAuth({String? token, String? cacheDir});
 
+  /// Az Automix-átmenetek (az eddigieket lecseréli; üres lista: nincs Automix). Csak ott
+  /// keveredik, ahol a két szám ugyanazon a kimeneten mehet (DSD-nél, eltérő mintavételnél
+  /// hézagmentes váltás marad); az átmenet előtt és után a jel bit-perfect.
+  void setTransitions({required List<AutomixTransition> transitions});
+
   /// A sor `after` utáni részének cseréje (a „Következik” szerkesztése); a szóló szám nem
   /// szakad meg.
   void setUpcoming({required int after, required List<String> paths});
@@ -72,6 +77,55 @@ abstract class VelaPlayer implements RustOpaqueInterface {
   void stop();
 
   void togglePause();
+}
+
+/// Automix-átmenet két egymást követő szám között (a szerver számolja az elemzésből).
+class AutomixTransition {
+  /// A kimenő és a bejövő szám (helyi út vagy a szerver stream címe, mint a sorban).
+  final String from;
+  final String to;
+
+  /// Az átmenet kezdete a kimenő számban, a bejövő kezdőpontja és a hossz (másodperc).
+  final double outAt;
+  final double inAt;
+  final double length;
+
+  /// Tempóillesztés: a kimenő és a bejövő szám tempója (BPM), ha a kettő illeszthető.
+  final double? fromBpm;
+  final double? toBpm;
+
+  const AutomixTransition({
+    required this.from,
+    required this.to,
+    required this.outAt,
+    required this.inAt,
+    required this.length,
+    this.fromBpm,
+    this.toBpm,
+  });
+
+  @override
+  int get hashCode =>
+      from.hashCode ^
+      to.hashCode ^
+      outAt.hashCode ^
+      inAt.hashCode ^
+      length.hashCode ^
+      fromBpm.hashCode ^
+      toBpm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AutomixTransition &&
+          runtimeType == other.runtimeType &&
+          from == other.from &&
+          to == other.to &&
+          outAt == other.outAt &&
+          inAt == other.inAt &&
+          length == other.length &&
+          fromBpm == other.fromBpm &&
+          toBpm == other.toBpm;
 }
 
 /// Amilyen formátumban a kimenet (DAC) megnyílt.
@@ -175,6 +229,9 @@ enum PlaybackState {
 class PlayerEvent {
   final PlayerEventKind kind;
   final int? index;
+
+  /// Automix-átmenetnél a kimenő szám indexe.
+  final int? from;
   final double? secs;
   final String? path;
   final SourceFormat? source;
@@ -187,6 +244,7 @@ class PlayerEvent {
   const PlayerEvent({
     required this.kind,
     this.index,
+    this.from,
     this.secs,
     this.path,
     this.source,
@@ -201,6 +259,7 @@ class PlayerEvent {
   int get hashCode =>
       kind.hashCode ^
       index.hashCode ^
+      from.hashCode ^
       secs.hashCode ^
       path.hashCode ^
       source.hashCode ^
@@ -217,6 +276,7 @@ class PlayerEvent {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           index == other.index &&
+          from == other.from &&
           secs == other.secs &&
           path == other.path &&
           source == other.source &&
@@ -252,6 +312,13 @@ enum PlayerEventKind {
 
   /// A kimenet hibája: `message`; a lejátszó szünetel.
   outputError,
+
+  /// Automix-átmenet kezdődött: `index` (a bejövő szám), `from` (a kimenő), `secs` (hossz).
+  /// Közvetlenül utána jön a bejövő szám `TrackStarted` eseménye.
+  transition,
+
+  /// Megváltozott a szóló szám jelútja (pl. véget ért az átmenet): `index`, `verdict`.
+  pathChanged,
 }
 
 /// A lejátszó pillanatnyi állapota.

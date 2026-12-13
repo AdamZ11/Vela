@@ -271,6 +271,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automix/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Átmenetek a lejátszási sorhoz: hol kezdődjön, meddig tartson, kell-e tempóillesztés, vagy
+         *     marad a hézagmentes váltás (album, DSD, eltérő mintavétel).
+         */
+        post: operations["automix_plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/browse": {
         parameters: {
             query?: never;
@@ -1861,6 +1881,11 @@ export interface components {
             /** Format: int64 */
             trackId: number;
         };
+        /**
+         * @description Milyen váltás jön két szám között.
+         * @enum {string}
+         */
+        Kind: "mix" | "short" | "album" | "format" | "none";
         LibraryIssues: {
             /** @description Valószínűleg ugyanaz az album több példányban: összevonhatók. */
             duplicates: components["schemas"]["DuplicateGroup"][];
@@ -2207,6 +2232,25 @@ export interface components {
             /** @description Az új ideiglenes jelszó; ha nincs megadva, a szerver generál egyet. */
             password?: string | null;
         };
+        /** @description Az átmenetek a sor egymást követő számai között, és a szerver Automix-beállításai. */
+        Plan: {
+            keyMatch: boolean;
+            /** Format: double */
+            length: number;
+            skipAlbums: boolean;
+            tempoMatch: boolean;
+            /** @description Minden szomszédos párhoz egy (az ismeretlen számok kimaradnak). */
+            transitions: components["schemas"]["Transition"][];
+        };
+        /** @description A sor (vagy a következő része) a lejátszás sorrendjében. */
+        PlanRequest: {
+            /**
+             * Format: double
+             * @description Az átmenet hossza másodpercben (2–16, alapból 8); egész ütemekre kerekül.
+             */
+            length?: number | null;
+            tracks: number[];
+        };
         Play: {
             /** @description Melyik eszközön szólt. */
             deviceName?: string | null;
@@ -2505,6 +2549,24 @@ export interface components {
              */
             analysisPaused: boolean;
             /**
+             * @description Automix: hosszú átmenet csak harmonikusan illeszkedő hangnemeknél (Camelot-kerék);
+             *     ütköző hangnemnél rövid átúsztatás. Alapból bekapcsolva.
+             * @default true
+             */
+            automixKeyMatch: boolean;
+            /**
+             * @description Automix: egy album egymást követő számai között nincs átmenet, az album eredeti,
+             *     hézagmentes átmeneteivel szól. Alapból bekapcsolva.
+             * @default true
+             */
+            automixSkipAlbums: boolean;
+            /**
+             * @description Automix: a bejövő szám tempója az átmenet alatt legfeljebb 6%-kal a kimenőéhez igazodik
+             *     (hangmagasság-tartó nyújtással), így az ütemek együtt maradnak. Alapból bekapcsolva.
+             * @default true
+             */
+            automixTempoMatch: boolean;
+            /**
              * @description Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott
              *     szöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.
              *     Alapból ki van kapcsolva.
@@ -2545,6 +2607,9 @@ export interface components {
             analysisDuringPlayback?: boolean | null;
             analysisNightOnly?: boolean | null;
             analysisPaused?: boolean | null;
+            automixKeyMatch?: boolean | null;
+            automixSkipAlbums?: boolean | null;
+            automixTempoMatch?: boolean | null;
             onlineLyrics?: boolean | null;
             onlineMetadata?: boolean | null;
             /** Format: int32 */
@@ -2769,6 +2834,44 @@ export interface components {
             /** Format: int64 */
             id: number;
             title: string;
+        };
+        /** @description Az átmenet két szám között. */
+        Transition: {
+            /** Format: int64 */
+            from: number;
+            /**
+             * Format: double
+             * @description A két szám tempója (BPM) és hangneme (Camelot), ha elemezve van.
+             */
+            fromBpm?: number | null;
+            fromKey?: string | null;
+            /**
+             * Format: double
+             * @description Ahonnan a bejövő szám indul (mp).
+             */
+            inAt?: number | null;
+            kind: components["schemas"]["Kind"];
+            /**
+             * Format: double
+             * @description Az átmenet hossza (mp).
+             */
+            length?: number | null;
+            /**
+             * Format: double
+             * @description Az átmenet kezdete a kimenő számban (mp; csak keverésnél).
+             */
+            outAt?: number | null;
+            /**
+             * Format: double
+             * @description Tempóillesztésnél a bejövő szám tempója a kimenőéhez mérve (felezve vagy duplázva, ha
+             *     úgy közelebb van): a motor a kettő között vezeti át a tempót.
+             */
+            syncBpm?: number | null;
+            /** Format: int64 */
+            to: number;
+            /** Format: double */
+            toBpm?: number | null;
+            toKey?: string | null;
         };
         UnreadableFile: {
             message: string;
@@ -3367,6 +3470,37 @@ export interface operations {
                 content?: never;
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    automix_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

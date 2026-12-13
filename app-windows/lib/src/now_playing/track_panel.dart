@@ -29,8 +29,10 @@ class TrackPanel extends ConsumerWidget {
     final year = item.track?.year;
     final album = view.album == null ? null : (year == null ? view.album! : '${view.album!} ($year)');
     final subtitle = [view.artist, album].whereType<String>().join(' · ');
+    // Az Automix sávjának is kell hely a vezérlők alatt.
+    final reserve = ref.watch(automixSettingsProvider.select((a) => a.on)) ? 370 : 300;
     return LayoutBuilder(builder: (context, box) {
-      final byHeight = box.maxHeight.isFinite ? box.maxHeight - 300 : 470.0;
+      final byHeight = box.maxHeight.isFinite ? box.maxHeight - reserve : 470.0;
       final size = math.max(150.0, math.min(470.0, math.min(byHeight, (box.maxWidth - 40) / 1.5)));
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Record(item: item, cover: view.cover, size: size),
@@ -42,6 +44,7 @@ class TrackPanel extends ConsumerWidget {
         ],
         const SizedBox(height: 22),
         ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: _ControlBar(item: item)),
+        const AutomixStrip(),
       ]);
     });
   }
@@ -223,12 +226,20 @@ class _ControlBar extends ConsumerWidget {
     final track = item.track;
     final favs = track == null ? null : ref.watch(favoritesProvider).value;
     final fav = track != null && (favs?.tracks.contains(track.id) ?? false);
+    final highlight = ref.watch(automixSettingsProvider.select((a) => a.on)) ? automixHighlight(s) : null;
 
     return GlassPanel(
       radius: 26,
       padding: const EdgeInsets.fromLTRB(26, 14, 26, 14),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        VelaSeekBar(position: s.position, duration: duration, onSeek: s.hasQueue ? player.seek : null, timeLabel: formatTime),
+        VelaSeekBar(
+          position: s.position,
+          duration: duration,
+          onSeek: s.hasQueue ? player.seek : null,
+          timeLabel: formatTime,
+          highlight: highlight?.$1,
+          highlightStrong: highlight?.$2 ?? false,
+        ),
         const SizedBox(height: VelaSpace.s2),
         Row(children: [
           Expanded(
@@ -263,6 +274,133 @@ class _ControlBar extends ConsumerWidget {
           ),
         ]),
       ]),
+    );
+  }
+}
+
+/// Az Automix a vezérlősáv alatt: mikor úsztat át a következőbe, átmenet közben a két
+/// borító, a haladás és az „Átmenet kihagyása”.
+class AutomixStrip extends ConsumerWidget {
+  const AutomixStrip({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final on = ref.watch(automixSettingsProvider.select((a) => a.on));
+    final s = ref.watch(playerProvider);
+    final active = s.automix.active;
+    final next = s.nextTransition;
+    final Widget child;
+    if (!on || (active == null && next == null)) {
+      child = const SizedBox(key: ValueKey('nincs'), height: 0);
+    } else if (active != null) {
+      final q = s.queue;
+      final from = active.from != null && active.from! < q.length ? q[active.from!] : null;
+      final to = active.to < q.length ? q[active.to] : null;
+      Widget cover(QueueItem? item) => CoverBox(image: item == null ? null : ref.watch(trackViewProvider(item)).cover, size: 44, radius: 6);
+      child = Container(
+        key: const ValueKey('atmenet'),
+        margin: const EdgeInsets.only(top: VelaSpace.s3),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: const Color(0x8C0F0F12),
+          border: Border.all(color: c.brandAmber.withValues(alpha: 0.3)),
+        ),
+        child: Row(children: [
+          OverlappingCovers(outgoing: cover(from), incoming: cover(to), size: 44),
+          const SizedBox(width: VelaSpace.s4),
+          Expanded(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                AutomixGlyph(size: 16, progress: transitionProgress(active, s.position)),
+                const SizedBox(width: 6),
+                Text('Átúsztatás', style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                const SizedBox(width: VelaSpace.s3),
+                Flexible(
+                  child: Text(transitionProgressText(active, s.position),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.mono.copyWith(fontSize: 12, color: c.brandAmber)),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              TransitionProgressBar(value: transitionProgress(active, s.position)),
+            ]),
+          ),
+          const SizedBox(width: VelaSpace.s4),
+          _SkipButton(onPressed: ref.read(playerProvider.notifier).skipTransition),
+        ]),
+      );
+    } else {
+      final view = ref.watch(trackViewProvider(s.queue[s.index! + 1]));
+      child = Padding(
+        key: const ValueKey('kovetkezik'),
+        padding: const EdgeInsets.only(top: VelaSpace.s3),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          AutomixGlyph(size: 16, muted: false),
+          const SizedBox(width: VelaSpace.s2),
+          Flexible(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: nextTransitionText(s)),
+                TextSpan(text: ' · ${view.title}', style: TextStyle(color: c.textSecondary)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VelaTypography.bodySm.copyWith(color: c.textPrimary),
+            ),
+          ),
+          const SizedBox(width: VelaSpace.s3),
+          Text('${(next!.length ?? 0).round()} mp', style: VelaTypography.mono.copyWith(fontSize: 12, color: c.brandAmber)),
+        ]),
+      );
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 820),
+      child: AnimatedSwitcher(duration: VelaMotion.slow, child: child),
+    );
+  }
+}
+
+class _SkipButton extends StatefulWidget {
+  const _SkipButton({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  State<_SkipButton> createState() => _SkipButtonState();
+}
+
+class _SkipButtonState extends State<_SkipButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    return Tooltip(
+      message: 'A kimenő szám elhallgat, a következő innen szól tovább',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: AnimatedContainer(
+            duration: VelaMotion.fast,
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              color: _hover ? const Color(0x24FFFFFF) : const Color(0x14FFFFFF),
+              border: Border.all(color: c.borderDefault),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              VelaSvgIcon(VelaIcons.next, size: 14, color: c.textPrimary),
+              const SizedBox(width: 6),
+              Text('Átmenet kihagyása', style: VelaTypography.bodySm.copyWith(color: c.textPrimary)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

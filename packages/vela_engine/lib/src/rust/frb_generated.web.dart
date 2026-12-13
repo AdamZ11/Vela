@@ -59,6 +59,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AudioDevice dco_decode_audio_device(dynamic raw);
 
   @protected
+  AutomixTransition dco_decode_automix_transition(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -96,6 +99,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<AudioDevice> dco_decode_list_audio_device(dynamic raw);
+
+  @protected
+  List<AutomixTransition> dco_decode_list_automix_transition(dynamic raw);
 
   @protected
   List<FoundServer> dco_decode_list_found_server(dynamic raw);
@@ -199,6 +205,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AudioDevice sse_decode_audio_device(SseDeserializer deserializer);
 
   @protected
+  AutomixTransition sse_decode_automix_transition(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
@@ -242,6 +251,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<AudioDevice> sse_decode_list_audio_device(SseDeserializer deserializer);
+
+  @protected
+  List<AutomixTransition> sse_decode_list_automix_transition(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<FoundServer> sse_decode_list_found_server(SseDeserializer deserializer);
@@ -360,6 +374,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_audio_device(AudioDevice self, SseSerializer serializer);
 
   @protected
+  void sse_encode_automix_transition(
+    AutomixTransition self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -410,6 +430,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_audio_device(
     List<AudioDevice> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_automix_transition(
+    List<AutomixTransition> self,
     SseSerializer serializer,
   );
 

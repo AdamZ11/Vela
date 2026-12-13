@@ -250,7 +250,7 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Erőforrások | a magok fele (legfeljebb 4) párhuzamosan, `nice 10`; alapból vár, ha az utolsó 10 percben valaki zenét hallgatott; szüneteltethető, és korlátozható 01–06 órára | a lejátszás és a szerver ne lassuljon |
 | Hasonlóság | a Discogs-EffNet 512 elemű számszintű ujjlenyomata, normálva, pgvectorban (HNSW, koszinusz) | erre épül az ajánló, a rádió és a duplikátumkeresés |
 | Energia és hangulat | a DEAM valencia–arousal (1–9 skála, 0–1-re vetítve); mellette hangulatcímkék (vidám, szomorú, nyugodt, agresszív, buli) és táncolhatóság | a térkép két tengelye így folytonos, a címkék a szűrésekhez kellenek |
-| Az admin oldal (eltérés a tervtől) | saját menüpont (Tartalom → Zeneelemzés), nem a Beállítások alatt; a „Hangosság” csak számszintű (LUFS és valódi csúcs), albumszintű ReplayGain még nincs; nincs „Hardveres gyorsítás”; az ajánló és az Automix kártyája a saját lépésükkel érkezik | az elemzés állapotát gyakran nézik, a GPU-t az Essentia-kép nem használja, és csak olyan kapcsoló legyen, ami mögött már van funkció |
+| Az admin oldal (eltérés a tervtől) | saját menüpont (Tartalom → Zeneelemzés), nem a Beállítások alatt; a „Hangosság” csak számszintű (LUFS és valódi csúcs), albumszintű ReplayGain még nincs; nincs „Hardveres gyorsítás”; az ajánló és az Automix kártyája a saját lépésükkel érkezett (ugyanezen az oldalon) | az elemzés állapotát gyakran nézik, a GPU-t az Essentia-kép nem használja, és csak olyan kapcsoló legyen, ami mögött már van funkció |
 
 ## 2026. december 12. – Ajánló
 
@@ -266,3 +266,18 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Az admin kártya | a Zeneelemzés oldalon, három csúszkával, a mentés a csúszka elengedése után fél másodperccel | az ajánló az elemzésre épül; külön mentés gomb nélkül is egyértelmű |
 | Android (eltérés a tervtől) | a Felfedezés nem külön lap, hanem a kezdőlapon napi mixek és hangulat-gombok (tempótartomány nélkül) | a három fül marad; telefonon a tempócsúszka ritkán kell, és a mix a hangulat szerint is jó |
 | Az okok a sorban | a szám mellett szövegként (az első ok), a teljes lista buboréksúgóban | kicsi helyen is olvasható, és nem kell hozzá új vezérlő |
+
+## 2026. december 12. – Automix
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Alapállapot | az appokban alapból ki; az eszközön kapcsolható (Windowson Ctrl+A is), az átmenet hossza is eszközönként állítható (2–16 mp, alap 8) | a Vela alapértéke a bit-perfect lejátszás; a keverés tudatos választás legyen |
+| Mi keveredik | csak az átmenet; előtte és utána a motor a forrás bájtjait változtatás nélkül adja tovább, a jelút ezt mutatja („Automix · PCM”, majd újra „Bit-perfect”) | a felhasználó döntése: ne legyen rejtett feldolgozás |
+| DSD és eltérő mintavétel (eltérés a tervtől) | nincs átmenet, a váltás hézagmentes és bit-perfect marad | a terv a DSD-t PCM-re alakítaná a keveréshez, de ez a teljes szám alatt feldolgozást jelentene |
+| Tervezés | a szerver számolja (ütemek, outro, frázishatár, tempó, Camelot), a motor csak végrehajtja | az elemzés adatai a szerveren vannak; az appok egyformán viselkednek |
+| Tempóillesztés | saját WSOLA (Rubber Band helyett, ami GPL); a két szám közös tempógörbén halad, az átmenet 75%-ánál a bejövő visszaáll az eredeti tempójára és bájtra pontosan folytatódik | nincs GPL-függőség, és a bejövő szám nagy része érintetlen marad |
+| Ütköző hangnem | ha a hangnem-illesztés be van kapcsolva, rövid (3 mp-es) átúsztatás tempóillesztés nélkül | a hosszú, ütköző hangnemű keverés hamisan szól, a hirtelen váltás viszont zavaró |
+| Keverési görbe | csak egyenletes teljesítményű görbe, választás nélkül | ez a leghangosság-hűbb; a többi görbe ritkán kell |
+| ReplayGain | az átmenetben még nincs szintkiegyenlítés | a hangerő-kiegyenlítés külön lépés lesz |
+| Illesztési kapcsolók | a tempó- és a hangnem-illesztés és az albumon belüli kikapcsolás a szerver beállítása (webes admin), az appokban csak megjelenik | a terv is az admin oldalra tette, és így minden eszközön ugyanúgy működik |
+| „Átmenet kihagyása” | tekerés a pillanatnyi pozícióra: a kimenő szám elhallgat, a bejövő onnan szól tovább, újra bit-perfect | egyszerű, és pontosan azt csinálja, amit a gomb ígér |

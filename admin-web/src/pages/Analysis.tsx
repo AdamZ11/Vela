@@ -214,6 +214,65 @@ function Resources({ settings }: { settings: Settings }) {
   );
 }
 
+type AutomixKey = 'automixTempoMatch' | 'automixKeyMatch' | 'automixSkipAlbums';
+
+/** Az admin „Automix alapértékek” kártyája: a szerver ezek szerint számolja az átmeneteket. */
+function Automix({ settings }: { settings: Settings }) {
+  const update = useUpdateSettings();
+  const toast = useToast();
+  const errorToast = useErrorToast();
+  const rows: [AutomixKey, string, string][] = [
+    ['automixTempoMatch', t.analysis.tempoMatch, t.analysis.tempoMatchHelp],
+    ['automixKeyMatch', t.analysis.keyMatch, t.analysis.keyMatchHelp],
+    ['automixSkipAlbums', t.analysis.skipAlbums, t.analysis.skipAlbumsHelp],
+  ];
+  return (
+    <div className="card an-rec" style={{ padding: '20px 20px 8px', gap: 0 }}>
+      <div className="ch">
+        <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="an-automix" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="var(--amber)" />
+              <stop offset=".35" stopColor="var(--coral)" />
+              <stop offset=".7" stopColor="var(--pink)" />
+              <stop offset="1" stopColor="var(--violet)" />
+            </linearGradient>
+          </defs>
+          <path d="M8 20 C26 20 38 44 56 44" fill="none" stroke="var(--t1)" strokeWidth="5" strokeLinecap="round" />
+          <path d="M8 44 C26 44 38 20 56 20" fill="none" stroke="url(#an-automix)" strokeWidth="5" strokeLinecap="round" />
+        </svg>
+        <h2>{t.analysis.automix}</h2>
+      </div>
+      <p className="mt" style={{ margin: '12px 0 6px', fontSize: 13 }}>
+        {t.analysis.automixInfo}
+      </p>
+      {rows.map(([key, label, help]) => (
+        <div className="row" key={key}>
+          <div className="grow">
+            <div>{label}</div>
+            <div className="m mt" style={{ marginTop: 2, whiteSpace: 'normal' }}>
+              {help}
+            </div>
+          </div>
+          <span className="r">
+            <Toggle
+              on={settings[key]}
+              disabled={update.isPending}
+              label={label}
+              onChange={(on) =>
+                update.mutate({ [key]: on } as SettingsPatch, {
+                  onSuccess: () => toast({ text: t.analysis.automixSaved }),
+                  onError: (e) => errorToast.show(errorText(e)),
+                })
+              }
+            />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 type RecKey = 'recommendDiscovery' | 'recommendStrictness' | 'recommendArtistSpacing';
 
 /** A szerver ugyanígy számolja: 1 + round(érték / 100 · 5). */
@@ -409,6 +468,7 @@ export function Analysis() {
         {settings.data && (
           <div className="an-side">
             <Recommender settings={settings.data} />
+            <Automix settings={settings.data} />
             <Resources settings={settings.data} />
           </div>
         )}

@@ -283,6 +283,10 @@ class VelaClient {
   /// A számhoz leginkább hasonlók.
   Future<List<Suggestion>> similarTracks(int id, {int? limit}) async => _suggestionList(await _json('GET', '/api/tracks/$id/similar', query: {'limit': limit}));
 
+  /// Automix: az átmenetek a sor egymást követő számai között (a lejátszás sorrendjében).
+  Future<AutomixPlan> automixPlan(List<int> tracks, {double? length}) async =>
+      AutomixPlan.fromJson(await _json('POST', '/api/automix/plan', body: {'tracks': tracks, 'length': length}));
+
   /// Az elején átugrott javaslat (enyhe negatív jel).
   Future<void> reportSkip(int trackId) => _empty('POST', '/api/recommendations/feedback', body: {'trackId': trackId, 'kind': 'skip'});
 

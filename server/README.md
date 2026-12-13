@@ -45,8 +45,7 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
   visszavonható munkamenet: az appok `Bearer` tokent kapnak, a webes admin HttpOnly sütit.
   Csak a `/api/health`, a borítók, az első beállítás és a belépés nyilvános.
 
-Még nincs benne: MP3/AAC, fájlfigyelés (a változást a napi vagy a kézi szkennelés veszi észre),
-Automix (az elemzés eredményeire épül).
+Még nincs benne: MP3/AAC, fájlfigyelés (a változást a napi vagy a kézi szkennelés veszi észre).
 
 ## Bejelentkezés
 
@@ -225,6 +224,35 @@ a beállítások hangolnak (`server_settings`, a webes admin Zeneelemzés oldal�
 | `recommendArtistSpacing` | 70 | ugyanaz az előadó ennyi dalon belül nem jön újra (0: bármikor, 100: 6 dal) |
 
 Ugyanannak az albumnak két száma sosem jön egymás után.
+
+## Automix
+
+DJ-szerű átmenetek a lejátszási sor egymást követő számai között. A szerver csak megtervezi
+őket; a keverést a lejátszómotor végzi, és csak magát az átmenetet keveri, előtte és utána a
+lejátszás bit-perfect marad. Az appokban alapból ki van kapcsolva.
+
+- `POST /api/automix/plan` (`{tracks, length}`) – az átmenetek a megadott sorrendben (legfeljebb
+  200 szám; `length` 2–16 mp, alapból 8). Bármelyik bejelentkezett felhasználó kérheti. Minden
+  szomszédos, már elemzett párra egy elem jön (`from`, `to`, `kind`); a még nem elemzett számok
+  körül nincs átmenet:
+  - `mix`: átmenet; `outAt` a kimenő számban (ütemre, lehetőleg az outro egy 8 vagy 16 ütemes
+    frázishatárán), `inAt` a bejövő első üteme, `length` egész ütemekre kerekítve, rövid
+    számoknál legfeljebb a szám fele; ha a két tempó (fél vagy dupla tempóval is) legfeljebb
+    6%-ra van, `syncBpm` a bejövő illesztett tempója. Felismert tempó nélkül egyszerű
+    átúsztatás a szám végén;
+  - `short`: ütköző hangnemek, rövid (legfeljebb 3 mp-es) átúsztatás tempóillesztés nélkül;
+  - `album`: egy album egymást követő számai, az eredeti átmenet szól;
+  - `format`: DSD, vagy eltérő mintavétel vagy csatornaszám, a váltás bit-perfect és hézagmentes marad;
+  - `none`: ismeretlen hossz, vagy olyan rövid számok, hogy az átmenet 1 mp-nél rövidebb lenne.
+
+A válasz a szerver beállításait is visszaadja; ezeket a webes admin Zeneelemzés oldalán, az
+„Automix alapértékek” kártyán lehet állítani:
+
+| Beállítás | Alap | Hatás |
+|---|---|---|
+| `automixTempoMatch` | be | a bejövő tempóját a kimenőéhez igazítja (legfeljebb 6%, a hangmagasság nem változik) |
+| `automixKeyMatch` | be | hosszú átmenet csak harmonikusan illeszkedő hangnemeknél (Camelot-kerék) |
+| `automixSkipAlbums` | be | albumon belül nincs átmenet |
 
 ## Beállítások (környezeti változók)
 

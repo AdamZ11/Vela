@@ -24,6 +24,10 @@ Kész:
   - szünetben beállítható ideig tartja meg a DAC-ot
   - eseményeket küld a felületnek (a tekerés külön esemény, nem új szám)
   - kézi átmeneteknél (tekerés, ugrás, szünet) 10 ms-os halkítás, hogy ne kattanjon
+  - **Automix**: a felület által megadott átmeneteknél egyenletes teljesítményű keverés; ha kell,
+    saját WSOLA-tempóillesztéssel (legfeljebb 6,5%, a hangmagasság nem változik). Csak azonos
+    kimeneti formátumú számok között; az átmenet idején a jelút „Automix · PCM”, utána a bejövő
+    szám bájtra pontosan, bit-perfect szól tovább
 - címkék és borító a helyi fájlokból (FLAC, M4A, WAV, AIFF, DSF, DFF; ha nincs beágyazott borító, a mappa képe):
   cím, előadók, album, sorszámok, év, műfaj, kiadó, katalógusszám, MusicBrainz-kiadásazonosító.
   A `read_embedded` csak a fájlban lévő adatokat adja (a szerver maga keres borítót a mappában)
@@ -34,7 +38,7 @@ Kész:
   veszteséges kodekek 24 bites PCM-ként mennek tovább, az Ogg előtöltése (pre-skip) levágva
 - Dart-kötés a Flutter appoknak: [`packages/vela_engine`](../packages/vela_engine/)
 
-Még nincs: EQ, ReplayGain, Automix.
+Még nincs: EQ, ReplayGain.
 
 ```text
 engine/

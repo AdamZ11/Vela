@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2069332934;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1014097942;
 
 // Section: executor
 
@@ -683,6 +683,59 @@ fn wire__crate__api__player__VelaPlayer_set_http_auth_impl(
         },
     )
 }
+fn wire__crate__api__player__VelaPlayer_set_transitions_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "VelaPlayer_set_transitions",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VelaPlayer>,
+            >>::sse_decode(&mut deserializer);
+            let api_transitions =
+                <Vec<crate::api::player::AutomixTransition>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::player::VelaPlayer::set_transitions(
+                        &*api_that_guard,
+                        api_transitions,
+                    );
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__player__VelaPlayer_set_upcoming_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1180,6 +1233,28 @@ impl SseDecode for crate::api::library::AudioDevice {
     }
 }
 
+impl SseDecode for crate::api::player::AutomixTransition {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_from = <String>::sse_decode(deserializer);
+        let mut var_to = <String>::sse_decode(deserializer);
+        let mut var_outAt = <f64>::sse_decode(deserializer);
+        let mut var_inAt = <f64>::sse_decode(deserializer);
+        let mut var_length = <f64>::sse_decode(deserializer);
+        let mut var_fromBpm = <Option<f64>>::sse_decode(deserializer);
+        let mut var_toBpm = <Option<f64>>::sse_decode(deserializer);
+        return crate::api::player::AutomixTransition {
+            from: var_from,
+            to: var_to,
+            out_at: var_outAt,
+            in_at: var_inAt,
+            length: var_length,
+            from_bpm: var_fromBpm,
+            to_bpm: var_toBpm,
+        };
+    }
+}
+
 impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1243,6 +1318,20 @@ impl SseDecode for Vec<crate::api::library::AudioDevice> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library::AudioDevice>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::player::AutomixTransition> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::player::AutomixTransition>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -1421,6 +1510,7 @@ impl SseDecode for crate::api::player::PlayerEvent {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_kind = <crate::api::player::PlayerEventKind>::sse_decode(deserializer);
         let mut var_index = <Option<u32>>::sse_decode(deserializer);
+        let mut var_from = <Option<u32>>::sse_decode(deserializer);
         let mut var_secs = <Option<f64>>::sse_decode(deserializer);
         let mut var_path = <Option<String>>::sse_decode(deserializer);
         let mut var_source = <Option<crate::api::library::SourceFormat>>::sse_decode(deserializer);
@@ -1432,6 +1522,7 @@ impl SseDecode for crate::api::player::PlayerEvent {
         return crate::api::player::PlayerEvent {
             kind: var_kind,
             index: var_index,
+            from: var_from,
             secs: var_secs,
             path: var_path,
             source: var_source,
@@ -1457,6 +1548,8 @@ impl SseDecode for crate::api::player::PlayerEventKind {
             5 => crate::api::player::PlayerEventKind::DeviceReleased,
             6 => crate::api::player::PlayerEventKind::TrackError,
             7 => crate::api::player::PlayerEventKind::OutputError,
+            8 => crate::api::player::PlayerEventKind::Transition,
+            9 => crate::api::player::PlayerEventKind::PathChanged,
             _ => unreachable!("Invalid variant for PlayerEventKind: {}", inner),
         };
     }
@@ -1571,13 +1664,13 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         2 => wire__crate__api__player__VelaPlayer_events_impl(port, ptr, rust_vec_len, data_len),
-        19 => {
+        20 => {
             wire__crate__api__library__collect_audio_files_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__discovery__discover_servers_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__library__list_devices_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__library__read_track_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__discovery__discover_servers_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__library__list_devices_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__library__read_track_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1602,12 +1695,15 @@ fn pde_ffi_dispatcher_sync_impl(
         11 => wire__crate__api__player__VelaPlayer_seek_relative_impl(ptr, rust_vec_len, data_len),
         12 => wire__crate__api__player__VelaPlayer_set_hold_ms_impl(ptr, rust_vec_len, data_len),
         13 => wire__crate__api__player__VelaPlayer_set_http_auth_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__player__VelaPlayer_set_upcoming_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__player__VelaPlayer_status_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__player__VelaPlayer_stop_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__player__VelaPlayer_toggle_pause_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__library__asio_available_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__library__is_audio_file_impl(ptr, rust_vec_len, data_len),
+        14 => {
+            wire__crate__api__player__VelaPlayer_set_transitions_impl(ptr, rust_vec_len, data_len)
+        }
+        15 => wire__crate__api__player__VelaPlayer_set_upcoming_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__player__VelaPlayer_status_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__player__VelaPlayer_stop_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__player__VelaPlayer_toggle_pause_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__library__asio_available_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__library__is_audio_file_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1649,6 +1745,32 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::AudioDevice>
     for crate::api::library::AudioDevice
 {
     fn into_into_dart(self) -> crate::api::library::AudioDevice {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::player::AutomixTransition {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.from.into_into_dart().into_dart(),
+            self.to.into_into_dart().into_dart(),
+            self.out_at.into_into_dart().into_dart(),
+            self.in_at.into_into_dart().into_dart(),
+            self.length.into_into_dart().into_dart(),
+            self.from_bpm.into_into_dart().into_dart(),
+            self.to_bpm.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::player::AutomixTransition
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::player::AutomixTransition>
+    for crate::api::player::AutomixTransition
+{
+    fn into_into_dart(self) -> crate::api::player::AutomixTransition {
         self
     }
 }
@@ -1752,6 +1874,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::PlayerEvent {
         [
             self.kind.into_into_dart().into_dart(),
             self.index.into_into_dart().into_dart(),
+            self.from.into_into_dart().into_dart(),
             self.secs.into_into_dart().into_dart(),
             self.path.into_into_dart().into_dart(),
             self.source.into_into_dart().into_dart(),
@@ -1787,6 +1910,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::PlayerEventKind {
             Self::DeviceReleased => 5.into_dart(),
             Self::TrackError => 6.into_dart(),
             Self::OutputError => 7.into_dart(),
+            Self::Transition => 8.into_dart(),
+            Self::PathChanged => 9.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -1932,6 +2057,19 @@ impl SseEncode for crate::api::library::AudioDevice {
     }
 }
 
+impl SseEncode for crate::api::player::AutomixTransition {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.from, serializer);
+        <String>::sse_encode(self.to, serializer);
+        <f64>::sse_encode(self.out_at, serializer);
+        <f64>::sse_encode(self.in_at, serializer);
+        <f64>::sse_encode(self.length, serializer);
+        <Option<f64>>::sse_encode(self.from_bpm, serializer);
+        <Option<f64>>::sse_encode(self.to_bpm, serializer);
+    }
+}
+
 impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1986,6 +2124,16 @@ impl SseEncode for Vec<crate::api::library::AudioDevice> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library::AudioDevice>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::player::AutomixTransition> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::player::AutomixTransition>::sse_encode(item, serializer);
         }
     }
 }
@@ -2135,6 +2283,7 @@ impl SseEncode for crate::api::player::PlayerEvent {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <crate::api::player::PlayerEventKind>::sse_encode(self.kind, serializer);
         <Option<u32>>::sse_encode(self.index, serializer);
+        <Option<u32>>::sse_encode(self.from, serializer);
         <Option<f64>>::sse_encode(self.secs, serializer);
         <Option<String>>::sse_encode(self.path, serializer);
         <Option<crate::api::library::SourceFormat>>::sse_encode(self.source, serializer);
@@ -2159,6 +2308,8 @@ impl SseEncode for crate::api::player::PlayerEventKind {
                 crate::api::player::PlayerEventKind::DeviceReleased => 5,
                 crate::api::player::PlayerEventKind::TrackError => 6,
                 crate::api::player::PlayerEventKind::OutputError => 7,
+                crate::api::player::PlayerEventKind::Transition => 8,
+                crate::api::player::PlayerEventKind::PathChanged => 9,
                 _ => {
                     unimplemented!("");
                 }

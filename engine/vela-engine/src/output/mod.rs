@@ -21,6 +21,7 @@ use crate::{Result, SampleKind, StreamInfo};
 #[cfg(target_os = "android")]
 pub mod aaudio;
 pub mod asio;
+pub mod crossfade;
 pub mod fade;
 pub mod feeder;
 pub mod memory;

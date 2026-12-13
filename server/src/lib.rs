@@ -16,6 +16,7 @@
 
 pub mod analysis;
 pub mod api;
+pub mod automix;
 pub mod auth;
 pub mod config;
 pub mod covers;

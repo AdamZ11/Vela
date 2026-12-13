@@ -595,3 +595,146 @@ fn shared_output_converts_dsd_and_reduces_bit_depth() {
     assert_eq!(frames, 4096 * 4 * 8 / 32 + 500);
 }
 
+
+// ---- Automix ----
+
+fn transition(from: &std::path::Path, to: &std::path::Path, out_at: f64, in_at: f64, length: f64, tempo: Option<(f64, f64)>) -> Transition {
+    Transition {
+        from: Location::from(from.to_path_buf()),
+        to: Location::from(to.to_path_buf()),
+        out_at,
+        in_at,
+        length,
+        curve: Curve::EqualPower,
+        tempo,
+    }
+}
+
+impl Harness {
+    fn transitions(&self) -> Vec<(Option<usize>, usize, f64)> {
+        self.seen
+            .iter()
+            .filter_map(|e| if let Event::Transition { from, to, secs } = e { Some((*from, *to, *secs)) } else { None })
+            .collect()
+    }
+
+    fn verdicts(&self) -> Vec<(usize, String)> {
+        self.seen
+            .iter()
+            .filter_map(|e| match e {
+                Event::TrackStarted { track, verdict, .. } => Some((track.index, verdict.chip_text())),
+                Event::PathChanged { index, verdict } => Some((*index, verdict.chip_text())),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn automix_mixes_only_the_transition() {
+    let rate = 44_100usize;
+    let a = noise(2 * 3 * rate, 16, 11);
+    let b = noise(2 * 3 * rate, 16, 12);
+    let (fa, fb) = (wav_file("amx-ma", 44_100, 16, &a), wav_file("amx-mb", 44_100, 16, &b));
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.set_transitions(vec![transition(&fa, &fb, 1.5, 0.25, 1.0, None)]);
+    h.player.load(vec![fa, fb], 0);
+    h.wait_state(PlayState::Ended);
+
+    assert_eq!(h.transitions(), [(Some(0), 1, 1.0)]);
+    assert_eq!(h.verdicts(), [(0, "Bit-perfect".to_string()), (1, "Automix · PCM".into()), (1, "Bit-perfect".into())]);
+    assert_eq!(h.mem.opens().len(), 1, "nincs újranyitás");
+    let out = h.mem.bytes();
+    let bpf = 2 * F32.bytes_per_sample();
+    // Az átmenet előtt a kimenő, utána a bejövő szám bájtra pontosan.
+    let before = packed(&[(&a[..2 * rate * 3 / 2], 16)]);
+    let after = packed(&[(&b[2 * (rate / 4 + rate)..], 16)]);
+    assert_eq!(out.len(), before.len() + rate * bpf + after.len());
+    assert_eq!(&out[..before.len()], &before[..]);
+    assert_eq!(&out[out.len() - after.len()..], &after[..]);
+    // Közben a kettő keveréke: az elején még szinte csak a kimenő, a végén szinte csak a bejövő.
+    let mid = pack::unpack(&out[before.len()..before.len() + rate * bpf], 16, F32);
+    let near = |x: i32, y: i32| (x - y).abs() < 600;
+    assert!(near(mid[0], a[2 * rate * 3 / 2]));
+    assert!(near(mid[mid.len() - 1], b[2 * (rate / 4 + rate) - 1]));
+    // A pozíció a végén a bejövő szám vége.
+    let last = h.seen.iter().rev().find_map(|e| if let Event::Position { index: 1, secs } = e { Some(*secs) } else { None });
+    assert!((last.unwrap() - 3.0).abs() < 0.01, "{last:?}");
+}
+
+#[test]
+fn automix_tempo_bends_and_then_continues_bit_exact() {
+    let rate = 44_100usize;
+    let a = noise(2 * 4 * rate, 24, 13);
+    let b = noise(2 * 6 * rate, 24, 14);
+    let (fa, fb) = (wav_file("amx-ta", 44_100, 24, &a), wav_file("amx-tb", 44_100, 24, &b));
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.set_transitions(vec![transition(&fa, &fb, 2.0, 0.0, 2.0, Some((120.0, 124.0)))]);
+    h.player.load(vec![fa, fb], 0);
+    h.wait_state(PlayState::Ended);
+
+    assert_eq!(h.transitions(), [(Some(0), 1, 2.0)]);
+    let out = h.mem.bytes();
+    let before = packed(&[(&a[..2 * 2 * rate], 24)]);
+    assert_eq!(&out[..before.len()], &before[..], "az átmenetig érintetlen");
+    // A bejövő szám az átmenet után a saját mintáival folytatódik: az utolsó 3 másodperc pontos.
+    let tail = packed(&[(&b[2 * 3 * rate..], 24)]);
+    assert_eq!(&out[out.len() - tail.len()..], &tail[..], "utána bit-perfect");
+    // A bejövő (124 BPM) eleinte a kimenő 120-as tempójában szól, és a rámpán (az átmenet
+    // háromnegyede, 1,5 mp) gyorsul vissza a sajátjára: átlagosan 0,984-es sebesség, így a
+    // kimenet kb. 0,024 mp-cel hosszabb az eredeti 2 + 6 másodpercnél.
+    let secs = out.len() as f64 / (2.0 * 4.0) / rate as f64;
+    assert!((secs - 8.024).abs() < 0.01, "{secs}");
+    // A pozíció a végén mégis a bejövő szám valódi vége (az átmenet végén igazodik).
+    let last = h.seen.iter().rev().find_map(|e| if let Event::Position { index: 1, secs } = e { Some(*secs) } else { None });
+    assert!((last.unwrap() - 6.0).abs() < 0.01, "{last:?}");
+    assert_eq!(h.verdicts().last().unwrap(), &(1, "Bit-perfect".to_string()));
+}
+
+#[test]
+fn automix_needs_the_same_output_format() {
+    let a = noise(2 * 44_100 * 2, 16, 15);
+    let b = noise(2 * 48_000 * 2, 16, 16);
+    let (fa, fb) = (wav_file("amx-ra", 44_100, 16, &a), wav_file("amx-rb", 48_000, 16, &b));
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.set_transitions(vec![transition(&fa, &fb, 0.5, 0.0, 1.0, None)]);
+    h.player.load(vec![fa, fb], 0);
+    h.wait_state(PlayState::Ended);
+    assert!(h.transitions().is_empty(), "eltérő mintavételnél nincs keverés");
+    assert_eq!(h.started(), [0, 1]);
+    let segs = h.segments();
+    assert_eq!(segs.len(), 2);
+    assert_eq!(&segs[0].1[..packed(&[(&a, 16)]).len()], &packed(&[(&a, 16)])[..]);
+}
+
+#[test]
+fn automix_is_skipped_without_matching_neighbours_and_after_seek() {
+    let rate = 44_100usize;
+    let a = noise(2 * 3 * rate, 16, 17);
+    let b = noise(2 * 3 * rate, 16, 18);
+    let c = noise(2 * rate, 16, 19);
+    let (fa, fb, fc) = (wav_file("amx-sa", 44_100, 16, &a), wav_file("amx-sb", 44_100, 16, &b), wav_file("amx-sc", 44_100, 16, &c));
+    let mut h = Harness::new(None, HoldPolicy::default());
+    // Az A → C átmenet nem érvényes, mert a sorban A után B jön.
+    h.player.set_transitions(vec![transition(&fa, &fc, 1.0, 0.0, 1.0, None)]);
+    h.player.load(vec![fa, fb, fc], 0);
+    h.wait_state(PlayState::Ended);
+    assert!(h.transitions().is_empty());
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&b, 16), (&c, 16)]), "hézagmentes, érintetlen");
+}
+
+#[test]
+fn seeking_during_a_transition_restores_the_path() {
+    let rate = 44_100usize;
+    let a = noise(2 * 3 * rate, 16, 20);
+    let b = noise(2 * 4 * rate, 16, 21);
+    let (fa, fb) = (wav_file("amx-ka", 44_100, 16, &a), wav_file("amx-kb", 44_100, 16, &b));
+    let mut h = Harness::new(Some(4.0), HoldPolicy::default());
+    h.player.set_transitions(vec![transition(&fa, &fb, 0.5, 0.0, 2.0, None)]);
+    h.player.load(vec![fa, fb], 0);
+    h.wait("átmenet", |e| matches!(e, Event::Transition { .. }));
+    h.player.seek(2.5);
+    h.wait("jelút", |e| matches!(e, Event::PathChanged { .. }));
+    assert_eq!(h.verdicts().last().unwrap(), &(1, "Bit-perfect".to_string()));
+    assert!(h.seeks().iter().any(|(i, s)| *i == 1 && (s - 2.5).abs() < 0.01));
+}

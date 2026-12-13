@@ -2,6 +2,7 @@
 /// a zenetár adatai, a lejátszásvezérlő és a beállítások (Riverpod).
 library;
 
+export 'src/automix.dart';
 export 'src/connection.dart';
 export 'src/cover_color.dart';
 export 'src/covers.dart';

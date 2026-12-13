@@ -39,6 +39,15 @@ pub struct Settings {
     /// újra). Alapból 70.
     #[schema(maximum = 100)]
     pub recommend_artist_spacing: u8,
+    /// Automix: a bejövő szám tempója az átmenet alatt legfeljebb 6%-kal a kimenőéhez igazodik
+    /// (hangmagasság-tartó nyújtással), így az ütemek együtt maradnak. Alapból bekapcsolva.
+    pub automix_tempo_match: bool,
+    /// Automix: hosszú átmenet csak harmonikusan illeszkedő hangnemeknél (Camelot-kerék);
+    /// ütköző hangnemnél rövid átúsztatás. Alapból bekapcsolva.
+    pub automix_key_match: bool,
+    /// Automix: egy album egymást követő számai között nincs átmenet, az album eredeti,
+    /// hézagmentes átmeneteivel szól. Alapból bekapcsolva.
+    pub automix_skip_albums: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +61,9 @@ impl Default for Settings {
             recommend_discovery: 40,
             recommend_strictness: 60,
             recommend_artist_spacing: 70,
+            automix_tempo_match: true,
+            automix_key_match: true,
+            automix_skip_albums: true,
         }
     }
 }

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use super::decode::Msg;
 use super::{Event, PlayState, PlayerConfig, Shared, TrackInfo};
-use crate::bitperfect::{self, PathFacts};
+use crate::bitperfect::{self, PathFacts, Verdict};
 use crate::output::fade::{self, Direction};
 use crate::output::feeder::{silence, stamp_dop_markers};
 use crate::output::{DeviceInfo, OpenFormat, OutputBackend, OutputStream};
@@ -75,6 +75,8 @@ struct Render {
     fade_in: Option<usize>,
     /// A szünet kezdetén már lehalkítottunk.
     pause_faded: bool,
+    /// Automix-átmenet tart (a dekódoló jelzi a végét).
+    in_mix: bool,
 }
 
 pub(super) fn run(
@@ -108,6 +110,7 @@ pub(super) fn run(
         tail_pos: 0,
         fade_in: None,
         pause_faded: false,
+        in_mix: false,
     };
     while !r.shared.quit.load(Ordering::Acquire) {
         let alive = if r.out.is_some() { r.tick() } else { r.tick_closed() };
@@ -231,7 +234,7 @@ impl Render {
             Msg::Format { format, .. } => self.open(format),
             Msg::End { .. } => self.finish(After::Ended),
             Msg::Stop { .. } => self.finish(After::Stopped),
-            m @ (Msg::Track { .. } | Msg::Data { .. }) => {
+            m @ (Msg::Track { .. } | Msg::Data { .. } | Msg::MixEnd { .. }) => {
                 self.pending = Some(m);
                 match self.last_format {
                     Some(f) => self.open(f),
@@ -396,9 +399,10 @@ impl Render {
                         self.buf = bytes;
                         self.pos = 0;
                     }
-                    Ok(Some(Msg::Track { track, start_frame, seek, .. })) => {
-                        self.track_started(track, start_frame, seek, &format);
+                    Ok(Some(Msg::Track { track, start_frame, seek, mix, .. })) => {
+                        self.track_started(track, start_frame, seek, mix, &format);
                     }
+                    Ok(Some(Msg::MixEnd { frame, .. })) => self.mix_ended(frame, &format),
                     Ok(Some(Msg::Format { format: f, .. })) => {
                         if f != format {
                             self.drain = Some((After::Reopen(f), DRAIN_BUFFERS));
@@ -477,28 +481,27 @@ impl Render {
         alive
     }
 
-    fn track_started(&mut self, track: TrackInfo, start_frame: u64, seek: bool, format: &OpenFormat) {
+    fn track_started(&mut self, track: TrackInfo, start_frame: u64, seek: bool, mix: Option<u64>, format: &OpenFormat) {
         self.idle = false;
         let rate = format.rate;
         self.shared.index.store(track.index, Ordering::Release);
         self.shared.rate.store(rate, Ordering::Release);
         self.shared.pos_frames.store(start_frame, Ordering::Release);
-        let verdict = bitperfect::evaluate(&PathFacts {
-            source_kind: track.info.kind,
-            source_rate: track.info.sample_rate,
-            transport: format.transport(),
-            exclusive: !format.shared,
-            software_volume_unity: true,
-            eq_active: false,
-            replaygain_active: false,
-            automix_transition: false,
-        });
+        let was_mixing = std::mem::replace(&mut self.in_mix, mix.is_some());
+        if let Some(len) = mix {
+            let from = self.playing.as_ref().map(|p| p.track.index);
+            let _ = self.events.send(Event::Transition { from, to: track.index, secs: len as f64 / f64::from(rate) });
+        }
         let event = if seek {
             Event::Seeked { index: track.index, secs: start_frame as f64 / f64::from(rate) }
         } else {
-            Event::TrackStarted { track: track.clone(), output: *format, verdict }
+            Event::TrackStarted { track: track.clone(), output: *format, verdict: path_verdict(&track, format, mix.is_some()) }
         };
         let _ = self.events.send(event);
+        if seek && was_mixing {
+            // Tekerés az átmenet közben: a kimenő szám eltűnt, a jelút újra a szóló számé.
+            let _ = self.events.send(Event::PathChanged { index: track.index, verdict: path_verdict(&track, format, false) });
+        }
         self.playing = Some(Playing { track, frames: start_frame, rate });
         if !self.paused() {
             self.set_state(PlayState::Playing);
@@ -506,7 +509,19 @@ impl Render {
         self.report_position(true);
     }
 
+    /// Véget ért az Automix-átmenet: a pozíció a bejövő szám valódi helye (a tempóillesztés
+    /// miatt eltérhet a kiírt keretekétől), a jelút újra a szóló számé.
+    fn mix_ended(&mut self, frame: u64, format: &OpenFormat) {
+        let Some(p) = &mut self.playing else { return };
+        p.frames = frame;
+        if std::mem::take(&mut self.in_mix) {
+            let _ = self.events.send(Event::PathChanged { index: p.track.index, verdict: path_verdict(&p.track, format, false) });
+        }
+        self.report_position(true);
+    }
+
     fn finish(&mut self, after: After) {
+        self.in_mix = false;
         match after {
             After::Reopen(f) => self.open(f),
             After::Ended => {
@@ -549,4 +564,18 @@ impl Render {
             let _ = self.events.send(Event::DeviceReleased);
         }
     }
+}
+
+/// A szóló szám jelútjának értékelése a megnyitott kimeneten.
+fn path_verdict(track: &TrackInfo, format: &OpenFormat, automix: bool) -> Verdict {
+    bitperfect::evaluate(&PathFacts {
+        source_kind: track.info.kind,
+        source_rate: track.info.sample_rate,
+        transport: format.transport(),
+        exclusive: !format.shared,
+        software_volume_unity: true,
+        eq_active: false,
+        replaygain_active: false,
+        automix_transition: automix,
+    })
 }

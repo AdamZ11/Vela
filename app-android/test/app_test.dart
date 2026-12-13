@@ -11,6 +11,7 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_mobile/src/now/lyrics_page.dart';
 import 'package:vela_mobile/src/now/now_playing.dart';
 import 'package:vela_mobile/src/platform.dart';
+import 'package:vela_mobile/src/settings/automix_page.dart';
 import 'package:vela_mobile/src/shell/shell.dart';
 import 'package:vela_mobile/src/start/login_page.dart';
 import 'package:vela_ui/vela_ui.dart';
@@ -30,6 +31,15 @@ FakeServer library() => FakeServer({
       '/api/mixes/calm': (_) => {'mood': 'calm', 'name': 'Nyugalom', 'tracks': [for (final t in tracks) suggestionJson(t, ['mood:calm'])]},
       'POST /api/radio': (_) => {'tracks': [suggestionJson(tracks[0], ['seed']), suggestionJson(tracks[1], ['tempo'])]},
       'POST /api/recommendations/continue': (_) => {'tracks': []},
+      'POST /api/automix/plan': (_) => {
+            'tempoMatch': true,
+            'keyMatch': true,
+            'skipAlbums': true,
+            'length': 8,
+            'transitions': [
+              {'from': 11, 'to': 12, 'kind': 'mix', 'outAt': 280.0, 'inAt': 0.5, 'length': 8.0, 'fromBpm': 92.0, 'toBpm': 94.0, 'syncBpm': 94.0, 'fromKey': '8A', 'toKey': '8A'},
+            ],
+          },
       '/api/home': (_) => {
             'continueListening': {'album': albumJson(1), 'track': tracks[1], 'position': 2},
             'recentlyAdded': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió', quality: 'hires', format: 'FLAC 24/96')],
@@ -262,5 +272,46 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Hibás felhasználónév vagy jelszó.'), findsOneWidget);
+  });
+
+  testWidgets('Automix: gomb a Most szólban, kártya és átmenet a sorban, átúsztatás, beállítások', (tester) async {
+    await pumpShell(tester);
+    container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
+    const output = OutputFormat(rate: 48000, channels: 2, containerBits: 32, validBits: 24, dop: false, nativeDsd: false, shared: false);
+    engines.single.emit(const TrackStarted(index: 0, path: 'x', source: flac2496, output: output, verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: [])));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Automix kikapcsolva'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(container.read(automixSettingsProvider).on, isTrue);
+    expect(container.read(preferencesProvider).getBool('player.automix'), isTrue);
+    expect(engines.single.transitions.single.toBpm, 94.0);
+
+    await tester.tap(find.byTooltip('Lejátszási sor'));
+    await tester.pumpAndSettle();
+    expect(find.text('8 mp · tempó- és hangnem-illesztés'), findsOneWidget);
+    expect(find.text('8 mp átúsztatás · 92 → 94 BPM · 8A → 8A'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Lejátszási sor'))).pop();
+    await tester.pumpAndSettle();
+
+    engines.single.emit(const TransitionStarted(from: 0, to: 1, secs: 8));
+    engines.single.emit(const TrackStarted(index: 1, path: 'x', source: flac2496, output: output, verdict: PathVerdict(bitPerfect: false, chipText: 'Automix · PCM', reasons: ['Automix · PCM'])));
+    engines.single.emit(const PositionChanged(index: 1, secs: 3.5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Átúsztatás · 3 / 8 mp · 92 → 94 BPM · 8A → 8A'), findsOneWidget);
+    await tester.tap(find.text('Átmenet kihagyása'));
+    expect(engines.single.calls, contains('seek 3'));
+
+    // Hosszú nyomás: az Automix beállításai.
+    await tester.longPress(find.byTooltip('Automix bekapcsolva'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AutomixPage), findsOneWidget);
+    expect(find.text('Tempóillesztés'), findsOneWidget);
+    expect(find.textContaining('Automix · PCM', findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

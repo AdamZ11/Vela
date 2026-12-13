@@ -31,6 +31,9 @@ pub struct SettingsPatch {
     pub recommend_strictness: Option<u8>,
     #[schema(maximum = 100)]
     pub recommend_artist_spacing: Option<u8>,
+    pub automix_tempo_match: Option<bool>,
+    pub automix_key_match: Option<bool>,
+    pub automix_skip_albums: Option<bool>,
 }
 
 /// Beállítások módosítása; a válasz az új állapot.
@@ -52,6 +55,15 @@ pub async fn update_settings(State(s): State<AppState>, Json(patch): Json<Settin
     }
     if let Some(v) = patch.analysis_during_playback {
         current.analysis_during_playback = v;
+    }
+    for (value, field) in [
+        (patch.automix_tempo_match, &mut current.automix_tempo_match),
+        (patch.automix_key_match, &mut current.automix_key_match),
+        (patch.automix_skip_albums, &mut current.automix_skip_albums),
+    ] {
+        if let Some(v) = value {
+            *field = v;
+        }
     }
     for (value, field) in [
         (patch.recommend_discovery, &mut current.recommend_discovery),
