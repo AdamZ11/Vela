@@ -1395,6 +1395,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A futó és a legújabb verzió, a jegyzet, a frissítés módja és állapota (a legújabb kiadást
+         *     legfeljebb óránként nézi meg a GitHubon).
+         */
+        get: operations["update_status"];
+        put?: never;
+        /**
+         * A frissítés indítása a legújabb verzióra. A munka a háttérben fut (letöltés, ellenőrzés,
+         *     csere); a végén a szerver újraindul, ezért a felület a `/api/health` verzióját figyeli.
+         */
+        post: operations["start_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A legújabb kiadás megnézése most (a gyorsítótár nélkül). */
+        post: operations["check_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users": {
         parameters: {
             query?: never;
@@ -1585,11 +1626,15 @@ export interface components {
             dsd: boolean;
             /** Format: int64 */
             durationMs: number;
+            /** @description A legjobb verzióban van szókimondó (EXPLICIT) szám. */
+            explicit: boolean;
             /** @description A legjobb verzió formátuma, pl. „FLAC 24/96”, „DSD128”. */
             format: string;
             genre?: string | null;
             /** Format: int64 */
             id: number;
+            /** @description A legjobb verzió MQA (a DAC bontja ki, ha bit-perfect kapja). */
+            mqa: boolean;
             /** @description dsd | hires | cd */
             quality: string;
             /** @description album | live (koncertalbum) | ep | single (kislemez) */
@@ -1632,11 +1677,15 @@ export interface components {
             dsd: boolean;
             /** Format: int64 */
             durationMs: number;
+            /** @description Van benne szókimondó (EXPLICIT) szám. */
+            explicit: boolean;
             format: string;
             genre?: string | null;
             /** Format: int64 */
             id: number;
             label?: string | null;
+            /** @description Van benne MQA-szám. */
+            mqa: boolean;
             quality: string;
             /** Format: int32 */
             sampleRate: number;
@@ -2017,6 +2066,16 @@ export interface components {
             transcoding: string[];
             version: string;
         };
+        /** @description A Docker-frissítő segédtároló utolsó munkája. */
+        HelperState: {
+            /** Format: date-time */
+            at?: string | null;
+            message?: string | null;
+            /** @description `tetlen` | `fut` | `kesz` | `hiba` */
+            state: string;
+            /** @description A telepítendő verzió. */
+            version?: string | null;
+        };
         Home: {
             continueListening?: components["schemas"]["ContinueListening"] | null;
             recentlyAdded: components["schemas"]["AlbumSummary"][];
@@ -2248,6 +2307,11 @@ export interface components {
             /** Format: int32 */
             trackCount: number;
         };
+        /**
+         * @description Hogyan frissülhet ez a szerver.
+         * @enum {string}
+         */
+        Mode: "binary" | "docker" | "docker-manual" | "unsupported" | "disabled";
         /** @description A gépi tanulás eredménye. */
         ModelResult: {
             /**
@@ -2404,6 +2468,11 @@ export interface components {
             /** @description Az új ideiglenes jelszó; ha nincs megadva, a szerver generál egyet. */
             password?: string | null;
         };
+        /**
+         * @description A frissítés állapota.
+         * @enum {string}
+         */
+        Phase: "idle" | "checking" | "available" | "downloading" | "verifying" | "installing" | "restarting" | "error";
         /** @description Az átmenetek a sor egymást követő számai között, és a szerver Automix-beállításai. */
         Plan: {
             keyMatch: boolean;
@@ -3014,12 +3083,21 @@ export interface components {
             dsd: boolean;
             /** Format: int64 */
             durationMs?: number | null;
+            /** @description Szókimondó tartalom (EXPLICIT), a címke szerint. */
+            explicit: boolean;
             fileName: string;
             /** Format: int64 */
             fileSize: number;
             format: string;
             /** Format: int64 */
             id: number;
+            /** @description MQA-fájl (címke vagy a jel alapján). */
+            mqa: boolean;
+            /**
+             * Format: int32
+             * @description Az MQA eredeti (stúdió) mintavétele Hz-ben, ha a címke megadja.
+             */
+            mqaOriginalRate?: number | null;
             quality: string;
             /** Format: int32 */
             sampleRate: number;
@@ -3094,6 +3172,44 @@ export interface components {
             path: string;
             /** Format: date-time */
             seenAt: string;
+        };
+        /** @description A frissítés oldal adatai. */
+        UpdateInfo: {
+            /** @description Az utolsó keresés hibája. */
+            checkError?: string | null;
+            /**
+             * Format: date-time
+             * @description Mikor nézte meg utoljára.
+             */
+            checkedAt?: string | null;
+            /** @description Dockerben, segédtároló nélkül: a kézi frissítés parancsa. */
+            command?: string | null;
+            /** @description A futó verzió. */
+            current: string;
+            helper?: components["schemas"]["HelperState"] | null;
+            /** @description A legújabb szerverkiadás verziója (ha már sikerült megnézni). */
+            latest?: string | null;
+            mode: components["schemas"]["Mode"];
+            /** @description Megjegyzés a módhoz (pl. miért nem cseréli a webes felületet). */
+            modeNote?: string | null;
+            /** @description A legújabb kiadás jegyzete (Markdown). */
+            notes?: string | null;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** @description A kiadás oldala a GitHubon. */
+            releaseUrl?: string | null;
+            status: components["schemas"]["UpdateStatus"];
+            updateAvailable: boolean;
+        };
+        UpdateStatus: {
+            /** @description Magyar nyelvű leírás (hibánál az ok). */
+            message?: string | null;
+            /**
+             * Format: int32
+             * @description A letöltés állása (0–100).
+             */
+            percent?: number | null;
+            phase: components["schemas"]["Phase"];
         };
         UploadedCover: {
             /** Format: int32 */
@@ -3174,7 +3290,7 @@ export interface operations {
                 /** @description Csak ennek az előadónak az albumai (albumelőadóként). */
                 artistId?: number;
                 /** @description Csak az ilyen minőségben is meglévő albumok. */
-                quality?: "dsd" | "hires" | "cd";
+                quality?: "dsd" | "hires" | "cd" | "mqa";
                 genre?: string;
                 /** @description Csak ilyen típusú kiadások. */
                 release?: "album" | "live" | "ep";
@@ -5878,7 +5994,7 @@ export interface operations {
             query?: {
                 /** @description Szűrés a címben, előadóban, albumban (ékezetfüggetlen, részszavas). */
                 q?: string;
-                quality?: "dsd" | "hires" | "cd";
+                quality?: "dsd" | "hires" | "cd" | "mqa";
                 /** @description Csak ennek az előadónak a számai (a szám előadójaként vagy albumelőadóként). */
                 artistId?: number;
                 sort?: "added" | "title" | "artist" | "album" | "year" | "duration";
@@ -6067,6 +6183,96 @@ export interface operations {
             };
             /** @description Az átkódolás nem érhető el, vagy épp foglalt */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateInfo"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    start_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateInfo"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nincs újabb verzió, már fut egy frissítés, vagy itt nem lehet frissíteni */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    check_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateInfo"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

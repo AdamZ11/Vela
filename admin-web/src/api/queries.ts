@@ -31,6 +31,7 @@ import type {
   SettingsPatch,
   SetupStatus,
   TemporaryPassword,
+  UpdateInfo,
   UploadedCover,
   User,
   UserUpdate,
@@ -50,6 +51,7 @@ export const keys = {
   metadata: ['metadata'] as const,
   analysis: ['analysis'] as const,
   connect: ['connect'] as const,
+  update: ['update'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -104,6 +106,33 @@ export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: get<User
 export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: get<Session[]>('/api/sessions'), refetchInterval: 60_000 });
 export const useMySessions = () => useQuery({ queryKey: keys.mySessions, queryFn: get<Session[]>('/api/me/sessions') });
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: get<Settings>('/api/settings') });
+
+// Frissítés
+const UPDATE_BUSY = ['checking', 'downloading', 'verifying', 'installing', 'restarting'];
+/** A futó és a legújabb szerververzió (a szerver óránként legfeljebb egyszer kérdezi a GitHubot).
+ *  `fast`: frissítés közben sűrűn kérdez (és a hibát, amíg a szerver újraindul, nem próbálja újra). */
+export const useUpdate = (fast = false) =>
+  useQuery({
+    queryKey: keys.update,
+    queryFn: get<UpdateInfo>('/api/update'),
+    staleTime: 30_000,
+    ...(fast ? { retry: false } : {}),
+    refetchInterval: (q) => (fast || UPDATE_BUSY.includes(q.state.data?.status.phase ?? '') ? 1_500 : 15 * 60_000),
+  });
+export function useCheckUpdate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<UpdateInfo>('POST', '/api/update/check'),
+    onSuccess: (data) => qc.setQueryData(keys.update, data),
+  });
+}
+export function useStartUpdate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<UpdateInfo>('POST', '/api/update'),
+    onSuccess: (data) => qc.setQueryData(keys.update, data),
+  });
+}
 
 // Connect
 export const useConnectSessions = (live: boolean) =>
