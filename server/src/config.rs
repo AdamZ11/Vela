@@ -28,6 +28,20 @@ pub struct Config {
     /// `VELA_WEB_DIR`: a webes admin felület lefordított fájljai (`admin-web/dist`). Ha nincs
     /// megadva, a szerver csak az API-t szolgálja ki.
     pub web_dir: Option<PathBuf>,
+    /// `VELA_FFMPEG`: az ffmpeg az átkódoláshoz; alapból a `PATH`-ban keresi, `ki` esetén
+    /// nincs átkódolás.
+    pub ffmpeg: Option<PathBuf>,
+    /// `VELA_MDNS`: hirdesse-e magát a helyi hálózaton (`igen`/`nem`), alapból igen.
+    pub mdns: bool,
+}
+
+fn yes_no(name: &str, value: Option<String>, default: bool) -> anyhow::Result<bool> {
+    match value.map(|v| v.trim().to_lowercase()) {
+        None => Ok(default),
+        Some(v) if ["igen", "yes", "true", "1", "be", "on"].contains(&v.as_str()) => Ok(true),
+        Some(v) if ["nem", "no", "false", "0", "ki", "off"].contains(&v.as_str()) => Ok(false),
+        Some(v) => bail!("{name}: igen vagy nem, nem „{v}”"),
+    }
 }
 
 impl Config {
@@ -51,11 +65,11 @@ impl Config {
             Some(v) if ["ki", "off", "nem", "no"].contains(&v.as_str()) => None,
             Some(v) => Some(NaiveTime::parse_from_str(&v, "%H:%M").with_context(|| format!("VELA_SCAN_AT: óó:pp kell (pl. 04:00), nem „{v}”"))?),
         };
-        let scan_on_start = match get("VELA_SCAN_ON_START").map(|v| v.trim().to_lowercase()) {
-            None => true,
-            Some(v) if ["igen", "yes", "true", "1", "be", "on"].contains(&v.as_str()) => true,
-            Some(v) if ["nem", "no", "false", "0", "ki", "off"].contains(&v.as_str()) => false,
-            Some(v) => bail!("VELA_SCAN_ON_START: igen vagy nem, nem „{v}”"),
+        let scan_on_start = yes_no("VELA_SCAN_ON_START", get("VELA_SCAN_ON_START"), true)?;
+        let ffmpeg = match get("VELA_FFMPEG") {
+            None => Some(PathBuf::from("ffmpeg")),
+            Some(v) if ["ki", "off", "nem", "no"].contains(&v.trim().to_lowercase().as_str()) => None,
+            Some(v) => Some(PathBuf::from(v.trim())),
         };
         let default_threads = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
         let scan_threads = match get("VELA_SCAN_THREADS") {
@@ -73,6 +87,8 @@ impl Config {
             scan_threads,
             name,
             web_dir: get("VELA_WEB_DIR").map(PathBuf::from),
+            ffmpeg,
+            mdns: yes_no("VELA_MDNS", get("VELA_MDNS"), true)?,
         })
     }
 }
@@ -97,6 +113,7 @@ mod tests {
         assert!(c.library.is_empty());
         assert!(c.scan_threads >= 1);
         assert_eq!((c.name.as_str(), c.web_dir), ("Vela", None));
+        assert_eq!((c.ffmpeg, c.mdns), (Some(PathBuf::from("ffmpeg")), true));
     }
 
     #[test]
@@ -109,8 +126,12 @@ mod tests {
             ("VELA_SCAN_THREADS", "3"),
             ("VELA_NAME", " vela-01 "),
             ("VELA_WEB_DIR", "/app/web"),
+            ("VELA_FFMPEG", "ki"),
+            ("VELA_MDNS", "nem"),
         ])
         .unwrap();
+        assert_eq!((c.ffmpeg.as_deref(), c.mdns), (None, false));
+        assert_eq!(config(&[("DATABASE_URL", "x"), ("VELA_FFMPEG", "/opt/ffmpeg/bin/ffmpeg")]).unwrap().ffmpeg, Some(PathBuf::from("/opt/ffmpeg/bin/ffmpeg")));
         assert_eq!((c.name.as_str(), c.web_dir.as_deref()), ("vela-01", Some(std::path::Path::new("/app/web"))));
         assert_eq!(c.library, [PathBuf::from("/zene/Hi-Res"), PathBuf::from("/zene/CD-rip"), PathBuf::from("/zene/DSD")]);
         assert_eq!((c.scan_at, c.scan_on_start, c.scan_threads), (None, false, 3));
@@ -122,5 +143,6 @@ mod tests {
         assert!(config(&[]).is_err());
         assert!(config(&[("DATABASE_URL", "x"), ("VELA_SCAN_AT", "hajnal")]).is_err());
         assert!(config(&[("DATABASE_URL", "x"), ("VELA_SCAN_THREADS", "0")]).is_err());
+        assert!(config(&[("DATABASE_URL", "x"), ("VELA_MDNS", "talán")]).is_err());
     }
 }

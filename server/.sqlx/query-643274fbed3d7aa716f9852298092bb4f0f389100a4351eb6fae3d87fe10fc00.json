@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM tracks t\n           JOIN album_overview o ON o.best_version_id = t.version_id\n           WHERE ($1::text[] IS NULL OR t.search_key LIKE ALL($1))\n             AND ($2::text IS NULL OR t.quality = $2)\n             AND ($3::bigint IS NULL OR t.artist_id = $3 OR o.artist_id = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "643274fbed3d7aa716f9852298092bb4f0f389100a4351eb6fae3d87fe10fc00"
+}

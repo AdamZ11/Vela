@@ -13,7 +13,8 @@ use anyhow::Context;
 use tracing_subscriber::EnvFilter;
 use vela_server::config::Config;
 use vela_server::covers::CoverStore;
-use vela_server::{api, auth, connect, scan};
+use vela_server::transcode::Transcoder;
+use vela_server::{api, auth, connect, mdns, scan};
 
 const USAGE: &str = "Használat: vela-server [openapi | users | reset-password <felhasználónév>]";
 
@@ -90,8 +91,39 @@ async fn run() -> anyhow::Result<()> {
         Some(dir) => tracing::warn!("VELA_WEB_DIR: nincs index.html itt: {} (a webes admin nem érhető el)", dir.display()),
         None => tracing::info!("nincs VELA_WEB_DIR: csak az API fut, webes admin nélkül"),
     }
-    let opts = vela_server::Options { name: config.name.clone(), scan_threads: config.scan_threads, scan_at: config.scan_at, setup, web_dir: config.web_dir.clone() };
+    let transcoder = match &config.ffmpeg {
+        None => {
+            tracing::info!("VELA_FFMPEG=ki: nincs átkódolás, csak az eredeti fájlok mennek");
+            None
+        }
+        Some(ffmpeg) => match Transcoder::detect(ffmpeg).await {
+            Ok(t) => Some(Arc::new(t)),
+            Err(e) => {
+                tracing::warn!("nincs átkódolás ({e:#}); az eredeti fájlok így is mennek");
+                None
+            }
+        },
+    };
+    let opts = vela_server::Options {
+        name: config.name.clone(),
+        scan_threads: config.scan_threads,
+        scan_at: config.scan_at,
+        setup,
+        web_dir: config.web_dir.clone(),
+        transcoder,
+    };
     let (app, scanner) = vela_server::app(pool, covers, opts);
+    let advert = if config.mdns {
+        match mdns::Advert::start(&config.name, config.listen.port()) {
+            Ok(a) => Some(a),
+            Err(e) => {
+                tracing::warn!("a helyi hálózati hirdetés nem indult ({e:#}); az appokban a cím kézzel is megadható");
+                None
+            }
+        }
+    } else {
+        None
+    };
 
     if config.scan_on_start
         && let Err(e) = scanner.start(None, false).await
@@ -106,6 +138,9 @@ async fn run() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(config.listen).await.with_context(|| format!("a {} cím foglalt", config.listen))?;
     tracing::info!("figyel: http://{}", config.listen);
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown(scanner)).await?;
+    if let Some(a) = advert {
+        a.stop();
+    }
     tracing::info!("leállt");
     Ok(())
 }

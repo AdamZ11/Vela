@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.track_id, p.played_at, t.version_id, v.album_id FROM plays p\n         JOIN tracks t ON t.id = p.track_id JOIN album_versions v ON v.id = t.version_id\n         WHERE p.user_id = $1 ORDER BY p.played_at DESC, p.id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "track_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "played_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "version_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "album_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3ccdd5095b242cb737e6f1d17ac1cf6316d89ad40aed064b84d0f63d5ac1c5f3"
+}

@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.path, count(t.id) AS \"track_count!\", COALESCE(sum(t.file_size), 0)::bigint AS \"total_bytes!\",\n                      (array_agg(t.codec ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST)\n                         FILTER (WHERE t.id IS NOT NULL))[1] AS codec,\n                      (array_agg(t.sample_rate ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST)\n                         FILTER (WHERE t.id IS NOT NULL))[1] AS sample_rate,\n                      (array_agg(t.bits ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST)\n                         FILTER (WHERE t.id IS NOT NULL))[1] AS bits,\n                      (array_agg(t.dsd ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST)\n                         FILTER (WHERE t.id IS NOT NULL))[1] AS dsd,\n                      (array_agg(t.quality ORDER BY quality_rank(t.quality) DESC) FILTER (WHERE t.id IS NOT NULL))[1] AS quality\n               FROM library_folders f\n               LEFT JOIN album_versions v ON v.folder_id = f.id\n               LEFT JOIN tracks t ON t.version_id = v.id\n               GROUP BY f.id ORDER BY f.path",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "track_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "total_bytes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "codec",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "sample_rate",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "bits",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "dsd",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "quality",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "3045c74c71d2765d8cb77e1f56fc2344b40986f24453d8c43cf5cd88c4f17167"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO playlist_items (playlist_id, track_id, position)\n         SELECT $1, u.id, 0 FROM unnest($2::bigint[]) WITH ORDINALITY AS u(id, ord) ORDER BY u.ord\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ebfabf66f303b9160bcfe36b68d9ff9ee3d50398f84cfc5d07eacb6eca649ffe"
+}

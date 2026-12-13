@@ -146,7 +146,7 @@ impl ClientInfo {
     }
 
     /// A próbálkozások korlátozásának kulcsa.
-    fn source(&self) -> String {
+    pub fn source(&self) -> String {
         self.ip.clone().unwrap_or_else(|| "?".into())
     }
 }
@@ -307,13 +307,27 @@ pub async fn load_sessions(pool: &PgPool, user_id: Option<i64>, id: Option<i64>,
         .collect())
 }
 
-/// Új munkamenet, és a belépés válasza (`web` fajtánál a token sütiben).
-async fn start_session(s: &AppState, user_id: i64, kind: SessionKind, device_name: Option<String>, info: &ClientInfo) -> ApiResult<Response> {
-    let device = device_name
+/// Az eszköz neve a listákban: levágva, legfeljebb 64 karakter, üresen alapnév.
+pub fn device_label(device_name: Option<&str>, kind: SessionKind) -> String {
+    device_name
         .map(|d| d.trim().chars().take(64).collect::<String>())
         .filter(|d| !d.is_empty())
-        .unwrap_or_else(|| if kind == SessionKind::Web { "Böngésző".into() } else { "Ismeretlen eszköz".into() });
-    let (session_id, token) = auth::create_session(&s.pool, user_id, kind, &device, info.user_agent.as_deref(), info.ip.clone()).await?;
+        .unwrap_or_else(|| if kind == SessionKind::Web { "Böngésző".into() } else { "Ismeretlen eszköz".into() })
+}
+
+/// Új munkamenet, és a belépés válasza (`web` fajtánál a token sütiben). A kliens leírása
+/// (`client`) alapból a kérés User-Agent fejléce.
+pub async fn start_session(
+    s: &AppState,
+    user_id: i64,
+    kind: SessionKind,
+    device_name: Option<String>,
+    client: Option<&str>,
+    info: &ClientInfo,
+) -> ApiResult<Response> {
+    let device = device_label(device_name.as_deref(), kind);
+    let client = client.or(info.user_agent.as_deref());
+    let (session_id, token) = auth::create_session(&s.pool, user_id, kind, &device, client, info.ip.clone()).await?;
     let user = load_user(&s.pool, user_id).await?;
     let session = load_sessions(&s.pool, None, Some(session_id), session_id).await?.pop().ok_or_else(|| ApiError::not_found("munkamenet"))?;
     let mut res = Json(LoginResult { user, session, token: (kind == SessionKind::App).then(|| token.clone()) }).into_response();
@@ -376,7 +390,7 @@ pub async fn setup(State(s): State<AppState>, info: ClientInfo, Json(body): Json
     }
     tracing::info!("az első admin létrejött: {username}");
 
-    let mut res = start_session(&s, id, body.kind, body.device_name, &info).await?;
+    let mut res = start_session(&s, id, body.kind, body.device_name, None, &info).await?;
     *res.status_mut() = StatusCode::CREATED;
     Ok(res)
 }
@@ -406,7 +420,7 @@ pub async fn login(State(s): State<AppState>, info: ClientInfo, Json(body): Json
     if row.disabled {
         return Err(ApiError::forbidden("account_disabled", "Ez a fiók le van tiltva; az admin engedélyezheti újra."));
     }
-    start_session(&s, row.id, body.kind, body.device_name, &info).await
+    start_session(&s, row.id, body.kind, body.device_name, None, &info).await
 }
 
 /// Kilépés: ez a munkamenet megszűnik (sütinél a süti is törlődik).

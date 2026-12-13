@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE playlist_items p SET position = (v.ord - 1)::integer FROM unnest($1::bigint[]) WITH ORDINALITY AS v(id, ord) WHERE p.id = v.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "34990ff7d888084361aa72ae12827ca9e7b6b44df8aee73fa3a8ae7d84530759"
+}

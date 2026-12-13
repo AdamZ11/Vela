@@ -30,8 +30,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp target/release/vela-server /usr/local/bin/vela-server
 
 FROM debian:trixie-slim
+# Az ffmpeg az átkódoláshoz kell (mobilnet: FLAC 16 bit, Opus); a Debian csomagja soxr-rel és
+# libopusszal fordul. A szerver külön folyamatként indítja.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates tzdata \
+    && apt-get install -y --no-install-recommends ca-certificates tzdata ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --user-group --home-dir /data --no-create-home vela \
     && mkdir /data \

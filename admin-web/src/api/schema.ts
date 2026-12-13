@@ -75,6 +75,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artists/letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Az előadók kezdőbetűi a név szerinti listához: betűnként a darabszám és az első helye. */
+        get: operations["artist_letters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artists/{id}": {
         parameters: {
             query?: never;
@@ -126,6 +143,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Egy mappa tartalma: almappák (összesítve) és a benne lévő számok. Út nélkül a figyelt
+         *     mappák listája.
+         */
+        get: operations["browse_folder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/browse/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Egy mappa összes száma az almappákkal együtt, elérési út szerint (egy mappa lejátszásához). */
+        get: operations["browse_folder_tracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/covers/{id}": {
         parameters: {
             query?: never;
@@ -141,6 +195,93 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A saját kedvencek azonosítói. */
+        get: operations["favorite_ids"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/favorites/albums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A kedvenc albumok, a legutóbb jelölttel kezdve. */
+        get: operations["favorite_albums"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/favorites/albums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Album kedvencnek jelölése. */
+        put: operations["add_favorite_album"];
+        post?: never;
+        /** Az album kikerül a kedvencek közül. */
+        delete: operations["remove_favorite_album"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/favorites/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A kedvenc számok, a legutóbb jelölttel kezdve. */
+        get: operations["favorite_tracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/favorites/tracks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Szám kedvencnek jelölése (ha már az, nem változik semmi). */
+        put: operations["add_favorite_track"];
+        post?: never;
+        /** A szám kikerül a kedvencek közül. */
+        delete: operations["remove_favorite_track"];
         options?: never;
         head?: never;
         patch?: never;
@@ -190,6 +331,40 @@ export interface paths {
         };
         /** Él-e a szerver (token nélkül hívható). */
         get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A legutóbbi lejátszások, a legfrissebbel kezdve. */
+        get: operations["list_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A kezdőlap: folytatás, nemrég hozzáadott és nemrég hallgatott albumok. */
+        get: operations["home"];
         put?: never;
         post?: never;
         delete?: never;
@@ -282,6 +457,262 @@ export interface paths {
         post?: never;
         /** Egy saját eszköz kiléptetése. */
         delete: operations["revoke_my_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kód adása: egy másik eszköz ezzel a kóddal ugyanebbe a fiókba léphet be (egyszer, 2 percig). */
+        post: operations["create_pair_grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/grants/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A kiadott kód állapota: beléptek-e már vele (a kódot mutató eszköz ebből tudja, mikor
+         *     zárhatja be).
+         */
+        get: operations["get_pair_grant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Belépés egy bejelentkezett eszköz kódjával. A válasz ugyanaz, mint jelszavas belépésnél
+         *     (`app` munkamenet, a token a válaszban).
+         */
+        post: operations["redeem_pair_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kód kérése a belépéshez (az új eszköz hívja, bejelentkezés nélkül). A kódot egy bejelentkezett
+         *     eszköz hagyja jóvá; addig az új eszköz a `/api/pair/requests/claim` címen kérdezget.
+         */
+        post: operations["create_pair_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/requests/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A kódkérő eszköz kérdése. Jóváhagyás után egyszer adja vissza a munkamenetet (mint a
+         *     belépés); addig `202`.
+         */
+        post: operations["claim_pair_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/requests/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A jóváhagyásra váró eszköz adatai (a beolvasott kód alapján), hogy a felhasználó lássa,
+         *     mit enged be.
+         */
+        get: operations["get_pair_request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/requests/{code}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Jóváhagyás: a kódot mutató eszköz ezzel a fiókkal belép. */
+        post: operations["approve_pair_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pair/requests/{code}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Elutasítás. */
+        post: operations["reject_pair_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A saját lejátszási listák, név szerint. */
+        get: operations["list_playlists"];
+        put?: never;
+        /** Új lista (akár rögtön számokkal). */
+        post: operations["create_playlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playlists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Egy lista a számaival. */
+        get: operations["get_playlist"];
+        put?: never;
+        post?: never;
+        /** A lista törlése (a számok a zenetárban maradnak). */
+        delete: operations["delete_playlist"];
+        options?: never;
+        head?: never;
+        /** Átnevezés, leírás. */
+        patch: operations["update_playlist"];
+        trace?: never;
+    };
+    "/api/playlists/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Számok hozzáadása (alapból a lista végére). */
+        post: operations["add_playlist_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playlists/{id}/items/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Egy tétel eltávolítása a listáról. */
+        delete: operations["remove_playlist_item"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playlists/{id}/items/{item}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Egy tétel áthelyezése (húzás). */
+        post: operations["move_playlist_item"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Egy lejátszás jelentése (az app akkor küldi, ha a számot nagyrészt meghallgatták). */
+        post: operations["report_play"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -408,6 +839,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Minden szám egy listában (a „Dalok” nézet). Albumonként csak a legjobb verzió számai
+         *     jönnek, hogy egy szám ne szerepeljen többször.
+         */
+        get: operations["list_tracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tracks/{id}": {
         parameters: {
             query?: never;
@@ -432,7 +883,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A szám eredeti fájlja, változtatás nélkül. Támogatja a `Range` fejlécet (tekerés). */
+        /**
+         * A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).
+         *     A `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a
+         *     `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát.
+         */
         get: operations["stream"];
         put?: never;
         post?: never;
@@ -623,6 +1078,19 @@ export interface components {
             appearsOn: components["schemas"]["AlbumSummary"][];
             artist: components["schemas"]["ArtistSummary"];
         };
+        /** @description Hány előadó kezdődik egy betűvel (a betű szerinti ugráshoz). */
+        ArtistLetter: {
+            /** Format: int64 */
+            count: number;
+            /** @description Nagybetű ékezet nélkül (`A`–`Z`), a többi (szám, írásjel) `#`. */
+            letter: string;
+            /**
+             * Format: int64
+             * @description Az első ilyen betűs előadó helye a név szerinti listában (`offset`). A `#` csoport
+             *     elemei nem feltétlenül egymás után jönnek (az írásjeles nevek a betűjüknél állhatnak).
+             */
+            offset: number;
+        };
         ArtistPage: {
             items: components["schemas"]["ArtistSummary"][];
             /** Format: int64 */
@@ -648,6 +1116,37 @@ export interface components {
             /** Format: int64 */
             trackCount: number;
         };
+        BrowseResult: {
+            /** @description Az elérési út részei a morzsamenühöz (a figyelt mappától). */
+            breadcrumbs: components["schemas"]["FolderCrumb"][];
+            folders: components["schemas"]["FolderEntry"][];
+            /** @description A szülőmappa; figyelt mappánál és a listánál nincs (onnan a figyelt mappák listája jön). */
+            parent?: string | null;
+            /** @description A böngészett mappa; a figyelt mappák listájánál üres. */
+            path?: string | null;
+            /** @description Az a figyelt mappa, amelyikben ez van. */
+            root?: string | null;
+            /** @description A közvetlenül ebben a mappában lévő számok, fájlnév szerint. */
+            tracks: components["schemas"]["Track"][];
+        };
+        /** @description Hol tart a felhasználó: a legutóbb szólt szám és az albuma. */
+        ContinueListening: {
+            album: components["schemas"]["AlbumSummary"];
+            /**
+             * Format: int64
+             * @description Az utána következő szám, ha van (innen folytatható).
+             */
+            nextTrackId?: number | null;
+            /** Format: date-time */
+            playedAt: string;
+            /**
+             * Format: int32
+             * @description A szám helye az album (verzió) számai között, 1-től.
+             */
+            position: number;
+            /** @description A legutóbb meghallgatott szám. */
+            track: components["schemas"]["Track"];
+        };
         CreatedUser: {
             /** @description A generált ideiglenes jelszó (csak ha a szerver generálta; csak most látszik). */
             temporaryPassword?: string | null;
@@ -665,6 +1164,11 @@ export interface components {
             code: string;
             /** @description Magyar nyelvű leírás (az admin felület megjelenítheti). */
             message: string;
+        };
+        /** @description A kedvencek azonosítói: az appok ebből jelölik a szíveket a listákban. */
+        FavoriteIds: {
+            albums: number[];
+            tracks: number[];
         };
         FileIssues: {
             /** Format: int64 */
@@ -694,12 +1198,46 @@ export interface components {
             /** Format: int64 */
             trackCount: number;
         };
+        FolderCrumb: {
+            name: string;
+            path: string;
+        };
+        FolderEntry: {
+            /** @description A mappában lévő album borítója, ha van. */
+            cover?: string | null;
+            /** @description A legjobb minőségű szám formátuma, pl. „DSD128”, „FLAC 24/96”. */
+            format?: string | null;
+            /** @description A mappa neve (figyelt mappánál a teljes út). */
+            name: string;
+            /** @description A teljes út a szerveren: ezzel lehet tovább böngészni. */
+            path: string;
+            /** @description dsd | hires | cd */
+            quality?: string | null;
+            /** Format: int64 */
+            totalBytes: number;
+            /**
+             * Format: int64
+             * @description A számok száma a mappában és az almappáiban.
+             */
+            trackCount: number;
+        };
         Health: {
             /** @description A szerver neve (`VELA_NAME`), a belépőképernyőkhöz. */
             name: string;
             /** @description Mindig `ok`, ha a szerver válaszol. */
             status: string;
+            /**
+             * @description Az elérhető átkódolt formátumok a stream végpont `format` paraméteréhez (`flac`,
+             *     `opus256`, `opus128`); üres, ha a szerveren nincs ffmpeg.
+             */
+            transcoding: string[];
             version: string;
+        };
+        Home: {
+            continueListening?: components["schemas"]["ContinueListening"] | null;
+            recentlyAdded: components["schemas"]["AlbumSummary"][];
+            /** @description A legutóbb hallgatott albumok (a legutóbbi lejátszás szerint). */
+            recentlyPlayed: components["schemas"]["AlbumSummary"][];
         };
         /** @description Egy album a javítási listákon: a mappájával (ahol a fájlok vannak) és a verzióival. */
         IssueAlbum: components["schemas"]["AlbumSummary"] & {
@@ -779,6 +1317,58 @@ export interface components {
             role: components["schemas"]["Role"];
             username: string;
         };
+        PairClaim: {
+            code: string;
+            secret: string;
+        };
+        /** @description Egy kiadott párosítási kód (a QR-kód is ezt viszi). */
+        PairCode: {
+            /** @description 6 számjegy; megjelenítéskor hármasával tagolható („482 913”). */
+            code: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @enum {string} */
+        PairGrantState: "pending" | "used";
+        PairGrantStatus: {
+            /** @description A belépett eszköz neve. */
+            deviceName?: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            status: components["schemas"]["PairGrantState"];
+        };
+        PairPending: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Mindig `pending`: még nem hagyták jóvá. */
+            status: string;
+        };
+        PairRedeem: {
+            /** @description A beolvasott vagy begépelt kód (a szóközök és kötőjelek nem számítanak). */
+            code: string;
+            /** @description Az új eszköz neve a listákban (pl. „Pixel 8”). */
+            deviceName?: string | null;
+        };
+        PairRequestCreate: {
+            /** @description Ez az eszköz így jelenik meg a jóváhagyáskor és az eszközlistában. */
+            deviceName?: string | null;
+        };
+        PairRequestCreated: {
+            /** @description Ezt mutatja az eszköz (QR-kódként és számjegyekkel). */
+            code: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Ezzel kérdezheti az állapotot; csak az eszköz tudja, ne jelenjen meg. */
+            secret: string;
+        };
+        /** @description A jóváhagyásra váró eszköz adatai. */
+        PairRequestInfo: {
+            /** @description A kliens leírása (User-Agent). */
+            client?: string | null;
+            deviceName: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         PasswordChange: {
             currentPassword: string;
             newPassword: string;
@@ -786,6 +1376,83 @@ export interface components {
         PasswordReset: {
             /** @description Az új ideiglenes jelszó; ha nincs megadva, a szerver generál egyet. */
             password?: string | null;
+        };
+        Play: {
+            /** @description Melyik eszközön szólt. */
+            deviceName?: string | null;
+            /** Format: date-time */
+            playedAt: string;
+            /** Format: int64 */
+            playedMs?: number | null;
+            track: components["schemas"]["Track"];
+        };
+        PlayReport: {
+            /**
+             * Format: int64
+             * @description Ennyit hallgatott meg belőle (ms).
+             */
+            playedMs?: number | null;
+            /** Format: int64 */
+            trackId: number;
+        };
+        PlaylistAdd: {
+            /**
+             * Format: int64
+             * @description Ide kerülnek (0 = a lista elejére); alapból a végére.
+             */
+            position?: number | null;
+            trackIds: number[];
+        };
+        PlaylistCreate: {
+            description?: string | null;
+            name: string;
+            /** @description Ezek a számok rögtön rákerülnek, ebben a sorrendben. */
+            trackIds?: number[];
+        };
+        PlaylistDetail: {
+            /** @description A lista sorrendjében. */
+            items: components["schemas"]["PlaylistItem"][];
+            playlist: components["schemas"]["PlaylistSummary"];
+        };
+        PlaylistItem: {
+            /** Format: date-time */
+            addedAt: string;
+            /**
+             * Format: int64
+             * @description A tétel azonosítója (ugyanaz a szám többször is szerepelhet a listán).
+             */
+            itemId: number;
+            track: components["schemas"]["Track"];
+        };
+        PlaylistMove: {
+            /**
+             * Format: int64
+             * @description Az új helye a listában (0 = első).
+             */
+            position: number;
+        };
+        PlaylistSummary: {
+            /** @description Szerepel-e rajta a `containsTrack` paraméterben kért szám (csak akkor van megadva). */
+            containsTrack?: boolean | null;
+            /** @description Az első (legfeljebb) négy különböző borító a mozaikhoz. */
+            covers: string[];
+            /** Format: date-time */
+            createdAt: string;
+            description?: string | null;
+            /** Format: int64 */
+            durationMs: number;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int64 */
+            trackCount: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PlaylistUpdate: {
+            /** @description Üres szöveggel törlődik. */
+            description?: string | null;
+            name?: string | null;
         };
         /** @description Hány szám van egy minőségi osztályban. */
         QualityShare: {
@@ -884,6 +1551,8 @@ export interface components {
             name: string;
             /** @description A számok megoszlása minőség szerint, a leggyakoribbal kezdve. */
             qualities: components["schemas"]["QualityShare"][];
+            /** @description Az elérhető átkódolt formátumok; üres, ha nincs ffmpeg. */
+            transcoding: string[];
             /** Format: int64 */
             uptimeSecs: number;
             version: string;
@@ -983,6 +1652,11 @@ export interface components {
             /** Format: int64 */
             count: number;
             items: components["schemas"]["Track"][];
+        };
+        TrackPage: {
+            items: components["schemas"]["Track"][];
+            /** Format: int64 */
+            total: number;
         };
         UnreadableFile: {
             message: string;
@@ -1152,6 +1826,28 @@ export interface operations {
             };
         };
     };
+    artist_letters: {
+        parameters: {
+            query?: {
+                /** @description Mint a listánál: alapból csak az albumelőadók. */
+                albumArtistsOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistLetter"][];
+                };
+            };
+        };
+    };
     artist: {
         parameters: {
             query?: never;
@@ -1257,6 +1953,66 @@ export interface operations {
             };
         };
     };
+    browse_folder: {
+        parameters: {
+            query?: {
+                /** @description A mappa a szerveren; ha nincs megadva, a figyelt mappák listája jön. */
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowseResult"];
+                };
+            };
+            /** @description Nincs ilyen mappa a zenetárban */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    browse_folder_tracks: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Track"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     cover: {
         parameters: {
             query?: {
@@ -1291,6 +2047,167 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
+            };
+        };
+    };
+    favorite_ids: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoriteIds"];
+                };
+            };
+        };
+    };
+    favorite_albums: {
+        parameters: {
+            query?: {
+                /** @description 1–500, alapból 50. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumPage"];
+                };
+            };
+        };
+    };
+    add_favorite_album: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Az album azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_favorite_album: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Az album azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    favorite_tracks: {
+        parameters: {
+            query?: {
+                /** @description 1–500, alapból 50. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackPage"];
+                };
+            };
+        };
+    };
+    add_favorite_track: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A szám azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_favorite_track: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A szám azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1406,6 +2323,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    list_history: {
+        parameters: {
+            query?: {
+                /** @description 1–200, alapból 50. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Play"][];
+                };
+            };
+        };
+    };
+    home: {
+        parameters: {
+            query?: {
+                /** @description Soronként ennyi album (1–50, alapból 12). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Home"];
                 };
             };
         };
@@ -1555,6 +2516,613 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_pair_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairCode"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_pair_grant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A kiadott kód */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairGrantStatus"];
+                };
+            };
+            /** @description Nincs ilyen, vagy lejárt */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    redeem_pair_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairRedeem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResult"];
+                };
+            };
+            /** @description A kód hibás vagy lejárt */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Túl sok hibás próbálkozás */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_pair_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairRequestCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairRequestCreated"];
+                };
+            };
+            /** @description Túl sok függő kérés */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    claim_pair_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairClaim"];
+            };
+        };
+        responses: {
+            /** @description Jóváhagyták: belépett */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResult"];
+                };
+            };
+            /** @description Még vár a jóváhagyásra */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairPending"];
+                };
+            };
+            /** @description Elutasították */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Lejárt, vagy hibás a kód vagy a titok */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_pair_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A másik eszközön látható kód */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairRequestInfo"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve_pair_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A másik eszközön látható kód */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_pair_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A másik eszközön látható kód */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_playlists: {
+        parameters: {
+            query?: {
+                /** @description Megadva minden listánál jelzi, hogy rajta van-e ez a szám (a „Hozzáadás listához” lapnak). */
+                containsTrack?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSummary"][];
+                };
+            };
+        };
+    };
+    create_playlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSummary"];
+                };
+            };
+            /** @description Üres vagy túl hosszú név */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Valamelyik szám nem létezik */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Ilyen nevű lista már van */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_playlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A lista azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_playlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A lista azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_playlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A lista azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSummary"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_playlist_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A lista azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistAdd"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistSummary"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_playlist_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A lista azonosítója */
+                id: number;
+                /** @description A tétel azonosítója (`itemId`) */
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    move_playlist_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A lista azonosítója */
+                id: number;
+                /** @description A tétel azonosítója (`itemId`) */
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaylistMove"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    report_play: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayReport"];
+            };
+        };
         responses: {
             204: {
                 headers: {
@@ -1820,6 +3388,35 @@ export interface operations {
             };
         };
     };
+    list_tracks: {
+        parameters: {
+            query?: {
+                /** @description Szűrés a címben, előadóban, albumban (ékezetfüggetlen, részszavas). */
+                q?: string;
+                quality?: "dsd" | "hires" | "cd";
+                /** @description Csak ennek az előadónak a számai (a szám előadójaként vagy albumelőadóként). */
+                artistId?: number;
+                sort?: "added" | "title" | "artist" | "album" | "year" | "duration";
+                /** @description 1–500, alapból 50. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackPage"];
+                };
+            };
+        };
+    };
     track: {
         parameters: {
             query?: never;
@@ -1852,7 +3449,15 @@ export interface operations {
     };
     stream: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description `original` (alapból): az eredeti fájl; `flac`: legfeljebb 16 bit / 48 kHz; `opus256`,
+                 *     `opus128`: Opus Ogg-ban. A DSD az átkódolt formátumokban PCM-re alakul.
+                 */
+                format?: string;
+                /** @description Átkódolásnál innen kezdi (ms); az eredeti fájlban a `Range` fejléccel lehet tekerni. */
+                start?: number;
+            };
             header?: never;
             path: {
                 /** @description A szám azonosítója */
@@ -1862,7 +3467,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A teljes fájl */
+            /** @description A teljes fájl, vagy az átkódolt hang */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1878,7 +3483,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Ismeretlen formátum */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A fájl már nincs meg */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Az átkódolás nem érhető el, vagy épp foglalt */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

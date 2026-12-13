@@ -13,16 +13,25 @@ dalszöveg (helyi források + LRCLIB), ajánló. A webes admin felületet is ez 
 - **Albumok és verziók**: minden kiadásmappa egy albumverzió. Az azonos című és előadójú
   albumokat a „Javításra vár” lista jelzi, és egy kéréssel egy album verzióivá vonhatók össze
   (A/B váltáshoz).
-- **Zenetár-API**: albumok, előadók, számok, keresés (ékezet- és írásjel-független), borítók
-  több méretben, „Javításra vár” lista.
-- **Stream**: az eredeti fájl, byte-range kérésekkel (tekeréshez).
+- **Zenetár-API**: albumok, előadók (betű szerinti ugrással), számok szűrőkkel, keresés
+  (ékezet- és írásjel-független), mappaböngészés (a figyelt mappák szerkezete), borítók több
+  méretben, „Javításra vár” lista.
+- **Stream**: az eredeti fájl byte-range kérésekkel (tekeréshez), vagy átkódolva mobilnethez
+  (`?format=flac|opus256|opus128`, ffmpeg kell hozzá, lásd lent).
+- **Hallgatói funkciók**: lejátszási listák (sorrend húzással), kedvenc számok és albumok,
+  lejátszási előzmények, kezdőlap (folytatás, nemrég hozzáadva, nemrég hallgatva). Mind
+  felhasználónként külön.
+- **Párosítás**: új eszköz belépése jelszó nélkül, egy bejelentkezett eszköz 6 jegyű kódjával
+  vagy QR-kódjával (lásd lent).
+- **Felismerés a helyi hálózaton**: a szerver mDNS-en hirdeti magát (`_vela._tcp`), az appok
+  belépőképernyője így magától megtalálja.
 - **Felhasználók és bejelentkezés**: admin és hallgató szerep. Az admin hoz létre fiókot
   ideiglenes jelszóval, amit az első belépéskor le kell cserélni. Eszközönként külön,
   visszavonható munkamenet: az appok `Bearer` tokent kapnak, a webes admin HttpOnly sütit.
   Csak a `/api/health`, a borítók, az első beállítás és a belépés nyilvános.
 
-Még nincs benne: MP3/AAC, átkódolás, fájlfigyelés (a változást a napi vagy a kézi szkennelés
-veszi észre), elemző.
+Még nincs benne: MP3/AAC, fájlfigyelés (a változást a napi vagy a kézi szkennelés veszi észre),
+elemző.
 
 ## Bejelentkezés
 
@@ -42,6 +51,41 @@ veszi észre), elemző.
   `SameSite=Strict`, és sütivel módosító kérés csak ugyanarról az oldalról jöhet.
 - **Elfelejtett jelszó**: az admin új ideiglenes jelszót adhat (`POST /api/users/{id}/password`),
   vagy a szerver gépén: `vela-server reset-password <felhasználónév>`.
+
+## Párosítás
+
+Két irány, mindkettő egyszer használható, 2 percig érvényes, 6 jegyű kóddal (a QR-kód ugyanezt
+viszi):
+
+- **Kód a bejelentkezett eszközön** (pl. a Windows app mutat egy QR-kódot, a telefon
+  beolvassa): `POST /api/pair/grants` → kód; az új eszköz `POST /api/pair/redeem` → belépett
+  (`app` munkamenet). A kódot mutató eszköz a `GET /api/pair/grants/{kód}` címen látja, hogy
+  beléptek-e vele.
+- **Kód az új eszközön** (pl. a Windows app belépőképernyője mutat kódot, a telefonon
+  jóváhagyod): `POST /api/pair/requests` → kód és titok; a bejelentkezett eszköz megnézi
+  (`GET /api/pair/requests/{kód}`) és jóváhagyja (`…/approve`) vagy elutasítja (`…/reject`);
+  az új eszköz addig a `POST /api/pair/requests/claim` címen kérdezget (a titokkal), és
+  jóváhagyás után egyszer megkapja a munkamenetet.
+
+A kódokat a szerver csak a memóriában tartja (újraindításkor elvesznek). Hibás kódokból
+forrásonként, illetve fiókonként korlátozott számú próbálkozás jár.
+
+## Átkódolás
+
+A lejátszás alapból az eredeti fájl, bitre pontosan. Mobilnethez vagy lassú távoli
+kapcsolathoz a stream végpont átkódolva is adja (`/api/tracks/{id}/stream?format=…`):
+
+| `format` | Kimenet |
+|---|---|
+| `original` (alapból) | az eredeti fájl, `Range` támogatással |
+| `flac` | FLAC, legfeljebb 16 bit / 48 kHz: a 44,1 kHz-es család 44,1-re, a 48-as 48-ra kerül (soxr, ditheres bitcsökkentés) |
+| `opus256`, `opus128` | Opus Ogg-ban, 48 kHz, legfeljebb sztereó |
+
+A DSD az átkódolt formátumokban PCM-re alakul. Átkódolásnál a tekerés a `start` paraméterrel
+megy (ms), a kimenet formátumát az `X-Vela-Format` fejléc mondja meg. Egyszerre legfeljebb 4
+átkódolás fut. Az ffmpeg nincs a szerverben: a Docker-kép a Debian csomagját tartalmazza, másutt
+a `PATH`-ban keresi (vagy `VELA_FFMPEG`). Ha nincs, vagy soxr nélkül fordult, az átkódolt kérések
+`503`-at adnak; az elérhető formátumokat a `/api/health` `transcoding` mezője sorolja fel.
 
 ## Parancsok
 
@@ -87,13 +131,15 @@ Dockerben: `docker compose exec server vela-server reset-password <név>`.
 | `VELA_LOG` | `info` | naplózási szűrő (`tracing` EnvFilter), pl. `debug,sqlx=warn` |
 | `VELA_NAME` | `Vela` | a szerver neve: a webes admin és az appok mutatják, a `/api/health` is visszaadja |
 | `VELA_WEB_DIR` | – (a Docker-képben `/app/web`) | a webes admin lefordított fájljai (`admin-web/dist`); ha nincs megadva, csak az API fut |
+| `VELA_FFMPEG` | `ffmpeg` (a `PATH`-ból) | az ffmpeg útja az átkódoláshoz, vagy `ki` |
+| `VELA_MDNS` | `igen` | hirdesse-e magát a helyi hálózaton (mDNS, `_vela._tcp`); Dockerben csak gazdagép-hálózattal működik |
 
 ## Futtatás fejlesztéshez
 
 ```powershell
 docker compose -f deploy/compose.dev.yaml up -d
 $env:VELA_DATABASE_URL = "postgres://vela:vela@127.0.0.1:5432/vela"
-$env:VELA_LIBRARY = "D:\Zene"
+$env:VELA_LIBRARY = "E:\Zenetár"
 cargo run -p vela-server --release
 ```
 
@@ -123,6 +169,9 @@ cargo test -p vela-server
   `$env:VELA_UPDATE_OPENAPI = "1"; cargo test -p vela-server --test openapi`.
 - Ha a szövegkulcsok képzése (`text::key`) változik, a meglévő adatbázison `force`
   újraszkennelés kell, hogy a kulcsok frissüljenek.
+- Az átkódolás valódi tesztje csak akkor fut, ha van ffmpeg (`PATH` vagy `VELA_TEST_FFMPEG`);
+  különben kihagyja magát. A helyi hálózati hirdetés tesztje hálózati csatolót kér, ezért
+  kérésre fut: `cargo test -p vela-server --test mdns -- --ignored`.
 
 ## Docker
 

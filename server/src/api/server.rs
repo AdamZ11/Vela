@@ -15,12 +15,25 @@ pub struct Health {
     pub version: String,
     /// A szerver neve (`VELA_NAME`), a belépőképernyőkhöz.
     pub name: String,
+    /// Az elérhető átkódolt formátumok a stream végpont `format` paraméteréhez (`flac`,
+    /// `opus256`, `opus128`); üres, ha a szerveren nincs ffmpeg.
+    pub transcoding: Vec<String>,
 }
 
 /// Él-e a szerver (token nélkül hívható).
 #[utoipa::path(get, path = "/api/health", tag = "Szerver", responses((status = 200, body = Health)))]
 pub async fn health(State(s): State<AppState>) -> Json<Health> {
-    Json(Health { status: "ok".into(), version: env!("CARGO_PKG_VERSION").into(), name: s.name.to_string() })
+    Json(Health {
+        status: "ok".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
+        name: s.name.to_string(),
+        transcoding: transcoding(&s),
+    })
+}
+
+/// Az elérhető átkódolt formátumok (`flac`, `opus256`, `opus128`).
+fn transcoding(s: &AppState) -> Vec<String> {
+    s.transcoder.as_ref().map(|t| t.profiles().iter().map(|p| p.as_str().to_owned()).collect()).unwrap_or_default()
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -53,6 +66,8 @@ pub struct ServerInfo {
     pub library: LibraryStats,
     /// A számok megoszlása minőség szerint, a leggyakoribbal kezdve.
     pub qualities: Vec<QualityShare>,
+    /// Az elérhető átkódolt formátumok; üres, ha nincs ffmpeg.
+    pub transcoding: Vec<String>,
 }
 
 /// A szerver adatai és a zenetár számai (az admin áttekintő oldalához).
@@ -77,6 +92,7 @@ pub async fn info(State(s): State<AppState>) -> ApiResult<Json<ServerInfo>> {
         qualities,
         version: env!("CARGO_PKG_VERSION").into(),
         uptime_secs: s.started.elapsed().as_secs(),
+        transcoding: transcoding(&s),
         library: LibraryStats {
             artists: r.artists,
             albums: r.albums,

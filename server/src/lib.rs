@@ -4,6 +4,9 @@
 //! - [`auth`] – felhasználók, jelszavak, munkamenetek
 //! - [`scan`] – a zenetár szkennelése: mappák bejárása, címkék, borítók, albumverziók
 //! - [`covers`] – borítóképek és bélyegképek
+//! - [`pair`] – párosítás: belépés egy bejelentkezett eszköz kódjával
+//! - [`transcode`] – átkódolás a lejátszáshoz (ffmpeg)
+//! - [`mdns`] – hirdetés a helyi hálózaton
 //! - [`api`] – a HTTP API (axum) és az OpenAPI leírása
 //! - [`text`] – normalizálás (ékezetfüggetlen keresés) és formátumfeliratok
 
@@ -11,8 +14,11 @@ pub mod api;
 pub mod auth;
 pub mod config;
 pub mod covers;
+pub mod mdns;
+pub mod pair;
 pub mod scan;
 pub mod text;
+pub mod transcode;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -53,11 +59,13 @@ pub struct Options {
     pub setup: Option<auth::Setup>,
     /// A webes admin felület fájljai.
     pub web_dir: Option<PathBuf>,
+    /// Az átkódoló, ha van megfelelő ffmpeg ([`transcode::Transcoder::detect`]).
+    pub transcoder: Option<Arc<transcode::Transcoder>>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { name: "Vela".into(), scan_threads: 2, scan_at: None, setup: None, web_dir: None }
+        Self { name: "Vela".into(), scan_threads: 2, scan_at: None, setup: None, web_dir: None, transcoder: None }
     }
 }
 
@@ -73,6 +81,8 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         name: opts.name.into(),
         scan_at: opts.scan_at,
         web: opts.web_dir.map(|dir| Arc::new(api::web::WebUi::new(dir))),
+        pairing: Arc::new(pair::Pairing::new()),
+        transcoder: opts.transcoder,
     };
     (api::router(state), scanner)
 }

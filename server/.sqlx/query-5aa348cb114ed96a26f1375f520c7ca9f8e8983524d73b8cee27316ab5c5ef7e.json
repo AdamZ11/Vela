@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.album_id AS \"id!\" FROM plays p\n           JOIN tracks t ON t.id = p.track_id JOIN album_versions v ON v.id = t.version_id\n           WHERE p.user_id = $1\n           GROUP BY v.album_id ORDER BY max(p.played_at) DESC LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5aa348cb114ed96a26f1375f520c7ca9f8e8983524d73b8cee27316ab5c5ef7e"
+}

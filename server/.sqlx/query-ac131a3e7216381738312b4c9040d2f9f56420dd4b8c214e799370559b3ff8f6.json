@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.name, p.description, p.created_at, p.updated_at,\n                  (SELECT count(*) FROM playlist_items i WHERE i.playlist_id = p.id) AS \"track_count!\",\n                  (SELECT COALESCE(sum(t.duration_ms), 0)::bigint FROM playlist_items i JOIN tracks t ON t.id = i.track_id\n                   WHERE i.playlist_id = p.id) AS \"duration_ms!\",\n                  ARRAY(SELECT x.cover FROM (\n                          SELECT v.cover_hash AS cover, min(i.position) AS pos\n                          FROM playlist_items i JOIN tracks t ON t.id = i.track_id JOIN album_versions v ON v.id = t.version_id\n                          WHERE i.playlist_id = p.id AND v.cover_hash IS NOT NULL\n                          GROUP BY v.cover_hash ORDER BY pos LIMIT 4) x) AS \"covers!\",\n                  CASE WHEN $3::bigint IS NULL THEN NULL\n                       ELSE EXISTS (SELECT 1 FROM playlist_items i WHERE i.playlist_id = p.id AND i.track_id = $3) END AS contains\n           FROM playlists p\n           WHERE p.user_id = $1 AND ($2::bigint IS NULL OR p.id = $2)\n           ORDER BY p.name_key, p.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "track_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "duration_ms!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "covers!",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "contains",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ac131a3e7216381738312b4c9040d2f9f56420dd4b8c214e799370559b3ff8f6"
+}

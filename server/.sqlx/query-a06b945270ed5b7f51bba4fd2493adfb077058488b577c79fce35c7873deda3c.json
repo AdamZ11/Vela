@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO favorite_tracks (user_id, track_id) SELECT $1, id FROM tracks WHERE id = $2 ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a06b945270ed5b7f51bba4fd2493adfb077058488b577c79fce35c7873deda3c"
+}

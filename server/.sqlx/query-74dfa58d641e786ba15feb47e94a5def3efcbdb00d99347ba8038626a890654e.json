@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.name AS \"name!\", d.track_count AS \"track_count!\", d.total_bytes AS \"total_bytes!\", d.codec AS \"codec!\",\n                  d.sample_rate AS \"sample_rate!\", d.bits, d.dsd AS \"dsd!\", d.quality AS \"quality!\",\n                  (SELECT v.cover_hash FROM album_versions v\n                   WHERE v.cover_hash IS NOT NULL AND (v.dir = $1 || d.name OR left(v.dir, length($1 || d.name || $2)) = $1 || d.name || $2)\n                   ORDER BY length(v.dir), v.id LIMIT 1) AS cover\n           FROM (SELECT split_part(substr(t.path, length($1) + 1), $2, 1) AS name, count(*) AS track_count,\n                        COALESCE(sum(t.file_size), 0)::bigint AS total_bytes,\n                        (array_agg(t.codec ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST))[1] AS codec,\n                        (array_agg(t.sample_rate ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST))[1] AS sample_rate,\n                        (array_agg(t.bits ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST))[1] AS bits,\n                        (array_agg(t.dsd ORDER BY quality_rank(t.quality) DESC, t.sample_rate DESC, t.bits DESC NULLS LAST))[1] AS dsd,\n                        (array_agg(t.quality ORDER BY quality_rank(t.quality) DESC))[1] AS quality\n                 FROM tracks t\n                 WHERE left(t.path, length($1)) = $1 AND strpos(substr(t.path, length($1) + 1), $2) > 0\n                 GROUP BY 1) d\n           ORDER BY lower(d.name), d.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "track_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "total_bytes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "codec!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "sample_rate!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "bits",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "dsd!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "quality!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "cover",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "74dfa58d641e786ba15feb47e94a5def3efcbdb00d99347ba8038626a890654e"
+}

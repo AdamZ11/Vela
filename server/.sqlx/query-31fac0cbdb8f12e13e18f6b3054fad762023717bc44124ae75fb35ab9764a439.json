@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT path, sample_rate, bits, channels, dsd FROM tracks WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "sample_rate",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "bits",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "channels",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "dsd",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "31fac0cbdb8f12e13e18f6b3054fad762023717bc44124ae75fb35ab9764a439"
+}
