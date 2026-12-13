@@ -5,7 +5,7 @@ Terv: `logok-otletek.html`. Stílus: a meglévő funkcióikonoké (`design/arcul
 | Összetevő | Logó |
 |---|---|
 | Vela-motor | **a** – kör, benne négy színes hangsáv |
-| Vela USB | **c** – USB-C dugó színes érintkezővel (az a-t furának találta; d = DAC + kábel a tartalék) |
+| Vela USB | **d** – DAC-doboz színes pipával, alatta dugó és kábel (a felhasználó képpel választotta) |
 | Átkódoló (saját FFmpeg) | **a** – hullám → nyíl → hangsávok |
 | Szonda (saját ffprobe) | **a** – nagyító hullámformával |
 | Címkéző | **a** – címke pipával |
