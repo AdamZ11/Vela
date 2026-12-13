@@ -47,7 +47,7 @@ $env:VELA_WEB_DIR = "$PWD\dist"
 | Mappa | |
 |---|---|
 | `src/api` | API-kliens, a lekérdezések és módosítások (`queries.ts`), a generált típusok |
-| `src/pages` | oldalak: Áttekintés, Zenetár, Javításra vár, Felhasználók, Saját fiók, belépés |
+| `src/pages` | oldalak: Áttekintés, Zenetár, Metaadatok, Javításra vár, Felhasználók, Beállítások, Saját fiók, belépés |
 | `src/components` | közös elemek: ablak, fiók, mezők, felugró üzenet („sziget”), mozgó elemek |
 | `src/lib` | formázás, ellenőrzés, útválasztás, animációs segédek |
 

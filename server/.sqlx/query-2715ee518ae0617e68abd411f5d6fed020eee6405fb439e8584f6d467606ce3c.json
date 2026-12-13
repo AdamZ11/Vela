@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE album_versions SET fingerprint = '' WHERE dir IN (SELECT dir FROM album_versions WHERE album_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2715ee518ae0617e68abd411f5d6fed020eee6405fb439e8584f6d467606ce3c"
+}

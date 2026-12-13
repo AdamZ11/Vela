@@ -227,3 +227,15 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Késleltetés és betűméret | a készüléken marad: a késleltetés számonként (±0,5 s lépésben), a betűméret egyben | a csúszás egy-egy felvételnél jelentkezik; a szerver adata közös, ez a hallgató ízlése |
 | Kitöltés | az aktuális sor betűnként telik a következő sor kezdetéig, arányosan; a szónkénti LRC-jeleket egyelőre nem használjuk | a sorok többségében nincs szónkénti időzítés; az arányos kitöltés jól közelít |
 | Helyi fájlok | a Windows-app helyi fájljainál egyelőre nincs dalszöveg | a motor olvasná, de ehhez a hídon új hívás kell; a szerver számainál működik |
+
+## 2026. december 12. – Metaadatok
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Hová kerül a javítás | az adatbázisba (`album_edits`, `track_edits`, csak a megváltoztatott mezők), nem a fájlokba; a terv „Mentés a fájlokba” gombja ezért „Mentés” | a zenei mappa csak olvasható (`:ro`), a DSF/DFF címkéjét nem lehet biztonságosan írni, és így a fájlok érintetlenek maradnak |
+| Szkennelés | minden mappa beolvasása után a javítás újra rákerül a fájlok adataira; a „Visszaállítás a fájlok szerint” törli a javítást és újraolvastatja a mappát | a javítás ne vesszen el egy teljes újraszkenneléskor, de vissza lehessen vonni |
+| Mi számít hiánynak | borító, előadó (ismeretlen), év, műfaj; a kiadó és a katalógusszám nem | a legtöbb fájlban nincs kiadó, így szinte minden album hiányosnak látszana |
+| Online forrás | MusicBrainz és Cover Art Archive, alapból kikapcsolva (`onlineMetadata`); csak az admin gombnyomására kérdez | a szerver magától ne küldjön ki adatot; a MusicBrainz szabad, kulcs nélküli, és a borítók is szabadon letölthetők |
+| Rátakorlát | legfeljebb 1 kérés másodpercenként; 503-nál 1,5, 3 és 5 s várakozással újrapróbál (vagy a `Retry-After` szerint) | a MusicBrainz ezt kéri, és a közös rátakorlátja kifogyásakor rövid ideig mindenkinek 503-at ad |
+| Egyeztetés | a találatok közül elöl az, amelyikben ugyanannyi szám van; a kiválasztott kiadás kitölti az adatokat, a számok címét csak azonos számú számnál; mentés előtt minden átírható | egy albumnak sokféle kiadása van; az azonos számú a legvalószínűbb, de a döntés az adminé |
+| Borító | a Cover Art Archive 1200 px-es előlapja (ha a kiadásnak nincs, a kiadáscsoporté); feltöltés JPEG/PNG, legfeljebb 20 MB; mindkettő a borítótárba kerül | elég nagy a nagy felbontású nézetekhez, de nem foglal feleslegesen helyet |

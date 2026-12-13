@@ -36,9 +36,16 @@ pub struct Config {
     /// `VELA_LRCLIB_URL`: az online dalszövegek forrása, alapból az lrclib.net. Csak akkor
     /// kérdezi, ha a webes adminban be van kapcsolva.
     pub lrclib_url: String,
+    /// `VELA_MUSICBRAINZ_URL`: az online metaadatok forrása, alapból a musicbrainz.org. Csak
+    /// akkor kérdezi, ha a webes adminban be van kapcsolva.
+    pub musicbrainz_url: String,
+    /// `VELA_COVERART_URL`: a borítók forrása, alapból a coverartarchive.org.
+    pub coverart_url: String,
 }
 
 pub const DEFAULT_LRCLIB_URL: &str = "https://lrclib.net";
+pub const DEFAULT_MUSICBRAINZ_URL: &str = "https://musicbrainz.org";
+pub const DEFAULT_COVERART_URL: &str = "https://coverartarchive.org";
 
 fn yes_no(name: &str, value: Option<String>, default: bool) -> anyhow::Result<bool> {
     match value.map(|v| v.trim().to_lowercase()) {
@@ -95,6 +102,8 @@ impl Config {
             ffmpeg,
             mdns: yes_no("VELA_MDNS", get("VELA_MDNS"), true)?,
             lrclib_url: get("VELA_LRCLIB_URL").map_or_else(|| DEFAULT_LRCLIB_URL.to_owned(), |u| u.trim().to_owned()),
+            musicbrainz_url: get("VELA_MUSICBRAINZ_URL").map_or_else(|| DEFAULT_MUSICBRAINZ_URL.to_owned(), |u| u.trim().to_owned()),
+            coverart_url: get("VELA_COVERART_URL").map_or_else(|| DEFAULT_COVERART_URL.to_owned(), |u| u.trim().to_owned()),
         })
     }
 }

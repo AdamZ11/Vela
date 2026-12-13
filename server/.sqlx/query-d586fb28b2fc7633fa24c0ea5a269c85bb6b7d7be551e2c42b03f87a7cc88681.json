@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.title, t.artist, t.artist_id, ar.name AS album_artist, e.fields AS \"fields?\"\n           FROM tracks t JOIN album_versions v ON v.id = t.version_id JOIN artists ar ON ar.id = v.artist_id\n           LEFT JOIN track_edits e ON e.track_id = t.id\n           WHERE t.version_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "artist",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "artist_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "album_artist",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "fields?",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "d586fb28b2fc7633fa24c0ea5a269c85bb6b7d7be551e2c42b03f87a7cc88681"
+}

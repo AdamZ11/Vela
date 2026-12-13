@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { createQueryClient } from './api/queries';
@@ -168,5 +168,184 @@ describe('beállítások', () => {
     expect(await screen.findByText('Az online dalszövegek bekapcsolva.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ onlineLyrics: true });
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+  });
+});
+
+describe('metaadatok', () => {
+  const RELEASE = '11111111-1111-4111-8111-111111111111';
+  const GROUP = '33333333-3333-4333-8333-333333333333';
+  const summary = {
+    id: 5,
+    title: 'Fekete tenger',
+    artist: { id: 2, name: 'Lidia Mare' },
+    year: null,
+    genre: null,
+    format: 'FLAC 24/96',
+    quality: 'hires',
+    sampleRate: 96000,
+    bits: 24,
+    dsd: false,
+    channels: 2,
+    trackCount: 2,
+    durationMs: 539000,
+    versionCount: 1,
+    cover: null,
+    addedAt: '2026-12-01T10:00:00Z',
+    missing: ['cover', 'year', 'genre'],
+    edited: false,
+  };
+  const track = (id: number, no: number, title: string) => ({
+    id,
+    discNo: 1,
+    trackNo: no,
+    title,
+    artist: 'Lidia Mare',
+    format: 'FLAC 24/96',
+    quality: 'hires',
+    durationMs: 298000,
+    fileName: `0${no}.flac`,
+    edited: false,
+  });
+  const album = {
+    id: 5,
+    title: 'Fekete tenger',
+    artist: 'Lidia Mare',
+    year: null,
+    genre: null,
+    label: null,
+    catalogNumber: null,
+    musicbrainzReleaseId: null,
+    cover: null,
+    coverWidth: null,
+    coverHeight: null,
+    coverSource: null,
+    coverFile: null,
+    dir: 'E:\\Zenetár\\Lidia Mare\\2021 - Fekete tenger',
+    fileCount: 2,
+    totalBytes: 220_000_000,
+    versionCount: 1,
+    missing: ['cover', 'year', 'genre'],
+    editedFields: [],
+    editedAt: null,
+    tracks: [track(51, 1, 'Partvonal'), track(52, 2, 'So es szel')],
+  };
+  const routes = (onlineMetadata: boolean) => ({
+    ...emptyServer,
+    'GET /api/setup': { needed: false },
+    'GET /api/me': { user: user(), session: session() },
+    'GET /api/settings': { onlineLyrics: false, onlineMetadata },
+    'GET /api/metadata/albums?filter=incomplete&limit=100': { items: [summary], total: 1, all: 3, incomplete: 1, edited: 0 },
+    'GET /api/metadata/albums/5': album,
+    'PUT /api/metadata/albums/5': (body: Record<string, unknown>) => ({ ...album, ...body, missing: [], editedFields: ['year', 'genre'], editedAt: new Date().toISOString() }),
+  });
+
+  it('a hiányos album adatai javíthatók; a hibás évszám nem megy ki', async () => {
+    const calls = mockApi(routes(false));
+    history.replaceState(null, '', '/metaadatok/5');
+    renderApp();
+    expect(await screen.findByRole('heading', { name: 'Fekete tenger', level: 2 })).toBeInTheDocument();
+    expect(screen.getByText(/Hiányzik a borító, az év és a műfaj\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hiányos/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: /Fekete tenger/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByLabelText('Műfaj')).toHaveClass('warn');
+
+    await userEvent.type(screen.getByLabelText('Év'), '21');
+    await userEvent.click(screen.getByRole('button', { name: 'Mentés' }));
+    expect(await screen.findByText('Négyjegyű évszám legyen (1000–2100).')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+
+    await userEvent.clear(screen.getByLabelText('Év'));
+    await userEvent.type(screen.getByLabelText('Év'), '2021');
+    await userEvent.type(screen.getByLabelText('Műfaj'), 'Jazz');
+    await userEvent.click(screen.getByRole('button', { name: 'Mentés' }));
+    expect(await screen.findByText('Elmentve.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      title: 'Fekete tenger',
+      artist: 'Lidia Mare',
+      year: 2021,
+      genre: 'Jazz',
+      label: null,
+      catalogNumber: null,
+      musicbrainzReleaseId: null,
+      coverUpload: null,
+      coverMusicbrainz: null,
+      tracks: [],
+    });
+  });
+
+  it('online egyeztetés: a kiválasztott kiadás kitölti az adatokat, a számokat és a borítót', async () => {
+    const calls = mockApi({
+      ...routes(true),
+      'GET /api/metadata/albums/5/matches?title=Fekete+tenger&artist=Lidia+Mare': [
+        { id: RELEASE, title: 'Fekete tenger', artist: 'Lidia Mare', date: '2021-03-05', year: 2021, country: 'HU', label: 'Mélytenger Records', catalogNumber: 'MT-021', format: 'CD', trackCount: 2, score: 100 },
+      ],
+      [`GET /api/metadata/releases/${RELEASE}`]: {
+        id: RELEASE,
+        releaseGroupId: GROUP,
+        title: 'Fekete tenger',
+        artist: 'Lidia Mare',
+        year: 2021,
+        genre: 'Jazz, Ambient',
+        label: 'Mélytenger Records',
+        catalogNumber: 'MT-021',
+        tracks: [
+          { disc: 1, number: 1, title: 'Partvonal', artist: 'Lidia Mare', lengthMs: 298000 },
+          { disc: 1, number: 2, title: 'Só és szél', artist: 'Lidia Mare', lengthMs: 241000 },
+        ],
+      },
+    });
+    history.replaceState(null, '', '/metaadatok/5');
+    renderApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Online egyeztetés' }));
+    expect(await screen.findByText(/HU · CD · Mélytenger Records/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Kiválasztás' }));
+    expect(await screen.findByText('Kitöltve a MusicBrainz alapján.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Műfaj')).toHaveValue('Jazz, Ambient');
+    expect(screen.getByLabelText('Kiadó')).toHaveValue('Mélytenger Records');
+    expect(screen.getByLabelText('2. szám címe')).toHaveValue('Só és szél');
+    expect(screen.getByText('új · Cover Art Archive')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mentés' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
+      year: 2021,
+      genre: 'Jazz, Ambient',
+      label: 'Mélytenger Records',
+      catalogNumber: 'MT-021',
+      musicbrainzReleaseId: RELEASE,
+      coverMusicbrainz: { releaseId: RELEASE, releaseGroupId: GROUP },
+      tracks: [{ id: 52, title: 'Só és szél', artist: 'Lidia Mare' }],
+    });
+  });
+
+  it('a visszaállítás után a fájlok adatai látszanak', async () => {
+    let edited = true;
+    const calls = mockApi({
+      ...routes(false),
+      'GET /api/metadata/albums/5': () =>
+        edited ? { ...album, year: 2021, missing: ['cover', 'genre'], editedFields: ['year'], editedAt: new Date().toISOString() } : album,
+      'DELETE /api/metadata/albums/5': () => {
+        edited = false;
+        return { albumId: 5, scanStarted: false };
+      },
+    });
+    history.replaceState(null, '', '/metaadatok/5');
+    renderApp();
+    expect(await screen.findByLabelText('Év')).toHaveValue('2021');
+    await userEvent.click(screen.getByRole('button', { name: 'Visszaállítás a fájlok szerint' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Visszaállítás a fájlok szerint' }));
+    expect(await screen.findByText(/újraolvasta a mappát/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Év')).toHaveValue(''));
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1);
+  });
+
+  it('kikapcsolt online forrásnál a szerver nem kérdez, a beállításokhoz visz', async () => {
+    const calls = mockApi(routes(false));
+    history.replaceState(null, '', '/metaadatok/5');
+    renderApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Online egyeztetés' }));
+    expect(await screen.findByText('Az online metaadatok ki vannak kapcsolva.')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Beállítások' })).toHaveAttribute('href', '/beallitasok');
+    expect(calls.some((c) => c.path.includes('/matches'))).toBe(false);
   });
 });

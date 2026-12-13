@@ -1,4 +1,4 @@
-// Beállítások: ami minden felhasználóra érvényes. Egyelőre az online források.
+// Beállítások: ami minden felhasználóra érvényes. Egyelőre az online források (dalszövegek, metaadatok).
 
 import { errorText } from '../api/client';
 import { useSettings, useUpdateSettings } from '../api/queries';
@@ -17,6 +17,14 @@ function OnlineSources() {
       { onlineLyrics: on },
       {
         onSuccess: (s) => toast({ text: s.onlineLyrics ? t.settings.lyricsOn : t.settings.lyricsOff }),
+        onError: (e) => errorToast.show(errorText(e)),
+      },
+    );
+  const setMetadata = (on: boolean) =>
+    update.mutate(
+      { onlineMetadata: on },
+      {
+        onSuccess: (s) => toast({ text: s.onlineMetadata ? t.settings.metadataOn : t.settings.metadataOff }),
         onError: (e) => errorToast.show(errorText(e)),
       },
     );
@@ -44,6 +52,19 @@ function OnlineSources() {
           </div>
           <span className="r">
             <Toggle on={settings.data.onlineLyrics} disabled={update.isPending} label={t.settings.lyrics} onChange={setLyrics} />
+          </span>
+        </div>
+      )}
+      {settings.data && (
+        <div className="row">
+          <div className="grow">
+            <div>{t.settings.metadata}</div>
+            <div className="m mt" style={{ marginTop: 2, whiteSpace: 'normal' }}>
+              {t.settings.metadataHelp}
+            </div>
+          </div>
+          <span className="r">
+            <Toggle on={settings.data.onlineMetadata} disabled={update.isPending} label={t.settings.metadata} onChange={setMetadata} />
           </span>
         </div>
       )}

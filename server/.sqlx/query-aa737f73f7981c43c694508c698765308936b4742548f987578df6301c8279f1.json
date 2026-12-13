@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.disc_no, t.track_no, t.title, t.artist, t.duration_ms, t.codec, t.sample_rate, t.bits, t.dsd, t.quality, t.path,\n                  EXISTS (SELECT 1 FROM track_edits e WHERE e.track_id = t.id) AS \"edited!\"\n           FROM tracks t WHERE t.version_id = $1 ORDER BY t.disc_no NULLS FIRST, t.track_no NULLS LAST, t.path",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "disc_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "track_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "artist",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "duration_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "codec",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "sample_rate",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "bits",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "dsd",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "quality",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "path",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "edited!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "aa737f73f7981c43c694508c698765308936b4742548f987578df6301c8279f1"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM track_edits WHERE track_id IN (SELECT t.id FROM tracks t JOIN album_versions v ON v.id = t.version_id WHERE v.album_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c34ad1e6f1bec6416ecd490e21143b002a68327f41c75dc3aecf6b56b92d4133"
+}

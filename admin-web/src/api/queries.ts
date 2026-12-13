@@ -1,18 +1,25 @@
 // Az oldalak adatai (TanStack Query): gyorsítótár, frissítés, és a módosítások után a
 // kapcsolódó adatok újratöltése.
 
-import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { ApiError, api } from './client';
 import type {
   AlbumDetail,
+  AlbumMetadata,
+  AlbumMetadataUpdate,
   CreatedUser,
   Folder,
   Health,
   LibraryIssues,
   Me,
+  MetadataAlbumPage,
+  MetadataFilter,
+  MetadataReset,
   NewUser,
+  ReleaseCandidate,
+  ReleaseDetails,
   ScanStatus,
   ServerInfo,
   Session,
@@ -20,6 +27,7 @@ import type {
   SettingsPatch,
   SetupStatus,
   TemporaryPassword,
+  UploadedCover,
   User,
   UserUpdate,
 } from './types';
@@ -35,6 +43,7 @@ export const keys = {
   users: ['users'] as const,
   sessions: ['sessions'] as const,
   settings: ['settings'] as const,
+  metadata: ['metadata'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -90,6 +99,29 @@ export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: ge
 export const useMySessions = () => useQuery({ queryKey: keys.mySessions, queryFn: get<Session[]>('/api/me/sessions') });
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: get<Settings>('/api/settings') });
 
+// Metaadatok
+export const useMetadataAlbums = (filter: MetadataFilter, q: string, limit: number) => {
+  const params = new URLSearchParams({ filter, limit: String(limit) });
+  if (q.trim()) params.set('q', q.trim());
+  return useQuery({
+    queryKey: [...keys.metadata, 'albums', filter, q.trim(), limit],
+    queryFn: get<MetadataAlbumPage>(`/api/metadata/albums?${params}`),
+    placeholderData: keepPreviousData,
+  });
+};
+export const useAlbumMetadata = (id: number | null) =>
+  useQuery({ queryKey: [...keys.metadata, 'album', id], queryFn: get<AlbumMetadata>(`/api/metadata/albums/${id}`), enabled: id !== null });
+/** A MusicBrainz találatai (csak ha kérik: a szerver ilyenkor kérdez az internetről). */
+export const useMatches = (id: number, search: { title: string; artist: string } | null) =>
+  useQuery({
+    queryKey: [...keys.metadata, 'matches', id, search?.title, search?.artist],
+    queryFn: get<ReleaseCandidate[]>(`/api/metadata/albums/${id}/matches?${new URLSearchParams(search ?? {})}`),
+    enabled: search !== null,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+export const fetchRelease = (mbid: string) => api<ReleaseDetails>('GET', `/api/metadata/releases/${encodeURIComponent(mbid)}`);
+
 /** A javítandó tételek száma (a menüben is látszik). */
 export function issueCount(i: LibraryIssues | undefined): number {
   if (!i) return 0;
@@ -133,6 +165,18 @@ export const useDetach = () =>
   useAction(async (versionIds: number[]) => {
     for (const id of versionIds) await api<AlbumDetail>('POST', `/api/versions/${id}/detach`);
   }, [keys.issues, keys.server]);
+
+// Metaadatok
+export function useSaveMetadata() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: AlbumMetadataUpdate & { id: number }) => api<AlbumMetadata>('PUT', `/api/metadata/albums/${id}`, body),
+    onSuccess: (saved) => qc.setQueryData([...keys.metadata, 'album', saved.id], saved),
+    onSettled: () => Promise.all([[...keys.metadata, 'albums'], keys.issues, keys.server].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  });
+}
+export const useResetMetadata = () => useAction((id: number) => api<MetadataReset>('DELETE', `/api/metadata/albums/${id}`), [keys.metadata, keys.scan]);
+export const useUploadCover = () => useMutation({ mutationFn: (file: Blob) => api<UploadedCover>('POST', '/api/metadata/covers', file) });
 
 // Felhasználók és eszközök
 export const useCreateUser = () => useAction((u: NewUser) => api<CreatedUser>('POST', '/api/users', u), [keys.users]);

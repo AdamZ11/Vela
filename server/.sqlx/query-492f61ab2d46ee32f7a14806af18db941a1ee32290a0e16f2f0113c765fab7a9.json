@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT folder_id, dir, max(seen_scan) AS \"seen_scan!\" FROM album_versions WHERE album_id = $1 GROUP BY folder_id, dir ORDER BY dir",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "folder_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "dir",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "seen_scan!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "492f61ab2d46ee32f7a14806af18db941a1ee32290a0e16f2f0113c765fab7a9"
+}

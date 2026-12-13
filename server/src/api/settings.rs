@@ -21,6 +21,7 @@ pub async fn get_settings(State(s): State<AppState>) -> ApiResult<Json<Settings>
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPatch {
     pub online_lyrics: Option<bool>,
+    pub online_metadata: Option<bool>,
 }
 
 /// Beállítások módosítása; a válasz az új állapot.
@@ -30,6 +31,9 @@ pub async fn update_settings(State(s): State<AppState>, Json(patch): Json<Settin
     let mut current = settings::load(&s.pool).await?;
     if let Some(v) = patch.online_lyrics {
         current.online_lyrics = v;
+    }
+    if let Some(v) = patch.online_metadata {
+        current.online_metadata = v;
     }
     settings::save(&s.pool, &current).await?;
     Ok(Json(current))

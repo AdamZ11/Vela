@@ -462,6 +462,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metadata/albums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Albumok a metaadatok javításához. */
+        get: operations["metadata_albums"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/albums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Egy album adatai a szerkesztéshez. */
+        get: operations["album_metadata"];
+        /** Az album adatainak mentése. A választ a javított állapot. */
+        put: operations["update_album_metadata"];
+        post?: never;
+        /**
+         * A javítások törlése: az album (és a számai) újra a fájlok szerint. A mappát azonnal
+         *     újraolvassa; ha ez nem megy (fut egy szkennelés, nem érhető el), szkennelést indít.
+         */
+        delete: operations["reset_album_metadata"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/albums/{id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lehetséges kiadások a MusicBrainzen. A szerver elküldi az album címét, előadóját és a számok
+         *     számát.
+         */
+        get: operations["album_matches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Borítókép feltöltése (JPEG vagy PNG, legfeljebb 20 MB). Az albumra a mentéskor kerül rá. */
+        post: operations["upload_cover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/releases/{mbid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Egy MusicBrainz-kiadás részletei a számokkal. */
+        get: operations["musicbrainz_release"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metadata/releases/{mbid}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A kiadás borítójának előnézete (500 vagy 250 px) a Cover Art Archive-ból. A „nincs borító”
+         *     választ is egy óráig tárolhatja a böngésző.
+         */
+        get: operations["release_cover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pair/grants": {
         parameters: {
             query?: never;
@@ -1030,6 +1143,67 @@ export interface components {
             count: number;
             items: components["schemas"]["IssueAlbum"][];
         };
+        /**
+         * @description Egy album adatai a szerkesztőben. Az adatok az album első verziójáé (ahogy a zenetárban
+         *     látszik), a mappa, a fájlok és a számok a legjobb minőségűé.
+         */
+        AlbumMetadata: {
+            artist: string;
+            catalogNumber?: string | null;
+            /** @description A borító azonosítója: `/api/covers/{cover}`. */
+            cover?: string | null;
+            /** @description A borítókép neve a mappában (pl. `folder.jpg`), ha onnan van. */
+            coverFile?: string | null;
+            /** Format: int32 */
+            coverHeight?: number | null;
+            /** @description embedded | folder | musicbrainz | upload */
+            coverSource?: string | null;
+            /** Format: int32 */
+            coverWidth?: number | null;
+            dir: string;
+            /** Format: date-time */
+            editedAt?: string | null;
+            /** @description A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, cover. */
+            editedFields: string[];
+            /** Format: int64 */
+            fileCount: number;
+            genre?: string | null;
+            /** Format: int64 */
+            id: number;
+            label?: string | null;
+            missing: components["schemas"]["MissingField"][];
+            musicbrainzReleaseId?: string | null;
+            title: string;
+            /** Format: int64 */
+            totalBytes: number;
+            tracks: components["schemas"]["MetadataTrack"][];
+            /**
+             * Format: int64
+             * @description Hány verzióban van meg: a javítás mindegyikre érvényes.
+             */
+            versionCount: number;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        /**
+         * @description Az album adatai, ahogy a szerkesztőben vannak. Ami nem változott, az a fájlok szerint marad
+         *     (a következő szkennelés is frissíti); ami változott, az javításként megmarad.
+         */
+        AlbumMetadataUpdate: {
+            artist: string;
+            catalogNumber?: string | null;
+            coverMusicbrainz?: components["schemas"]["MusicbrainzCover"] | null;
+            /** @description Új borító: a feltöltött kép azonosítója (`POST /api/metadata/covers`). */
+            coverUpload?: string | null;
+            genre?: string | null;
+            label?: string | null;
+            musicbrainzReleaseId?: string | null;
+            title: string;
+            /** @description A módosítandó számok; amelyik nincs itt, az marad. */
+            tracks?: components["schemas"]["TrackUpdate"][];
+            /** Format: int32 */
+            year?: number | null;
+        };
         AlbumPage: {
             items: components["schemas"]["AlbumSummary"][];
             /** Format: int64 */
@@ -1374,6 +1548,75 @@ export interface components {
             /** @description Ezeknek az albumoknak a verziói átkerülnek a célalbumhoz. */
             albumIds: number[];
         };
+        /** @description Egy album a metaadat-listán. */
+        MetadataAlbum: components["schemas"]["AlbumSummary"] & {
+            /** @description Van-e az adminban javított mezője. */
+            edited: boolean;
+            missing: components["schemas"]["MissingField"][];
+        };
+        MetadataAlbumPage: {
+            /**
+             * Format: int64
+             * @description A keresésnek megfelelő albumok közül: összesen, hiányos, javított.
+             */
+            all: number;
+            /** Format: int64 */
+            edited: number;
+            /** Format: int64 */
+            incomplete: number;
+            items: components["schemas"]["MetadataAlbum"][];
+            /**
+             * Format: int64
+             * @description A szűrésnek megfelelő albumok száma.
+             */
+            total: number;
+        };
+        MetadataReset: {
+            /**
+             * Format: int64
+             * @description Az album a visszaállítás után: a fájlok adatai szerint másik albumba is kerülhetett.
+             *     Üres, ha a mappát nem sikerült azonnal újraolvasni.
+             */
+            albumId?: number | null;
+            /**
+             * @description Ha nem sikerült azonnal újraolvasni: elindult-e helyette a szkennelés (ha már fut egy,
+             *     a következő olvassa újra).
+             */
+            scanStarted: boolean;
+        };
+        /** @description Egy szám a szerkesztőben. */
+        MetadataTrack: {
+            /** @description A szám saját előadója; ha nincs, az albumé. */
+            artist?: string | null;
+            /** Format: int32 */
+            discNo?: number | null;
+            /** Format: int64 */
+            durationMs?: number | null;
+            /** @description Az adminban javították-e. */
+            edited: boolean;
+            fileName: string;
+            /** @description Pl. „FLAC 24/96”, „DSF DSD128”. */
+            format: string;
+            /** Format: int64 */
+            id: number;
+            /** @description dsd | hires | cd */
+            quality: string;
+            title: string;
+            /** Format: int32 */
+            trackNo?: number | null;
+        };
+        /**
+         * @description Ami az albumnál hiányzik. A kiadó és a katalógusszám nem számít hiánynak: a legtöbb
+         *     fájlban nincs benne, és a lejátszáshoz nem kell.
+         * @enum {string}
+         */
+        MissingField: "cover" | "artist" | "year" | "genre";
+        /** @description Borító a Cover Art Archive-ból. */
+        MusicbrainzCover: {
+            /** @description Ha a kiadásnak nincs borítója, a kiadáscsoporté. */
+            releaseGroupId?: string | null;
+            releaseId: string;
+        };
         NewFolder: {
             /** @description Abszolút út a szerveren. */
             path: string;
@@ -1529,6 +1772,63 @@ export interface components {
             /** Format: int64 */
             tracks: number;
         };
+        /** @description Egy találat a keresésben. */
+        ReleaseCandidate: {
+            artist: string;
+            catalogNumber?: string | null;
+            country?: string | null;
+            /** @description A kiadás dátuma, ahogy a MusicBrainzen van (`1975`, `1975-11-21`). */
+            date?: string | null;
+            /** @description A hordozó: `CD`, `2×CD`, `Digital Media`, `CD + DVD`. */
+            format?: string | null;
+            /** @description A MusicBrainz-azonosító. */
+            id: string;
+            label?: string | null;
+            /**
+             * Format: int32
+             * @description A MusicBrainz pontszáma (0–100).
+             */
+            score: number;
+            title: string;
+            /** Format: int32 */
+            trackCount: number;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        /** @description Egy kiadás részletei: ezekkel tölti ki az admin a szerkesztőt. */
+        ReleaseDetails: {
+            artist: string;
+            catalogNumber?: string | null;
+            /** @description A két leggyakoribb műfaj (a kiadásé, ha nincs, a kiadáscsoporté). */
+            genre?: string | null;
+            id: string;
+            label?: string | null;
+            /** @description A kiadáscsoport (az album összes kiadása); a borítónál tartalék. */
+            releaseGroupId?: string | null;
+            title: string;
+            tracks: components["schemas"]["ReleaseTrack"][];
+            /**
+             * Format: int32
+             * @description A kiadás éve; ha nincs, az első megjelenésé.
+             */
+            year?: number | null;
+        };
+        ReleaseTrack: {
+            artist: string;
+            /**
+             * Format: int32
+             * @description A lemez sorszáma (1-től).
+             */
+            disc: number;
+            /** Format: int64 */
+            lengthMs?: number | null;
+            /**
+             * Format: int32
+             * @description A szám sorszáma a lemezen (1-től).
+             */
+            number: number;
+            title: string;
+        };
         /**
          * @description A felhasználó szerepe.
          * @enum {string}
@@ -1658,10 +1958,18 @@ export interface components {
              * @default false
              */
             onlineLyrics: boolean;
+            /**
+             * @description Album- és számadatok a MusicBrainzről, borítók a Cover Art Archive-ból: az adminban az
+             *     „Online egyeztetés” gombra a szerver elküldi az album címét, előadóját és a számok számát.
+             *     Alapból ki van kapcsolva.
+             * @default false
+             */
+            onlineMetadata: boolean;
         };
         /** @description A módosítandó beállítások; ami hiányzik, az marad. */
         SettingsPatch: {
             onlineLyrics?: boolean | null;
+            onlineMetadata?: boolean | null;
         };
         SetupRequest: {
             /** @description A beállítókód a szerver naplójából vagy az adatmappa `setup-code` fájljából. */
@@ -1740,11 +2048,26 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        TrackUpdate: {
+            /** @description Üres: az album előadója. */
+            artist?: string | null;
+            /** Format: int64 */
+            id: number;
+            title: string;
+        };
         UnreadableFile: {
             message: string;
             path: string;
             /** Format: date-time */
             seenAt: string;
+        };
+        UploadedCover: {
+            /** Format: int32 */
+            height?: number | null;
+            /** @description A borító azonosítója: mentéskor a `coverUpload` mezőbe, előnézet: `/api/covers/{id}`. */
+            id: string;
+            /** Format: int32 */
+            width?: number | null;
         };
         User: {
             /** Format: date-time */
@@ -2606,6 +2929,345 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    metadata_albums: {
+        parameters: {
+            query?: {
+                /** @description Alapból a hiányos albumok. */
+                filter?: "incomplete" | "all" | "edited";
+                /** @description Keresés a címben és az előadóban. */
+                q?: string;
+                /** @description 1–500, alapból 50. */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataAlbumPage"];
+                };
+            };
+        };
+    };
+    album_metadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumMetadata"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_album_metadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlbumMetadataUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumMetadata"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Online borítót kért, de az online metaadatok ki vannak kapcsolva */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A MusicBrainz vagy a Cover Art Archive nem érhető el */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reset_album_metadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetadataReset"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    album_matches: {
+        parameters: {
+            query?: {
+                /** @description A keresett cím (alapból az albumé). */
+                title?: string;
+                /** @description A keresett előadó (alapból az albumé; üresen csak a címre keres). */
+                artist?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseCandidate"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Az online metaadatok ki vannak kapcsolva */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A MusicBrainz nem érhető el */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    upload_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description JPEG vagy PNG kép */
+        requestBody: {
+            content: {
+                "image/jpeg": number[];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedCover"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Túl nagy kép */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    musicbrainz_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mbid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseDetails"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    release_cover: {
+        parameters: {
+            query?: {
+                /** @description A kiadáscsoport: ha a kiadásnak nincs borítója, ezé. */
+                group?: string;
+                /** @description `thumb`: 250 px-es bélyegkép (a találatlistához); alapból 500 px-es előnézet. */
+                size?: string;
+            };
+            header?: never;
+            path: {
+                mbid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG vagy PNG kép */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
