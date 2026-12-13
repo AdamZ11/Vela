@@ -75,7 +75,7 @@ final class Release {
 
 /// A frissítő hálózati része.
 final class UpdateClient {
-  UpdateClient(this._http, {Uri? api}) : api = api ?? Uri.parse('https://api.github.com/repos/$velaRepository/releases/latest');
+  UpdateClient(this._http, {Uri? api}) : api = api ?? Uri.parse('https://api.github.com/repos/$velaRepository/releases?per_page=30');
 
   final http.Client _http;
   final Uri api;
@@ -87,13 +87,28 @@ final class UpdateClient {
       (u.scheme == 'https' && u.host == 'github.com' && u.path.startsWith('/$velaRepository/releases/download/')) ||
       (api.host != 'api.github.com' && u.host == api.host);
 
-  /// A legújabb kiadás; `null`, ha még nincs, vagy nincs benne Windows-telepítő.
+  /// A legújabb Windows-kiadás; `null`, ha még nincs, vagy nincs benne telepítő. A tárolóban a
+  /// szerver és az Android-app is ad ki (`server-v…`, `android-v…`): ezeket kihagyja, csak a
+  /// `windows-v…` (és a régi `v…`) címkéket nézi.
   Future<Release?> latest() async {
     final r = await _http.get(api, headers: _headers).timeout(const Duration(seconds: 20));
     if (r.statusCode == 404) return null;
     if (r.statusCode != 200) throw HttpException('a GitHub ${r.statusCode} kóddal válaszolt');
-    final json = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, Object?>;
-    final version = Version.parse(json['tag_name'] as String? ?? '');
+    final body = jsonDecode(utf8.decode(r.bodyBytes));
+    final list = body is List ? body : [body];
+    Release? best;
+    for (final item in list) {
+      if (item is! Map<String, Object?>) continue;
+      final release = _windowsRelease(item);
+      if (release != null && (best == null || release.version > best.version)) best = release;
+    }
+    return best;
+  }
+
+  /// Egy kiadás, ha Windows-kiadás, végleges, és van benne megbízható telepítő.
+  Release? _windowsRelease(Map<String, Object?> json) {
+    final tag = RegExp(r'^(?:windows-)?(v\d.*)$').firstMatch(json['tag_name'] as String? ?? '');
+    final version = tag == null ? null : Version.parse(tag[1]!);
     if (version == null || json['draft'] == true || json['prerelease'] == true) return null;
     final assets = [for (final a in json['assets'] as List? ?? const []) a as Map<String, Object?>];
     Map<String, Object?>? asset(bool Function(String) test) => assets.where((a) => test(a['name'] as String? ?? '')).firstOrNull;

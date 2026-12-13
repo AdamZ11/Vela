@@ -27,7 +27,7 @@ const _download = 'https://github.com/AdamZ11/Vela/releases/download';
 final _installer = utf8.encode('Vela-telepítő (teszt)');
 
 Map<String, Object?> release(String tag, {String? exeUrl, bool checksum = true, bool prerelease = false}) {
-  final v = tag.substring(1);
+  final v = tag.substring(tag.indexOf('v') + 1);
   return {
     'tag_name': tag,
     'draft': false,
@@ -42,11 +42,13 @@ Map<String, Object?> release(String tag, {String? exeUrl, bool checksum = true, 
   };
 }
 
-/// A GitHub helyettesítője: a legújabb kiadás, a telepítő és az ellenőrzőösszege.
-MockClient github(Map<String, Object?>? latest, {String? sum}) => MockClient((req) async {
+/// A GitHub helyettesítője: a kiadások listája (a [latest] és az [others]), a telepítő és az
+/// ellenőrzőösszege.
+MockClient github(Map<String, Object?>? latest, {String? sum, List<Map<String, Object?>> others = const []}) => MockClient((req) async {
       final path = req.url.path;
-      if (path == '/repos/AdamZ11/Vela/releases/latest') {
-        return latest == null ? http.Response('{"message":"Not Found"}', 404) : http.Response.bytes(utf8.encode(jsonEncode(latest)), 200);
+      if (path == '/repos/AdamZ11/Vela/releases') {
+        final list = [...others, ?latest];
+        return http.Response.bytes(utf8.encode(jsonEncode(list)), 200);
       }
       if (path.endsWith('.exe')) return http.Response.bytes(_installer, 200);
       if (path.endsWith('.sha256')) return http.Response('${sum ?? sha256.convert(_installer)} *${path.split('/').last.replaceAll('.sha256', '')}\n', 200);
@@ -68,6 +70,20 @@ void main() {
   });
 
   group('GitHub-kiadások', () {
+    test('csak a Windows-kiadásokat nézi (a szervert és az Androidot kihagyja)', () async {
+      final client = UpdateClient(github(release('windows-v0.1.3'), others: [
+        release('server-v9.0.0'),
+        release('android-v9.0.0'),
+        release('v0.1.2'),
+        release('windows-v0.9.0', prerelease: true),
+      ]));
+      final r = (await client.latest())!;
+      expect(r.version, const Version(0, 1, 3));
+      expect(r.fileName, 'Vela-Setup-0.1.3.exe');
+      // Régi címke (v0.1.2) is elfogadott, ha csak az van.
+      expect((await UpdateClient(github(release('v0.1.2'))).latest())!.version, const Version(0, 1, 2));
+    });
+
     test('a legújabb kiadás: telepítő és ellenőrzőösszeg', () async {
       final r = (await UpdateClient(github(release('v0.2.0'))).latest())!;
       expect(r.version, const Version(0, 2, 0));

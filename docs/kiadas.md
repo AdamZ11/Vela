@@ -42,11 +42,14 @@ Eredmény: `dist\Vela-Setup-X.Y.Z.exe` és `dist\Vela-Setup-X.Y.Z.exe.sha256`
 ## 5. GitHub-kiadás
 
 ```powershell
-gh release create vX.Y.Z dist\Vela-Setup-X.Y.Z.exe dist\Vela-Setup-X.Y.Z.exe.sha256 `
-  --title "Vela X.Y.Z" --notes-file jegyzet.md
+gh release create windows-vX.Y.Z dist\Vela-Setup-X.Y.Z.exe dist\Vela-Setup-X.Y.Z.exe.sha256 `
+  --title "Vela Windows X.Y.Z" --notes-file jegyzet.md --latest
 ```
 
-- A címke `vX.Y.Z` legyen; a frissítő ebből olvassa a verziót.
+- A címke `windows-vX.Y.Z` legyen; a frissítő ebből olvassa a verziót. A tárolóban a szerver
+  (`server-v…`) és az Android-app (`android-v…`) is ad ki: a frissítő ezeket kihagyja.
+- A Windows-kiadás legyen a „Latest” (`--latest`), a többi `--latest=false`: a 0.1.2-es és
+  régebbi appok még a „Latest” kiadást nézik.
 - A jegyzet pontokba szedett része (`- …` sorok) jelenik meg az app „Mi újság?” ablakában.
 - Előzetes kiadás (`--prerelease`): a frissítő nem ajánlja fel, így próbára jó.
 - A telepítő nincs aláírva: a jegyzetben szerepeljen, hogy a SmartScreen első futtatáskor
