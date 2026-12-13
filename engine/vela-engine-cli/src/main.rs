@@ -5,15 +5,23 @@
 //! vela-engine caps [--device BTR17]         kizárólagos módban támogatott formátumok
 //! vela-engine probe <fájl>                  a fájl formátuma
 //! vela-engine verify <fájl>                 teljes dekódolás + MD5 ellenőrzés
-//! vela-engine play <fájl> [--device BTR17] [--seconds 10]
+//! vela-engine play <fájlok vagy mappák…> [--device BTR17] [--hold 30]
 //! ```
+//!
+//! Lejátszás közben soronként beírható parancsok (Enter): `p` szünet/folytatás, `n` következő,
+//! `b` előző, `+10` / `-10` tekerés, `s 1:23` ugrás, `j 3` a 3. számra, `l` a sor, `x` leállítás,
+//! `w 2` várakozás 2 mp-ig (szkriptekhez), `q` kilépés.
 
+use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use vela_engine::player::{Event, HoldPolicy, PlayState, Player, PlayerConfig};
 use vela_engine::verify;
 
 #[derive(Parser)]
@@ -40,16 +48,27 @@ enum Cmd {
     },
     /// A fájl formátumának kiírása
     Probe { file: PathBuf },
-    /// A teljes fájl dekódolása és ellenőrzése (FLAC: beágyazott MD5)
-    Verify { file: PathBuf },
-    /// Lejátszás kizárólagos módban (Ctrl+C: leállítás)
+    /// Fájlok vagy mappák dekódolása és ellenőrzése (FLAC: beágyazott MD5)
+    Verify {
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+    },
+    /// Lejátszás kizárólagos módban; parancsok a bemeneten (lásd a súgó elején)
     Play {
-        file: PathBuf,
+        /// Fájlok és/vagy mappák (a mappák tartalma név szerint rendezve)
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
         #[arg(short, long)]
         device: Option<String>,
-        /// Legfeljebb ennyi másodperc
-        #[arg(short, long)]
-        seconds: Option<f64>,
+        /// Szünetben ennyi másodpercig tartja a DAC-ot (0: azonnal elengedi, -1: mindig tartja)
+        #[arg(long, default_value_t = 30, allow_negative_numbers = true)]
+        hold: i64,
+        /// Ennyiedik számmal kezd (1-től)
+        #[arg(long, default_value_t = 1)]
+        start: usize,
+        /// Kilép, amikor a sor végére ért
+        #[arg(long)]
+        exit_at_end: bool,
     },
 }
 
@@ -58,18 +77,61 @@ fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(if cli.verbose {
         "debug"
     } else {
-        "info"
+        "warn"
     }))
-    .format_timestamp(None)
+    .format_timestamp_millis()
     .init();
 
     match cli.cmd {
         Cmd::Devices => devices(),
         Cmd::Caps { device, channels } => caps(device.as_deref(), channels),
         Cmd::Probe { file } => probe(&file),
-        Cmd::Verify { file } => verify_cmd(&file),
-        Cmd::Play { file, device, seconds } => play(&file, device, seconds),
+        Cmd::Verify { paths } => verify_cmd(&paths),
+        Cmd::Play { paths, device, hold, start, exit_at_end } => {
+            let hold = match hold {
+                h if h < 0 => HoldPolicy::Forever,
+                0 => HoldPolicy::ReleaseImmediately,
+                h => HoldPolicy::For(Duration::from_secs(h as u64)),
+            };
+            play(&paths, device, hold, start.saturating_sub(1), exit_at_end)
+        }
     }
+}
+
+const AUDIO_EXT: [&str; 9] = ["flac", "wav", "aif", "aiff", "m4a", "mka", "dsf", "dff", "alac"];
+
+/// Fájlok és mappák → hangfájlok listája (mappákban rekurzívan, név szerint rendezve).
+fn collect(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+        let mut entries: Vec<PathBuf> =
+            std::fs::read_dir(dir).with_context(|| dir.display().to_string())?.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        entries.sort();
+        for p in entries {
+            if p.is_dir() {
+                walk(&p, out)?;
+            } else if is_audio(&p) {
+                out.push(p);
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    for p in paths {
+        if p.is_dir() {
+            walk(p, &mut out)?;
+        } else {
+            out.push(p.clone());
+        }
+    }
+    Ok(out)
+}
+
+fn is_audio(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| AUDIO_EXT.contains(&e.to_ascii_lowercase().as_str()))
+}
+
+fn name(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 fn probe(file: &Path) -> Result<()> {
@@ -85,34 +147,76 @@ fn probe(file: &Path) -> Result<()> {
     Ok(())
 }
 
-fn verify_cmd(file: &Path) -> Result<()> {
-    let started = std::time::Instant::now();
-    let report = verify::verify_file(file).with_context(|| format!("{}", file.display()))?;
-    println!("keretek:  {}", report.frames);
-    match report.frames_ok() {
-        Some(true) => println!("hossz:    egyezik a fejléccel"),
-        Some(false) => println!("hossz:    ELTÉR (fejléc: {:?})", report.expected_frames),
-        None => println!("hossz:    a fejléc nem adja meg"),
-    }
-    println!("MD5:      {}", verify::hex(&report.md5));
-    match report.md5_ok() {
-        Some(true) => println!("eredmény: BIT-PONTOS (egyezik a beágyazott MD5-tel)"),
-        Some(false) => {
-            println!(
-                "eredmény: HIBÁS – beágyazott MD5: {}",
-                verify::hex(&report.expected_md5.unwrap_or_default())
-            );
-            std::process::exit(2);
+fn verify_cmd(paths: &[PathBuf]) -> Result<()> {
+    let files = collect(paths)?;
+    let single = files.len() == 1;
+    let (mut ok, mut no_md5, mut bad, mut err) = (0, 0, 0, 0);
+    for file in &files {
+        let started = std::time::Instant::now();
+        let report = match verify::verify_file(file) {
+            Ok(r) => r,
+            Err(e) => {
+                err += 1;
+                println!("HIBA      {}: {e}", file.display());
+                continue;
+            }
+        };
+        if single {
+            println!("keretek:  {}", report.frames);
+            match report.frames_ok() {
+                Some(true) => println!("hossz:    egyezik a fejléccel"),
+                Some(false) => println!("hossz:    ELTÉR (fejléc: {:?})", report.expected_frames),
+                None => println!("hossz:    a fejléc nem adja meg"),
+            }
+            println!("MD5:      {}", verify::hex(&report.md5));
         }
-        None => println!("eredmény: nincs beágyazott MD5, a dekódolás hibátlanul lefutott"),
+        match report.md5_ok() {
+            Some(true) => {
+                ok += 1;
+                if single {
+                    println!("eredmény: BIT-PONTOS (egyezik a beágyazott MD5-tel)");
+                }
+            }
+            Some(false) => {
+                bad += 1;
+                println!(
+                    "ELTÉR     {} (keretek: {} / fejléc: {:?}; beágyazott MD5: {})",
+                    file.display(),
+                    report.frames,
+                    report.expected_frames,
+                    verify::hex(&report.expected_md5.unwrap_or_default())
+                );
+            }
+            None => {
+                no_md5 += 1;
+                if single {
+                    println!("eredmény: nincs beágyazott MD5, a dekódolás hibátlanul lefutott");
+                }
+            }
+        }
+        if single {
+            println!("idő:      {:.2} s", started.elapsed().as_secs_f64());
+        }
     }
-    println!("idő:      {:.2} s", started.elapsed().as_secs_f64());
+    if !single {
+        println!("bit-pontos: {ok} · MD5 nélkül, hibátlan: {no_md5} · MD5 eltér: {bad} · hiba: {err} · összesen: {}", files.len());
+    }
+    if bad > 0 || err > 0 {
+        std::process::exit(2);
+    }
     Ok(())
 }
 
 fn fmt_time(secs: f64) -> String {
     let s = secs.max(0.0) as u64;
     format!("{}:{:02}", s / 60, s % 60)
+}
+
+fn parse_time(s: &str) -> Option<f64> {
+    match s.split_once(':') {
+        Some((m, sec)) => Some(m.trim().parse::<f64>().ok()? * 60.0 + sec.trim().parse::<f64>().ok()?),
+        None => s.trim().parse().ok(),
+    }
 }
 
 #[cfg(windows)]
@@ -141,30 +245,129 @@ fn caps(device: Option<&str>, channels: usize) -> Result<()> {
 }
 
 #[cfg(windows)]
-fn play(file: &Path, device: Option<String>, seconds: Option<f64>) -> Result<()> {
-    use std::io::Write;
-    use vela_engine::output::wasapi::{PlayOptions, play_exclusive};
+fn play(paths: &[PathBuf], device: Option<String>, hold: HoldPolicy, start: usize, exit_at_end: bool) -> Result<()> {
+    let queue = collect(paths)?;
+    anyhow::ensure!(!queue.is_empty(), "nincs lejátszható fájl");
+    let backend = Arc::new(vela_engine::output::wasapi::WasapiBackend::new(device));
+    let (player, events) = Player::new(backend, PlayerConfig { hold, ..Default::default() });
+    let total = queue.len();
+    println!("{total} szám a sorban. Parancsok: p szünet · n/b következő/előző · +10/-10 · s 1:23 · j 3 · l · x · q");
 
-    let mut src = vela_engine::open(file).with_context(|| format!("{}", file.display()))?;
-    let total = src.info().duration_secs();
-    println!("{}", src.info().label());
+    // Események kiírása.
+    let ended = Arc::new(AtomicBool::new(false));
+    let printer = {
+        let ended = ended.clone();
+        std::thread::spawn(move || {
+            let mut duration = None;
+            for ev in events {
+                match ev {
+                    Event::TrackStarted { track, output, verdict } => {
+                        duration = track.duration_secs();
+                        println!(
+                            "\n▶ {}/{total}  {}  ·  {}\n  kimenet: {}  ·  jelút: {}",
+                            track.index + 1,
+                            name(&track.path),
+                            track.info.label(),
+                            output,
+                            verdict.chip_text()
+                        );
+                    }
+                    Event::Position { secs, .. } => {
+                        let d = duration.map(fmt_time).unwrap_or_else(|| "?".into());
+                        print!("\r  {} / {}   ", fmt_time(secs), d);
+                        let _ = std::io::stdout().flush();
+                    }
+                    Event::State(s) => {
+                        let text = match s {
+                            PlayState::Playing => "lejátszás",
+                            PlayState::Paused => "szünet",
+                            PlayState::Stopped => "leállítva",
+                            PlayState::Ended => "a sor végére ért",
+                        };
+                        println!("\n  [{text}]");
+                        if s == PlayState::Ended {
+                            ended.store(true, Ordering::Release);
+                        } else if s == PlayState::Playing {
+                            ended.store(false, Ordering::Release);
+                        }
+                    }
+                    Event::DeviceOpened { device, format } => println!("\n  [megnyitva: {} · {}]", device.name, format),
+                    Event::DeviceReleased => println!("\n  [eszköz elengedve]"),
+                    Event::TrackError { path, message, .. } => println!("\n  ! {}: {message}", name(&path)),
+                    Event::OutputError(m) => println!("\n  ! kimenet: {m}"),
+                }
+            }
+        })
+    };
 
-    let stop = Arc::new(AtomicBool::new(false));
+    // Bemenet külön szálon, hogy Ctrl+C-re és a sor végére is reagálhassunk.
+    let (line_tx, line_rx) = mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            if line_tx.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let quit = Arc::new(AtomicBool::new(false));
     {
-        let stop = stop.clone();
-        ctrlc::set_handler(move || stop.store(true, Ordering::Relaxed)).context("Ctrl+C kezelő")?;
+        let quit = quit.clone();
+        ctrlc::set_handler(move || quit.store(true, Ordering::Release)).context("Ctrl+C kezelő")?;
     }
-    let opts = PlayOptions { device, max_secs: seconds };
-    let report = play_exclusive(src.as_mut(), &opts, &stop, |p| {
-        let total = total.map(fmt_time).unwrap_or_else(|| "?".into());
-        print!("\r  {} / {}   ", fmt_time(p.played_secs), total);
-        let _ = std::io::stdout().flush();
-    })?;
+
+    player.load(queue.clone(), start);
+    let mut stdin_open = true;
+    while !quit.load(Ordering::Acquire) {
+        if exit_at_end && ended.load(Ordering::Acquire) {
+            break;
+        }
+        let line = if stdin_open {
+            match line_rx.recv_timeout(Duration::from_millis(100)) {
+                Ok(l) => l,
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    stdin_open = false;
+                    continue;
+                }
+            }
+        } else {
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        };
+        let line = line.trim();
+        let (cmd, arg) = line.split_once(' ').map_or((line, ""), |(c, a)| (c, a.trim()));
+        match cmd {
+            "" | "p" => player.toggle_pause(),
+            "n" => player.next(),
+            "b" => player.previous(),
+            "x" => player.stop(),
+            "q" => break,
+            "s" => match parse_time(arg) {
+                Some(t) => player.seek(t),
+                None => println!("  ? s 1:23 vagy s 83"),
+            },
+            "j" => match arg.parse::<usize>() {
+                Ok(i) if (1..=total).contains(&i) => player.jump(i - 1),
+                _ => println!("  ? j 1…{total}"),
+            },
+            "w" => std::thread::sleep(Duration::from_secs_f64(parse_time(arg).unwrap_or(1.0))),
+            "l" => {
+                let cur = player.status().index;
+                for (i, p) in queue.iter().enumerate() {
+                    println!("  {} {:>3}. {}", if Some(i) == cur { "▶" } else { " " }, i + 1, name(p));
+                }
+            }
+            c if c.starts_with('+') || c.starts_with('-') => match c.parse::<f64>() {
+                Ok(d) => player.seek_relative(d),
+                Err(_) => println!("  ? +10 vagy -10"),
+            },
+            other => println!("  ? ismeretlen parancs: {other}"),
+        }
+    }
+    drop(player);
+    let _ = printer.join();
     println!();
-    println!("eszköz:   {}", report.device.name);
-    println!("kimenet:  {} Hz · {} · {:?}", report.rate, report.format.label(), report.transport);
-    println!("jelút:    {}", report.verdict.chip_text());
-    println!("keretek:  {}{}", report.frames, if report.stopped { " (megszakítva)" } else { "" });
     Ok(())
 }
 
@@ -177,6 +380,6 @@ fn caps(_: Option<&str>, _: usize) -> Result<()> {
     devices()
 }
 #[cfg(not(windows))]
-fn play(_: &Path, _: Option<String>, _: Option<f64>) -> Result<()> {
+fn play(_: &[PathBuf], _: Option<String>, _: HoldPolicy, _: usize, _: bool) -> Result<()> {
     devices()
 }

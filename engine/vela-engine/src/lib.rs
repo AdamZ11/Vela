@@ -14,6 +14,7 @@
 //! - [`verify`] – dekódolás ellenőrzése (FLAC MD5)
 //! - [`bitperfect`] – a jelút bit-perfect állapotának megállapítása
 //! - [`output`] – kimenetek (Windows: WASAPI kizárólagos mód)
+//! - [`player`] – lejátszó: sor, szünet, tekerés, hézagmentes váltás
 
 pub mod bitperfect;
 pub mod dop;
@@ -23,6 +24,7 @@ pub mod format;
 pub mod output;
 pub mod pack;
 pub mod pcm;
+pub mod player;
 pub mod source;
 pub mod verify;
 

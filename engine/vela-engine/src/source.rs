@@ -23,6 +23,11 @@ pub trait AudioSource: Send {
     /// A következő darab, vagy `None` a forrás végén. Egy darab mindig egész számú keretet
     /// tartalmaz (minden csatornából ugyanannyit).
     fn next_chunk(&mut self) -> Result<Option<Chunk<'_>>>;
+
+    /// Ugrás a `frame`-edik keretre (PCM: minta csatornánként, DSD: bit csatornánként).
+    /// A fájl végén túli kérés a végére ugrik. Visszaadja a tényleges pozíciót: PCM-nél
+    /// pontosan a kért, DSD-nél bájthatárra (8 bitre) lefelé kerekítve.
+    fn seek(&mut self, frame: u64) -> Result<u64>;
 }
 
 /// Fájl megnyitása a kiterjesztés alapján: `.dsf` / `.dff` → DSD olvasó, minden más → PCM

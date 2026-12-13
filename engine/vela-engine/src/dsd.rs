@@ -10,7 +10,7 @@
 //!   A DST-tömörített DFF nem támogatott.
 
 use std::fs::File;
-use std::io::{BufReader, Read, Seek};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::format::{SampleKind, StreamInfo};
@@ -32,6 +32,12 @@ pub struct DsdSource {
     layout: Layout,
     /// Még kiolvasandó hasznos bájtok csatornánként.
     remaining_per_channel: u64,
+    /// Hasznos bájtok csatornánként összesen.
+    total_per_channel: u64,
+    /// Az adat kezdete a fájlban.
+    data_start: u64,
+    /// Tekerés után a következő DSF blokk elejéből eldobandó bájtok csatornánként.
+    skip_in_block: usize,
     block: Vec<u8>,
     out: Vec<u8>,
 }
@@ -79,6 +85,7 @@ impl DsdSource {
 
         expect_id(&mut r, b"data", "DSF data")?;
         let data_size = read_u64_le(&mut r)?.saturating_sub(12);
+        let data_start = r.stream_position()?;
         let per_channel_bytes = sample_count.div_ceil(8);
         let stored_per_channel = data_size / u64::from(channels);
         if per_channel_bytes > stored_per_channel {
@@ -98,6 +105,9 @@ impl DsdSource {
             },
             layout: Layout::Dsf { block_size, lsb_first },
             remaining_per_channel: per_channel_bytes,
+            total_per_channel: per_channel_bytes,
+            data_start,
+            skip_in_block: 0,
             block: vec![0; block_size * channels as usize],
             out: Vec::with_capacity(block_size * channels as usize),
         })
@@ -156,6 +166,7 @@ impl DsdSource {
                     let channels = channels.ok_or_else(|| Error::Malformed("DFF: hiányzik a csatornaszám (CHNL)".into()))?;
                     validate_dsd(channels, rate)?;
                     let per_channel = size / u64::from(channels);
+                    let data_start = r.stream_position()?;
                     return Ok(Self {
                         reader: r,
                         info: StreamInfo {
@@ -167,6 +178,9 @@ impl DsdSource {
                         },
                         layout: Layout::Dff,
                         remaining_per_channel: per_channel,
+                        total_per_channel: per_channel,
+                        data_start,
+                        skip_in_block: 0,
                         block: vec![0; DFF_READ_PER_CHANNEL * channels as usize],
                         out: Vec::new(),
                     });
@@ -197,10 +211,12 @@ impl AudioSource for DsdSource {
                         Error::Stream(e)
                     }
                 })?;
+                // Tekerés után a blokk eleje nem kell (a `remaining` már a blokk elejétől számol).
                 let take = block_size.min(self.remaining_per_channel as usize);
+                let from = std::mem::take(&mut self.skip_in_block).min(take);
                 self.out.clear();
-                self.out.reserve(take * ch);
-                for i in 0..take {
+                self.out.reserve((take - from) * ch);
+                for i in from..take {
                     for c in 0..ch {
                         let b = self.block[c * block_size + i];
                         self.out.push(if lsb_first { b.reverse_bits() } else { b });
@@ -224,6 +240,26 @@ impl AudioSource for DsdSource {
             }
         }
         Ok(Some(Chunk::Dsd(&self.out)))
+    }
+
+    fn seek(&mut self, frame: u64) -> Result<u64> {
+        let ch = u64::from(self.info.channels);
+        let byte = (frame / 8).min(self.total_per_channel);
+        match self.layout {
+            Layout::Dsf { block_size, .. } => {
+                let block = byte / block_size as u64;
+                let block_start = block * block_size as u64;
+                self.reader.seek(SeekFrom::Start(self.data_start + block_start * ch))?;
+                self.remaining_per_channel = self.total_per_channel - block_start;
+                self.skip_in_block = (byte - block_start) as usize;
+            }
+            Layout::Dff => {
+                self.reader.seek(SeekFrom::Start(self.data_start + byte * ch))?;
+                self.remaining_per_channel = self.total_per_channel - byte;
+                self.skip_in_block = 0;
+            }
+        }
+        Ok(byte * 8)
     }
 }
 
