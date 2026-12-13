@@ -4,6 +4,7 @@
 //! vela-engine devices                       kimeneti eszközök
 //! vela-engine caps [--device BTR17]         kizárólagos módban támogatott formátumok
 //! vela-engine probe <fájl>                  a fájl formátuma
+//! vela-engine tags <fájlok vagy mappák…>    címkék és borító
 //! vela-engine verify <fájl>                 teljes dekódolás + MD5 ellenőrzés
 //! vela-engine play <fájlok vagy mappák…> [--device BTR17] [--hold 30]
 //! ```
@@ -48,6 +49,11 @@ enum Cmd {
     },
     /// A fájl formátumának kiírása
     Probe { file: PathBuf },
+    /// Címkék és beágyazott borító (fájlok vagy mappák)
+    Tags {
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+    },
     /// Fájlok vagy mappák dekódolása és ellenőrzése (FLAC: beágyazott MD5)
     Verify {
         #[arg(required = true)]
@@ -75,9 +81,9 @@ enum Cmd {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(if cli.verbose {
-        "debug"
+        "debug,lofty=error"
     } else {
-        "warn"
+        "warn,lofty=error"
     }))
     .format_timestamp_millis()
     .init();
@@ -86,6 +92,7 @@ fn main() -> Result<()> {
         Cmd::Devices => devices(),
         Cmd::Caps { device, channels } => caps(device.as_deref(), channels),
         Cmd::Probe { file } => probe(&file),
+        Cmd::Tags { paths } => tags_cmd(&paths),
         Cmd::Verify { paths } => verify_cmd(&paths),
         Cmd::Play { paths, device, hold, start, exit_at_end } => {
             let hold = match hold {
@@ -98,36 +105,45 @@ fn main() -> Result<()> {
     }
 }
 
-const AUDIO_EXT: [&str; 9] = ["flac", "wav", "aif", "aiff", "m4a", "mka", "dsf", "dff", "alac"];
-
-/// Fájlok és mappák → hangfájlok listája (mappákban rekurzívan, név szerint rendezve).
-fn collect(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
-        let mut entries: Vec<PathBuf> =
-            std::fs::read_dir(dir).with_context(|| dir.display().to_string())?.filter_map(|e| e.ok().map(|e| e.path())).collect();
-        entries.sort();
-        for p in entries {
-            if p.is_dir() {
-                walk(&p, out)?;
-            } else if is_audio(&p) {
-                out.push(p);
+fn tags_cmd(paths: &[PathBuf]) -> Result<()> {
+    for path in collect(paths)? {
+        match vela_engine::meta::read_tags(&path) {
+            Ok(t) => {
+                let s = |v: &Option<String>| v.clone().unwrap_or_else(|| "–".into());
+                let n = |v: Option<u32>| v.map_or_else(|| "–".into(), |n| n.to_string());
+                let cover = t.cover.as_ref().map_or_else(
+                    || "nincs".into(),
+                    |c| format!("{} · {} kB", if c.mime.is_empty() { "?" } else { &c.mime }, c.data.len() / 1024),
+                );
+                println!(
+                    "{}\n  {} – {} · {} ({}) · {}. szám, {}. lemez · borító: {cover}",
+                    name(&path),
+                    s(&t.artist),
+                    s(&t.title),
+                    s(&t.album),
+                    n(t.year),
+                    n(t.track),
+                    n(t.disc)
+                );
             }
+            Err(e) => println!("{}\n  ! {e}", name(&path)),
         }
-        Ok(())
     }
+    Ok(())
+}
+
+/// A megadott fájlok (akkor is, ha nem ismert a kiterjesztésük: így látszik, mit utasít el a
+/// motor) és a mappákban lévő hangfájlok.
+fn collect(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     for p in paths {
         if p.is_dir() {
-            walk(p, &mut out)?;
+            out.extend(vela_engine::source::collect_audio_files(std::slice::from_ref(p))?);
         } else {
             out.push(p.clone());
         }
     }
     Ok(out)
-}
-
-fn is_audio(p: &Path) -> bool {
-    p.extension().and_then(|e| e.to_str()).is_some_and(|e| AUDIO_EXT.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 fn name(p: &Path) -> String {
@@ -272,6 +288,7 @@ fn play(paths: &[PathBuf], device: Option<String>, hold: HoldPolicy, start: usiz
                             verdict.chip_text()
                         );
                     }
+                    Event::Seeked { secs, .. } => println!("\n  [ugrás: {}]", fmt_time(secs)),
                     Event::Position { secs, .. } => {
                         let d = duration.map(fmt_time).unwrap_or_else(|| "?".into());
                         print!("\r  {} / {}   ", fmt_time(secs), d);

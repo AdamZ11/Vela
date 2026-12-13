@@ -66,3 +66,19 @@ A csomag szerint a `Vela-arculati-alapok-es-design-rendszer.txt` az irányadó; 
    „veszteséges” minőségszín (a halvány szövegszín).
 4. **Világos téma feltételezései** (a csomag nem adta meg, 1.1-ben ellenőrizni): oldalsáv =
    alap háttér, hullámforma szürke #D4D4D8, panel fehér 60%.
+
+## 2026. december 11. – Flutter-híd és az első Windows-app
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Állapotkezelés (Flutter) | **Riverpod** | elterjedt, jól tesztelhető; a motor eseményfolyama egyszerűen beköthető; a két app közösen használja |
+| Rust ↔ Dart | **flutter_rust_bridge 2.13** + Cargokit, a `packages/vela_engine` csomagban | a Rust a Flutter buildjével együtt fordul (Windows: CMake, Android: Gradle) |
+| Az első Windows-app | a **„Most szól” képernyő** (képernyőterv: Windows app 03), helyi fájlokkal | a szerver még nincs; a motor így a valódi felületről próbálható ki |
+| Címkék, borító | a motor olvassa a helyi fájlokból (lofty, MIT/Apache); ha nincs beágyazott borító, a mappa `cover.jpg` / `folder.jpg` képe | a teszt valósághű; szerveres lejátszásnál ezt a szerver adja |
+| Tekerés eseménye | külön `Seeked` esemény; a `TrackStarted` csak valódi számváltáskor jön | a felület ne kezelje új számként a tekerést |
+| Kézi átmenetek | tekerés, ugrás, szünet, leállítás: 10 ms le- és felhalkítás (állítható, 0 = ki) | a nyers vágás a BTR17-en megakadásként hallatszott; a folyamatos és a hézagmentes lejátszás bit-perfect marad |
+| Design tokenek Dartban | a `packages/vela_ui/lib/src/vela_tokens.g.dart` fájlba generálódnak | a csomag csak a saját `lib/` mappájából importálhat |
+| Material könyvtár | `package:material_ui` (a Flutter 3.50-től a `package:flutter/material.dart` elavult) | |
+
+Fejlesztéshez Windowson be kell kapcsolni a **Fejlesztői módot** (Gépház → Rendszer →
+Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.

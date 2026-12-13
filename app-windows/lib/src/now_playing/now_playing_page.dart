@@ -1,0 +1,169 @@
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vela_ui/vela_ui.dart';
+
+import '../cover_color.dart';
+import '../open_files.dart';
+import '../player_controller.dart';
+import 'cover_background.dart';
+import 'empty_state.dart';
+import 'tabs.dart';
+import 'top_bar.dart';
+import 'track_panel.dart';
+
+/// A „Most szól” képernyő (képernyőterv: Windows app 03 – most szól, jelúttal).
+class NowPlayingPage extends ConsumerStatefulWidget {
+  const NowPlayingPage({super.key});
+
+  @override
+  ConsumerState<NowPlayingPage> createState() => _NowPlayingPageState();
+}
+
+class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(playerProvider.select((s) => s.notice), (_, notice) {
+      if (notice == null) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notice.text), duration: VelaMotion.toastVisible, width: 560));
+    });
+    final path = ref.watch(playerProvider.select((s) => s.currentPath));
+    final hasQueue = ref.watch(playerProvider.select((s) => s.hasQueue));
+    final color = path == null ? fallbackCoverColor : ref.watch(coverColorProvider(path)).value ?? fallbackCoverColor;
+    final player = ref.read(playerProvider.notifier);
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): player.togglePlay,
+        const SingleActivator(LogicalKeyboardKey.mediaPlayPause): player.togglePlay,
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => player.seekRelative(const Duration(seconds: 10)),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => player.seekRelative(const Duration(seconds: -10)),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, control: true): player.next,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true): player.previous,
+        const SingleActivator(LogicalKeyboardKey.mediaTrackNext): player.next,
+        const SingleActivator(LogicalKeyboardKey.mediaTrackPrevious): player.previous,
+        const SingleActivator(LogicalKeyboardKey.keyO, control: true): () => pickFiles(ref),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF08080A),
+          body: DropTarget(
+            onDragEntered: (_) => setState(() => _dragging = true),
+            onDragExited: (_) => setState(() => _dragging = false),
+            onDragDone: (detail) {
+              setState(() => _dragging = false);
+              player.openPaths([for (final f in detail.files) f.path], append: hasQueue);
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CoverBackground(color: color),
+                if (path == null) const Padding(padding: EdgeInsets.all(40), child: _Page(empty: true)) else const _Page(empty: false),
+                IgnorePointer(child: _DropHint(visible: _dragging, append: hasQueue)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Page extends ConsumerWidget {
+  const _Page({required this.empty});
+  final bool empty;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (empty) {
+      return const Column(children: [TopBar(), Expanded(child: EmptyState())]);
+    }
+    final path = ref.watch(playerProvider.select((s) => s.currentPath))!;
+    final error = ref.watch(playerProvider.select((s) => s.outputError));
+    return SingleChildScrollView(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: VelaLayout.contentMax),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(VelaLayout.pageMarginDesktop, VelaSpace.s5, VelaLayout.pageMarginDesktop, VelaSpace.s8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const TopBar(),
+                if (error != null) ...[const SizedBox(height: VelaSpace.s4), _OutputErrorBanner(message: error)],
+                const SizedBox(height: 28),
+                TrackPanel(path: path),
+                const SizedBox(height: 28),
+                const NowPlayingTabs(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A kimenet hibája (pl. kihúzták a DAC-ot): a lejátszás szünetel, folytatható.
+class _OutputErrorBanner extends ConsumerWidget {
+  const _OutputErrorBanner({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s5, vertical: VelaSpace.s3),
+      decoration: BoxDecoration(
+        color: c.statusWarning.withValues(alpha: VelaColorTokens.tintBackgroundAlpha),
+        border: Border.all(color: c.statusWarning.withValues(alpha: VelaColorTokens.tintBorderAlpha)),
+        borderRadius: BorderRadius.circular(VelaRadius.card),
+      ),
+      child: Row(
+        children: [
+          VelaSvgIcon(VelaIcons.dac, size: 18, color: c.statusWarning),
+          const SizedBox(width: VelaSpace.s3),
+          Expanded(
+            child: Text('$message A lejátszás szünetel.', style: VelaTypography.bodySm.copyWith(color: c.statusWarning)),
+          ),
+          const SizedBox(width: VelaSpace.s3),
+          PillButton(label: 'Folytatás', onPressed: ref.read(playerProvider.notifier).togglePlay),
+        ],
+      ),
+    );
+  }
+}
+
+class _DropHint extends StatelessWidget {
+  const _DropHint({required this.visible, required this.append});
+  final bool visible;
+  final bool append;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: VelaMotion.fast,
+      child: Container(
+        margin: const EdgeInsets.all(VelaSpace.s4),
+        decoration: BoxDecoration(
+          color: c.playerScrim,
+          border: Border.all(color: c.actionAccent, width: 2),
+          borderRadius: BorderRadius.circular(VelaRadius.panel),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          append ? 'Engedd el: a sor végére kerül' : 'Engedd el a lejátszáshoz',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: c.actionAccentText),
+        ),
+      ),
+    );
+  }
+}

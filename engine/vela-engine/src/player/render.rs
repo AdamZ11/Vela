@@ -395,7 +395,9 @@ impl Render {
                         self.buf = bytes;
                         self.pos = 0;
                     }
-                    Ok(Some(Msg::Track { track, start_frame, .. })) => self.track_started(track, start_frame, &format),
+                    Ok(Some(Msg::Track { track, start_frame, seek, .. })) => {
+                        self.track_started(track, start_frame, seek, &format);
+                    }
                     Ok(Some(Msg::Format { format: f, .. })) => {
                         if f != format {
                             self.drain = Some((After::Reopen(f), DRAIN_BUFFERS));
@@ -474,7 +476,7 @@ impl Render {
         alive
     }
 
-    fn track_started(&mut self, track: TrackInfo, start_frame: u64, format: &OpenFormat) {
+    fn track_started(&mut self, track: TrackInfo, start_frame: u64, seek: bool, format: &OpenFormat) {
         self.idle = false;
         let rate = format.rate;
         self.shared.index.store(track.index, Ordering::Release);
@@ -490,7 +492,12 @@ impl Render {
             replaygain_active: false,
             automix_transition: false,
         });
-        let _ = self.events.send(Event::TrackStarted { track: track.clone(), output: *format, verdict });
+        let event = if seek {
+            Event::Seeked { index: track.index, secs: start_frame as f64 / f64::from(rate) }
+        } else {
+            Event::TrackStarted { track: track.clone(), output: *format, verdict }
+        };
+        let _ = self.events.send(event);
         self.playing = Some(Playing { track, frames: start_frame, rate });
         if !self.paused() {
             self.set_state(PlayState::Playing);

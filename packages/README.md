@@ -1,9 +1,29 @@
 # Közös Flutter-csomagok
 
-A Windows és az Android app közös kódja, pl.:
+A Windows és az Android app közös kódja.
 
-- `vela_ui` – design rendszer (tokenek, komponensek, animációk)
-- `vela_api` – a szerver API kliense (az `api/` OpenAPI leírásból)
-- `vela_engine` – a Rust hangmotor Dart-kötése
+| Csomag | Tartalom |
+|---|---|
+| [`vela_engine`](vela_engine/) | A Rust hangmotor Dart-kötése (flutter_rust_bridge): lejátszó, események, címkék és borító, kimeneti eszközök, a formátumok és a jelút magyar feliratai. |
+| [`vela_ui`](vela_ui/) | Design rendszer: tokenek (generált), sötét téma, ikonok, formátumcímke, jelút panel, folyamatjelző, gombok. |
+| `vela_api` | A szerver API kliense (az `api/` OpenAPI leírásból). *Még nincs.* |
 
-*Még üres.*
+## A Rust-kötés újragenerálása
+
+Ha a `vela_engine/rust/src/api/` változik:
+
+```powershell
+cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+cd packages\vela_engine
+flutter_rust_bridge_codegen generate
+```
+
+A generált fájlok (`rust/src/frb_generated.rs`, `lib/src/rust/`) a repóban vannak; kézzel nem
+szerkesztjük őket.
+
+## Tesztek
+
+```powershell
+cd packages\vela_engine; flutter test
+cd packages\vela_ui; flutter test
+```

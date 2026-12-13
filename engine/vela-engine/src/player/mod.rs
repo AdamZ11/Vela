@@ -132,6 +132,9 @@ impl TrackInfo {
 pub enum Event {
     /// Elkezdődött egy szám (a DAC-on ekkor szólal meg).
     TrackStarted { track: TrackInfo, output: OpenFormat, verdict: Verdict },
+    /// Ugrás a szóló számon belül (tekerés, vagy az „előző” a szám elejére): a szám, a
+    /// kimenet és a jelút nem változott, csak a pozíció.
+    Seeked { index: usize, secs: f64 },
     /// Lejátszási pozíció a számon belül.
     Position { index: usize, secs: f64 },
     State(PlayState),
