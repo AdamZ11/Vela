@@ -3,6 +3,8 @@
 //! - [`feeder`]: platformfüggetlen: egy szám → az eszköz bájtformátuma
 //! - [`wasapi`]: Windows, WASAPI kizárólagos mód (csak Windowson)
 //! - [`asio`]: Windows, ASIO (csak ha a fordításkor megvolt az ASIO SDK); natív DSD is
+//! - `aaudio`: Android, AAudio; Android 14-től bit-perfect USB DAC-kal, egyébként a rendszer
+//!   keverőjén át (csak Androidon)
 //! - [`ring`]: gyűrűpuffer a visszahívásos kimenetekhez (ASIO)
 //! - [`memory`]: memóriába író kimenet (tesztekhez, hardver nélkül)
 //!
@@ -16,6 +18,8 @@ use crate::bitperfect::Transport;
 use crate::pack::DeviceFormat;
 use crate::{Result, SampleKind, StreamInfo};
 
+#[cfg(target_os = "android")]
+pub mod aaudio;
 pub mod asio;
 pub mod fade;
 pub mod feeder;
@@ -83,17 +87,25 @@ pub struct OpenFormat {
     pub format: DeviceFormat,
     pub dop: bool,
     pub native_dsd: bool,
+    /// A rendszer keverőjén át megy (megosztott mód): nem bit-perfect, a rendszer
+    /// átmintavételezhet. Ilyenkor kisebb bitmélység is elfogadott (lásd [`OpenFormat::accepts`]).
+    pub shared: bool,
 }
 
 impl OpenFormat {
     /// PCM vagy DoP kimenet.
     pub fn pcm(rate: u32, channels: u16, format: DeviceFormat, dop: bool) -> Self {
-        Self { rate, channels, format, dop, native_dsd: false }
+        Self { rate, channels, format, dop, native_dsd: false, shared: false }
     }
 
     /// Natív DSD kimenet `dsd_rate` bitrátával (pl. 2 822 400 a DSD64).
     pub fn native(dsd_rate: u32, channels: u16) -> Self {
-        Self { rate: dsd_rate / 8, channels, format: DeviceFormat::new(8, 8), dop: false, native_dsd: true }
+        Self { rate: dsd_rate / 8, channels, format: DeviceFormat::new(8, 8), dop: false, native_dsd: true, shared: false }
+    }
+
+    /// Ugyanez megosztott módban (a rendszer keverőjén át).
+    pub fn into_shared(self) -> Self {
+        Self { shared: true, ..self }
     }
 
     pub fn carrier(&self) -> Carrier {
@@ -121,6 +133,10 @@ impl OpenFormat {
         if self.native_dsd {
             // A spec DoP-ként írja le a DSD-t (ráta / 16); natívan bájtkeret = ráta / 8.
             return spec.dop && self.channels == spec.channels && self.rate == spec.rate * 2;
+        }
+        if self.shared {
+            // A keverő úgyis átalakít: a nagyobb bitmélység ditherrel csökken.
+            return !spec.dop && !self.dop && self.rate == spec.rate && self.channels == spec.channels;
         }
         self.rate == spec.rate
             && self.channels == spec.channels
@@ -151,7 +167,11 @@ impl fmt::Display for OpenFormat {
             return write!(f, "natív DSD {rate} Hz · {} csatorna", self.channels);
         }
         let kind = if self.dop { "DoP" } else { "PCM" };
-        write!(f, "{kind} {} Hz · {} · {} csatorna", self.rate, self.format.label(), self.channels)
+        write!(f, "{kind} {} Hz · {} · {} csatorna", self.rate, self.format.label(), self.channels)?;
+        if self.shared {
+            write!(f, " · megosztott mód")?;
+        }
+        Ok(())
     }
 }
 
@@ -162,6 +182,12 @@ pub trait OutputBackend: Send + Sync {
 
     /// A kimenet megnyitása. A visszaadott folyamot csak a megnyitó szál használja.
     fn open(&self, format: &OpenFormat) -> Result<(Box<dyn OutputStream>, DeviceInfo)>;
+
+    /// Ezt a DSD számot PCM-mé kell-e alakítani, mert DSD-ként (DoP, natív) nem jut át
+    /// változatlanul (pl. Androidon a rendszer keverőjén át).
+    fn convert_dsd(&self, _spec: &StreamSpec) -> bool {
+        false
+    }
 }
 
 /// A kimenet az eszköz azonosítója szerint: ha [`asio::DEVICE_PREFIX`]-szel kezdődik, ASIO,

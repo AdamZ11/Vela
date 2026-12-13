@@ -299,7 +299,7 @@ impl Decoder {
                         self.shared.rate.store(feeder.rate(), Ordering::Release);
                         self.shared.pos_frames.store(start, Ordering::Release);
                     }
-                    let track = TrackInfo { index, location: self.queue[index].clone(), info: feeder.info().clone() };
+                    let track = TrackInfo { index, location: self.queue[index].clone(), info: feeder.source_info().clone() };
                     self.outbox.push_back(Msg::Track { epoch: self.epoch, track, start_frame: start, seek });
                     return;
                 }
@@ -322,8 +322,12 @@ impl Decoder {
             self.announce(fmt);
             return Ok(());
         }
-        let source = self.open(index)?;
-        let spec = StreamSpec::of(source.info());
+        let mut source = self.open(index)?;
+        let mut spec = StreamSpec::of(source.info());
+        if spec.dop && self.backend.convert_dsd(&spec) {
+            source = Box::new(crate::dsd2pcm::DsdToPcm::new(source)?);
+            spec = StreamSpec::of(source.info());
+        }
         let fmt = self.choose_format(&spec)?;
         let feeder = Feeder::for_output(source, &fmt)?;
         self.current = Some((index, feeder));

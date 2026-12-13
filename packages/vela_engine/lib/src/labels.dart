@@ -77,8 +77,13 @@ String sourceLine(SourceFormat f) => f.dsd
     : '${codecName(f.codec)} · ${f.bits} bit · ${formatRate(f.sampleRate)}';
 
 /// A jelút második sora: helyi lejátszásnál a motor (a szerveres lejátszásnál a szerver).
-String decoderLine(SourceFormat f) =>
-    f.dsd ? 'Natív DSD, átalakítás nélkül' : 'Bit-pontos dekódolás, átalakítás nélkül';
+/// [output]: a megnyitott kimenet; ha a DSD PCM-ként megy rajta, az átalakítást mutatja.
+String decoderLine(SourceFormat f, [OutputFormat? output]) {
+  if (f.dsd && output != null && !output.dop && !output.nativeDsd) {
+    return 'DSD → PCM átalakítás · ${formatRate(output.rate)}';
+  }
+  return f.dsd ? 'Natív DSD, átalakítás nélkül' : 'Bit-pontos dekódolás, átalakítás nélkül';
+}
 
 /// A jelút „Átvitel” sora.
 String transportLine(OutputFormat o) {
@@ -89,12 +94,18 @@ String transportLine(OutputFormat o) {
   }
   if (o.dop) return 'DoP · ${o.validBits} bit / ${formatRate(o.rate)} konténer';
   final container = o.containerBits != o.validBits ? ', ${o.containerBits} bites tárolóban' : '';
-  return 'PCM · ${o.validBits} bit$container · ${formatRate(o.rate)}';
+  final mixer = o.shared ? ' · a rendszer keverőjén át' : '';
+  return 'PCM · ${o.validBits} bit$container · ${formatRate(o.rate)}$mixer';
 }
 
-/// A jelút „Kimenet” sora. [asio]: ASIO-meghajtón szól (különben WASAPI kizárólagos mód).
-String outputLine(String device, {bool asio = false}) =>
-    '$device · ${asio ? 'ASIO' : 'kizárólagos mód'} · hangerő a DAC-on';
+/// A jelút „Kimenet” sora. [asio]: ASIO-meghajtón szól (különben WASAPI kizárólagos mód);
+/// [shared]: a rendszer keverőjén át (Android, bit-perfect USB nélkül); [usb]: Androidon
+/// bit-perfect USB DAC.
+String outputLine(String device, {bool asio = false, bool shared = false, bool usb = false}) {
+  if (shared) return '$device · megosztott mód · a rendszer keverője';
+  final mode = asio ? 'ASIO' : usb ? 'bit-perfect USB' : 'kizárólagos mód';
+  return '$device · $mode · hangerő a DAC-on';
+}
 
 /// ASIO-meghajtó azonosítója-e (`asio:<név>`).
 bool isAsioDevice(String? id) => id != null && id.startsWith('asio:');

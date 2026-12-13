@@ -487,7 +487,7 @@ impl Render {
             source_kind: track.info.kind,
             source_rate: track.info.sample_rate,
             transport: format.transport(),
-            exclusive: true,
+            exclusive: !format.shared,
             software_volume_unity: true,
             eq_active: false,
             replaygain_active: false,

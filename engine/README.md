@@ -13,6 +13,10 @@ Kész:
 - bit-perfect értékelő
 - WASAPI kizárólagos kimenet (Windows)
 - ASIO-kimenet (Windows), **natív DSD**-vel; csak ha a fordításkor megvan az ASIO SDK (lásd lent)
+- **Android-kimenet** (AAudio, lásd lent): bit-perfect USB DAC Android 14-től, egyébként a rendszer
+  keverőjén át
+- **DSD → PCM** átalakítás (két lépcsős decimáló szűrő, 88,2 / 96 kHz, 24 bit), ahol a DSD nem jut át
+  változatlanul
 - **lejátszó**:
   - lejátszási sor, lejátszás/szünet, mintapontos tekerés, következő/előző
   - hézagmentes váltás az azonos formátumú számok között
@@ -25,13 +29,13 @@ Kész:
   A `read_embedded` csak a fájlban lévő adatokat adja (a szerver maga keres borítót a mappában)
 - Dart-kötés a Flutter appoknak: [`packages/vela_engine`](../packages/vela_engine/)
 
-Még nincs: EQ, ReplayGain, Automix, Android-kimenet.
+Még nincs: EQ, ReplayGain, Automix.
 
 ```text
 engine/
   vela-engine/       a motor (könyvtár)
     src/player/      lejátszó: dekódoló szál (előre dekódol) + kimeneti szál (DAC)
-    src/output/      kimenetek: WASAPI, ASIO, memória (tesztekhez), feeder (szám → eszközformátum)
+    src/output/      kimenetek: WASAPI, ASIO, AAudio (Android), memória (tesztekhez), feeder (szám → eszközformátum)
     asio/            vékony C-felület az ASIO SDK fölé (az SDK maga nincs a repóban)
   vela-engine-cli/   parancssori tesztelő (`vela-engine.exe`)
 ```
@@ -91,6 +95,30 @@ szétválogatja a csatornákat, és ha nincs elég adat, csenddel tölt (PCM-né
 a jelölők folytatásával). Az ASIO-hívások egyetlen saját szálon futnak. Csak egész számos
 mintatípusok (16, 24, 32 bit) és a DSD-típusok támogatottak, mert a lebegőpontosakkal nem lehetne
 bit-perfect lejátszást garantálni.
+
+## Android
+
+Az Android-kimenet AAudio, saját vékony FFI-vel (`src/output/aaudio.rs`, csak az API 26–28
+függvényei, így Android 10-en is betölt). Két út:
+
+- **Bit-perfect USB DAC (Android 14-től):** ha a csatlakoztatott DAC a szám formátumát bit-perfect
+  módon fogadja, a rendszer erre a formátumra áll (`AudioManager.setPreferredMixerAttributes`,
+  `MIXER_BEHAVIOR_BIT_PERFECT`), és a folyam változatlanul megy ki; a DSD DoP-ként. A Java-oldal a
+  [`vela_engine`](../packages/vela_engine/) csomag `VelaUsbAudio` osztálya, a motor JNI-n át hívja.
+  Ilyenkor a többi app hangja nem szól.
+- **A rendszer keverőjén át** minden más esetben (nincs USB DAC, régebbi Android, vagy a beállításban
+  kikapcsolva): a rendszer átmintavételezhet, a jelút „Megosztott mód”-ot mutat. A DSD PCM-mé alakul
+  (88,2 vagy 96 kHz, 24 bit); Android 10–11-en a keverő csak 16 bitet fogad, ilyenkor ditherrel csökken.
+
+Fordításhoz az Android NDK kell (a Flutter alapértelmezettje, jelenleg 28.2); a Rust-részt a Flutter
+build fordítja (cargokit). Kézi ellenőrzés:
+
+```powershell
+$t = "$env:LOCALAPPDATA\Android\Sdk\ndk\28.2.13676358\toolchains\llvm\prebuilt\windows-x86_64\bin"
+$env:CC_aarch64_linux_android = "$t\aarch64-linux-android29-clang.cmd"
+$env:AR_aarch64_linux_android = "$t\llvm-ar.exe"
+cargo clippy -p vela-engine -p vela_engine_bridge --target aarch64-linux-android -- -D warnings
+```
 
 ## Tesztek
 

@@ -1375,6 +1375,7 @@ impl SseDecode for crate::api::player::OutputFormat {
         let mut var_validBits = <u16>::sse_decode(deserializer);
         let mut var_dop = <bool>::sse_decode(deserializer);
         let mut var_nativeDsd = <bool>::sse_decode(deserializer);
+        let mut var_shared = <bool>::sse_decode(deserializer);
         return crate::api::player::OutputFormat {
             rate: var_rate,
             channels: var_channels,
@@ -1382,6 +1383,7 @@ impl SseDecode for crate::api::player::OutputFormat {
             valid_bits: var_validBits,
             dop: var_dop,
             native_dsd: var_nativeDsd,
+            shared: var_shared,
         };
     }
 }
@@ -1683,6 +1685,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::player::OutputFormat {
             self.valid_bits.into_into_dart().into_dart(),
             self.dop.into_into_dart().into_dart(),
             self.native_dsd.into_into_dart().into_dart(),
+            self.shared.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2096,6 +2099,7 @@ impl SseEncode for crate::api::player::OutputFormat {
         <u16>::sse_encode(self.valid_bits, serializer);
         <bool>::sse_encode(self.dop, serializer);
         <bool>::sse_encode(self.native_dsd, serializer);
+        <bool>::sse_encode(self.shared, serializer);
     }
 }
 

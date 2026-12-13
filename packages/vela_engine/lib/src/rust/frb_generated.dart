@@ -1123,8 +1123,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   OutputFormat dco_decode_output_format(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return OutputFormat(
       rate: dco_decode_u_32(arr[0]),
       channels: dco_decode_u_16(arr[1]),
@@ -1132,6 +1132,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       validBits: dco_decode_u_16(arr[3]),
       dop: dco_decode_bool(arr[4]),
       nativeDsd: dco_decode_bool(arr[5]),
+      shared: dco_decode_bool(arr[6]),
     );
   }
 
@@ -1565,6 +1566,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_validBits = sse_decode_u_16(deserializer);
     var var_dop = sse_decode_bool(deserializer);
     var var_nativeDsd = sse_decode_bool(deserializer);
+    var var_shared = sse_decode_bool(deserializer);
     return OutputFormat(
       rate: var_rate,
       channels: var_channels,
@@ -1572,6 +1574,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       validBits: var_validBits,
       dop: var_dop,
       nativeDsd: var_nativeDsd,
+      shared: var_shared,
     );
   }
 
@@ -2029,6 +2032,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_16(self.validBits, serializer);
     sse_encode_bool(self.dop, serializer);
     sse_encode_bool(self.nativeDsd, serializer);
+    sse_encode_bool(self.shared, serializer);
   }
 
   @protected

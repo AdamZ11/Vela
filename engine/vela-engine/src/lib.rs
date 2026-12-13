@@ -22,6 +22,7 @@
 pub mod bitperfect;
 pub mod dop;
 pub mod dsd;
+pub mod dsd2pcm;
 pub mod error;
 pub mod format;
 pub mod http;

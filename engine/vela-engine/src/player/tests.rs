@@ -557,3 +557,41 @@ fn natural_track_change_is_untouched_with_fades_enabled() {
     h.wait_state(PlayState::Ended);
     assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&b, 16)]), "hézagmentes váltásnál nincs halkítás");
 }
+
+#[test]
+fn shared_output_converts_dsd_and_reduces_bit_depth() {
+    use crate::bitperfect::Reason;
+    // DSD64 → 88,2 kHz PCM, utána egy 24 bites 88,2 kHz-es szám ugyanazon a megosztott, 16 bites
+    // kimeneten (mint az Android 10–11 keverője): egy megnyitás, a jelút megmondja, miért nem
+    // bit-perfect.
+    let quiet = vec![crate::dop::DSD_SILENCE; 4096 * 4];
+    let dsd = temp_file("player-s.dsf", &testfiles::dsf(2_822_400, &[quiet.clone(), quiet], 4096));
+    let pcm = noise(2 * 500, 24, 9);
+    let files = vec![dsd, wav_file("s-b", 88_200, 24, &pcm)];
+    let mut mem = MemoryBackend::new();
+    mem.shared = Some(DeviceFormat::new(16, 16));
+    let config = PlayerConfig { position_interval: Duration::from_millis(10), ..Default::default() };
+    let (player, events) = Player::new(Arc::new(mem.clone()), config);
+    let mut h = Harness { mem, player, events, seen: Vec::new() };
+    h.player.load(files, 0);
+    h.wait_state(PlayState::Ended);
+
+    let opens = h.mem.opens();
+    assert_eq!(opens.len(), 1, "azonos ráta: egy megnyitás, hézag nélkül");
+    assert!(opens[0].shared && !opens[0].dop && opens[0].rate == 88_200);
+    let started: Vec<_> = h
+        .seen
+        .iter()
+        .filter_map(|e| match e {
+            Event::TrackStarted { track, verdict, .. } => Some((track.info.kind, verdict.reasons.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(started.len(), 2);
+    assert_eq!(started[0].0, crate::SampleKind::Dsd { rate: 2_822_400 }, "a felület az eredeti formátumot látja");
+    assert_eq!(started[0].1, [Reason::SharedMode, Reason::DsdConvertedToPcm]);
+    assert_eq!(started[1].1, [Reason::SharedMode, Reason::BitDepthReduced { from: 24, to: 16 }]);
+    let frames = h.mem.bytes().len() / 4;
+    assert_eq!(frames, 4096 * 4 * 8 / 32 + 500);
+}
+

@@ -27,6 +27,9 @@ pub struct MemoryBackend {
     pub pace: Option<f64>,
     /// A DSD-t natívan fogadja (mint egy ASIO DSD-módú meghajtó), DoP helyett.
     pub native_dsd: bool,
+    /// Megosztott módú kimenet ezzel a formátummal (mint az Android keverője): a DSD-t PCM-mé
+    /// kell alakítani, a nagyobb bitmélység ditherrel csökken.
+    pub shared: Option<pack::DeviceFormat>,
 }
 
 impl MemoryBackend {
@@ -66,6 +69,12 @@ impl OutputBackend for MemoryBackend {
         if self.refuse_rates.contains(&spec.rate) {
             return Err(Error::FormatNotSupported(format!("{} Hz", spec.rate)));
         }
+        if let Some(f) = self.shared {
+            if spec.dop {
+                return Err(Error::FormatNotSupported("a keverőn át csak PCM mehet".into()));
+            }
+            return Ok(OpenFormat::pcm(spec.rate, spec.channels, f, false).into_shared());
+        }
         let format = pack::candidates(spec.bits)
             .into_iter()
             .next()
@@ -87,6 +96,10 @@ impl OutputBackend for MemoryBackend {
             pace: self.pace,
         };
         Ok((Box::new(stream), info))
+    }
+
+    fn convert_dsd(&self, spec: &StreamSpec) -> bool {
+        spec.dop && self.shared.is_some()
     }
 }
 
