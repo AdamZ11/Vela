@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – a saját zenéd, bit-perfect módon</title>
+<meta name="description" content="Saját üzemeltetésű, audiofil zenelejátszó rendszer a veszteségmentes gyűjteményedhez. Bit-perfect lejátszás Windowson és Androidon, saját USB-DAC-meghajtó, DSD, Automix, Connect.">
+<meta name="theme-color" content="#0A0A0C">
+<meta property="og:title" content="Vela – a saját zenéd, bit-perfect módon">
+<meta property="og:description" content="Saját szerver, saját gyűjtemény, érintetlen jel a DAC-ig. Windows, Android és szerver.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="spektrum" aria-hidden="true"></canvas>
+<div class="szemcse" aria-hidden="true"></div>
+
+<header class="fejlec" id="fejlec">
+  <a class="logo" href="#" aria-label="Vela, az oldal teteje">
+    <svg class="jel" viewBox="0 0 64 64" aria-hidden="true">
+      <path class="vitorla" d="M8.75 10 L29.75 54 L29.75 18 Z" fill="#F4F4F5" stroke="#F4F4F5" stroke-width="2" stroke-linejoin="round"/>
+      <rect class="sav" x="35.75" y="17.2" width="4" height="32.6" rx="2" fill="#F0C46A"/>
+      <rect class="sav" x="41.25" y="15.1" width="4" height="23.2" rx="2" fill="#F5906B"/>
+      <rect class="sav" x="46.75" y="13.1" width="4" height="13.7" rx="2" fill="#EC6F9B"/>
+      <rect class="sav" x="52.25" y="11.0" width="4" height="4.3" rx="2" fill="#A78BFA"/>
+    </svg>
+    <img class="betukep" src="assets/vela-wordmark-dark.svg" alt="Vela" width="62" height="23">
+  </a>
+  <nav class="menu" aria-label="Fő menü">
+    <a href="#jelut">Jelút</a>
+    <a href="#tudas">Amit tud</a>
+    <a href="#appok">Appok</a>
+    <a href="#szerver">Szerver</a>
+    <a class="gomb gomb-kicsi" href="#letoltes">Letöltés</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ NYITÓ ============ -->
+<section class="nyito">
+  <div class="nyito-szoveg">
+    <p class="felcim reveal">Saját szerver · Saját gyűjtemény · Saját hang</p>
+    <h1 class="reveal">
+      <span class="sor">Minden bit,</span>
+      <span class="sor spektrum-szoveg">ahogy a stúdió</span>
+      <span class="sor">elengedte.</span>
+    </h1>
+    <p class="bevezeto reveal">
+      A Vela a saját, veszteségmentes zenetáradat szolgálja ki a saját gépedről, és
+      <strong>érintetlenül</strong> juttatja el a DAC-ig: keverő, újramintavételezés és
+      hangerő-matek nélkül. Windowson, Androidon, otthon és úton.
+    </p>
+    <div class="gombok reveal">
+      <a class="gomb gomb-fo" href="#letoltes">
+        <span>Letöltés</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
+      </a>
+      <a class="gomb gomb-masod" href="https://github.com/AdamZ11/Vela" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="gh"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        <span>Forráskód</span>
+      </a>
+    </div>
+    <ul class="jelvenyek reveal" aria-label="Támogatott formátumok">
+      <li class="j-hires">24/192</li><li class="j-dsd">DSD256</li><li>FLAC</li><li>ALAC</li><li>AIFF</li><li>DSF · DFF</li><li class="j-mqa">MQA</li>
+    </ul>
+  </div>
+
+  <!-- A lejátszó látványterve (kitalált előadó és album) -->
+  <div class="nyito-kep reveal" aria-label="A Vela lejátszója">
+    <div class="borito-feny" aria-hidden="true"></div>
+    <div class="lejatszo" id="lejatszo">
+      <div class="lejatszo-borito">
+        <img src="assets/boritok/esti-1000.png" alt="" width="280" height="280">
+        <span class="lemez" aria-hidden="true"></span>
+      </div>
+      <div class="lejatszo-adat">
+        <div class="lejatszo-cim">
+          <div>
+            <p class="dal">Só és szél</p>
+            <p class="eloado">Lidia Mare · Fekete tenger</p>
+          </div>
+          <span class="minoseg">24 / 96</span>
+        </div>
+        <div class="hullam" id="hullam" aria-hidden="true"></div>
+        <div class="ido"><span id="ido-most">1:42</span><span>4:18</span></div>
+        <div class="vezerlok" aria-hidden="true">
+          <span class="v-kicsi">⤨</span>
+          <span class="v-ugras">⏮</span>
+          <span class="v-lejatszas"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></span>
+          <span class="v-ugras">⏭</span>
+          <span class="v-kicsi">↻</span>
+        </div>
+        <div class="bitperfect">
+          <span class="pont"></span>
+          <span>Bit-perfect</span>
+          <span class="halvany">FLAC 24/96 → WASAPI kizárólagos → USB DAC</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <a class="gorgess" href="#jelut" aria-label="Tovább">
+    <span></span>
+  </a>
+</section>
+
+<!-- ============ JELÚT ============ -->
+<section class="szakasz" id="jelut">
+  <div class="szakasz-fej reveal">
+    <p class="felcim">Jelút</p>
+    <h2>A fájltól a DAC-ig, <span class="spektrum-szoveg">egyetlen bit veszteség nélkül.</span></h2>
+    <p class="leiras">A Vela mindig megmutatja, merre jár a hang, és hogy útközben változott-e bármi. Ha bit-perfect, látod. Ha nem, azt is, és azt is, miért.</p>
+  </div>
+
+  <div class="jelut reveal" aria-label="Jelút: fájl, Vela-motor, kimenet, DAC">
+    <div class="jelut-csomo">
+      <div class="csomo-ikon">♪</div>
+      <p class="csomo-nev">Fájl</p>
+      <p class="csomo-adat">FLAC · 24 bit · 96 kHz</p>
+    </div>
+    <div class="jelut-vezetek"><span class="impulzus"></span><span class="impulzus k2"></span><span class="impulzus k3"></span></div>
+    <div class="jelut-csomo">
+      <div class="csomo-ikon"><img src="assets/vela-mark-dark.svg" alt="" width="34" height="34"></div>
+      <p class="csomo-nev">Vela-motor</p>
+      <p class="csomo-adat">Rust · dekódolás, nincs keverés</p>
+    </div>
+    <div class="jelut-vezetek"><span class="impulzus"></span><span class="impulzus k2"></span><span class="impulzus k3"></span></div>
+    <div class="jelut-csomo">
+      <div class="csomo-ikon">⇥</div>
+      <p class="csomo-nev">Kimenet</p>
+      <p class="csomo-adat">WASAPI kizárólagos · ASIO · saját USB</p>
+    </div>
+    <div class="jelut-vezetek"><span class="impulzus"></span><span class="impulzus k2"></span><span class="impulzus k3"></span></div>
+    <div class="jelut-csomo csomo-dac">
+      <div class="csomo-ikon"><img src="assets/ikonok/bit-perfect-dac.svg" alt="" width="34" height="34"></div>
+      <p class="csomo-nev">DAC</p>
+      <p class="csomo-adat">a saját hangerejével</p>
+    </div>
+  </div>
+
+  <div class="szamlalok">
+    <div class="szamlalo reveal"><p class="szam" data-cel="768" data-utotag=" kHz">0</p><p>PCM mintavétel, amennyit a DAC bír</p></div>
+    <div class="szamlalo reveal"><p class="szam" data-cel="32" data-utotag=" bit">0</p><p>bitmélység, kerekítés nélkül</p></div>
+    <div class="szamlalo reveal"><p class="szam" data-elotag="DSD" data-cel="256">0</p><p>natívan vagy DoP-pal</p></div>
+    <div class="szamlalo reveal"><p class="szam" data-cel="0" data-utotag=" dB">0</p><p>szoftveres csillapítás: a hangerő a DAC-ban</p></div>
+  </div>
+</section>
+
+<!-- ============ AMIT TUD ============ -->
+<section class="szakasz" id="tudas">
+  <div class="szakasz-fej reveal">
+    <p class="felcim">Amit tud</p>
+    <h2>Audiofil a mélyén, <span class="spektrum-szoveg">kényelmes a felszínen.</span></h2>
+  </div>
+
+  <div class="kartyak">
+    <article class="kartya kartya-nagy reveal">
+      <img src="assets/ikonok/bit-perfect-dac.svg" alt="" width="48" height="48">
+      <h3>Saját USB-DAC-meghajtó Androidon</h3>
+      <p>Az Android rendszerkeverője átmintavételez. A Vela ezt megkerüli: saját UAC1/UAC2-meghajtóval közvetlenül beszél a DAC-kal, így <strong>bármelyik telefonon</strong> bit-perfect, DSD-vel együtt. Felismeri a DAC-ot, megmutatja az adatlapját, és a DAC saját hangerejét állítja.</p>
+      <div class="dac-kartya" aria-hidden="true">
+        <div class="dac-fej"><span class="dac-pont"></span><b>USB DAC</b><span class="halvany">UAC2 · 44,1–768 kHz</span></div>
+        <div class="dac-csuszka"><span class="dac-kitoltes"></span></div>
+        <div class="dac-sor"><span>Hangerő a DAC-ban</span><span>−18 dB</span></div>
+      </div>
+    </article>
+    <article class="kartya reveal">
+      <img src="assets/ikonok/automix.svg" alt="" width="48" height="48">
+      <h3>Automix</h3>
+      <p>Átmenetek a számok között, amelyeket a zene maga diktál: tempó, hangnem, intro és outro alapján.</p>
+    </article>
+    <article class="kartya reveal">
+      <img src="assets/ikonok/connect.svg" alt="" width="48" height="48">
+      <h3>Connect</h3>
+      <p>Indítsd a telefonon, hallgasd a gépen. A lejátszás átadható az eszközök között, a telefon távirányító lesz.</p>
+    </article>
+    <article class="kartya reveal">
+      <img src="assets/ikonok/helyi-elemzes.svg" alt="" width="48" height="48">
+      <h3>Helyi zeneelemzés</h3>
+      <p>Tempó, hangnem, hangosság, hangulat és hasonlóság, a saját gépeden számolva. Semmi nem megy ki a felhőbe.</p>
+    </article>
+    <article class="kartya reveal">
+      <img src="assets/ikonok/okos-lista.svg" alt="" width="48" height="48">
+      <h3>Verziók egy helyen</h3>
+      <p>Remaster, hi-res, MQA: egy album minden kiadása egy lapon, és lejátszás közben is váltható.</p>
+    </article>
+    <article class="kartya reveal">
+      <img src="assets/ikonok/offline.svg" alt="" width="48" height="48">
+      <h3>Otthon és úton</h3>
+      <p>Otthon mindig az eredeti fájl. Mobilneten FLAC 16 bit vagy Opus, offline letöltéssel. Távoli elérés VPN-en át.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ============ APPOK ============ -->
+<section class="szakasz" id="appok">
+  <div class="szakasz-fej reveal">
+    <p class="felcim">Appok</p>
+    <h2>Egy gyűjtemény, <span class="spektrum-szoveg">két otthon.</span></h2>
+    <p class="leiras">A Windows-app az íróasztalon, az Android-app a zsebedben. Ugyanaz a zenetár, ugyanaz a sor, egy mozdulattal átadva.</p>
+  </div>
+
+  <div class="eszkozok">
+    <!-- Windows-ablak -->
+    <div class="ablak reveal" aria-label="A Windows-app látványterve">
+      <div class="ablak-fej"><span></span><span></span><span></span><p>Vela</p></div>
+      <div class="ablak-test">
+        <aside class="ablak-oldal" aria-hidden="true">
+          <img src="assets/vela-mark-dark.svg" alt="" width="26" height="26">
+          <i class="aktiv"></i><i></i><i></i><i></i>
+        </aside>
+        <div class="ablak-tartalom">
+          <p class="ablak-cim">Jó estét</p>
+          <div class="ablak-racs">
+            <figure><img src="assets/boritok/nyugalom-1000.png" alt="" loading="lazy"><figcaption>Partvonal<small>Kovács Trió</small></figcaption></figure>
+            <figure><img src="assets/boritok/energia-1000.png" alt="" loading="lazy"><figcaption>Delelő<small>Lidia Mare</small></figcaption></figure>
+            <figure><img src="assets/boritok/fokusz-1000.png" alt="" loading="lazy"><figcaption>Csillagtérkép<small>Argo Kvartett</small></figcaption></figure>
+            <figure><img src="assets/boritok/esti-1000.png" alt="" loading="lazy"><figcaption>Fekete tenger<small>Lidia Mare</small></figcaption></figure>
+          </div>
+          <p class="ablak-alcim">Automix sor</p>
+          <ol class="ablak-sor">
+            <li><b>Só és szél</b><span>Lidia Mare</span><em class="j-hires">24/96</em><span class="bpm">104 BPM · A-moll</span></li>
+            <li><b>Dagály</b><span>Kovács Trió</span><em class="j-dsd">DSD128</em><span class="bpm">106 BPM · C-dúr</span></li>
+            <li><b>Világítótorony</b><span>Argo Kvartett</span><em>16/44</em><span class="bpm">108 BPM · E-moll</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="ablak-sav">
+        <img src="assets/boritok/esti-1000.png" alt="" width="34" height="34">
+        <div><b>Só és szél</b><span>Lidia Mare</span></div>
+        <div class="sav-folyam"><span></span></div>
+        <em class="j-hires">24/96</em>
+      </div>
+    </div>
+
+    <!-- Telefon -->
+    <div class="telefon reveal" aria-label="Az Android-app látványterve">
+      <div class="telefon-keret">
+        <div class="telefon-kijelzo">
+          <div class="t-fej"><span>21:40</span><span class="t-usb">USB DAC ●</span></div>
+          <div class="t-borito"><img src="assets/boritok/esti-1000.png" alt="" loading="lazy"></div>
+          <p class="t-dal">Só és szél</p>
+          <p class="t-eloado">Lidia Mare</p>
+          <div class="t-folyam"><span></span></div>
+          <div class="t-vezerlok" aria-hidden="true"><span>⏮</span><span class="t-play">❚❚</span><span>⏭</span></div>
+          <div class="t-jelut"><span class="pont"></span> Bit-perfect · saját USB-meghajtó</div>
+        </div>
+      </div>
+      <div class="connect-iv" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SZERVER ============ -->
+<section class="szakasz" id="szerver">
+  <div class="szerver">
+    <div class="szakasz-fej bal reveal">
+      <p class="felcim">Szerver</p>
+      <h2>A zene a te gépeden <span class="spektrum-szoveg">marad.</span></h2>
+      <p class="leiras">Egy Docker-kép és egy adatbázis. A szerver szkennel, elemez és streamel; a webes admin felületen kezeled a gyűjteményt, a felhasználókat és az eszközöket. Távolról VPN-en át éred el, a port zárva marad.</p>
+      <ul class="pipak">
+        <li>Rust és PostgreSQL, alacsony erőforrásigény</li>
+        <li>A zenei mappát csak olvassa</li>
+        <li>Webes admin: szkennelés, metaadatok, felhasználók</li>
+        <li>Átkódolás mobilnetre, ha kell</li>
+      </ul>
+    </div>
+    <div class="terminal reveal" aria-label="Szervertelepítés parancsai">
+      <div class="terminal-fej"><span></span><span></span><span></span><p>bash</p></div>
+      <pre id="terminal"><code></code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LETÖLTÉS ============ -->
+<section class="szakasz" id="letoltes">
+  <div class="szakasz-fej reveal">
+    <p class="felcim">Letöltés</p>
+    <h2>Három rész, <span class="spektrum-szoveg">egy hang.</span></h2>
+    <p class="leiras">Mindegyik külön kiadás a GitHubon. A Windows-app magától frissül.</p>
+  </div>
+  <div class="letoltesek">
+    <article class="letoltes reveal" data-kiadas="windows">
+      <div class="l-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg></div>
+      <h3>Windows</h3>
+      <p class="verzio" data-verzio>legújabb kiadás</p>
+      <p>WASAPI kizárólagos mód, natív DSD, DAC-hangerő, Automix, Connect. Windows 10 és 11.</p>
+      <a class="gomb gomb-fo" data-link href="https://github.com/AdamZ11/Vela/releases?q=windows-v&expanded=true">Telepítő letöltése</a>
+      <p class="apro">A telepítő nincs aláírva: a SmartScreen első futtatáskor figyelmeztethet.</p>
+    </article>
+    <article class="letoltes letoltes-kiemelt reveal" data-kiadas="android">
+      <div class="l-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h10a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2h-1v2.5a1.5 1.5 0 0 1-3 0V19h-0v2.5a1.5 1.5 0 0 1-3 0V19H8a2 2 0 0 1-2-2v-7a1 1 0 0 1 1-1Zm-3 1.5a1.5 1.5 0 0 1 3 0v5a1.5 1.5 0 0 1-3 0zm13 0a1.5 1.5 0 0 1 3 0v5a1.5 1.5 0 0 1-3 0zM7.2 8a4.8 4.8 0 0 1 2.3-3.6L8.6 2.9l.6-.4 1 1.6a5 5 0 0 1 3.6 0l1-1.6.6.4-.9 1.5A4.8 4.8 0 0 1 16.8 8z"/></svg></div>
+      <h3>Android</h3>
+      <p class="verzio" data-verzio>legújabb kiadás</p>
+      <p>Saját USB-DAC-meghajtó, bit-perfect minden telefonon. Offline letöltés, Connect. Android 10-től.</p>
+      <a class="gomb gomb-fo" data-link href="https://github.com/AdamZ11/Vela/releases?q=android-v&expanded=true">APK letöltése</a>
+      <p class="apro">Telepítéshez engedélyezd az ismeretlen forrást a böngészőnek.</p>
+    </article>
+    <article class="letoltes reveal" data-kiadas="server">
+      <div class="l-ikon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm0 10h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Zm2-7.5a1 1 0 1 0 0 1h.01a1 1 0 1 0 0-1Zm0 10a1 1 0 1 0 0 1h.01a1 1 0 1 0 0-1Z"/></svg></div>
+      <h3>Szerver</h3>
+      <p class="verzio" data-verzio>legújabb kiadás</p>
+      <p>Docker-kép a ghcr.io-n, vagy Windows- és Linux-bináris a webes adminnal.</p>
+      <a class="gomb gomb-masod" data-link href="https://github.com/AdamZ11/Vela/releases?q=server-v&expanded=true">Kiadás megnyitása</a>
+      <p class="apro"><a href="https://github.com/AdamZ11/Vela/blob/main/deploy/README.md">Telepítési leírás →</a></p>
+    </article>
+  </div>
+</section>
+
+</main>
+
+<footer class="lab">
+  <img src="assets/vela-mark-dark.svg" alt="" width="28" height="28">
+  <p>Vela · „a szél hanggá válik”</p>
+  <p class="halvany">Minden jog fenntartva. Az oldalon szereplő előadók és albumok kitaláltak.</p>
+  <p><a href="https://github.com/AdamZ11/Vela">GitHub</a> · <a href="https://github.com/AdamZ11/Vela/releases">Kiadások</a></p>
+</footer>
+
+<script src="main.js" defer></script>
+</body>
+</html>
