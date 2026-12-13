@@ -1,0 +1,31 @@
+//! # Vela hangmotor
+//!
+//! A Windows és az Android app közös hangmotorja. Alapelv: a minták a forrásfájltól a
+//! kimeneti eszközig **módosítás nélkül** jutnak el (bit-perfect), hacsak a felhasználó nem
+//! kapcsol be olyan funkciót, ami ezt kizárja (EQ, hangerő-kiegyenlítés, Automix) – ezt a
+//! [`bitperfect`] modul mondja meg pontosan.
+//!
+//! Felépítés:
+//! - [`source`] – fájl megnyitása → [`source::AudioSource`] (PCM vagy DSD adatfolyam)
+//! - [`pcm`] – PCM dekódolás (FLAC, ALAC, WAV, AIFF, MKA) a Symphoniával, bit-pontosan
+//! - [`dsd`] – DSF és DFF (DSDIFF) olvasó
+//! - [`dop`] – DSD csomagolása PCM keretekbe (DoP 1.1)
+//! - [`pack`] – minták → a kimeneti eszköz bájtformátuma, veszteség nélkül
+//! - [`verify`] – dekódolás ellenőrzése (FLAC MD5)
+//! - [`bitperfect`] – a jelút bit-perfect állapotának megállapítása
+//! - [`output`] – kimenetek (Windows: WASAPI kizárólagos mód)
+
+pub mod bitperfect;
+pub mod dop;
+pub mod dsd;
+pub mod error;
+pub mod format;
+pub mod output;
+pub mod pack;
+pub mod pcm;
+pub mod source;
+pub mod verify;
+
+pub use error::{Error, Result};
+pub use format::{SampleKind, StreamInfo};
+pub use source::{AudioSource, Chunk, open};
