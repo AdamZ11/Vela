@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.id, v.title, v.artist_id, ar.name AS artist_name, v.year, v.genre, v.label, v.catalog_number, v.codec,\n                  v.sample_rate, v.bits, v.dsd, v.channels, v.quality, v.track_count, v.duration_ms, v.total_bytes, v.dir,\n                  v.cover_hash, v.cover_source, v.cover_file, v.cover_width, v.cover_height, v.created_at\n           FROM album_versions v JOIN artists ar ON ar.id = v.artist_id\n           WHERE v.album_id = $1\n           ORDER BY quality_rank(v.quality) DESC, v.sample_rate DESC, v.bits DESC NULLS LAST, v.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "artist_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "artist_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "year",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "genre",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "catalog_number",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "codec",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "sample_rate",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "bits",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "dsd",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "channels",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "quality",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "track_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "duration_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "total_bytes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 17,
+        "name": "dir",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "cover_hash",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 19,
+        "name": "cover_source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 20,
+        "name": "cover_file",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 21,
+        "name": "cover_width",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 22,
+        "name": "cover_height",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 23,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "54d715af0de483d5d17bab6a4e82202a1182825704df02ec2ac0c76aafc50d62"
+}

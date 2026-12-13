@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT array_agg(DISTINCT album_id ORDER BY album_id) AS \"ids!\" FROM album_versions\n           GROUP BY title_key, artist_id HAVING count(DISTINCT album_id) > 1\n           ORDER BY min(title_key) LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ids!",
+        "type_info": "Int8Array"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c581995ca177a97d7d437fb83fd8813d32c4a4b298b66b767c8b05a643042f4b"
+}

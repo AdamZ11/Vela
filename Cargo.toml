@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["engine/vela-engine", "engine/vela-engine-cli", "packages/vela_engine/rust"]
+members = ["engine/vela-engine", "engine/vela-engine-cli", "packages/vela_engine/rust", "server"]
 
 [workspace.package]
 edition = "2024"

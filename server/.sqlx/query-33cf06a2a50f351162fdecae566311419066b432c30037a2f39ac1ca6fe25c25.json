@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO scan_problems (path, folder_id, dir, message) VALUES ($1, $2, $3, $4)\n             ON CONFLICT (path) DO UPDATE SET folder_id = EXCLUDED.folder_id, dir = EXCLUDED.dir,\n                 message = EXCLUDED.message, seen_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "33cf06a2a50f351162fdecae566311419066b432c30037a2f39ac1ca6fe25c25"
+}

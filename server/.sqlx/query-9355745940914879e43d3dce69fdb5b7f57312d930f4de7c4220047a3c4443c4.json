@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tracks (version_id, path, file_size, modified_at, title, artist, artist_id, track_no, disc_no,\n                                     year, genre, duration_ms, codec, sample_rate, bits, channels, dsd, quality, tagged, search_key)\n                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)\n                 ON CONFLICT (path) DO UPDATE SET\n                     version_id = EXCLUDED.version_id, file_size = EXCLUDED.file_size, modified_at = EXCLUDED.modified_at,\n                     title = EXCLUDED.title, artist = EXCLUDED.artist, artist_id = EXCLUDED.artist_id,\n                     track_no = EXCLUDED.track_no, disc_no = EXCLUDED.disc_no, year = EXCLUDED.year, genre = EXCLUDED.genre,\n                     duration_ms = EXCLUDED.duration_ms, codec = EXCLUDED.codec, sample_rate = EXCLUDED.sample_rate,\n                     bits = EXCLUDED.bits, channels = EXCLUDED.channels, dsd = EXCLUDED.dsd, quality = EXCLUDED.quality,\n                     tagged = EXCLUDED.tagged, search_key = EXCLUDED.search_key, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int8",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Text",
+        "Int8",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Bool",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9355745940914879e43d3dce69fdb5b7f57312d930f4de7c4220047a3c4443c4"
+}

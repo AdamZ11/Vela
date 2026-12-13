@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.album_id AS \"id!\" FROM album_versions v WHERE v.search_key LIKE ALL($1)\n           GROUP BY v.album_id ORDER BY max(similarity(v.search_key, $2)) DESC, v.album_id LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ea80e37d9466923067f9f2ba03666141861abc7884b016af64722f6f2a41e238"
+}

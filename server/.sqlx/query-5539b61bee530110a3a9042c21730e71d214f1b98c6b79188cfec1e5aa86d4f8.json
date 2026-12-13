@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT v.album_id, (SELECT count(*) FROM album_versions o WHERE o.album_id = v.album_id) AS \"versions!\"\n           FROM album_versions v WHERE v.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "album_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "versions!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "5539b61bee530110a3a9042c21730e71d214f1b98c6b79188cfec1e5aa86d4f8"
+}

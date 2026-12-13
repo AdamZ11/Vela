@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM album_versions WHERE dir = $1 AND NOT (group_key = ANY($2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b39ed16cbdaeb4f6cdba297d484907dd7c8504804409450192dc019403873661"
+}

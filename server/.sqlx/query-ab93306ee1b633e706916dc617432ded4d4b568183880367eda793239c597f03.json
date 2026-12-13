@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT count(DISTINCT artist_id) FROM album_versions) AS \"artists!\",\n                  (SELECT count(*) FROM albums) AS \"albums!\",\n                  (SELECT count(*) FROM album_versions) AS \"versions!\",\n                  (SELECT count(*) FROM tracks) AS \"tracks!\",\n                  (SELECT COALESCE(sum(total_bytes), 0)::bigint FROM album_versions) AS \"total_bytes!\",\n                  (SELECT COALESCE(sum(duration_ms), 0)::bigint FROM album_versions) AS \"duration_ms!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "artists!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "albums!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "versions!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "tracks!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "total_bytes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "duration_ms!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ab93306ee1b633e706916dc617432ded4d4b568183880367eda793239c597f03"
+}

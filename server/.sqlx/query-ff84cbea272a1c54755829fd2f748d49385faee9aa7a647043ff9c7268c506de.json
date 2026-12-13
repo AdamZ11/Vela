@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id AS \"id!\" FROM album_overview o\n           WHERE EXISTS (SELECT 1 FROM album_versions v WHERE v.album_id = o.id AND v.artist_id = $1)\n           ORDER BY o.year NULLS LAST, o.title_key",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "ff84cbea272a1c54755829fd2f748d49385faee9aa7a647043ff9c7268c506de"
+}

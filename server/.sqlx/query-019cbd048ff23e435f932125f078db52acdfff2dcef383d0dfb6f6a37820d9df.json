@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ar.id FROM artists ar\n           WHERE ($1::text[] IS NULL OR ar.name_key LIKE ALL($1))\n             AND (NOT $2 OR EXISTS (SELECT 1 FROM album_versions v WHERE v.artist_id = ar.id))\n           ORDER BY CASE WHEN $3 = 'albums' THEN (SELECT count(DISTINCT v.album_id) FROM album_versions v WHERE v.artist_id = ar.id) END DESC,\n                    CASE WHEN $3 = 'added' THEN ar.created_at END DESC,\n                    ar.name_key, ar.id\n           LIMIT $4 OFFSET $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Bool",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "019cbd048ff23e435f932125f078db52acdfff2dcef383d0dfb6f6a37820d9df"
+}

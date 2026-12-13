@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.id, t.title, t.artist, t.artist_id, t.track_no, t.disc_no, t.duration_ms, t.codec, t.sample_rate,\n                  t.bits, t.channels, t.dsd, t.quality, t.file_size, t.path, v.id AS version_id, v.album_id,\n                  o.title AS \"album_title!\", o.artist_name AS \"album_artist!\", COALESCE(v.cover_hash, o.cover) AS cover\n           FROM tracks t\n           JOIN album_versions v ON v.id = t.version_id\n           JOIN album_overview o ON o.id = v.album_id\n           WHERE t.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "artist",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "artist_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "track_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "disc_no",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "duration_ms",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "codec",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "sample_rate",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "bits",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "channels",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "dsd",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "quality",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "file_size",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 14,
+        "name": "path",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "version_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "album_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 17,
+        "name": "album_title!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "album_artist!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 19,
+        "name": "cover",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "e13f6a0d1c09325243ee8ec40968a7ab5fb52e91bd3dc25d3cdd114312f73d3c"
+}

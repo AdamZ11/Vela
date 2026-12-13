@@ -1,0 +1,8 @@
+# A Docker-kép (server/Dockerfile) csak a Rust-munkaterületből épül: minden más kimarad.
+*
+!Cargo.toml
+!Cargo.lock
+!engine/
+!packages/vela_engine/rust/
+!server/
+**/target/

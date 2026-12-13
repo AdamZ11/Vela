@@ -16,7 +16,7 @@ törlünk, hanem „felülírva: …” megjegyzéssel jelöljük.
 | Android | **Android 10+**; bit-perfect USB csak 14+ (rendszerszintű keverő-beállítás); saját USB-meghajtó **nincs** | a saját USB Audio Class meghajtó túl nagy munka és kockázat |
 | iOS | **nem készül** | – |
 | Szerver | **Rust (axum)**, Dockerben, Debian/Ubuntu | közös kód a motorral, kis bináris |
-| Adatbázis | **PostgreSQL + pgvector**; keresés: unaccent + pg_trgm | hasonlósági keresés (ajánló, rádió), ékezet- és elgépelés-tűrő keresés |
+| Adatbázis | **PostgreSQL + pgvector**; keresés: unaccent + pg_trgm (*felülírva 12. 11.: az ékezeteket és az írásjeleket a szerver veszi le, lásd lent; a pg_trgm marad*) | hasonlósági keresés (ajánló, rádió), ékezet- és elgépelés-tűrő keresés |
 | Zeneelemzés | külön Python-konténer, **Essentia**, CPU-n | BPM, ütemrács, hangnem (Camelot), hangulat, EBU R128, beágyazási vektor – helyben |
 | Webes admin | **React + Vite + TypeScript** | a CSS tokenek közvetlenül használhatók |
 | Távoli elérés | **csak VPN** (Tailscale / WireGuard) | a szerver nincs kitéve az internetre |
@@ -82,3 +82,19 @@ A csomag szerint a `Vela-arculati-alapok-es-design-rendszer.txt` az irányadó; 
 
 Fejlesztéshez Windowson be kell kapcsolni a **Fejlesztői módot** (Gépház → Rendszer →
 Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
+
+## 2026. december 11. – Szerver alapjai
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Adatbázis-elérés | **sqlx**, fordításkor ellenőrzött lekérdezésekkel; az offline lekérdezésadat (`server/.sqlx`) a repóban van | a hibás SQL fordítási hiba; a Docker-kép és a CI adatbázis nélkül fordul |
+| Albumok és verziók | minden kiadásmappa egy **albumverzió**; az azonos című és előadójú albumokat a „Javításra vár” jelzi, egy kéréssel egy album verzióivá vonhatók össze (és szétválaszthatók) | az A/B váltáshoz egy albumon belül kellenek a verziók; az automatikus összevonás tévedhet (eltérő kiadás, remaster) |
+| Az album adatai | a cím, az előadó, az év a legelső verzióé; a formátum és a borító a legjobb minőségűé (DSD > hi-res > CD, majd mintavétel, bitmélység) | stabil adatok összevonás után is; a listában a legjobb elérhető minőség látszik |
+| Szövegkulcsok | a szerver képzi (Rust): kisbetű, ékezet és írásjel nélkül, az „&” „and” lesz; ezen fut a pg_trgm keresés és az azonosítás | az „AC/DC”, „AC-DC”, „ACDC” és az „Of Mice & Men” / „And” egy előadó legyen; a szkenner és a keresés ugyanazt a szabályt használja |
+| Hitelesítés (átmeneti) | amíg nincs bejelentkezés, **admin token** (`Bearer`); a borítók nyilvánosak | a borító azonosítója a tartalom hash-e, nem kitalálható, és örökre gyorsítótárazható |
+| Szkennelés | induláskor, naponta (04:00) és kérésre; mappánkénti ujjlenyomattal csak a változott mappákat olvassa újra; **fájlfigyelés még nincs** | NAS-on (SMB/NFS) a fájlfigyelés megbízhatatlan; a teljes újraolvasás így is gyors (1700 fájl ~15 s) |
+| Törlés elleni védelem | elérhetetlen vagy gyanúsan üres zenemappánál a szkenner nem töröl | egy lecsatolt NAS ne ürítse ki a zenetárat |
+| Formátumok | most csak veszteségmentes: FLAC, WAV, AIFF, ALAC/M4A, MKA, DSF, DFF; MP3/AAC később | a motor ezeket játssza le bit-pontosan |
+| Borító a mappából | pontozott keresés: `cover` / `folder` / `front` / a cím a fájlnévben…, a `Covers` / `Artwork` / `Scans` almappákban is; hátlap, CD-kép, booklet kizárva | a letöltött albumok borítója sokféle néven és helyen van |
+| Docker-kép | Debian 13 (trixie) slim, Rust 1.100, nem root felhasználó | a jelenlegi stabil Debian; kis kép |
+| walkdir | a 2.5-ös ágon marad | a 3.0 friss átírás (néhány napos) |

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM artists ar\n           WHERE ($1::text[] IS NULL OR ar.name_key LIKE ALL($1))\n             AND (NOT $2 OR EXISTS (SELECT 1 FROM album_versions v WHERE v.artist_id = ar.id))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "cdf00a284a6c30ca8d32c56d25a0bbcd8d280dec156a02d6381eb6c5e19e785f"
+}

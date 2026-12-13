@@ -1,0 +1,1984 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Vela API",
+    "description": "A Vela zeneszerver API-ja: zenetár, szkennelés, lejátszás.",
+    "license": {
+      "name": "LicenseRef-Proprietary",
+      "identifier": "LicenseRef-Proprietary"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/albums": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Albumok listája szűréssel és rendezéssel.",
+        "operationId": "albums",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Keresés a címben és az előadóban (ékezetfüggetlen, részszavas).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "artistId",
+            "in": "query",
+            "description": "Csak ennek az előadónak az albumai (albumelőadóként).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "quality",
+            "in": "query",
+            "description": "Csak az ilyen minőségben is meglévő albumok.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/QualityFilter"
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AlbumSort"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–500, alapból 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/albums/{id}": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Egy album a verzióival és a kiválasztott verzió számaival.",
+        "operationId": "album",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az album azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "A kért verzió; alapból a legjobb minőségű.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/albums/{id}/merge": {
+      "post": {
+        "tags": [
+          "Javítás"
+        ],
+        "summary": "Albumok összevonása: a megadott albumok verziói a célalbum verziói lesznek (A/B\nverzióváltó). Az album adatai a legkorábban hozzáadott verzióé maradnak.",
+        "operationId": "merge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A célalbum",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeAlbums"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/artists": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Előadók listája.",
+        "operationId": "artists",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "albumArtistsOnly",
+            "in": "query",
+            "description": "Csak albumelőadók (alapból igen), hogy a „feat.” előadók ne árasszák el a listát.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ArtistSort"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/artists/{id}": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Egy előadó az albumaival.",
+        "operationId": "artist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az előadó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/covers/{id}": {
+      "get": {
+        "tags": [
+          "Lejátszás"
+        ],
+        "summary": "Borítókép. Az azonosító a kép tartalmából készül, ezért a válasz korlátlanul\ngyorsítótárazható. Nem kell hozzá token (az azonosító nem kitalálható).",
+        "operationId": "cover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A borító azonosítója (az albumoknál `cover`)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "A kívánt méret (px, a hosszabbik oldal): 128, 256, 512 vagy 1024-re kerekítve felfelé.\nHa nincs megadva, az eredeti kép.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JPEG vagy PNG kép",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/folders": {
+      "get": {
+        "tags": [
+          "Szkennelés"
+        ],
+        "summary": "A figyelt mappák állapota.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Folder"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Szkennelés"
+        ],
+        "summary": "Új figyelt mappa; utána rögtön elindul a szkennelése (ha épp nem fut másik).",
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFolder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Folder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nem abszolút út, vagy nem létező mappa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Átfedés egy már figyelt mappával",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/folders/{id}": {
+      "delete": {
+        "tags": [
+          "Szkennelés"
+        ],
+        "summary": "A mappa levétele: az albumai kikerülnek a zenetárból (a fájlokhoz nem nyúl).",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A mappa azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Épp szkennel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Szerver"
+        ],
+        "summary": "Él-e a szerver (token nélkül hívható).",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library/issues": {
+      "get": {
+        "tags": [
+          "Javítás"
+        ],
+        "summary": "A javításra váró tételek.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryIssues"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/scan": {
+      "get": {
+        "tags": [
+          "Szkennelés"
+        ],
+        "summary": "A szkennelés állapota.",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Szkennelés"
+        ],
+        "summary": "Szkennelés indítása a háttérben. A törzs elhagyható.",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StartScan"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanStarted"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nincs ilyen mappa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Már fut egy szkennelés",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/scan/stop": {
+      "post": {
+        "tags": [
+          "Szkennelés"
+        ],
+        "summary": "A futó szkennelés leállítása. Ami addig elkészült, megmarad; törlés nem történik.",
+        "operationId": "stop",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanStopped"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Keresés előadókra, albumokra és számokra egyszerre.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "A keresett szöveg (ékezetfüggetlen, minden szónak illeszkednie kell).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Kategóriánként legfeljebb ennyi találat (1–50, alapból 10; számokból a duplája).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/server": {
+      "get": {
+        "tags": [
+          "Szerver"
+        ],
+        "summary": "A szerver adatai és a zenetár számai (az admin áttekintő oldalához).",
+        "operationId": "info",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerInfo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/tracks/{id}": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Egy szám adatai.",
+        "operationId": "track",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Track"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/tracks/{id}/stream": {
+      "get": {
+        "tags": [
+          "Lejátszás"
+        ],
+        "summary": "A szám eredeti fájlja, változtatás nélkül. Támogatja a `Range` fejlécet (tekerés).",
+        "operationId": "stream",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A teljes fájl",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "A kért bájttartomány"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/api/versions/{id}/detach": {
+      "post": {
+        "tags": [
+          "Javítás"
+        ],
+        "summary": "Egy verzió leválasztása az albumáról: saját albumot kap (az összevonás visszavonása).",
+        "operationId": "detach",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A verzió azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Az új album",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Az album egyetlen verziója",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AlbumDetail": {
+        "type": "object",
+        "required": [
+          "album",
+          "versions",
+          "versionId",
+          "tracks"
+        ],
+        "properties": {
+          "album": {
+            "$ref": "#/components/schemas/AlbumSummary"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A kiválasztott verzió (alapból a legjobb minőségű), ennek a számai jönnek."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumVersion"
+            },
+            "description": "Minőség szerint csökkenő sorrendben."
+          }
+        }
+      },
+      "AlbumIssues": {
+        "type": "object",
+        "required": [
+          "count",
+          "items"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            }
+          }
+        }
+      },
+      "AlbumPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AlbumSummary": {
+        "type": "object",
+        "description": "Egy album a listákban.",
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "format",
+          "quality",
+          "sampleRate",
+          "dsd",
+          "channels",
+          "trackCount",
+          "durationMs",
+          "versionCount",
+          "addedAt"
+        ],
+        "properties": {
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "artist": {
+            "$ref": "#/components/schemas/ArtistRef"
+          },
+          "bits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "channels": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A borító azonosítója: `/api/covers/{cover}`."
+          },
+          "dsd": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "format": {
+            "type": "string",
+            "description": "A legjobb verzió formátuma, pl. „FLAC 24/96”, „DSD128”."
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quality": {
+            "type": "string",
+            "description": "dsd | hires | cd"
+          },
+          "sampleRate": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "versionCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Hány verzióban van meg (több minőség).",
+            "minimum": 0
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AlbumVersion": {
+        "type": "object",
+        "description": "Egy album egy verziója (mappája).",
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "format",
+          "quality",
+          "codec",
+          "sampleRate",
+          "dsd",
+          "channels",
+          "trackCount",
+          "durationMs",
+          "totalBytes",
+          "dir",
+          "addedAt"
+        ],
+        "properties": {
+          "addedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "artist": {
+            "$ref": "#/components/schemas/ArtistRef"
+          },
+          "bits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "catalogNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channels": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "codec": {
+            "type": "string"
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverFile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A mappabeli borítókép neve (pl. `folder.jpg`)."
+          },
+          "coverHeight": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "coverSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "embedded | folder"
+          },
+          "coverWidth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "dir": {
+            "type": "string",
+            "description": "A kiadás mappája a szerveren."
+          },
+          "dsd": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "format": {
+            "type": "string"
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quality": {
+            "type": "string"
+          },
+          "sampleRate": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "A verzió saját címkéi szerint."
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ArtistDetail": {
+        "type": "object",
+        "required": [
+          "artist",
+          "albums",
+          "appearsOn"
+        ],
+        "properties": {
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            },
+            "description": "Albumelőadóként, év szerint."
+          },
+          "appearsOn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            },
+            "description": "Más albumain közreműködőként."
+          },
+          "artist": {
+            "$ref": "#/components/schemas/ArtistSummary"
+          }
+        }
+      },
+      "ArtistPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ArtistRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ArtistSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "albumCount",
+          "trackCount"
+        ],
+        "properties": {
+          "albumCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Albumelőadóként."
+          },
+          "bestQuality": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A legjobb elérhető minőség: dsd | hires | cd."
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DuplicateGroup": {
+        "type": "object",
+        "description": "Azonos című és előadójú, külön albumként szereplő kiadások (pl. CD-rip és 24/96).",
+        "required": [
+          "albums"
+        ],
+        "properties": {
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            }
+          }
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        }
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Géppel olvasható kód, pl. `not_found`, `scan_running`."
+          },
+          "message": {
+            "type": "string",
+            "description": "Magyar nyelvű leírás (az admin felület megjelenítheti)."
+          }
+        }
+      },
+      "FileIssues": {
+        "type": "object",
+        "required": [
+          "count",
+          "items"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadableFile"
+            }
+          }
+        }
+      },
+      "Folder": {
+        "type": "object",
+        "required": [
+          "id",
+          "path",
+          "albumCount",
+          "trackCount",
+          "totalBytes",
+          "problemCount",
+          "scanning"
+        ],
+        "properties": {
+          "albumCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastScanAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastScanError": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az utolsó szkennelés hibája (pl. nem elérhető a meghajtó)."
+          },
+          "path": {
+            "type": "string",
+            "description": "A mappa a szerveren (Dockerben a konténeren belüli út, pl. `/zene/Hi-Res`)."
+          },
+          "problemCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Olvashatatlan fájlok száma."
+          },
+          "scanning": {
+            "type": "boolean",
+            "description": "Épp ezt szkenneli."
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trackCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "version"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Mindig `ok`, ha a szerver válaszol."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "LibraryIssues": {
+        "type": "object",
+        "required": [
+          "missingCover",
+          "missingInfo",
+          "untagged",
+          "duplicates",
+          "unreadable"
+        ],
+        "properties": {
+          "duplicates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuplicateGroup"
+            },
+            "description": "Valószínűleg ugyanaz az album több példányban: összevonhatók."
+          },
+          "missingCover": {
+            "$ref": "#/components/schemas/AlbumIssues",
+            "description": "Albumok borító nélkül."
+          },
+          "missingInfo": {
+            "$ref": "#/components/schemas/TrackIssues",
+            "description": "Számok előadó vagy évszám nélkül."
+          },
+          "unreadable": {
+            "$ref": "#/components/schemas/FileIssues",
+            "description": "Olvashatatlan (sérült vagy ismeretlen formátumú) fájlok."
+          },
+          "untagged": {
+            "$ref": "#/components/schemas/AlbumIssues",
+            "description": "Albumok, amelyekben címke nélküli fájl van (pl. DFF)."
+          }
+        }
+      },
+      "LibraryStats": {
+        "type": "object",
+        "required": [
+          "artists",
+          "albums",
+          "versions",
+          "tracks",
+          "totalBytes",
+          "durationMs"
+        ],
+        "properties": {
+          "albums": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "artists": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Albumelőadók."
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tracks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MergeAlbums": {
+        "type": "object",
+        "required": [
+          "albumIds"
+        ],
+        "properties": {
+          "albumIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Ezeknek az albumoknak a verziói átkerülnek a célalbumhoz."
+          }
+        }
+      },
+      "NewFolder": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Abszolút út a szerveren."
+          }
+        }
+      },
+      "ScanPhase": {
+        "type": "string",
+        "description": "Hol tart a szkennelés.",
+        "enum": [
+          "walking",
+          "reading",
+          "cleaning"
+        ]
+      },
+      "ScanProgress": {
+        "type": "object",
+        "description": "A futó szkennelés állapota.",
+        "required": [
+          "id",
+          "phase",
+          "filesTotal",
+          "filesDone",
+          "filesRead",
+          "filesFailed",
+          "startedAt"
+        ],
+        "properties": {
+          "currentFolder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az éppen szkennelt mappa."
+          },
+          "filesDone": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Ebből már feldolgozva.",
+            "minimum": 0
+          },
+          "filesFailed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "filesRead": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Újraolvasott (új vagy változott) fájlok.",
+            "minimum": 0
+          },
+          "filesTotal": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Az eddig talált hangfájlok (a mappák bejárásával nő).",
+            "minimum": 0
+          },
+          "folderId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Ha csak egy mappát szkennel."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/ScanPhase"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScanStarted": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ScanStatus": {
+        "type": "object",
+        "properties": {
+          "last": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScanSummary",
+                "description": "Az utolsó befejezett szkennelés (a szerver indulása óta)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScanProgress",
+                "description": "A futó szkennelés, ha van."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ScanStopped": {
+        "type": "object",
+        "required": [
+          "stopped"
+        ],
+        "properties": {
+          "stopped": {
+            "type": "boolean",
+            "description": "Futott-e szkennelés."
+          }
+        }
+      },
+      "ScanSummary": {
+        "type": "object",
+        "description": "Egy befejezett szkennelés.",
+        "required": [
+          "id",
+          "status",
+          "filesSeen",
+          "filesRead",
+          "filesFailed",
+          "startedAt",
+          "finishedAt"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filesFailed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "filesRead": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "filesSeen": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "done | stopped | failed"
+          }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "required": [
+          "artists",
+          "albums",
+          "tracks"
+        ],
+        "properties": {
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumSummary"
+            }
+          },
+          "artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistSummary"
+            }
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
+          }
+        }
+      },
+      "ServerInfo": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "uptimeSecs",
+          "library"
+        ],
+        "properties": {
+          "library": {
+            "$ref": "#/components/schemas/LibraryStats"
+          },
+          "name": {
+            "type": "string"
+          },
+          "uptimeSecs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "StartScan": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Csak ezt a mappát; alapból mindet."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "A változatlan mappákat is újraolvassa (pl. ha a szerver új adatot gyűjt)."
+          }
+        }
+      },
+      "Track": {
+        "type": "object",
+        "description": "Egy szám. Az album adatai is benne vannak, hogy a lejátszási sor önállóan megjeleníthesse.",
+        "required": [
+          "id",
+          "title",
+          "format",
+          "quality",
+          "codec",
+          "sampleRate",
+          "channels",
+          "dsd",
+          "fileSize",
+          "fileName",
+          "albumId",
+          "versionId",
+          "albumTitle",
+          "albumArtist"
+        ],
+        "properties": {
+          "albumArtist": {
+            "type": "string"
+          },
+          "albumId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "albumTitle": {
+            "type": "string"
+          },
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az előadó, ahogy a címkében van."
+          },
+          "artistId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "bits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "channels": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "codec": {
+            "type": "string"
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discNo": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "dsd": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "sampleRate": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "trackNo": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TrackIssues": {
+        "type": "object",
+        "required": [
+          "count",
+          "items"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            }
+          }
+        }
+      },
+      "UnreadableFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "message",
+          "seenAt"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "seenAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Szerver"
+    },
+    {
+      "name": "Zenetár",
+      "description": "Albumok, előadók, számok, keresés"
+    },
+    {
+      "name": "Lejátszás",
+      "description": "Hangfájlok és borítók"
+    },
+    {
+      "name": "Szkennelés",
+      "description": "Figyelt mappák és szkennelés"
+    },
+    {
+      "name": "Javítás",
+      "description": "Javításra váró tételek, albumok összevonása"
+    }
+  ]
+}

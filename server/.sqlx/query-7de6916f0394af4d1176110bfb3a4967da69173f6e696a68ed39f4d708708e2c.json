@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM album_versions WHERE folder_id = $1 AND seen_scan <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7de6916f0394af4d1176110bfb3a4967da69173f6e696a68ed39f4d708708e2c"
+}
