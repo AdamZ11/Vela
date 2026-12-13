@@ -370,6 +370,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(engines.single.calls, contains('next'));
 
+    // Kicsit lehúzva (a képernyő negyedénél kevésbé) rugósan visszaugrik (Z3).
+    final small = await tester.startGesture(tester.getCenter(find.text('LEJÁTSZÁS INNEN')));
+    for (var i = 0; i < 3; i++) {
+      await small.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    expect(tester.getTopLeft(find.byType(NowPlayingPage)).dy, greaterThan(40), reason: 'a lap az ujjal együtt lejjebb van');
+    await small.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(NowPlayingPage), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(NowPlayingPage)).dy, 0);
+
     // Lassan lefelé húzva bezárul.
     final down = await tester.startGesture(tester.getCenter(find.text('LEJÁTSZÁS INNEN')));
     for (var i = 0; i < 12; i++) {
