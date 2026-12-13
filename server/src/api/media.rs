@@ -156,3 +156,35 @@ mod tests {
         assert_eq!(super::audio_mime("/zene/a"), "application/octet-stream");
     }
 }
+
+/// Egy szám hullámformája az idősávhoz.
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct Waveform {
+    /// A sávok magassága (0–255) egyenletesen a szám hosszán: a szakasz hangereje.
+    pub peaks: Vec<u8>,
+}
+
+/// A szám hullámformája ([`crate::waveform::BARS`] sáv).
+///
+/// Első kéréskor a szerver kiszámolja (ffmpeg), utána megjegyzi. 503 `waveform_unavailable`, ha a
+/// szerveren nincs ffmpeg: ilyenkor az appok sima idősávot mutatnak.
+#[utoipa::path(get, path = "/api/tracks/{id}/waveform", tag = "Zenetár",
+    params(("id" = i64, Path, description = "A szám azonosítója")),
+    responses((status = 200, body = Waveform), (status = 404, body = ErrorBody, description = "Nincs ilyen szám"),
+        (status = 503, body = ErrorBody, description = "Nincs ffmpeg a szerveren (`waveform_unavailable`)")),
+    security(("token" = []), ("cookie" = [])))]
+pub async fn waveform(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> ApiResult<Response> {
+    if !s.waveforms.available() {
+        return Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "waveform_unavailable", "A hullámforma nem érhető el ezen a szerveren (nincs ffmpeg)."));
+    }
+    let path: String = sqlx::query_scalar("SELECT path FROM tracks WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&s.pool)
+        .await?
+        .ok_or_else(|| ApiError::not_found("szám"))?;
+    let peaks = s.waveforms.get(id, std::path::Path::new(&path)).await.map_err(ApiError::internal)?;
+    let mut res = axum::Json(Waveform { peaks }).into_response();
+    // A hullámforma csak a fájllal változik: a kliens egy napig tarthatja.
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=86400"));
+    Ok(res)
+}

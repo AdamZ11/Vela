@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Tooltip;
 
@@ -94,7 +96,7 @@ class _VelaIconButtonState extends State<VelaIconButton> {
 
 /// A nagy, fehér lejátszás/szünet gomb; nyomásra a rugós görbével kicsit összehúzódik.
 class VelaPlayButton extends StatefulWidget {
-  const VelaPlayButton({super.key, required this.playing, this.onPressed, this.size = 72, this.loading = false});
+  const VelaPlayButton({super.key, required this.playing, this.onPressed, this.size = 72, this.loading = false, this.loadingRing = false});
 
   final bool playing;
   final VoidCallback? onPressed;
@@ -102,6 +104,10 @@ class VelaPlayButton extends StatefulWidget {
 
   /// Töltés (ugrás, tekerés után, vagy ha elfogyott az adat): forgó jel, és addig nem nyomható.
   final bool loading;
+
+  /// Töltés közben a gomb körül forgó, színátmenetes gyűrű jelzi a töltést (a gombban marad az
+  /// ikon); különben a gombban forog egy ív.
+  final bool loadingRing;
 
   @override
   State<VelaPlayButton> createState() => _VelaPlayButtonState();
@@ -133,14 +139,14 @@ class _VelaPlayButtonState extends State<VelaPlayButton> {
               scale: _down ? VelaMotion.scalePress : 1,
               duration: VelaMotion.fast,
               curve: VelaMotion.spring,
-              child: Container(
+              child: _withRing(context, loading && widget.loadingRing, Container(
                 width: widget.size,
                 height: widget.size,
                 decoration: BoxDecoration(color: widget.onPressed != null || loading ? c.actionPrimary : c.textDisabled, shape: BoxShape.circle),
                 alignment: Alignment.center,
                 child: AnimatedSwitcher(
                   duration: VelaMotion.fast,
-                  child: loading
+                  child: loading && !widget.loadingRing
                       ? LoadingArc(key: const ValueKey('töltés'), size: (widget.size * 0.42).clamp(16.0, 30.0), color: c.actionOnPrimary)
                       : VelaSvgIcon(
                           widget.playing ? VelaIcons.pause : VelaIcons.play,
@@ -149,13 +155,93 @@ class _VelaPlayButtonState extends State<VelaPlayButton> {
                           color: c.actionOnPrimary,
                         ),
                 ),
-              ),
+              )),
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _withRing(BuildContext context, bool on, Widget button) {
+    // Gyűrű nélkül a gomb mérete nem változik.
+    if (!widget.loadingRing) return button;
+    final gap = (widget.size * 0.12).clamp(5.0, 9.0);
+    return SizedBox.square(
+      dimension: widget.size + 2 * gap,
+      child: Stack(alignment: Alignment.center, children: [
+        AnimatedOpacity(
+          opacity: on ? 1 : 0,
+          duration: VelaMotion.base,
+          child: on ? _GradientRing(size: widget.size + 2 * gap) : SizedBox.square(dimension: widget.size + 2 * gap),
+        ),
+        button,
+      ]),
+    );
+  }
+}
+
+/// A lejátszógomb körül forgó, a márka színátmenetével rajzolt ív (töltés).
+class _GradientRing extends StatefulWidget {
+  const _GradientRing({required this.size});
+  final double size;
+
+  @override
+  State<_GradientRing> createState() => _GradientRingState();
+}
+
+class _GradientRingState extends State<_GradientRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return Semantics(
+      label: 'Töltés',
+      child: SizedBox.square(
+        dimension: widget.size,
+        child: CustomPaint(painter: _RingPainter(still ? null : _c, [c.brandAmber, c.brandCoral, c.brandPink, c.brandViolet])),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.t, this.colors) : super(repaint: t);
+  final Animation<double>? t;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 3.0;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    canvas.drawArc(rect, 0, 2 * math.pi, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = const Color(0x24FFFFFF));
+    final start = (t?.value ?? 0) * 2 * math.pi - math.pi / 2;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(start);
+    canvas.translate(-size.width / 2, -size.height / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..shader = SweepGradient(colors: [...colors, colors.first.withValues(alpha: 0)], stops: const [0, 0.25, 0.5, 0.75, 1]).createShader(rect);
+    canvas.drawArc(rect, 0.05, math.pi * 1.1, false, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.colors != colors;
 }
 
 /// Forgó ív (töltés jele): a lejátszógombban és a mini lejátszóban.

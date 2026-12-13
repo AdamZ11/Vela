@@ -1395,6 +1395,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tracks/{id}/waveform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A szám hullámformája ([`crate::waveform::BARS`] sáv).
+         * @description Első kéréskor a szerver kiszámolja (ffmpeg), utána megjegyzi. 503 `waveform_unavailable`, ha a
+         *     szerveren nincs ffmpeg: ilyenkor az appok sima idősávot mutatnak.
+         */
+        get: operations["waveform"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/update": {
         parameters: {
             query?: never;
@@ -3526,6 +3547,11 @@ export interface components {
          * @enum {string}
          */
         Wait: "paused" | "night" | "playback";
+        /** @description Egy szám hullámformája az idősávhoz. */
+        Waveform: {
+            /** @description A sávok magassága (0–255) egyenletesen a szám hosszán: a szakasz hangereje. */
+            peaks: number[];
+        };
         /** @description Egy elemző, ahogy legutóbb jelentkezett. */
         WorkerInfo: {
             /** Format: date-time */
@@ -6463,6 +6489,46 @@ export interface operations {
                 };
             };
             /** @description Az átkódolás nem érhető el, vagy épp foglalt */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    waveform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A szám azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Waveform"];
+                };
+            };
+            /** @description Nincs ilyen szám */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nincs ffmpeg a szerveren (`waveform_unavailable`) */
             503: {
                 headers: {
                     [name: string]: unknown;

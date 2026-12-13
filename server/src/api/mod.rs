@@ -86,6 +86,8 @@ pub struct AppState {
     pub updater: Arc<crate::update::Updater>,
     /// A videoklipek és koncertfelvételek.
     pub videos: Arc<crate::video::VideoLibrary>,
+    /// A számok hullámformája az idősávhoz.
+    pub waveforms: Arc<crate::waveform::Waveforms>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -107,6 +109,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/tracks/{id}", get(library::track))
         .route("/api/tracks/{id}/stream", get(media::stream))
         .route("/api/tracks/{id}/lyrics", get(lyrics::track_lyrics))
+        .route("/api/tracks/{id}/waveform", get(media::waveform))
         .route("/api/search", get(library::search))
         .route("/api/browse", get(browse::browse))
         .route("/api/browse/tracks", get(browse::folder_tracks))
@@ -230,7 +233,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         pairing::create_request, pairing::claim, pairing::request_info, pairing::approve, pairing::reject,
         history::home,
         library::albums, library::album, library::artists, library::artist_letters, library::artist,
-        library::tracks, library::track, library::search, lyrics::track_lyrics,
+        library::tracks, library::track, library::search, lyrics::track_lyrics, media::waveform,
         browse::browse, browse::folder_tracks,
         playlists::list, playlists::create, playlists::detail, playlists::update, playlists::delete,
         playlists::add_items, playlists::move_item, playlists::remove_item,

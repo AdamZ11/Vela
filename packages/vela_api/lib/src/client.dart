@@ -213,6 +213,18 @@ class VelaClient {
     }
   }
 
+  /// A szám hullámformája az idősávhoz (0–255 közötti sávmagasságok); `null`, ha a szerveren
+  /// nincs ffmpeg (`waveform_unavailable`).
+  Future<List<int>?> waveform(int trackId) async {
+    try {
+      final j = await _json('GET', '/api/tracks/$trackId/waveform');
+      return [for (final v in j['peaks'] as List) (v as num).toInt()];
+    } on ApiException catch (e) {
+      if (e.status == 503 && e.code == 'waveform_unavailable') return null;
+      rethrow;
+    }
+  }
+
   Future<List<ArtistLetter>> artistLetters() async => [for (final l in await _jsonList('/api/artists/letters')) ArtistLetter.fromJson(l as Json)];
 
   /// Egy mappa tartalma; [path] nélkül a figyelt mappák.

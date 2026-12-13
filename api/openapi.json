@@ -4520,6 +4520,67 @@
         ]
       }
     },
+    "/api/tracks/{id}/waveform": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "A szám hullámformája ([`crate::waveform::BARS`] sáv).",
+        "description": "Első kéréskor a szerver kiszámolja (ffmpeg), utána megjegyzi. 503 `waveform_unavailable`, ha a\nszerveren nincs ffmpeg: ilyenkor az appok sima idősávot mutatnak.",
+        "operationId": "waveform",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waveform"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nincs ilyen szám",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nincs ffmpeg a szerveren (`waveform_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/update": {
       "get": {
         "tags": [
@@ -10717,6 +10778,24 @@
           "night",
           "playback"
         ]
+      },
+      "Waveform": {
+        "type": "object",
+        "description": "Egy szám hullámformája az idősávhoz.",
+        "required": [
+          "peaks"
+        ],
+        "properties": {
+          "peaks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "A sávok magassága (0–255) egyenletesen a szám hosszán: a szakasz hangereje."
+          }
+        }
       },
       "WorkerInfo": {
         "type": "object",
