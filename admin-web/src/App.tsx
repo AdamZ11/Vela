@@ -19,6 +19,7 @@ import { Metadata } from './pages/Metadata';
 import { NotFound } from './pages/NotFound';
 import { Overview } from './pages/Overview';
 import { Settings } from './pages/Settings';
+import { Update } from './pages/Update';
 import { Users } from './pages/Users';
 
 const sectionOf = (path: string) => path.split('/')[1] ?? '';
@@ -40,6 +41,8 @@ function Page({ path, me, firstRun, onLogout }: { path: string; me: Me; firstRun
       return <Users me={me} />;
     case 'beallitasok':
       return <Settings />;
+    case 'frissites':
+      return <Update />;
     case 'fiok':
       return <Account me={me} onLogout={onLogout} />;
     default:

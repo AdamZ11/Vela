@@ -13,6 +13,8 @@
 //! - [`mdns`] – hirdetés a helyi hálózaton
 //! - [`api`] – a HTTP API (axum) és az OpenAPI leírása
 //! - [`text`] – normalizálás (ékezetfüggetlen keresés) és formátumfeliratok
+//! - [`update`] – a szerver frissítése a GitHub-kiadásokból
+//! - [`frissito`] – a Docker-frissítő segédtároló (`vela-server frissito`)
 
 pub mod analysis;
 pub mod api;
@@ -21,6 +23,7 @@ pub mod auth;
 pub mod config;
 pub mod covers;
 pub mod edits;
+pub mod frissito;
 pub mod lyrics;
 pub mod mdns;
 pub mod metadata;
@@ -31,6 +34,7 @@ pub mod scan;
 pub mod settings;
 pub mod text;
 pub mod transcode;
+pub mod update;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -81,6 +85,8 @@ pub struct Options {
     pub coverart_url: String,
     /// Az elemző tokenje ([`analysis::prepare_token`]); `None`: az elemző végpontjai zárva.
     pub analyzer_token: Option<String>,
+    /// A szerver frissítése ([`update::Updater`]); alapból kikapcsolva.
+    pub updater: Arc<update::Updater>,
 }
 
 impl Default for Options {
@@ -96,6 +102,7 @@ impl Default for Options {
             musicbrainz_url: config::DEFAULT_MUSICBRAINZ_URL.into(),
             coverart_url: config::DEFAULT_COVERART_URL.into(),
             analyzer_token: None,
+            updater: Arc::new(update::Updater::default()),
         }
     }
 }
@@ -119,6 +126,7 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         analyzer: Arc::new(analysis::Analyzer::new(opts.analyzer_token)),
         mixes: Arc::new(recommend::MixCache::default()),
         connect: Arc::new(remote::Hub::default()),
+        updater: opts.updater,
     };
     (api::router(state), scanner)
 }

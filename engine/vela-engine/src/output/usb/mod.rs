@@ -447,7 +447,18 @@ impl UsbBackend {
             return None;
         }
         let s = guard.as_mut()?;
-        let found = choose(s, spec).map(|(_, f)| OpenFormat::pcm(spec.rate, spec.channels, f, spec.dop));
+        let mut found = choose(s, spec).map(|(_, f)| OpenFormat::pcm(spec.rate, spec.channels, f, spec.dop));
+        if found.is_none() && spec.channels > 2 && !spec.dop {
+            // Többcsatornás (pl. 5.1) forrás sztereó DAC-on: a motor keveri le, a saját
+            // meghajtón marad (a rendszer keverője átmintavételezne is).
+            found = [32, 24, 16].into_iter().find_map(|bits| {
+                let stereo = StreamSpec { channels: 2, bits, ..*spec };
+                choose(s, &stereo).map(|(_, f)| OpenFormat::pcm(spec.rate, 2, f, false).into_downmix(spec.channels))
+            });
+            if let Some(f) = &found {
+                log::info!("USB-meghajtó: {} csatorna → lekeverés ({f})", spec.channels);
+            }
+        }
         if found.is_none() && !s.streaming {
             // Nem ezen megy: a DAC vissza a rendszernek, hogy az AAudio elérje.
             log::info!("USB-meghajtó: {spec} nem megy rajta, a rendszer útján szól");

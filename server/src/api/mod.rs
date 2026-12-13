@@ -7,7 +7,7 @@
 //!   párosítás új eszköz felőli lépései;
 //! - saját fiók (ideiglenes jelszóval is elérhető, hogy le lehessen cserélni);
 //! - zenetár, lejátszás, listák, kedvencek, előzmények, párosítás: bármely felhasználó;
-//! - kezelés (mappák, szkennelés, javítás, felhasználók, beállítások): csak admin;
+//! - kezelés (mappák, szkennelés, javítás, felhasználók, beállítások, frissítés): csak admin;
 //! - az elemző konténer végpontjai (`/api/analyzer/…`): az elemző saját tokenjével.
 
 pub mod account;
@@ -30,6 +30,7 @@ pub mod recommend;
 pub mod scan;
 pub mod server;
 pub mod settings;
+pub mod update;
 pub mod users;
 pub mod web;
 
@@ -80,6 +81,8 @@ pub struct AppState {
     pub mixes: Arc<crate::recommend::MixCache>,
     /// A Vela Connect kapcsolatai.
     pub connect: Arc<crate::remote::Hub>,
+    /// A szerver frissítése (a webes admin Frissítés oldala).
+    pub updater: Arc<crate::update::Updater>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -148,6 +151,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/sessions", get(users::sessions))
         .route("/api/sessions/{id}", delete(users::revoke_session))
         .route("/api/settings", get(settings::get_settings).patch(settings::update_settings))
+        .route("/api/update", get(update::update_status).post(update::start_update))
+        .route("/api/update/check", post(update::check_update))
         .route("/api/metadata/albums", get(metadata::metadata_albums))
         .route(
             "/api/metadata/albums/{id}",
@@ -202,6 +207,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
     info(title = "Vela API", description = "A Vela zeneszerver API-ja: fiókok, zenetár, szkennelés, lejátszás."),
     paths(
         server::health, server::info, settings::get_settings, settings::update_settings,
+        update::update_status, update::check_update, update::start_update,
         account::setup_status, account::setup, account::login, account::logout,
         account::me, account::update_me, account::change_password, account::my_sessions, account::revoke_my_session,
         users::list, users::create, users::update, users::reset_password, users::delete, users::sessions, users::revoke_session,

@@ -46,6 +46,10 @@ services:
       VELA_SCAN_AT: ${VELA_SCAN_AT:-04:00}
       VELA_SCAN_THREADS: ${VELA_SCAN_THREADS:-}
       VELA_NAME: ${VELA_NAME:-Vela}
+      # Frissítés az adminból a frissítő segédtárolóval (lent; a README „Frissítés az adminból”).
+      # Token nélkül az admin csak a kézi parancsot mutatja.
+      VELA_UPDATER_URL: ${VELA_UPDATER_URL:-http://frissito:8090}
+      VELA_UPDATER_TOKEN: ${VELA_UPDATER_TOKEN:-}
       TZ: ${TZ:-Europe/Budapest}
     volumes:
       - data:/data
@@ -70,6 +74,27 @@ services:
     volumes:
       - data:/data:ro
       - models:/models
+
+  # Frissítő segédtároló (nem kötelező): az admin „Frissítés” gombjára letölti az új szerverképet,
+  # és lecseréli vele a szerver tárolóját. Csak a profillal indul:
+  #
+  #   docker compose --profile frissito up -d
+  #
+  # FIGYELEM: a Docker-foglalat (docker.sock) a gépen rendszergazdai (root) jogot ad; a tároló
+  # ezért csak a belső hálózaton figyel (nincs kinyitott portja), és csak a tokennel fogad kérést.
+  frissito:
+    image: ghcr.io/adamz11/vela-server:${VELA_VERSION:-latest}
+    profiles: ["frissito"]
+    restart: unless-stopped
+    command: ["frissito"]
+    # A foglalat a root felhasználóé (a szerver képe alapból a vela felhasználóval fut).
+    user: "0:0"
+    environment:
+      # Ugyanaz, mint a szerveré; nélküle a frissítő nem indul el.
+      VELA_UPDATER_TOKEN: ${VELA_UPDATER_TOKEN:-}
+      TZ: ${TZ:-Europe/Budapest}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   db:

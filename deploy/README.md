@@ -86,6 +86,52 @@ docker compose up -d --build
 
 Az adatbázis-séma frissítése (migráció) induláskor magától lefut.
 
+A kész képpel (forrás nélkül):
+
+```sh
+docker compose pull server && docker compose up -d
+```
+
+## Frissítés az adminból
+
+A webes admin **Frissítés** oldala mutatja a futó és a legújabb szerververziót (a GitHub-kiadások
+közül), a kiadási jegyzettel. A szerver óránként legfeljebb egyszer nézi meg (induláskor és 12
+óránként magától is); `VELA_UPDATE=ki` esetén egyáltalán nem. Dockerben kétféleképpen frissülhet:
+
+**Kézzel (alapból).** Az oldal a parancsot mutatja; a gépen, ebben a mappában:
+
+```sh
+docker compose pull server && docker compose up -d
+```
+
+**Egy gombnyomással, a frissítő segédtárolóval.** A `frissito` szolgáltatás (ugyanaz a kép,
+`vela-server frissito`) a Docker-foglalaton át letölti az új képet, a régi beállításaival létrehoz
+egy új szervertárolót, leállítja és lecseréli a régit, majd megvárja, hogy az új verzió
+válaszoljon. Ha nem indul el, visszaállítja a régit.
+
+1. A `.env`-ben adj meg egy tokent (a szerver és a frissítő ugyanezt kapja):
+   `VELA_UPDATER_TOKEN=` után az `openssl rand -hex 32` kimenete.
+2. Indítás a profillal:
+
+   ```sh
+   docker compose --profile frissito up -d
+   ```
+
+> **Biztonság.** A frissítő megkapja a `/var/run/docker.sock`-ot, ami a gépen **rendszergazdai
+> (root) joggal egyenértékű**: aki a frissítőt irányítja, a gépen bármit futtathat. Ezért a
+> frissítő csak a compose belső hálózatán figyel (nincs kinyitott portja), minden kéréshez a
+> tokent kéri, és csak a szerver saját képét (`ghcr.io/adamz11/vela-server`) telepíti. Ha ezt a
+> kockázatot nem vállalod, maradj a kézi frissítésnél. A tokent kezeld jelszóként.
+
+**Rögzített verzió.** Ha a `.env`-ben `VELA_VERSION=x.y.z` áll, az adminból indított frissítés után
+írd át az új verzióra (vagy töröld, hogy a legújabb legyen), különben a következő
+`docker compose up -d` a régi verziót indítja újra. Alapból (`latest`) a frissítő a `latest`
+címkét is az új képre állítja, így ez nem gond.
+
+Docker nélkül (Windows, Linux x86-64) a szerver maga tölti le a kiadás csomagját, ellenőrzi az
+ellenőrzőösszeget, kicseréli a programot (és a mellette lévő `web` mappát), majd újraindul. Ehhez
+a szervert futtató felhasználónak írnia kell a program mappáját.
+
 ## Adatok
 
 | Kötet | Tartalom |

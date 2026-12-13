@@ -273,11 +273,21 @@ class VolumeControl extends ConsumerStatefulWidget {
 
 class _VolumeControlState extends ConsumerState<VolumeControl> {
   double? _dragging;
+  Future<void> _lastSet = Future.value();
 
   void _set(double v) {
     setState(() => _dragging = v);
     final id = ref.read(outputSettingsProvider).deviceId;
-    ref.read(mediaLibraryProvider).setDeviceVolume(id, v).catchError((Object _) {});
+    _lastSet = ref.read(mediaLibraryProvider).setDeviceVolume(id, v).catchError((Object _) {});
+  }
+
+  /// A húzás vége: amint a DAC átvette az értéket, újra a DAC-ból olvasott hangerő látszik
+  /// (így a DAC gombjával állított érték is).
+  Future<void> _end() async {
+    await _lastSet;
+    if (!mounted) return;
+    ref.invalidate(deviceVolumeProvider);
+    setState(() => _dragging = null);
   }
 
   @override
@@ -300,7 +310,7 @@ class _VolumeControlState extends ConsumerState<VolumeControl> {
       child: Slider(
         value: value.clamp(0, 1),
         onChanged: enabled ? _set : null,
-        onChangeEnd: enabled ? (_) => ref.invalidate(deviceVolumeProvider) : null,
+        onChangeEnd: enabled ? (_) => _end() : null,
       ),
     );
     return Tooltip(

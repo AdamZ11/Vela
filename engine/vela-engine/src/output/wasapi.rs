@@ -138,6 +138,21 @@ impl OutputBackend for WasapiBackend {
                 _ => tried.push(fmt.label()),
             }
         }
+        // Többcsatornás (pl. 5.1) forrás sztereó eszközön: a motor keveri le, kizárólagos
+        // módban marad (a Windows keverője átmintavételezne is).
+        if spec.channels > 2 && !spec.dop {
+            for fmt in pack::candidates(16) {
+                let wf = wave_format(spec.rate, 2, fmt);
+                if let Ok(acc) = client.is_supported_exclusive_with_quirks(&wf)
+                    && acc.get_samplespersec() == spec.rate
+                    && acc.get_bitspersample() == fmt.container_bits
+                    && acc.get_validbitspersample() == fmt.valid_bits
+                {
+                    log::info!("WASAPI: {} csatorna nem megy, lekeverés sztereóra ({})", spec.channels, fmt.label());
+                    return Ok(OpenFormat::pcm(spec.rate, 2, fmt, false).into_downmix(spec.channels));
+                }
+            }
+        }
         // Kizárólagos módban egyik formátum sem megy (pl. HDMI vagy Bluetooth, amelyik nem tud
         // 44,1 kHz-et, vagy a kizárólagos mód tiltva van): a Windows keverőjén át szól, nem
         // bit-perfect módon. DoP így nem mehet (a keverő tönkretenné a jelölőket).

@@ -141,10 +141,10 @@ class OutputPicker extends ConsumerWidget {
 
 /// A DAC hardveres hangereje, amíg a saját USB-meghajtón szól (a lejátszás változásakor újra
 /// lekérdezi: a DAC-ot csak lejátszás közben és utána a tartási időben fogja a Vela).
-final _dacVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
+final _dacVolumeProvider = StreamProvider.autoDispose<double?>((ref) {
   ref.watch(playerProvider.select((s) => (s.current, s.verdict?.bitPerfect, s.outputError)));
   final id = ref.watch(outputSettingsProvider.select((o) => o.deviceId));
-  return ref.watch(mediaLibraryProvider).deviceVolume(id);
+  return pollDeviceVolume(ref, ref.watch(mediaLibraryProvider), id);
 });
 
 /// A DAC adatlapja alsó lapon (a saját USB-meghajtó szerint).

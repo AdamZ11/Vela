@@ -95,22 +95,31 @@ pub struct OpenFormat {
     /// A rendszer keverőjén át megy (megosztott mód): nem bit-perfect, a rendszer
     /// átmintavételezhet. Ilyenkor kisebb bitmélység is elfogadott (lásd [`OpenFormat::accepts`]).
     pub shared: bool,
+    /// Többcsatornás (pl. 5.1) forrás a motorban sztereóra (a kimenet csatornáira) keverve,
+    /// mert az eszköz ennyi csatornát nem fogad: a forrás csatornaszáma. Kizárólagos módban
+    /// marad, a Windows keverője nélkül, de nem bit-perfect.
+    pub downmix_from: Option<u16>,
 }
 
 impl OpenFormat {
     /// PCM vagy DoP kimenet.
     pub fn pcm(rate: u32, channels: u16, format: DeviceFormat, dop: bool) -> Self {
-        Self { rate, channels, format, dop, native_dsd: false, shared: false }
+        Self { rate, channels, format, dop, native_dsd: false, shared: false, downmix_from: None }
     }
 
     /// Natív DSD kimenet `dsd_rate` bitrátával (pl. 2 822 400 a DSD64).
     pub fn native(dsd_rate: u32, channels: u16) -> Self {
-        Self { rate: dsd_rate / 8, channels, format: DeviceFormat::new(8, 8), dop: false, native_dsd: true, shared: false }
+        Self { rate: dsd_rate / 8, channels, format: DeviceFormat::new(8, 8), dop: false, native_dsd: true, shared: false, downmix_from: None }
     }
 
     /// Ugyanez megosztott módban (a rendszer keverőjén át).
     pub fn into_shared(self) -> Self {
         Self { shared: true, ..self }
+    }
+
+    /// Ugyanez úgy, hogy a `from` csatornás forrást a motor keveri le a kimenet csatornáira.
+    pub fn into_downmix(self, from: u16) -> Self {
+        Self { downmix_from: Some(from), ..self }
     }
 
     pub fn carrier(&self) -> Carrier {
@@ -138,6 +147,10 @@ impl OpenFormat {
         if self.native_dsd {
             // A spec DoP-ként írja le a DSD-t (ráta / 16); natívan bájtkeret = ráta / 8.
             return spec.dop && self.channels == spec.channels && self.rate == spec.rate * 2;
+        }
+        if let Some(from) = self.downmix_from {
+            // Lekeverésnél a minták úgyis újraszámolódnak: a bitmélység mindegy.
+            return !spec.dop && spec.channels == from && self.rate == spec.rate;
         }
         if self.shared {
             // A keverő úgyis átalakít: a nagyobb bitmélység ditherrel csökken.
@@ -173,6 +186,9 @@ impl fmt::Display for OpenFormat {
         }
         let kind = if self.dop { "DoP" } else { "PCM" };
         write!(f, "{kind} {} Hz · {} · {} csatorna", self.rate, self.format.label(), self.channels)?;
+        if let Some(from) = self.downmix_from {
+            write!(f, " · lekeverve {from} csatornáról")?;
+        }
         if self.shared {
             write!(f, " · megosztott mód")?;
         }
