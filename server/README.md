@@ -85,6 +85,8 @@ Dockerben: `docker compose exec server vela-server reset-password <név>`.
 | `VELA_SCAN_ON_START` | `igen` | szkenneljen-e induláskor (`igen` / `nem`) |
 | `VELA_SCAN_THREADS` | a magok fele | ennyi mappát olvas egyszerre |
 | `VELA_LOG` | `info` | naplózási szűrő (`tracing` EnvFilter), pl. `debug,sqlx=warn` |
+| `VELA_NAME` | `Vela` | a szerver neve: a webes admin és az appok mutatják, a `/api/health` is visszaadja |
+| `VELA_WEB_DIR` | – (a Docker-képben `/app/web`) | a webes admin lefordított fájljai (`admin-web/dist`); ha nincs megadva, csak az API fut |
 
 ## Futtatás fejlesztéshez
 
@@ -99,6 +101,10 @@ Windowson `127.0.0.1`-et írj, ne `localhost`-ot: a `localhost` először IPv6-o
 és minden kapcsolat 2 másodperccel lassabb lesz.
 
 Az OpenAPI-leírás kiírása: `cargo run -p vela-server -- openapi`.
+
+A webes admin a szerverről is kiszolgálható (`npm run build` az `admin-web/` mappában, majd
+`$env:VELA_WEB_DIR = "D:\Projektek\Vela\admin-web\dist"`), fejlesztéshez viszont kényelmesebb
+a Vite saját szervere: [`admin-web/README.md`](../admin-web/README.md).
 
 ## Tesztek
 
@@ -120,5 +126,6 @@ cargo test -p vela-server
 
 ## Docker
 
-A kép a tároló gyökeréből épül (`docker build -f server/Dockerfile .`); a telepítés leírása a
-[`deploy/`](../deploy/README.md) mappában van.
+A kép a tároló gyökeréből épül (`docker build -f server/Dockerfile .`), a webes admin
+felülettel együtt (külön Node-lépésben fordul, a kész fájlok az `/app/web` mappába kerülnek). A
+telepítés leírása a [`deploy/`](../deploy/README.md) mappában van.

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT quality, count(*) AS \"tracks!\" FROM tracks GROUP BY quality ORDER BY 2 DESC, 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "quality",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "tracks!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "e828ce781aeb1a0d4257325061bda3508fbea3662b40beec60ec0c5dfef3ccc2"
+}

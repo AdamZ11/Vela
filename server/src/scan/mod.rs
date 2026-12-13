@@ -81,8 +81,12 @@ pub struct ScanSummary {
 pub struct ScanStatus {
     /// A futó szkennelés, ha van.
     pub running: Option<ScanProgress>,
-    /// Az utolsó befejezett szkennelés (a szerver indulása óta).
+    /// Az utolsó befejezett szkennelés.
     pub last: Option<ScanSummary>,
+    /// A napi szkennelés ideje (szerveridő, `óó:pp`), ha be van kapcsolva.
+    pub daily_at: Option<String>,
+    /// A következő ütemezett szkennelés.
+    pub next_run_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -149,6 +153,8 @@ impl Scanner {
                 }
             }),
             last: state.last.clone(),
+            daily_at: None,
+            next_run_at: None,
         }
     }
 
@@ -380,12 +386,17 @@ fn read_and_store_covers(dir: walk::ReleaseDir, covers: &CoverStore) -> (ReadRel
     (read, saved)
 }
 
+/// A következő napi szkennelés ideje (helyi idő szerint): ma, ha még nem múlt el, különben holnap.
+pub fn next_daily_run(at: NaiveTime, now: chrono::NaiveDateTime) -> chrono::NaiveDateTime {
+    let today = now.date().and_time(at);
+    if today > now { today } else { today + chrono::Duration::days(1) }
+}
+
 /// Naponta egyszer, a megadott helyi időpontban elindítja a szkennelést (ha épp nem fut).
 pub async fn run_daily(scanner: Arc<Scanner>, at: NaiveTime) {
     loop {
         let now = Local::now();
-        let today = now.date_naive().and_time(at);
-        let next = if today > now.naive_local() { today } else { today + chrono::Duration::days(1) };
+        let next = next_daily_run(at, now.naive_local());
         let wait = (next - now.naive_local()).to_std().unwrap_or_default();
         tokio::time::sleep(wait).await;
         match scanner.start(None, false).await {
@@ -394,5 +405,21 @@ pub async fn run_daily(scanner: Arc<Scanner>, at: NaiveTime) {
         }
         // Ne induljon kétszer ugyanabban a percben.
         tokio::time::sleep(std::time::Duration::from_secs(61)).await;
+    }
+}
+
+#[cfg(test)]
+mod daily_tests {
+    use chrono::{NaiveDate, NaiveTime};
+
+    use super::next_daily_run;
+
+    #[test]
+    fn next_run_today_or_tomorrow() {
+        let at = NaiveTime::from_hms_opt(4, 0, 0).unwrap();
+        let day = NaiveDate::from_ymd_opt(2026, 12, 11).unwrap();
+        assert_eq!(next_daily_run(at, day.and_hms_opt(3, 59, 0).unwrap()), day.and_time(at));
+        assert_eq!(next_daily_run(at, day.and_hms_opt(4, 0, 0).unwrap()), day.succ_opt().unwrap().and_time(at));
+        assert_eq!(next_daily_run(at, day.and_hms_opt(23, 0, 0).unwrap()), day.succ_opt().unwrap().and_time(at));
     }
 }

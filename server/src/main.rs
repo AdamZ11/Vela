@@ -85,7 +85,13 @@ async fn run() -> anyhow::Result<()> {
         tracing::info!("a régi admin-token törölve: {}", old_token.display());
     }
     let setup = auth::prepare_setup(&pool, &config.data_dir).await?;
-    let (app, scanner) = vela_server::app(pool, covers, config.scan_threads, setup);
+    match &config.web_dir {
+        Some(dir) if dir.join("index.html").is_file() => tracing::info!("webes admin: {}", dir.display()),
+        Some(dir) => tracing::warn!("VELA_WEB_DIR: nincs index.html itt: {} (a webes admin nem érhető el)", dir.display()),
+        None => tracing::info!("nincs VELA_WEB_DIR: csak az API fut, webes admin nélkül"),
+    }
+    let opts = vela_server::Options { name: config.name.clone(), scan_threads: config.scan_threads, scan_at: config.scan_at, setup, web_dir: config.web_dir.clone() };
+    let (app, scanner) = vela_server::app(pool, covers, opts);
 
     if config.scan_on_start
         && let Err(e) = scanner.start(None, false).await

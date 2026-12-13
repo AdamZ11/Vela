@@ -1,8 +1,14 @@
-# A Docker-kép (server/Dockerfile) csak a Rust-munkaterületből épül: minden más kimarad.
+# A Docker-kép (server/Dockerfile) a Rust-munkaterületből, a webes admin forrásából és a hozzá
+# kellő design-fájlokból épül: minden más kimarad.
 *
 !Cargo.toml
 !Cargo.lock
 !engine/
 !packages/vela_engine/rust/
 !server/
+!admin-web/
+!design/tokens/build/
+!design/arculat/02-ikonok/web-admin/
 **/target/
+admin-web/node_modules/
+admin-web/dist/

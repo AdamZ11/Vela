@@ -16,11 +16,14 @@ nano .env                     # zenei mappa, adatbázis-jelszó
 docker compose up -d --build
 ```
 
-- A szerver a `http://<gép-címe>:8080` címen érhető el (`VELA_PORT`).
+- A szerver a `http://<gép-címe>:8080` címen érhető el (`VELA_PORT`); böngészőben ugyanitt van
+  a webes admin felület.
 - Indulás után azonnal szkennel, utána naponta `VELA_SCAN_AT`-kor.
-- **Első admin**: a szerver beállítókódot ír a naplóba. Ezzel hozható létre az első admin
-  (amíg nincs webes felület, a `POST /api/setup` végponton):
+- **Első admin**: nyisd meg a címet a böngészőben. Az első beállításhoz a szerver
+  beállítókódját kéri, ezt a szerver a naplóba írja, és így is kiolvasható:
   `docker compose exec server cat /data/setup-code`.
+- A többi felhasználót a webes adminban hozod létre (Felhasználók → Új felhasználó). A
+  hallgatók az appokban lépnek be; a webes felület csak adminoknak szól.
 - **Elfelejtett jelszó**: `docker compose exec server vela-server reset-password <név>`.
 - Állapot: `curl http://localhost:8080/api/health`, napló: `docker compose logs -f server`.
 

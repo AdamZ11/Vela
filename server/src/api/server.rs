@@ -13,12 +13,14 @@ pub struct Health {
     /// Mindig `ok`, ha a szerver válaszol.
     pub status: String,
     pub version: String,
+    /// A szerver neve (`VELA_NAME`), a belépőképernyőkhöz.
+    pub name: String,
 }
 
 /// Él-e a szerver (token nélkül hívható).
 #[utoipa::path(get, path = "/api/health", tag = "Szerver", responses((status = 200, body = Health)))]
-pub async fn health() -> Json<Health> {
-    Json(Health { status: "ok".into(), version: env!("CARGO_PKG_VERSION").into() })
+pub async fn health(State(s): State<AppState>) -> Json<Health> {
+    Json(Health { status: "ok".into(), version: env!("CARGO_PKG_VERSION").into(), name: s.name.to_string() })
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -33,13 +35,24 @@ pub struct LibraryStats {
     pub duration_ms: i64,
 }
 
+/// Hány szám van egy minőségi osztályban.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct QualityShare {
+    /// `hires` | `cd` | `dsd`
+    pub quality: String,
+    pub tracks: i64,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
+    /// A szerver neve (`VELA_NAME`).
     pub name: String,
     pub version: String,
     pub uptime_secs: u64,
     pub library: LibraryStats,
+    /// A számok megoszlása minőség szerint, a leggyakoribbal kezdve.
+    pub qualities: Vec<QualityShare>,
 }
 
 /// A szerver adatai és a zenetár számai (az admin áttekintő oldalához).
@@ -56,8 +69,12 @@ pub async fn info(State(s): State<AppState>) -> ApiResult<Json<ServerInfo>> {
     )
     .fetch_one(&s.pool)
     .await?;
+    let qualities = sqlx::query_as!(QualityShare, r#"SELECT quality, count(*) AS "tracks!" FROM tracks GROUP BY quality ORDER BY 2 DESC, 1"#)
+        .fetch_all(&s.pool)
+        .await?;
     Ok(Json(ServerInfo {
-        name: "Vela".into(),
+        name: s.name.to_string(),
+        qualities,
         version: env!("CARGO_PKG_VERSION").into(),
         uptime_secs: s.started.elapsed().as_secs(),
         library: LibraryStats {

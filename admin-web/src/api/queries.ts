@@ -1,0 +1,146 @@
+// Az oldalak adatai (TanStack Query): gyorsítótár, frissítés, és a módosítások után a
+// kapcsolódó adatok újratöltése.
+
+import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+
+import { ApiError, api } from './client';
+import type {
+  AlbumDetail,
+  CreatedUser,
+  Folder,
+  Health,
+  LibraryIssues,
+  Me,
+  NewUser,
+  ScanStatus,
+  ServerInfo,
+  Session,
+  SetupStatus,
+  TemporaryPassword,
+  User,
+  UserUpdate,
+} from './types';
+
+export const keys = {
+  setup: ['setup'] as const,
+  me: ['me'] as const,
+  mySessions: ['me', 'sessions'] as const,
+  server: ['server'] as const,
+  scan: ['scan'] as const,
+  folders: ['folders'] as const,
+  issues: ['issues'] as const,
+  users: ['users'] as const,
+  sessions: ['sessions'] as const,
+};
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 5_000,
+        // Csak a hálózati hibát próbálja újra; a 4xx válasz nem javul magától.
+        retry: (count, e) => e instanceof ApiError && e.status === 0 && count < 2,
+      },
+      mutations: { retry: false },
+    },
+  });
+}
+
+const get = <T>(path: string) => () => api<T>('GET', path);
+
+/** A bejelentkezett felhasználó; `null`, ha nincs érvényes munkamenet. */
+export const meQuery = queryOptions({
+  queryKey: keys.me,
+  queryFn: async (): Promise<Me | null> => {
+    try {
+      return await api<Me>('GET', '/api/me', undefined, { allow401: true });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return null;
+      throw e;
+    }
+  },
+  staleTime: 60_000,
+});
+export const setupQuery = queryOptions({
+  queryKey: keys.setup,
+  queryFn: () => api<SetupStatus>('GET', '/api/setup', undefined, { allow401: true }),
+  staleTime: Infinity,
+});
+
+export const useMe = () => useQuery(meQuery);
+/** A szerver neve és verziója (belépés nélkül is). */
+export const useHealth = () =>
+  useQuery({ queryKey: ['health'], queryFn: () => api<Health>('GET', '/api/health', undefined, { allow401: true }), staleTime: Infinity });
+export const useServer = () => useQuery({ queryKey: keys.server, queryFn: get<ServerInfo>('/api/server'), refetchInterval: 60_000 });
+export const useScan = () =>
+  useQuery({
+    queryKey: keys.scan,
+    queryFn: get<ScanStatus>('/api/scan'),
+    // Amíg fut, sűrűn; különben ritkán (a napi szkennelés is elindulhat).
+    refetchInterval: (q) => (q.state.data?.running ? 1_500 : 30_000),
+  });
+export const useFolders = () => useQuery({ queryKey: keys.folders, queryFn: get<Folder[]>('/api/folders') });
+export const useIssues = () => useQuery({ queryKey: keys.issues, queryFn: get<LibraryIssues>('/api/library/issues'), refetchInterval: 120_000 });
+export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: get<User[]>('/api/users') });
+export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: get<Session[]>('/api/sessions'), refetchInterval: 60_000 });
+export const useMySessions = () => useQuery({ queryKey: keys.mySessions, queryFn: get<Session[]>('/api/me/sessions') });
+
+/** A javítandó tételek száma (a menüben is látszik). */
+export function issueCount(i: LibraryIssues | undefined): number {
+  if (!i) return 0;
+  return i.duplicates.length + i.missingCover.count + i.untagged.count + i.missingInfo.count + i.unreadable.count;
+}
+
+/** Ami a zenetár változásakor elavul. */
+export function useInvalidateLibrary() {
+  const qc = useQueryClient();
+  return useCallback(
+    () => Promise.all([keys.folders, keys.server, keys.issues, keys.scan].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+    [qc],
+  );
+}
+
+function useAction<A, R>(fn: (a: A) => Promise<R>, invalidate: readonly (readonly string[])[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => Promise.all(invalidate.map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  });
+}
+
+// Zenetár és szkennelés
+export const useStartScan = () => useAction((folderId?: number) => api('POST', '/api/scan', folderId ? { folderId } : {}), [keys.scan, keys.folders]);
+export const useStopScan = () => useAction(() => api('POST', '/api/scan/stop'), [keys.scan]);
+export const useAddFolder = () => useAction((path: string) => api<Folder>('POST', '/api/folders', { path }), [keys.folders, keys.scan]);
+export const useRemoveFolder = () =>
+  useAction((id: number) => api('DELETE', `/api/folders/${id}`), [keys.folders, keys.server, keys.issues, keys.scan]);
+
+// Javítás
+export const useMerge = () =>
+  useAction(
+    ({ target, others }: { target: number; others: number[] }) => api<AlbumDetail>('POST', `/api/albums/${target}/merge`, { albumIds: others }),
+    [keys.issues, keys.server],
+  );
+export const useDetach = () =>
+  useAction(async (versionIds: number[]) => {
+    for (const id of versionIds) await api<AlbumDetail>('POST', `/api/versions/${id}/detach`);
+  }, [keys.issues, keys.server]);
+
+// Felhasználók és eszközök
+export const useCreateUser = () => useAction((u: NewUser) => api<CreatedUser>('POST', '/api/users', u), [keys.users]);
+export const useUpdateUser = () =>
+  useAction(({ id, ...u }: UserUpdate & { id: number }) => api<User>('PATCH', `/api/users/${id}`, u), [keys.users, keys.sessions, keys.me]);
+export const useResetPassword = () =>
+  useAction((id: number) => api<TemporaryPassword>('POST', `/api/users/${id}/password`), [keys.users, keys.sessions]);
+export const useDeleteUser = () => useAction((id: number) => api('DELETE', `/api/users/${id}`), [keys.users, keys.sessions]);
+export const useRevokeSession = () => useAction((id: number) => api('DELETE', `/api/sessions/${id}`), [keys.sessions, keys.mySessions]);
+
+// Saját fiók
+export const useUpdateMe = () => useAction((displayName: string | null) => api<User>('PATCH', '/api/me', { displayName }), [keys.me, keys.users]);
+export const useChangePassword = () =>
+  useAction(
+    (b: { currentPassword: string; newPassword: string }) => api('POST', '/api/me/password', b),
+    [keys.me, keys.mySessions, keys.sessions],
+  );
+export const useRevokeMySession = () => useAction((id: number) => api('DELETE', `/api/me/sessions/${id}`), [keys.mySessions, keys.sessions]);

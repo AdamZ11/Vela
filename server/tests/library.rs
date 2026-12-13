@@ -130,6 +130,16 @@ async fn scan_browse_merge_rescan() {
     assert!(issues["unreadable"]["items"][0]["path"].as_str().unwrap().ends_with("rossz.flac"));
     assert_eq!(issues["untagged"]["count"], 1);
     assert_eq!(issues["missingCover"]["count"], 2, "a 24/96 Baby és az Ismeretlen");
+    let dup = &issues["duplicates"][0]["albums"];
+    assert!(dup.as_array().unwrap().iter().all(|a| a["dir"].as_str().unwrap().contains("Baby") && a["totalBytes"].as_i64().unwrap() > 0));
+    assert_eq!(dup[0]["versionIds"].as_array().unwrap().len(), 1);
+    assert!(dup[0]["title"].is_string(), "az album adatai laposan, a mappa mellett");
+
+    // Áttekintés: minőség szerinti megoszlás.
+    let server = t.get("/api/server").await;
+    let total: i64 = server["qualities"].as_array().unwrap().iter().map(|q| q["tracks"].as_i64().unwrap()).sum();
+    assert_eq!(total, server["library"]["tracks"].as_i64().unwrap(), "{server}");
+    assert_eq!(server["name"], "Vela");
 
     // Összevonás: a CD-s Baby a cél, a 24/96 a verziója lesz; a legjobb verzió jön elöl.
     let (status, merged) =

@@ -121,6 +121,8 @@ pub struct Track {
     pub artist_id: Option<i64>,
     pub track_no: Option<u32>,
     pub disc_no: Option<u32>,
+    /// Az évszám, ahogy a címkében van.
+    pub year: Option<i32>,
     pub duration_ms: Option<i64>,
     pub format: String,
     pub quality: String,
@@ -232,7 +234,7 @@ pub async fn album_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Alb
 
 pub async fn track_details(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Track>> {
     let rows = sqlx::query!(
-        r#"SELECT t.id, t.title, t.artist, t.artist_id, t.track_no, t.disc_no, t.duration_ms, t.codec, t.sample_rate,
+        r#"SELECT t.id, t.title, t.artist, t.artist_id, t.track_no, t.disc_no, t.year, t.duration_ms, t.codec, t.sample_rate,
                   t.bits, t.channels, t.dsd, t.quality, t.file_size, t.path, v.id AS version_id, v.album_id,
                   o.title AS "album_title!", o.artist_name AS "album_artist!", COALESCE(v.cover_hash, o.cover) AS cover
            FROM tracks t
@@ -254,6 +256,7 @@ pub async fn track_details(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Track
             artist_id: r.artist_id,
             track_no: u32_of(r.track_no),
             disc_no: u32_of(r.disc_no),
+            year: r.year,
             duration_ms: r.duration_ms,
             quality: r.quality,
             codec: r.codec,
@@ -346,8 +349,10 @@ pub struct AlbumQuery {
     /// Csak ennek az előadónak az albumai (albumelőadóként).
     pub artist_id: Option<i64>,
     /// Csak az ilyen minőségben is meglévő albumok.
+    #[param(inline)]
     pub quality: Option<QualityFilter>,
     pub genre: Option<String>,
+    #[param(inline)]
     pub sort: Option<AlbumSort>,
     /// 1–500, alapból 50.
     pub limit: Option<i64>,
@@ -492,6 +497,7 @@ pub struct ArtistQuery {
     pub q: Option<String>,
     /// Csak albumelőadók (alapból igen), hogy a „feat.” előadók ne árasszák el a listát.
     pub album_artists_only: Option<bool>,
+    #[param(inline)]
     pub sort: Option<ArtistSort>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,

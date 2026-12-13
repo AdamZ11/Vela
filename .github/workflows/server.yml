@@ -1,5 +1,6 @@
 name: Szerver
 
+# A Docker-kép a webes admin felületet is tartalmazza, ezért annak a változása is elindítja.
 on:
   pull_request:
     paths:
@@ -11,6 +12,9 @@ on:
       - "Cargo.lock"
       - ".dockerignore"
       - ".github/workflows/server.yml"
+      - "admin-web/**"
+      - "design/tokens/build/**"
+      - "design/arculat/02-ikonok/web-admin/**"
   push:
     branches: [main]
     paths:
@@ -21,6 +25,9 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - ".dockerignore"
+      - "admin-web/**"
+      - "design/tokens/build/**"
+      - "design/arculat/02-ikonok/web-admin/**"
 
 permissions:
   contents: read
