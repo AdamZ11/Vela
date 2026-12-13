@@ -4988,6 +4988,605 @@
           }
         ]
       }
+    },
+    "/api/video-folders": {
+      "get": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A videómappák.",
+        "operationId": "list_video_folders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VideoFolder"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "Új videómappa; utána elindul a videók szkennelése.",
+        "operationId": "add_folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVideoFolder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoFolder"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Átfedés egy már figyelt mappával",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/video-folders/{id}": {
+      "delete": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A videómappa levétele (a fájlokhoz nem nyúl).",
+        "operationId": "remove_folder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A mappa azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Épp szkennel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos": {
+      "get": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A videók, előadó és év szerint.",
+        "operationId": "list_videos",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Video"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos/scan": {
+      "get": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A videók feldolgozásának állapota.",
+        "operationId": "video_scan_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoScanStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A videómappák szkennelése, a hangsávok kivonása és a koncertek számokra bontása.",
+        "operationId": "start_video_scan",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoScanStatus"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Már fut",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nincs ffmpeg/ffprobe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos/{id}": {
+      "get": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "Egy videó a fejezeteivel (koncertnél: melyik szám mikor szól).",
+        "operationId": "get_video",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A videó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos/{id}/audio": {
+      "get": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A videó hangsávja FLAC-ban (a forrás minőségében; `Range`-dzsel). Ezt játssza a hangmotor.",
+        "operationId": "audio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A videó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "FLAC",
+            "content": {
+              "audio/flac": {}
+            }
+          },
+          "206": {
+            "description": "A kért bájttartomány"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A hangsáv még nincs kész, vagy nem vonható ki",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos/{id}/chapters": {
+      "put": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A fejezetek kézi beállítása (koncertnél: a számok és a kezdetük). Üres lista: nincsenek.",
+        "operationId": "set_chapters",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A videó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Chapter"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos/{id}/chapters/detect": {
+      "post": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A fejezetek újrakeresése (a fájlból, vagy a MusicBrainz számlistájából) a háttérben;\na kézzel beállítottakat is felülírja.",
+        "operationId": "detect_chapters",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A videó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nincs ffmpeg/ffprobe",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos/{id}/edit": {
+      "patch": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A cím, az előadó, az év vagy a fajta javítása.",
+        "operationId": "patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A videó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/videos/{id}/file": {
+      "get": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "A videófájl, változatlanul (`Range`-dzsel: tekerés, letöltés). A hangot a kliens a\n`/audio` végpontról játssza (a hangmotorral), a videó saját hangját némítja.",
+        "operationId": "file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A videó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A teljes fájl",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "A kért bájttartomány"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "A fájl már nincs meg",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -5874,6 +6473,28 @@
               "$ref": "#/components/schemas/Track"
             },
             "description": "A közvetlenül ebben a mappában lévő számok, fájlnév szerint."
+          }
+        }
+      },
+      "Chapter": {
+        "type": "object",
+        "description": "Egy fejezet (koncertnél egy szám).",
+        "required": [
+          "startMs",
+          "endMs",
+          "title"
+        ],
+        "properties": {
+          "endMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -7637,6 +8258,18 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "NewVideoFolder": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Abszolút út a szerveren."
           }
         }
       },
@@ -9771,6 +10404,311 @@
           }
         }
       },
+      "Video": {
+        "type": "object",
+        "description": "Egy videó a listában.",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "durationMs",
+          "container",
+          "audioReady",
+          "fileSize",
+          "chapterCount"
+        ],
+        "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artistId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "A zenetár előadója, ha van ilyen nevű."
+          },
+          "audioBits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "audioChannels": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "audioCodec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audioRate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "audioReady": {
+            "type": "boolean",
+            "description": "A hangsáv lejátszható (`/api/videos/{id}/audio`)."
+          },
+          "chapterCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "container": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fps": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "hdr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`hdr10`, `hlg`, `dolby-vision`; nincs = SDR."
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`klip` vagy `koncert`."
+          },
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A poszter azonosítója (`/api/covers/{id}`)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "videoCodec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "VideoDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Video"
+          },
+          {
+            "type": "object",
+            "required": [
+              "path",
+              "audioState",
+              "chapters"
+            ],
+            "properties": {
+              "audioError": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "audioState": {
+                "type": "string",
+                "description": "`varakozik`, `kesz` vagy `hiba`."
+              },
+              "chapters": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Chapter"
+                }
+              },
+              "chaptersError": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Miért nincsenek fejezetek."
+              },
+              "chaptersSource": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Honnan vannak a fejezetek: `fajl`, `musicbrainz`, `kezi`."
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "Egy videó a fejezeteivel."
+      },
+      "VideoFolder": {
+        "type": "object",
+        "description": "Egy videómappa.",
+        "required": [
+          "id",
+          "path",
+          "videoCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastScanAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastScanError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "videoCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "VideoPatch": {
+        "type": "object",
+        "description": "A videó adatainak javítása.",
+        "properties": {
+          "artist": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Üres szöveg: nincs előadó."
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`klip` vagy `koncert`."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "VideoScanStatus": {
+        "type": "object",
+        "description": "Hol tart a videók feldolgozása.",
+        "required": [
+          "running",
+          "done",
+          "total"
+        ],
+        "properties": {
+          "current": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az éppen feldolgozott videó."
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mit csinál vele: `szkenneles`, `hang`, `fejezetek`."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Wait": {
         "type": "string",
         "description": "Miért nem kap most munkát az elemző.",
@@ -9911,6 +10849,10 @@
     {
       "name": "Lejátszás",
       "description": "Hangfájlok (eredeti vagy átkódolt) és borítók"
+    },
+    {
+      "name": "Videók",
+      "description": "Videoklipek és koncertfelvételek: a videó, a hangsáv (a hangmotornak) és a fejezetek"
     },
     {
       "name": "Szkennelés",

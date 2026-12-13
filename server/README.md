@@ -314,6 +314,24 @@ a szerverről szól azon az eszközön, amelyik játssza, így a minőség nem r
 - A `connectEnabled` beállítással (alapból be) az admin kikapcsolhatja; ilyenkor minden
   kapcsolat bezárul.
 
+## Videók
+
+Videoklipek és koncertfelvételek külön mappákból (`VELA_VIDEOS`, vagy az adminban). A szerver felismeri, mi van a fájlban (ffprobe): a konténert, a képet (kodek, felbontás, HDR10/HLG/Dolby Vision) és a hangot. Az előadót, a címet és az évet a fájl címkéiből vagy a nevéből veszi („Előadó - Cím [2016].mkv”, vagy egy előadó nevű almappa). A posztert a videó melletti képből (`<név>-poster.jpg`) veszi, ha nincs ilyen, egy képkockából; HDR-nél tónusleképezéssel.
+
+- **Kép:** a kliens a videót változatlanul kapja (`/api/videos/{id}/file`, `Range`-dzsel), átkódolás nincs.
+- **Hang:** a Vela hangmotorja játssza, nem a videólejátszó (bit-perfect, DAC-hangerő), a kép ehhez igazodik. A szerver a hangsávot egyszer kivonja FLAC-ba (`/api/videos/{id}/audio`):
+  - a FLAC változatlanul megy át;
+  - a PCM, az ALAC és a TrueHD bit-pontosan FLAC-ba kerül;
+  - a veszteséges kodekek dekódolva, 24 biten.
+
+  A csatornák megmaradnak: sztereó DAC-on a motor keveri le őket.
+- **Koncertek:** a 20 percnél hosszabb, vagy legalább 3 fejezetes felvételt a szerver számokra bontja, a lejátszó így mutatja, melyik szám mikor szól. A források, sorrendben:
+  1. A fájl saját fejezetei.
+  2. A MusicBrainz számlistája (ha be vannak kapcsolva az online metaadatok). A szerver a videó hosszához legjobban illő kiadást és lemezt választja, a számhatárokat pedig a hanganyag halk pontjaihoz igazítja.
+  3. Kézzel, az adminban (`PUT /api/videos/{id}/chapters`).
+
+  A számok a zenetár azonos című számaihoz kötődnek (ugyanaz az előadó).
+
 ## Beállítások (környezeti változók)
 
 | Változó | Alapérték | Leírás |
@@ -322,6 +340,7 @@ a szerverről szól azon az eszközön, amelyik játssza, így a minőség nem r
 | `VELA_LISTEN` | `0.0.0.0:8080` | cím és port |
 | `VELA_DATA_DIR` | `./data` | borítók, az első admin beállítókódja |
 | `VELA_LIBRARY` | – | zenemappák `;`-vel vagy sortöréssel elválasztva; induláskor felveszi őket (az API-n is felvehetők) |
+| `VELA_VIDEOS` | – | videoklip- és koncertmappák (mint a `VELA_LIBRARY`). A szerver a videót változatlanul adja; a hangsávot veszteségmentesen FLAC-ba vonja ki az adatmappába (`videohang/`), ezt a hangmotor játssza. A koncerteket a fájl fejezetei, vagy a MusicBrainz számlistája alapján (online metaadatok) számokra bontja. ffmpeg és ffprobe kell hozzá |
 | `VELA_SCAN_AT` | `04:00` | a napi szkennelés helyi ideje, vagy `ki` |
 | `VELA_SCAN_ON_START` | `igen` | szkenneljen-e induláskor (`igen` / `nem`) |
 | `VELA_SCAN_THREADS` | a magok fele | ennyi mappát olvas egyszerre |

@@ -43,6 +43,7 @@ services:
     environment:
       VELA_DATABASE_URL: postgres://vela:${VELA_DB_PASSWORD}@db:5432/vela
       VELA_LIBRARY: /zene
+      VELA_VIDEOS: /videok
       VELA_SCAN_AT: ${VELA_SCAN_AT:-04:00}
       VELA_SCAN_THREADS: ${VELA_SCAN_THREADS:-}
       VELA_NAME: ${VELA_NAME:-Vela}
@@ -54,6 +55,8 @@ services:
     volumes:
       - data:/data
       - ${VELA_MUSIC_DIR:?Add meg a zenei mappát (VELA_MUSIC_DIR) a .env fájlban}:/zene:ro
+      # Videoklipek és koncertfelvételek (nem kötelező; ha nincs megadva, üres mappa).
+      - ${VELA_VIDEO_DIR:-./videok}:/videok:ro
     ports:
       - "${VELA_PORT:-8080}:8080"
 

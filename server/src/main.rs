@@ -81,6 +81,7 @@ async fn run() -> anyhow::Result<()> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "Vela-szerver indul");
     let pool = connect(&config.database_url).await?;
     api::folders::ensure(&pool, &config.library).await?;
+    vela_server::video::ensure_folders(&pool, &config.videos).await?;
     let covers = Arc::new(CoverStore::new(config.data_dir.join("covers")).context("a borítómappa nem hozható létre")?);
     if std::env::var("VELA_ADMIN_TOKEN").is_ok_and(|v| !v.trim().is_empty()) {
         tracing::warn!("a VELA_ADMIN_TOKEN megszűnt, a szerver figyelmen kívül hagyja: felhasználói fiókkal kell belépni");
@@ -134,6 +135,10 @@ async fn run() -> anyhow::Result<()> {
         coverart_url: config.coverart_url.clone(),
         analyzer_token: Some(analyzer_token),
         updater: updater.clone(),
+        ffmpeg: config.ffmpeg.clone(),
+        ffprobe: config.ffprobe.clone(),
+        data_dir: config.data_dir.clone(),
+        video_scan_on_start: config.scan_on_start,
     };
     let (app, scanner) = vela_server::app(pool, covers, opts);
     let advert = if config.mdns {

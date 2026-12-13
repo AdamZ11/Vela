@@ -75,7 +75,7 @@ pub async fn list(State(s): State<AppState>) -> ApiResult<Json<Vec<Folder>>> {
 }
 
 /// Normalizált út: a végéről leveszi az elválasztókat.
-fn clean(path: &str) -> PathBuf {
+pub(crate) fn clean(path: &str) -> PathBuf {
     let trimmed = path.trim();
     let stripped = trimmed.trim_end_matches(['/', '\\']);
     PathBuf::from(if stripped.is_empty() || stripped.ends_with(':') { trimmed } else { stripped })

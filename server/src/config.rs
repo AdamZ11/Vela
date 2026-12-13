@@ -17,6 +17,8 @@ pub struct Config {
     /// `VELA_LIBRARY`: a figyelt zenemappák, `;`-vel vagy sortöréssel elválasztva. Indításkor
     /// felveszi őket, ha még nincsenek meg (a többi az API-n kezelhető).
     pub library: Vec<PathBuf>,
+    /// `VELA_VIDEOS`: a videoklipek és koncertfelvételek mappái (mint a `VELA_LIBRARY`).
+    pub videos: Vec<PathBuf>,
     /// `VELA_SCAN_AT`: a napi szkennelés helyi ideje (`04:00`), vagy `ki`.
     pub scan_at: Option<NaiveTime>,
     /// `VELA_SCAN_ON_START`: induláskor szkenneljen-e (`igen`/`nem`), alapból igen.
@@ -113,9 +115,11 @@ impl Config {
             .unwrap_or_else(|| "0.0.0.0:8080".into())
             .parse()
             .context("VELA_LISTEN: cím:port kell, pl. 0.0.0.0:8080")?;
-        let library = get("VELA_LIBRARY")
-            .map(|v| v.split([';', '\n']).map(str::trim).filter(|p| !p.is_empty()).map(PathBuf::from).collect())
-            .unwrap_or_default();
+        let paths = |v: Option<String>| -> Vec<PathBuf> {
+            v.map(|v| v.split([';', '\n']).map(str::trim).filter(|p| !p.is_empty()).map(PathBuf::from).collect()).unwrap_or_default()
+        };
+        let library = paths(get("VELA_LIBRARY"));
+        let videos = paths(get("VELA_VIDEOS"));
         let scan_at = match get("VELA_SCAN_AT").map(|v| v.trim().to_lowercase()) {
             None => Some(NaiveTime::from_hms_opt(4, 0, 0).expect("04:00")),
             Some(v) if ["ki", "off", "nem", "no"].contains(&v.as_str()) => None,
@@ -157,6 +161,7 @@ impl Config {
             listen,
             data_dir: get("VELA_DATA_DIR").map_or_else(|| PathBuf::from("data"), PathBuf::from),
             library,
+            videos,
             scan_at,
             scan_on_start,
             scan_threads,
@@ -226,6 +231,7 @@ mod tests {
         let c = config(&[
             ("VELA_DATABASE_URL", "postgres://vela@db/vela"),
             ("VELA_LIBRARY", "/zene/Hi-Res; /zene/CD-rip\n/zene/DSD;"),
+            ("VELA_VIDEOS", "/videok"),
             ("VELA_SCAN_AT", "ki"),
             ("VELA_SCAN_ON_START", "nem"),
             ("VELA_SCAN_THREADS", "3"),
@@ -244,6 +250,7 @@ mod tests {
         assert_eq!(config(&[("DATABASE_URL", "x"), ("VELA_FFPROBE", "/usr/bin/ffprobe")]).unwrap().ffprobe, Some(PathBuf::from("/usr/bin/ffprobe")));
         assert_eq!((c.name.as_str(), c.web_dir.as_deref()), ("vela-01", Some(std::path::Path::new("/app/web"))));
         assert_eq!(c.library, [PathBuf::from("/zene/Hi-Res"), PathBuf::from("/zene/CD-rip"), PathBuf::from("/zene/DSD")]);
+        assert_eq!(c.videos, [PathBuf::from("/videok")]);
         assert_eq!((c.scan_at, c.scan_on_start, c.scan_threads), (None, false, 3));
         assert_eq!(config(&[("DATABASE_URL", "x"), ("VELA_SCAN_AT", "23:30")]).unwrap().scan_at, NaiveTime::from_hms_opt(23, 30, 0));
     }

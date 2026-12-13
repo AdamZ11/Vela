@@ -35,6 +35,7 @@ pub mod settings;
 pub mod text;
 pub mod transcode;
 pub mod update;
+pub mod video;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -87,6 +88,13 @@ pub struct Options {
     pub analyzer_token: Option<String>,
     /// A szerver frissítése ([`update::Updater`]); alapból kikapcsolva.
     pub updater: Arc<update::Updater>,
+    /// Az ffmpeg és az ffprobe a videókhoz (`VELA_FFMPEG`, `VELA_FFPROBE`).
+    pub ffmpeg: Option<PathBuf>,
+    pub ffprobe: Option<PathBuf>,
+    /// Az adatmappa (a videók kivont hangsávjainak).
+    pub data_dir: PathBuf,
+    /// Induláskor feldolgozza-e a videómappákat.
+    pub video_scan_on_start: bool,
 }
 
 impl Default for Options {
@@ -103,6 +111,10 @@ impl Default for Options {
             coverart_url: config::DEFAULT_COVERART_URL.into(),
             analyzer_token: None,
             updater: Arc::new(update::Updater::default()),
+            ffmpeg: None,
+            ffprobe: None,
+            data_dir: PathBuf::from("data"),
+            video_scan_on_start: false,
         }
     }
 }
@@ -110,10 +122,11 @@ impl Default for Options {
 /// Az alkalmazás összerakása: állapot és útvonalak.
 pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axum::Router, Arc<scan::Scanner>) {
     let scanner = scan::Scanner::new(pool.clone(), covers.clone(), opts.scan_threads);
+    let musicbrainz = Arc::new(metadata::MusicBrainz::new(&opts.musicbrainz_url, &opts.coverart_url));
     let state = api::AppState {
-        pool,
+        pool: pool.clone(),
         scanner: scanner.clone(),
-        covers,
+        covers: covers.clone(),
         auth: Arc::new(auth::Auth::new(opts.setup)),
         started: Instant::now(),
         name: opts.name.into(),
@@ -122,11 +135,15 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         pairing: Arc::new(pair::Pairing::new()),
         transcoder: opts.transcoder,
         lrclib: Arc::new(lyrics::Lrclib::new(&opts.lrclib_url)),
-        musicbrainz: Arc::new(metadata::MusicBrainz::new(&opts.musicbrainz_url, &opts.coverart_url)),
+        musicbrainz: musicbrainz.clone(),
         analyzer: Arc::new(analysis::Analyzer::new(opts.analyzer_token)),
         mixes: Arc::new(recommend::MixCache::default()),
         connect: Arc::new(remote::Hub::default()),
         updater: opts.updater,
+        videos: video::VideoLibrary::new(pool.clone(), covers.clone(), musicbrainz.clone(), opts.ffmpeg, opts.ffprobe, &opts.data_dir),
     };
+    if opts.video_scan_on_start && state.videos.available().is_ok() {
+        state.videos.start();
+    }
     (api::router(state), scanner)
 }
