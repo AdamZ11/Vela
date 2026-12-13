@@ -194,9 +194,20 @@ class VelaClient {
 
   Future<ArtistDetail> artist(int id) async => ArtistDetail.fromJson(await _json('GET', '/api/artists/$id'));
 
-  Future<Page<Track>> tracks({String? q, Quality? quality, int? artistId, String? sort, int limit = 50, int offset = 0}) async {
-    final j = await _json('GET', '/api/tracks',
-        query: {'q': q, 'quality': quality?.name, 'artistId': artistId, 'sort': sort, 'limit': limit, 'offset': offset});
+  /// A [by] oszlop szerinti rendezés (`title`, `album`, `bpm`, `key`, `loudness`, `format`,
+  /// `duration`), [desc]: csökkenő; ha meg van adva, a [sort] helyett ez számít.
+  Future<Page<Track>> tracks(
+      {String? q, Quality? quality, int? artistId, String? sort, String? by, bool desc = false, int limit = 50, int offset = 0}) async {
+    final j = await _json('GET', '/api/tracks', query: {
+      'q': q,
+      'quality': quality?.name,
+      'artistId': artistId,
+      'sort': sort,
+      'by': by,
+      if (by != null) 'desc': desc,
+      'limit': limit,
+      'offset': offset,
+    });
     return Page([for (final t in j['items'] as List) Track.fromJson(t as Json)], (j['total'] as num).toInt());
   }
 

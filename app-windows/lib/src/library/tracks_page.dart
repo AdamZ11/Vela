@@ -34,6 +34,9 @@ class _TracksPageState extends ConsumerState<TracksPage> {
   Timer? _debounce;
   Quality? _quality;
   TrackSort _sort = TrackSort.added;
+
+  /// Az oszlopfejről választott rendezés; ha van, a [_sort] helyett ez számít.
+  ColumnSort? _column;
   late PagedList<Track> _list = _make();
 
   PagedList<Track> _make() {
@@ -41,9 +44,10 @@ class _TracksPageState extends ConsumerState<TracksPage> {
     final q = _filter.text.trim();
     final quality = _quality;
     final sort = _sort;
+    final column = _column;
     final list = PagedList<Track>(pageSize: 200, (offset, limit) async {
       try {
-        return await api.tracks(q: q.isEmpty ? null : q, quality: quality, sort: sort.name, limit: limit, offset: offset);
+        return await api.tracks(q: q.isEmpty ? null : q, quality: quality, sort: sort.name, by: column?.column.param, desc: column?.descending ?? false, limit: limit, offset: offset);
       } catch (e) {
         ref.read(connectionProvider.notifier).reportFailure(e);
         rethrow;
@@ -117,6 +121,7 @@ class _TracksPageState extends ConsumerState<TracksPage> {
                       color: c.backgroundPopover,
                       onSelected: (s) {
                         _sort = s;
+                        _column = null;
                         _reload();
                       },
                       itemBuilder: (_) => [for (final s in TrackSort.values) PopupMenuItem(value: s, child: Text(s.label))],
@@ -162,7 +167,13 @@ class _TracksPageState extends ConsumerState<TracksPage> {
                 child: GlassPanel(
                   padding: const EdgeInsets.all(VelaSpace.s2),
                   child: Column(children: [
-                    const TrackHeader(),
+                    TrackHeader(
+                      sort: _column,
+                      onSort: (col) {
+                        _column = ColumnSort.next(_column, col);
+                        _reload();
+                      },
+                    ),
                     for (final (i, t) in items.indexed)
                       TrackRow(
                         track: t,

@@ -594,6 +594,11 @@ mod tests {
             mqa: false,
             mqa_original_rate: None,
             explicit: false,
+            bpm: None,
+            key_tonic: None,
+            key_scale: None,
+            camelot: None,
+            loudness: None,
         }
     }
 

@@ -71,10 +71,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final q = widget.query;
     Widget tracks(List<Track> list) => GlassPanel(
           padding: const EdgeInsets.all(VelaSpace.s2),
-          child: Column(children: [
-            for (final (i, t) in list.indexed)
-              TrackRow(track: t, number: i + 1, onPlay: () => ref.read(playerProvider.notifier).playTracks(list, start: i, from: PlayingFrom(q, 'keresés'))),
-          ]),
+          child: SortableTracks(
+            tracks: list,
+            onPlay: (ordered, start) => ref.read(playerProvider.notifier).playTracks(ordered, start: start, from: PlayingFrom(q, 'keresés')),
+          ),
         );
     Widget albums(List<AlbumSummary> list) => LayoutBuilder(
           builder: (context, box) => Wrap(spacing: VelaSpace.s5, runSpacing: VelaSpace.s6, children: [

@@ -3285,6 +3285,13 @@ export interface components {
             artistId?: number | null;
             /** Format: int32 */
             bits?: number | null;
+            /**
+             * Format: float
+             * @description Az elemzés szerinti tempó (BPM); `None`, amíg nincs elemezve.
+             */
+            bpm?: number | null;
+            /** @description A hangnem Camelot-kódja („8A”). */
+            camelot?: string | null;
             /** Format: int32 */
             channels: number;
             codec: string;
@@ -3302,6 +3309,15 @@ export interface components {
             format: string;
             /** Format: int64 */
             id: number;
+            /** @description `major` vagy `minor`. */
+            keyScale?: string | null;
+            /** @description A hangnem alaphangja angol jelöléssel („C”, „F#”), az elemzés szerint. */
+            keyTonic?: string | null;
+            /**
+             * Format: float
+             * @description Az integrált hangosság (LUFS, azaz dB a hallott hangerő szerint).
+             */
+            loudness?: number | null;
             /** @description MQA-fájl (címke vagy a jel alapján). */
             mqa: boolean;
             /**
@@ -6305,6 +6321,13 @@ export interface operations {
                 /** @description Csak ennek az előadónak a számai (a szám előadójaként vagy albumelőadóként). */
                 artistId?: number;
                 sort?: "added" | "title" | "artist" | "album" | "year" | "duration";
+                /**
+                 * @description Oszlop szerinti rendezés (a számlista oszlopfejéről); ha meg van adva, a `sort` helyett
+                 *     ez számít. A hiányzó értékek (pl. nem elemzett szám) mindkét irányban a végén.
+                 */
+                by?: "title" | "album" | "bpm" | "key" | "loudness" | "format" | "duration";
+                /** @description Csökkenő sorrend a `by` szerint. */
+                desc?: boolean;
                 /** @description 1–500, alapból 50. */
                 limit?: number;
                 offset?: number;

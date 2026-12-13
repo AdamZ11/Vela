@@ -101,7 +101,7 @@ class _Album extends ConsumerWidget {
       ]);
     });
 
-    final rows = <Widget>[const TrackHeader(showCover: false, middle: 'Fájl')];
+    final rows = <Widget>[];
     int? disc;
     for (final (i, t) in detail.tracks.indexed) {
       if (multiDisc && t.discNo != disc) {
@@ -137,7 +137,20 @@ class _Album extends ConsumerWidget {
 
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 1100;
-      final list = GlassPanel(padding: const EdgeInsets.all(VelaSpace.s2), child: Column(children: rows));
+      final list = GlassPanel(
+        padding: const EdgeInsets.all(VelaSpace.s2),
+        child: SortableTracks(
+          tracks: detail.tracks,
+          showCover: false,
+          middle: 'Fájl',
+          fileColumn: true,
+          number: (t, i) => t.trackNo ?? i + 1,
+          onPlay: (ordered, start) => ref
+              .read(playerProvider.notifier)
+              .playTracks(ordered, start: start, from: PlayingFrom(detail.album.title, 'album', albumId: detail.album.id)),
+          unsorted: Column(children: rows),
+        ),
+      );
       return ListView(
         padding: const EdgeInsets.only(bottom: VelaSpace.s8),
         children: [

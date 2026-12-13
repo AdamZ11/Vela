@@ -421,7 +421,12 @@ class _PlaylistState extends ConsumerState<_Playlist> {
       else
         GlassPanel(
           padding: const EdgeInsets.all(VelaSpace.s2),
-          child: ReorderList(
+          child: SortableTracks(
+            tracks: _tracks,
+            leading: 24,
+            onPlay: (ordered, start) => ref.read(playerProvider.notifier).playTracks(ordered, start: start, from: PlayingFrom(_p.name, 'lista')),
+            menu: (i, play) => MenuTarget.track(_items[i].track, play: play, remove: () => _remove(i), removeLabel: 'Eltávolítás a listáról'),
+            unsorted: ReorderList(
             itemCount: _items.length,
             itemKey: (i) => ValueKey(_items[i].itemId),
             onMove: _move,
@@ -435,6 +440,7 @@ class _PlaylistState extends ConsumerState<_Playlist> {
                 menu: () => MenuTarget.track(t, play: () => _play(start: i), remove: () => _remove(i), removeLabel: 'Eltávolítás a listáról'),
               );
             },
+          ),
           ),
         ),
       if (_items.length > 1) ...[
@@ -473,10 +479,11 @@ class _Favorites extends ConsumerWidget {
           const EmptyNote(title: 'Még nincs kedvenc dalod', text: 'A szívvel jelölt számok automatikusan ide kerülnek.'),
         AsyncValue(hasValue: true) => GlassPanel(
             padding: const EdgeInsets.all(VelaSpace.s2),
-            child: Column(children: [
-              const TrackHeader(),
-              for (final (i, t) in list.indexed) TrackRow(track: t, number: i + 1, onPlay: () => play(start: i)),
-            ]),
+            child: SortableTracks(
+              tracks: list,
+              onPlay: (ordered, start) =>
+                  ref.read(playerProvider.notifier).playTracks(ordered, start: start, from: const PlayingFrom('Kedvenc dalok', 'lista')),
+            ),
           ),
         _ => const Padding(padding: EdgeInsets.all(VelaSpace.s8), child: Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2)))),
       },

@@ -246,10 +246,14 @@ class TrackRow extends ConsumerStatefulWidget {
     this.fileColumn = false,
     this.menu,
     this.leading,
+    this.showAnalysis = true,
   });
 
   final Track track;
   final int number;
+
+  /// A tempó, a hangnem és a hangosság oszlopa.
+  final bool showAnalysis;
   final VoidCallback onPlay;
   final bool showCover;
   final bool showAlbum;
@@ -330,6 +334,11 @@ class _TrackRowState extends ConsumerState<TrackRow> {
                   Expanded(flex: 4, child: Text(trackFileLine(t), maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)))
                 else if (widget.showAlbum)
                   Expanded(flex: 4, child: Text(t.albumTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary))),
+                if (widget.showAnalysis) ...[
+                  SizedBox(width: _bpmWidth, child: Align(alignment: Alignment.centerLeft, child: _bpmChip(t, c))),
+                  SizedBox(width: _keyWidth, child: Align(alignment: Alignment.centerLeft, child: _keyChip(t, c))),
+                  SizedBox(width: _loudWidth, child: Align(alignment: Alignment.centerLeft, child: _loudChip(t, c))),
+                ],
                 SizedBox(
                   width: 110,
                   child: Row(children: [
@@ -361,26 +370,254 @@ String trackFileLine(Track t) {
 
 String _trimmed(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1).replaceAll('.', ',');
 
-/// Oszlopfejléc a dallistákhoz.
+const double _bpmWidth = 92;
+const double _keyWidth = 128;
+const double _loudWidth = 104;
+
+/// Egy kis címke a számlista elemzés-oszlopaiban (J2 stílus).
+Widget _chip(String text, VelaColorScheme c, {Widget? lead}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: const Color(0xFF1A1A1F), borderRadius: BorderRadius.circular(VelaRadius.pill)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        ?lead,
+        Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.clip, softWrap: false, style: VelaTypography.mono.copyWith(fontSize: 11, color: c.textSecondary))),
+      ]),
+    );
+
+Widget _missing(VelaColorScheme c) => Text('–', style: VelaTypography.mono.copyWith(color: c.textMuted));
+
+Widget _bpmChip(Track t, VelaColorScheme c) => t.bpm == null ? _missing(c) : _chip('${t.bpm!.round()} BPM', c);
+
+Widget _keyChip(Track t, VelaColorScheme c) {
+  final name = t.keyName;
+  if (name == null) return _missing(c);
+  final cam = t.camelot;
+  return Tooltip(
+    message: cam == null ? name : '$name · Camelot $cam',
+    child: _chip(name, c,
+        lead: cam == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Text(cam, style: VelaTypography.mono.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: camelotColor(cam))),
+              )),
+  );
+}
+
+Widget _loudChip(Track t, VelaColorScheme c) => t.loudness == null ? _missing(c) : _chip('${formatDb(t.loudness!)} dB', c);
+
+/// Hangosság magyar formában: `−7,3`.
+String formatDb(double v) => v.toStringAsFixed(1).replaceAll('.', ',').replaceAll('-', '−');
+
+/// A Camelot-kerék színe (12 óra, a B-sor világosabb).
+Color camelotColor(String code) {
+  final n = int.tryParse(code.replaceAll(RegExp('[^0-9]'), '')) ?? 1;
+  return HSLColor.fromAHSL(1, ((n - 1) * 30 + 20) % 360, 0.7, code.endsWith('B') ? 0.72 : 0.64).toColor();
+}
+
+/// A számlista oszlopai, amelyek szerint rendezni lehet; a [key] a szerver `by` paramétere.
+enum TrackColumn {
+  title('title'),
+  album('album'),
+  bpm('bpm'),
+  key('key'),
+  loudness('loudness'),
+  format('format'),
+  duration('duration');
+
+  const TrackColumn(this.param);
+  final String param;
+}
+
+/// Oszlop szerinti rendezés: egyszerre mindig csak egy oszlop szerint.
+@immutable
+final class ColumnSort {
+  const ColumnSort(this.column, {this.descending = false});
+  final TrackColumn column;
+  final bool descending;
+
+  /// Kattintás az oszlopfejen: növekvő → csökkenő → alapértelmezett (`null`).
+  static ColumnSort? next(ColumnSort? current, TrackColumn column) {
+    if (current == null || current.column != column) return ColumnSort(column);
+    if (!current.descending) return ColumnSort(column, descending: true);
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) => other is ColumnSort && other.column == column && other.descending == descending;
+  @override
+  int get hashCode => Object.hash(column, descending);
+}
+
+int _camelotRank(String? code) {
+  if (code == null) return -1;
+  final n = int.tryParse(code.replaceAll(RegExp('[^0-9]'), ''));
+  return n == null ? -1 : n * 2 + (code.endsWith('B') ? 1 : 0);
+}
+
+int _qualityRank(Quality q) => switch (q) {
+      Quality.dsd => 4,
+      Quality.hires => 3,
+      Quality.mqa => 3,
+      Quality.cd => 2,
+      _ => 1,
+    };
+
+/// A számok sorrendje (az eredeti indexek) a [sort] szerint; `null`: az eredeti sorrend.
+/// A hiányzó értékek (pl. nem elemzett szám) mindkét irányban a végére kerülnek.
+List<int> sortedOrder(List<Track> tracks, ColumnSort? sort) {
+  final order = [for (var i = 0; i < tracks.length; i++) i];
+  if (sort == null) return order;
+  Comparable<Object>? value(Track t) => switch (sort.column) {
+        TrackColumn.title => t.title.toLowerCase(),
+        TrackColumn.album => t.albumTitle.toLowerCase(),
+        TrackColumn.bpm => t.bpm,
+        TrackColumn.key => t.camelot == null ? null : _camelotRank(t.camelot),
+        TrackColumn.loudness => t.loudness,
+        TrackColumn.format => _qualityRank(t.quality) * 1e12 + t.sampleRate * 100 + (t.bits ?? 0),
+        TrackColumn.duration => t.durationMs,
+      } as Comparable<Object>?;
+  order.sort((a, b) {
+    final va = value(tracks[a]), vb = value(tracks[b]);
+    if (va == null || vb == null) {
+      if (va == null && vb == null) return a.compareTo(b);
+      return va == null ? 1 : -1;
+    }
+    final r = va.compareTo(vb);
+    return r != 0 ? (sort.descending ? -r : r) : a.compareTo(b);
+  });
+  return order;
+}
+
+/// Oszlopfejléc a dallistákhoz. Ha van [onSort], az oszlopfejre kattintva rendez.
 class TrackHeader extends StatelessWidget {
-  const TrackHeader({super.key, this.showCover = true, this.middle = 'Album'});
+  const TrackHeader({super.key, this.showCover = true, this.middle = 'Album', this.showAnalysis = true, this.sort, this.onSort, this.leading = 0});
   final bool showCover;
   final String? middle;
+  final bool showAnalysis;
+  final ColumnSort? sort;
+  final ValueChanged<TrackColumn>? onSort;
+
+  /// A sorok elején álló elem (pl. fogantyú) szélessége.
+  final double leading;
 
   @override
   Widget build(BuildContext context) {
-    final st = VelaTypography.labelCaps.copyWith(color: context.vela.textMuted);
+    final c = context.vela;
+    Widget label(String text, TrackColumn? column, {bool right = false}) {
+      final active = column != null && sort?.column == column;
+      final st = VelaTypography.labelCaps.copyWith(color: active ? c.textPrimary : c.textMuted);
+      final arrow = active ? (sort!.descending ? ' ↓' : ' ↑') : '';
+      final text0 = Text.rich(
+        TextSpan(text: text.toUpperCase(), children: [if (arrow.isNotEmpty) TextSpan(text: arrow, style: st.copyWith(color: c.actionAccentText))]),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: right ? TextAlign.right : TextAlign.left,
+        style: st,
+      );
+      if (column == null || onSort == null) return text0;
+      final state = active ? (sort!.descending ? 'csökkenő' : 'növekvő') : 'nincs rendezve';
+      return Semantics(
+        button: true,
+        label: '$text szerinti rendezés, most: $state',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onSort!(column), child: text0),
+        ),
+      );
+    }
+
+    final middleColumn = middle == 'Album' ? TrackColumn.album : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(VelaSpace.s3, VelaSpace.s2, VelaSpace.s3, VelaSpace.s2),
       child: Row(children: [
-        SizedBox(width: 36, child: Text('#', style: st)),
+        if (leading > 0) SizedBox(width: leading),
+        SizedBox(width: 36, child: label('#', null)),
         if (showCover) const SizedBox(width: 52),
-        Expanded(flex: 5, child: Text('CÍM', style: st)),
-        if (middle != null) Expanded(flex: 4, child: Text(middle!.toUpperCase(), style: st)),
-        SizedBox(width: 110, child: Text('FORMÁTUM', style: st)),
-        SizedBox(width: 56, child: Text('IDŐ', textAlign: TextAlign.right, style: st)),
+        Expanded(flex: 5, child: Align(alignment: Alignment.centerLeft, child: label('Cím', TrackColumn.title))),
+        if (middle != null) Expanded(flex: 4, child: Align(alignment: Alignment.centerLeft, child: label(middle!, middleColumn))),
+        if (showAnalysis) ...[
+          SizedBox(width: _bpmWidth, child: label('BPM', TrackColumn.bpm)),
+          SizedBox(width: _keyWidth, child: label('Hangnem', TrackColumn.key)),
+          SizedBox(width: _loudWidth, child: label('Hangosság', TrackColumn.loudness)),
+        ],
+        SizedBox(width: 110, child: label('Formátum', TrackColumn.format)),
+        SizedBox(width: 56, child: label('Idő', TrackColumn.duration, right: true)),
       ]),
     );
+  }
+}
+
+/// Fejléc és számsorok, kattintható oszlopfejekkel: a rendezés helyben történik, és a
+/// lejátszás a látott sorrendet követi. [unsorted]: rendezés nélkül ezt mutatja a sorok helyett
+/// (pl. húzással rendezhető lista, lemezenkénti tagolás).
+class SortableTracks extends StatefulWidget {
+  const SortableTracks({
+    super.key,
+    required this.tracks,
+    required this.onPlay,
+    this.showCover = true,
+    this.middle = 'Album',
+    this.fileColumn = false,
+    this.number,
+    this.menu,
+    this.unsorted,
+    this.leading = 0,
+  });
+
+  final List<Track> tracks;
+
+  /// Lejátszás: a számok a látott sorrendben, a [start]-tól.
+  final void Function(List<Track> ordered, int start) onPlay;
+  final bool showCover;
+  final String? middle;
+  final bool fileColumn;
+
+  /// A sor száma (alapból az eredeti helye + 1).
+  final int Function(Track t, int index)? number;
+
+  /// A jobb klikkes menü az eredeti index szerint.
+  final MenuTarget Function(int index, VoidCallback play)? menu;
+  final Widget? unsorted;
+  final double leading;
+
+  @override
+  State<SortableTracks> createState() => _SortableTracksState();
+}
+
+class _SortableTracksState extends State<SortableTracks> {
+  ColumnSort? _sort;
+
+  @override
+  Widget build(BuildContext context) {
+    final order = sortedOrder(widget.tracks, _sort);
+    final ordered = [for (final i in order) widget.tracks[i]];
+    return Column(children: [
+      TrackHeader(
+        showCover: widget.showCover,
+        middle: widget.middle,
+        sort: _sort,
+        leading: _sort == null ? widget.leading : 0,
+        onSort: (col) => setState(() => _sort = ColumnSort.next(_sort, col)),
+      ),
+      if (_sort == null && widget.unsorted != null)
+        widget.unsorted!
+      else
+        for (final (pos, i) in order.indexed)
+          Builder(builder: (context) {
+            final t = widget.tracks[i];
+            void play() => widget.onPlay(ordered, pos);
+            return TrackRow(
+              key: ValueKey(('sor', t.id, i)),
+              track: t,
+              number: widget.number?.call(t, i) ?? i + 1,
+              showCover: widget.showCover,
+              fileColumn: widget.fileColumn,
+              onPlay: play,
+              menu: widget.menu == null ? null : () => widget.menu!(i, play),
+            );
+          }),
+    ]);
   }
 }
 

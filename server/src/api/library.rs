@@ -154,6 +154,16 @@ pub struct Track {
     pub mqa_original_rate: Option<u32>,
     /// Szókimondó tartalom (EXPLICIT), a címke szerint.
     pub explicit: bool,
+    /// Az elemzés szerinti tempó (BPM); `None`, amíg nincs elemezve.
+    pub bpm: Option<f32>,
+    /// A hangnem alaphangja angol jelöléssel („C”, „F#”), az elemzés szerint.
+    pub key_tonic: Option<String>,
+    /// `major` vagy `minor`.
+    pub key_scale: Option<String>,
+    /// A hangnem Camelot-kódja („8A”).
+    pub camelot: Option<String>,
+    /// Az integrált hangosság (LUFS, azaz dB a hallott hangerő szerint).
+    pub loudness: Option<f32>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -312,9 +322,43 @@ pub async fn track_details(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<Track
             mqa: r.mqa,
             mqa_original_rate: r.mqa_original_rate.and_then(|x| u32::try_from(x).ok()),
             explicit: r.explicit,
+            bpm: None,
+            key_tonic: None,
+            key_scale: None,
+            camelot: None,
+            loudness: None,
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let mut items = items;
+    add_analysis(pool, &mut items).await?;
     Ok(reorder(ids, items, |t| t.id))
+}
+
+/// Az elemzés adatai (tempó, hangnem, hangosság) a számokhoz, ha már elkészült.
+async fn add_analysis(pool: &PgPool, items: &mut [Track]) -> sqlx::Result<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<i64> = items.iter().map(|t| t.id).collect();
+    type Row = (i64, Option<f32>, Option<String>, Option<String>, Option<String>, Option<f32>);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT track_id, bpm, key_tonic, key_scale, camelot, loudness_lufs
+         FROM track_analysis WHERE track_id = ANY($1) AND signal_at IS NOT NULL",
+    )
+    .bind(&ids)
+    .fetch_all(pool)
+    .await?;
+    let mut by_id: HashMap<i64, Row> = rows.into_iter().map(|r| (r.0, r)).collect();
+    for t in items {
+        if let Some((_, bpm, tonic, scale, camelot, lufs)) = by_id.remove(&t.id) {
+            t.bpm = bpm.filter(|b| b.is_finite() && *b > 0.0);
+            t.key_tonic = tonic;
+            t.key_scale = scale;
+            t.camelot = camelot;
+            t.loudness = lufs.filter(|l| l.is_finite());
+        }
+    }
+    Ok(())
 }
 
 pub async fn artist_summaries(pool: &PgPool, ids: &[i64]) -> sqlx::Result<Vec<ArtistSummary>> {
@@ -702,9 +746,44 @@ pub struct TrackQuery {
     pub artist_id: Option<i64>,
     #[param(inline)]
     pub sort: Option<TrackSort>,
+    /// Oszlop szerinti rendezés (a számlista oszlopfejéről); ha meg van adva, a `sort` helyett
+    /// ez számít. A hiányzó értékek (pl. nem elemzett szám) mindkét irányban a végén.
+    #[param(inline)]
+    pub by: Option<TrackColumn>,
+    /// Csökkenő sorrend a `by` szerint.
+    pub desc: Option<bool>,
     /// 1–500, alapból 50.
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+}
+
+/// A számlista oszlopai, amelyek szerint rendezni lehet.
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TrackColumn {
+    Title,
+    Album,
+    Bpm,
+    Key,
+    Loudness,
+    Format,
+    Duration,
+}
+
+impl TrackColumn {
+    /// A rendező kifejezés (fix szöveg, nem a kérésből).
+    fn order_expr(self) -> &'static str {
+        match self {
+            Self::Title => "lower(t.title)",
+            Self::Album => "o.title_key",
+            Self::Bpm => "a.bpm",
+            // A Camelot-kerék sorrendje: 1A, 1B, 2A … 12B.
+            Self::Key => "(NULLIF(regexp_replace(a.camelot, '[^0-9]', '', 'g'), '')::int * 2 + CASE WHEN a.camelot LIKE '%B' THEN 1 ELSE 0 END)",
+            Self::Loudness => "a.loudness_lufs",
+            Self::Format => "(quality_rank(t.quality) * 1000000000::bigint + t.sample_rate::bigint * 100 + COALESCE(t.bits, 0))",
+            Self::Duration => "t.duration_ms",
+        }
+    }
 }
 
 /// Minden szám egy listában (a „Dalok” nézet). Albumonként csak a legjobb verzió számai
@@ -734,6 +813,29 @@ pub async fn tracks(State(s): State<AppState>, Query(q): Query<TrackQuery>) -> A
     )
     .fetch_one(&s.pool)
     .await?;
+    if let Some(by) = q.by {
+        let dir = if q.desc.unwrap_or(false) { "DESC" } else { "ASC" };
+        let sql = format!(
+            "SELECT t.id FROM tracks t
+             JOIN album_overview o ON o.best_version_id = t.version_id
+             LEFT JOIN track_analysis a ON a.track_id = t.id AND a.signal_at IS NOT NULL
+             WHERE ($1::text[] IS NULL OR t.search_key LIKE ALL($1))
+               AND ($2::text IS NULL OR t.quality = $2 OR ($2 = 'mqa' AND t.mqa))
+               AND ($3::bigint IS NULL OR t.artist_id = $3 OR o.artist_id = $3)
+             ORDER BY {} {dir} NULLS LAST, o.title_key, o.id, t.disc_no NULLS FIRST, t.track_no NULLS LAST, t.path
+             LIMIT $4 OFFSET $5",
+            by.order_expr()
+        );
+        let ids: Vec<i64> = sqlx::query_scalar(&sql)
+            .bind(pats.as_deref())
+            .bind(quality)
+            .bind(q.artist_id)
+            .bind(limit(q.limit))
+            .bind(q.offset.unwrap_or(0).max(0))
+            .fetch_all(&s.pool)
+            .await?;
+        return Ok(Json(TrackPage { items: track_details(&s.pool, &ids).await?, total }));
+    }
     let ids = sqlx::query_scalar!(
         r#"SELECT t.id FROM tracks t
            JOIN album_overview o ON o.best_version_id = t.version_id

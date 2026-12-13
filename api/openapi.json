@@ -4213,6 +4213,34 @@
             }
           },
           {
+            "name": "by",
+            "in": "query",
+            "description": "Oszlop szerinti rendezés (a számlista oszlopfejéről); ha meg van adva, a `sort` helyett\nez számít. A hiányzó értékek (pl. nem elemzett szám) mindkét irányban a végén.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "A számlista oszlopai, amelyek szerint rendezni lehet.",
+              "enum": [
+                "title",
+                "album",
+                "bpm",
+                "key",
+                "loudness",
+                "format",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "desc",
+            "in": "query",
+            "description": "Csökkenő sorrend a `by` szerint.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "1–500, alapból 50.",
@@ -9985,6 +10013,21 @@
             "format": "int32",
             "minimum": 0
           },
+          "bpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Az elemzés szerinti tempó (BPM); `None`, amíg nincs elemezve."
+          },
+          "camelot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A hangnem Camelot-kódja („8A”)."
+          },
           "channels": {
             "type": "integer",
             "format": "int32",
@@ -10034,6 +10077,28 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "keyScale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`major` vagy `minor`."
+          },
+          "keyTonic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A hangnem alaphangja angol jelöléssel („C”, „F#”), az elemzés szerint."
+          },
+          "loudness": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Az integrált hangosság (LUFS, azaz dB a hallott hangerő szerint)."
           },
           "mqa": {
             "type": "boolean",
