@@ -57,6 +57,13 @@ public final class VelaUsbDirect {
         return d != null ? nameOf(d) : "USB DAC";
     }
 
+    /** A gyártó neve (null, ha a DAC nem adja meg). */
+    public static synchronized String manufacturer() {
+        UsbDevice d = find();
+        String m = d != null && Build.VERSION.SDK_INT >= 21 ? d.getManufacturerName() : null;
+        return m != null && !m.trim().isEmpty() ? m.trim() : null;
+    }
+
     static String nameOf(UsbDevice d) {
         String p = Build.VERSION.SDK_INT >= 21 ? d.getProductName() : null;
         if (p != null && !p.trim().isEmpty()) return p.trim();

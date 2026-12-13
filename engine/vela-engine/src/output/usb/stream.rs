@@ -229,6 +229,9 @@ fn run(fd: RawFd, alt: &AltSetting, rate: u32, speed: Speed, frame_bytes: usize,
                 let n = p.actual_length as usize;
                 let raw = &f.buf[..n.min(f.buf.len())];
                 if pacer.feedback(raw) {
+                    if let Some(r) = pacer.clock_ratio() {
+                        super::set_measured_clock(r);
+                    }
                     if !reported {
                         log::info!("USB-meghajtó: a DAC órája szerint {:.4} keret/csomag", pacer.frames_per_packet());
                         reported = true;

@@ -93,6 +93,10 @@ pub struct AudioDevice {
     pub alts: Vec<AltSetting>,
     /// A hardveres hangerő, ha a DAC felkínálja.
     pub volume: Option<VolumeControl>,
+    /// Az első kimeneti terminál típusa (0x0302 fejhallgató, 0x0603 vonalkimenet, …).
+    pub output_terminal: Option<u16>,
+    /// A DAC natív (nyers) DSD-formátumot is hirdet (UAC2 RAW_DATA); a Vela DoP-ot küld.
+    pub native_dsd: bool,
 }
 
 impl fmt::Display for AudioDevice {
@@ -147,6 +151,8 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
     // érkező (streaming) bemeneti terminálok.
     let mut features: Vec<(u8, u8, Vec<bool>)> = Vec::new();
     let mut streaming_terminals: Vec<u8> = Vec::new();
+    let mut output_terminal = None;
+    let mut native_dsd = false;
     let mut configs = 0;
 
     let mut partials: Vec<Partial> = Vec::new();
@@ -209,6 +215,13 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
                             streaming_terminals.push(d[3]);
                         }
                     }
+                    // Kimeneti terminál (UAC1 és UAC2): wTerminalType a 4–5. bájt.
+                    (_, 0x03) if len >= 6 => {
+                        let t = u16::from_le_bytes([d[4], d[5]]);
+                        if t != 0x0101 {
+                            output_terminal.get_or_insert(t);
+                        }
+                    }
                     // Feature Unit. UAC2: 4 bájt csatornánként, a hangerő a 2–3. bit (11: írható).
                     (Uac::V2, 0x06) if len >= 10 => {
                         let n = (len - 6) / 4;
@@ -252,6 +265,9 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
                             p.terminal = d[3];
                             let formats = u32::from_le_bytes([d[6], d[7], d[8], d[9]]);
                             p.pcm = d[5] == 1 && formats & 1 != 0;
+                            if d[5] == 1 && formats & 0x8000_0000 != 0 {
+                                native_dsd = true;
+                            }
                             p.channels = d[10];
                         }
                         // FORMAT_TYPE I
@@ -373,7 +389,17 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
                 (1..v.len()).filter(|&c| v[c]).map(|c| c as u8).collect()
             },
         });
-    Some(AudioDevice { uac, vendor, product, control_interface, streaming_interfaces: streaming, alts, volume })
+    Some(AudioDevice {
+        uac,
+        vendor,
+        product,
+        control_interface,
+        streaming_interfaces: streaming,
+        alts,
+        volume,
+        output_terminal,
+        native_dsd,
+    })
 }
 
 /// UAC2 GET RANGE válasza (mintavétel): `wNumSubRanges`, majd (min, max, lépés) hármasok.
@@ -427,6 +453,8 @@ pub(crate) mod tests {
         r.extend([17, DT_CS_INTERFACE, 0x02, 0x02, 0x01, 0x01, 0x00, 0x28, 0x02, 0x03, 0, 0, 0, 0, 0, 0, 0]);
         // Feature Unit 0x0A a terminál után: fő hangerő nincs, a két csatornán írható (0x0C).
         r.extend([18, DT_CS_INTERFACE, 0x06, 0x0A, 0x02, 0, 0, 0, 0, 0x0C, 0, 0, 0, 0x0C, 0, 0, 0, 0]);
+        // Kimeneti terminál: fejhallgató (0x0302).
+        r.extend([12, DT_CS_INTERFACE, 0x03, 0x03, 0x02, 0x03, 0x00, 0x0A, 0x29, 0, 0, 0]);
         r.extend(iface(1, 0, 0, SUBCLASS_STREAMING, PROTOCOL_UAC2));
         for (alt, subslot, bits) in [(1u8, 2u8, 16u8), (2, 4, 32)] {
             r.extend(iface(1, alt, 2, SUBCLASS_STREAMING, PROTOCOL_UAC2));
@@ -457,6 +485,8 @@ pub(crate) mod tests {
         assert_eq!(a.feedback.map(|f| f.address), Some(0x81));
         assert_eq!(a.frame_bytes(), 8);
         assert_eq!(d.volume, Some(VolumeControl { unit: 0x0A, channels: vec![1, 2] }));
+        assert_eq!(d.output_terminal, Some(0x0302));
+        assert!(!d.native_dsd);
         // Ha az Android a konfigurációt kétszer adja, a formátumok nem duplázódnak.
         let mut twice = uac2_dac();
         twice.extend_from_slice(&uac2_dac()[18..]);

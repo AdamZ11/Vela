@@ -115,6 +115,12 @@ impl Pacer {
         }
     }
 
+    /// A DAC órájának aránya a névlegeshez (a visszajelzés szerint); `None`, amíg nincs.
+    pub fn clock_ratio(&self) -> Option<f64> {
+        let q = self.current? as f64 / 65536.0;
+        Some(q * self.exact.1 as f64 / self.exact.0 as f64)
+    }
+
     /// A most használt keret/csomag (teszthez, naplóhoz).
     pub fn frames_per_packet(&self) -> f64 {
         match self.current {

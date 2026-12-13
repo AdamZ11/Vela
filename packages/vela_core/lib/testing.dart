@@ -114,6 +114,10 @@ class FakeLibrary implements MediaLibrary {
   Future<double?> deviceVolume(String? device) async => volume;
   @override
   Future<void> setDeviceVolume(String? device, double level) async => volume = level;
+  @override
+  Future<List<DacInfoRow>> dacInfo(String? device) async => device == 'btr'
+      ? const [DacInfoRow(label: 'Eszköz', value: 'FiiO BTR17'), DacInfoRow(label: 'Mintavételek', value: '44,1 · 48 kHz')]
+      : const [];
 }
 
 TrackMeta meta(String path, {String? title, String? artist, String? album, SourceFormat? format}) => TrackMeta(

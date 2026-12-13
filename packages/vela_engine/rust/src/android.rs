@@ -110,6 +110,19 @@ impl UsbHost for JavaUsbDirect {
             .unwrap_or_else(|| "USB DAC".into())
     }
 
+    fn manufacturer(&self) -> Option<String> {
+        self.inner
+            .with_env(|env, class| {
+                let s = env.call_static_method(class, "manufacturer", "()Ljava/lang/String;", &[])?.l()?;
+                if s.is_null() {
+                    return Ok(None);
+                }
+                let s: String = env.get_string(&JString::from(s))?.into();
+                Ok(Some(s))
+            })
+            .flatten()
+    }
+
     fn request_permission(&self) {
         self.inner.with_env(|env, class| env.call_static_method(class, "requestPermission", "()V", &[]).map(|_| ()));
     }

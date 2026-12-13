@@ -4,6 +4,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../library/playlist_widgets.dart' show DialogButton, showGlassDialog;
 import '../now_playing/top_bar.dart' show shortDeviceName;
 
 /// A kimenetválasztó menü (lejátszósáv és Most szól): a felismert DAC arany kártyán a lista
@@ -115,6 +116,32 @@ String formatRate(int hz) {
   return '${k == k.roundToDouble() ? k.round() : k.toStringAsFixed(1).replaceAll('.', ',')} kHz';
 }
 
+/// A DAC-adatlap párbeszédablakban (a kártya „i” gombjáról).
+Future<void> showDacInfo(BuildContext context, AudioDevice device) =>
+    showGlassDialog<void>(context, _DacInfoDialog(device: device));
+
+class _DacInfoDialog extends ConsumerWidget {
+  const _DacInfoDialog({required this.device});
+  final AudioDevice device;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final info = ref.watch(dacInfoProvider(device.id));
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      DacInfoList(
+        title: shortDeviceName(device.name),
+        rows: info.value?.map((r) => (r.label, r.value)).toList(),
+        error: info.hasError ? '${info.error}' : null,
+      ),
+      const SizedBox(height: VelaSpace.s4),
+      Align(
+        alignment: Alignment.centerRight,
+        child: DialogButton(label: 'Bezárás', primary: true, onPressed: () => Navigator.of(context).pop()),
+      ),
+    ]);
+  }
+}
+
 class _DacCard extends StatelessWidget {
   const _DacCard({required this.device, required this.profile, required this.checked, required this.onPressed});
   final AudioDevice device;
@@ -174,6 +201,16 @@ class _DacCard extends StatelessWidget {
                   ]),
                 ),
                 if (checked) VelaSvgIcon(VelaIcons.check, size: 16, color: gold),
+                IconButton(
+                  tooltip: 'DAC-adatlap',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    // Előbb a párbeszédablak (a menü bezárása után a kártya már nem él).
+                    showDacInfo(context, device);
+                    MenuController.maybeOf(context)?.close();
+                  },
+                  icon: Icon(Icons.info_outline, size: 18, color: gold),
+                ),
               ]),
             ),
           ),

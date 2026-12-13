@@ -22,6 +22,8 @@ use crate::{Result, SampleKind, StreamInfo};
 pub mod aaudio;
 pub mod asio;
 pub mod crossfade;
+/// A DAC-adatlap sorai (Windows és Android).
+pub mod dacinfo;
 pub mod fade;
 pub mod feeder;
 pub mod memory;

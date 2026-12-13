@@ -103,6 +103,9 @@ abstract interface class MediaLibrary {
   /// A kimenet hardveres hangereje (0–1); `null`: a DAC gombjával állítható.
   Future<double?> deviceVolume(String? device);
 
+  /// A kimenet (DAC) adatlapja: címke–érték sorok magyarul. Lassú: egyszer kérd.
+  Future<List<lib.DacInfoRow>> dacInfo(String? device);
+
   /// A hardveres hangerő beállítása; a jel bit-perfect marad.
   Future<void> setDeviceVolume(String? device, double level);
 
@@ -182,6 +185,8 @@ final class RustMediaLibrary implements MediaLibrary {
   Future<lib.DeviceProfile> deviceProfile(String device) => lib.deviceProfile(device: device);
   @override
   Future<double?> deviceVolume(String? device) => lib.deviceVolume(device: device);
+  @override
+  Future<List<lib.DacInfoRow>> dacInfo(String? device) => lib.dacInfo(device: device);
   @override
   Future<void> setDeviceVolume(String? device, double level) => lib.setDeviceVolume(device: device, level: level);
   @override

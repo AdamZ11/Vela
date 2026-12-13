@@ -21,11 +21,10 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use desc::{AltSetting, AudioDevice, Rates};
-#[cfg(any(target_os = "android", target_os = "linux"))]
-use desc::Uac;
+use desc::{AltSetting, AudioDevice, Rates, Uac};
 use pace::{Pacer, Speed};
 
+use super::dacinfo::{self, InfoRow, row};
 use super::{DeviceInfo, OpenFormat, OutputStream, StreamSpec};
 use crate::pack::{self, DeviceFormat};
 use crate::{Error, Result};
@@ -45,6 +44,10 @@ pub trait UsbHost: Send + Sync {
     fn state(&self) -> HostState;
     /// A DAC neve a felületre.
     fn name(&self) -> String;
+    /// A gyártó neve, ha a DAC megadja.
+    fn manufacturer(&self) -> Option<String> {
+        None
+    }
     /// A rendszer engedélykérő ablaka (egyszer).
     fn request_permission(&self);
     /// Megnyitás és a hanginterfészek lefoglalása: a fájlleíró és a nyers leírók.
@@ -131,6 +134,142 @@ pub fn volume() -> Option<f32> {
     let ctl = s.device.volume.clone()?;
     let db = get_volume(s, ctl.unit, ctl.channels[0])?;
     Some(db_to_level(db, range))
+}
+
+/// A DAC órájának mért aránya a névlegeshez (a legutóbbi lejátszás visszajelzése szerint).
+static MEASURED_CLOCK: Mutex<Option<f64>> = Mutex::new(None);
+
+#[cfg_attr(not(any(target_os = "android", target_os = "linux")), allow(dead_code))]
+pub(crate) fn set_measured_clock(ratio: f64) {
+    if let Ok(mut m) = MEASURED_CLOCK.lock() {
+        *m = Some(ratio);
+    }
+}
+
+/// A DAC adatlapja a saját meghajtó szerint. `None`, ha nincs USB-s DAC, vagy a saját meghajtó
+/// ki van kapcsolva. Ha a DAC épp nincs a Velánál, egy pillanatra megnyitja (a rendszer
+/// közben nem éri el), majd visszaadja.
+pub fn info() -> Option<Vec<InfoRow>> {
+    let h = host()?;
+    if !enabled() || h.state() == HostState::None {
+        return None;
+    }
+    let mut rows = vec![row("Eszköz", h.name())];
+    if let Some(m) = h.manufacturer() {
+        rows.push(row("Gyártó", m));
+    }
+    let backend = UsbBackend::new();
+    let session = shared();
+    let mut guard = session.lock().ok()?;
+    let was_open = guard.is_some();
+    if !backend.ensure(&mut guard) {
+        rows.push(row("Hajtás", "Saját USB-meghajtó: az első lejátszáskor engedélyt kér"));
+        return Some(rows);
+    }
+    let s = guard.as_mut()?;
+    describe(s, &mut rows);
+    if !was_open {
+        drop(guard);
+        close_session(&session);
+    }
+    Some(rows)
+}
+
+fn describe(s: &mut Session, rows: &mut Vec<InfoRow>) {
+    let d = s.device.clone();
+    rows.push(row("Azonosító (VID:PID)", format!("{:04x}:{:04x}", d.vendor, d.product)));
+    rows.push(row(
+        "Kapcsolat",
+        match s.speed {
+            Speed::High => "USB 2.0, nagy sebesség (480 Mbit/s)",
+            Speed::Full => "USB, teljes sebesség (12 Mbit/s)",
+        },
+    ));
+    rows.push(row("Szabvány", if d.uac == Uac::V2 { "USB Audio Class 2.0" } else { "USB Audio Class 1.0" }));
+    rows.push(row("Hajtás", "Saját USB-meghajtó: bit-perfect, a rendszer keverője nélkül"));
+    // Mintavételek: a formátumok (és UAC2-nél az óra) szerint.
+    let mut all = Vec::new();
+    for a in d.alts.clone() {
+        match &a.rates {
+            Rates::Discrete(list) => all.extend(list),
+            Rates::Continuous(lo, hi) => all.extend([*lo, *hi]),
+            Rates::FromClock => {
+                if let Some(clock) = a.clock {
+                    if !s.ranges.contains_key(&clock) {
+                        let r = clock_ranges(s, clock);
+                        s.ranges.insert(clock, r);
+                    }
+                    all.extend(s.ranges[&clock].iter().flat_map(|&(lo, hi, _)| [lo, hi]));
+                }
+            }
+        }
+    }
+    rows.push(row("Mintavételek", dacinfo::rates(&all)));
+    rows.push(row("Bitmélység", dacinfo::bits(&d.alts.iter().map(|a| u16::from(a.bit_resolution)).collect::<Vec<_>>())));
+    let dsd = dacinfo::dop_levels(&all).unwrap_or_else(|| "nincs".into());
+    rows.push(row("DSD", if d.native_dsd { format!("{dsd} (a DAC natív DSD-t is hirdet)") } else { dsd }));
+    if let Some(a) = d.alts.first() {
+        rows.push(row(
+            "Szinkronizálás",
+            match a.endpoint.sync {
+                desc::Sync::Async => "aszinkron: a DAC saját órája diktál",
+                desc::Sync::Adaptive => "adaptív: a DAC a telefon ütemét követi",
+                desc::Sync::Synchronous => "szinkron",
+                desc::Sync::None => "nincs megadva",
+            },
+        ));
+    }
+    if let Some((rate, valid)) = clock_state(s) {
+        rows.push(row("Most", format!("{} kHz", dacinfo::khz(rate))));
+        if let Some(v) = valid {
+            rows.push(row("Órajel", if v { "stabil (zárt)" } else { "nem zárt" }));
+        }
+    }
+    if let Some(r) = MEASURED_CLOCK.lock().ok().and_then(|m| *m) {
+        let ppm = (r - 1.0) * 1e6;
+        rows.push(row("A DAC órája (mért)", format!("{ppm:+.0} ppm a névlegeshez (a legutóbbi lejátszás alatt)").replace('-', "−")));
+    }
+    if let Some(t) = d.output_terminal {
+        let kind = match t {
+            0x0301 => "hangszóró",
+            0x0302 => "fejhallgató",
+            0x0304..=0x0306 => "fejhallgató vagy hangszóró",
+            0x0601 => "analóg csatlakozó",
+            0x0602 => "digitális kimenet",
+            0x0603 => "vonalkimenet",
+            0x0605 => "S/PDIF",
+            _ => "egyéb",
+        };
+        rows.push(row("Kimenet", kind));
+    }
+    let volume = match (d.volume.clone(), volume_range(s)) {
+        (Some(ctl), Some(range)) => {
+            let now = get_volume(s, ctl.unit, ctl.channels[0]).map(|v| format!(", most {}", dacinfo::db(v))).unwrap_or_default();
+            format!("hardveres, {} … {}{now}", dacinfo::db(range.0), dacinfo::db(range.1))
+        }
+        _ => "nincs: a DAC gombjával állítható".into(),
+    };
+    rows.push(row("Hangerő", volume));
+}
+
+/// UAC2: az óra beállított mintavétele és zártsága.
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn clock_state(s: &Session) -> Option<(u32, Option<bool>)> {
+    if s.device.uac != Uac::V2 {
+        return None;
+    }
+    let clock = s.device.alts.iter().find_map(|a| a.clock)?;
+    let index = (u16::from(clock) << 8) | u16::from(s.device.control_interface);
+    let mut rate = [0u8; 4];
+    usbfs::control(s.fd, 0xA1, 0x01, 0x0100, index, &mut rate).ok()?;
+    let mut valid = [0u8; 1];
+    let v = usbfs::control(s.fd, 0xA1, 0x01, 0x0200, index, &mut valid).ok().map(|_| valid[0] != 0);
+    Some((u32::from_le_bytes(rate), v))
+}
+
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+fn clock_state(_s: &Session) -> Option<(u32, Option<bool>)> {
+    None
 }
 
 /// Az utoljára beállított hangerő: a DAC újranyitásakor visszaállítja (számváltáskor a

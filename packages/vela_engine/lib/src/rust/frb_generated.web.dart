@@ -86,6 +86,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  DacInfoRow dco_decode_dac_info_row(dynamic raw);
+
+  @protected
   DeviceProfile dco_decode_device_profile(dynamic raw);
 
   @protected
@@ -111,6 +114,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<AutomixTransition> dco_decode_list_automix_transition(dynamic raw);
+
+  @protected
+  List<DacInfoRow> dco_decode_list_dac_info_row(dynamic raw);
 
   @protected
   List<FoundServer> dco_decode_list_found_server(dynamic raw);
@@ -250,6 +256,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  DacInfoRow sse_decode_dac_info_row(SseDeserializer deserializer);
+
+  @protected
   DeviceProfile sse_decode_device_profile(SseDeserializer deserializer);
 
   @protected
@@ -277,6 +286,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AutomixTransition> sse_decode_list_automix_transition(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<DacInfoRow> sse_decode_list_dac_info_row(SseDeserializer deserializer);
 
   @protected
   List<FoundServer> sse_decode_list_found_server(SseDeserializer deserializer);
@@ -440,6 +452,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_dac_info_row(DacInfoRow self, SseSerializer serializer);
+
+  @protected
   void sse_encode_device_profile(DeviceProfile self, SseSerializer serializer);
 
   @protected
@@ -469,6 +484,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_automix_transition(
     List<AutomixTransition> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_dac_info_row(
+    List<DacInfoRow> self,
     SseSerializer serializer,
   );
 

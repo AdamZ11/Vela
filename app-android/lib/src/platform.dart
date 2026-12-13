@@ -52,14 +52,21 @@ class UsbDirectNotifier extends Notifier<bool> {
   @override
   bool build() {
     final on = ref.watch(preferencesProvider).getBool(_key) ?? true;
-    setUsbDirect(enabled: on);
+    _apply(on);
     return on;
   }
 
   Future<void> set(bool on) async {
     state = on;
-    setUsbDirect(enabled: on);
+    _apply(on);
     await ref.read(preferencesProvider).setBool(_key, on);
+  }
+
+  /// A motornak; ha nem fut (tesztben), a beállítás attól még megmarad.
+  static void _apply(bool on) {
+    try {
+      setUsbDirect(enabled: on);
+    } on Object catch (_) {}
   }
 }
 

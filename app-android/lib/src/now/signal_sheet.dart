@@ -98,6 +98,15 @@ class OutputPicker extends ConsumerWidget {
           ),
         ),
       const DacVolume(),
+      if (usb != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => showVelaSheet<void>(context, scrollable: true, builder: (_) => const DacInfoSheet()),
+            icon: Icon(Icons.info_outline, size: 18, color: c.qualityHires),
+            label: Text('DAC-adatlap', style: VelaTypography.body.copyWith(color: c.qualityHires)),
+          ),
+        ),
       if (missing)
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
@@ -137,6 +146,26 @@ final _dacVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
   final id = ref.watch(outputSettingsProvider.select((o) => o.deviceId));
   return ref.watch(mediaLibraryProvider).deviceVolume(id);
 });
+
+/// A DAC adatlapja alsó lapon (a saját USB-meghajtó szerint).
+class DacInfoSheet extends ConsumerWidget {
+  const DacInfoSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final info = ref.watch(dacInfoProvider('android:usb'));
+    final devices = ref.watch(devicesProvider).value ?? const <AudioDevice>[];
+    final name = devices.where((d) => outputKind(d.id) == 'usb').firstOrNull?.name ?? 'USB DAC';
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+      child: DacInfoList(
+        title: name,
+        rows: info.value?.map((r) => (r.label, r.value)).toList(),
+        error: info.hasError ? '${info.error}' : null,
+      ),
+    );
+  }
+}
 
 /// Hangerő-csúszka a DAC-hoz: a DAC saját hangerejét állítja, a jel bit-perfect marad. Csak
 /// akkor látszik, ha a DAC felkínálja, és épp a Velánál van.
