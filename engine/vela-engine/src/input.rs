@@ -68,6 +68,11 @@ impl From<&Path> for Location {
 pub trait ByteSource: Read + Seek + Send + Sync {
     fn len(&self) -> u64;
 
+    /// Szabadon kereshető-e (az átkódolt folyam nem: csak a már letöltött részen belül).
+    fn seekable(&self) -> bool {
+        true
+    }
+
     fn is_empty(&self) -> bool {
         self.len() == 0
     }

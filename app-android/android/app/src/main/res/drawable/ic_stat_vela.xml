@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Vela jel egyszínűen (értesítés, témázott ikon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="19" android:translateY="19.5" android:scaleX="1.077" android:scaleY="1.077">
+        <path android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineJoin="round"
+            android:pathData="M8.75,10 L29.75,54 L29.75,18 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M37.75,17.2 A2,2 0 0 1 39.75,19.2 V47.8 A2,2 0 0 1 35.75,47.8 V19.2 A2,2 0 0 1 37.75,17.2 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M43.25,15.1 A2,2 0 0 1 45.25,17.1 V36.3 A2,2 0 0 1 41.25,36.3 V17.1 A2,2 0 0 1 43.25,15.1 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M48.75,13.1 A2,2 0 0 1 50.75,15.1 V24.8 A2,2 0 0 1 46.75,24.8 V15.1 A2,2 0 0 1 48.75,13.1 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M54.25,11 A2,2 0 0 1 56.25,13 V13.3 A2,2 0 0 1 52.25,13.3 V13 A2,2 0 0 1 54.25,11 Z" />
+    </group>
+</vector>

@@ -2776,7 +2776,7 @@
         "tags": [
           "Lejátszás"
         ],
-        "summary": "A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).\nA `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a\n`start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát.",
+        "summary": "A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).\nA `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a\n`start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát, az\n`X-Vela-Duration-Ms` pedig a hátralévő hosszt (a folyamból ez előre nem derül ki).",
         "operationId": "stream",
         "parameters": [
           {

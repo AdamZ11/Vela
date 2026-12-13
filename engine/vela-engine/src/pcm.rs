@@ -1,4 +1,8 @@
-//! PCM dekódolás a Symphoniával (FLAC, ALAC, WAV, AIFF, MKA).
+//! PCM dekódolás a Symphoniával (FLAC, ALAC, WAV, AIFF, MKA), és az Opus (a szerver mobilnetes
+//! átkódolása, Ogg-ban).
+//!
+//! **Veszteséges forrás (Opus):** a dekóder lebegőpontos mintákat ad; ezeket 24 bites egésszé
+//! alakítjuk (a felület „Veszteséges”-nek mutatja, a jelút a dekódolt jelre vonatkozik).
 //!
 //! **Bit-pontosság:** a Symphonia a mintákat a tárolótípus teljes skálájára tolja (pl. a
 //! 24 bites FLAC mintát 8 bittel balra, `i32`-be). Ezt itt visszatoljuk, így a
@@ -19,6 +23,8 @@ use std::path::Path;
 use symphonia::core::audio::GenericAudioBufferRef;
 use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions, VerificationCheck};
+use symphonia::core::codecs::registry::CodecRegistry;
+use symphonia::core::common::Tier;
 use symphonia::core::errors::Error as SymError;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
@@ -44,6 +50,25 @@ pub struct PcmSource {
     /// Tekerés után: az első kiadandó keret; az előtte lévőket a dekódolt csomagból eldobjuk.
     seek_target: Option<u64>,
     at_end: bool,
+    /// Veszteséges kodek (lebegőpontos kimenet → 24 bites egész).
+    lossy: bool,
+    /// A szám eleje előtti keretek (Opus: a kódolói késleltetés, „pre-skip”), amiket a
+    /// dekódolt hangból eldobunk; az időbélyegek ezeket is számolják.
+    lead_in: u64,
+}
+
+/// A veszteséges forrás egész mintáinak bitmélysége.
+const LOSSY_BITS: u32 = 24;
+
+/// A kodekek: a Symphonia sajátjai, és az Opus.
+fn codecs() -> &'static CodecRegistry {
+    static REGISTRY: std::sync::OnceLock<CodecRegistry> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(|| {
+        let mut r = CodecRegistry::new();
+        symphonia::default::register_enabled_codecs(&mut r);
+        r.register_audio_decoder_at_tier::<symphonia_opus::OpusDecoder>(Tier::Fallback);
+        r
+    })
 }
 
 impl PcmSource {
@@ -62,13 +87,15 @@ impl PcmSource {
     /// címkék levágásához és a felirathoz), `ext`: kiterjesztés-tipp a felismeréshez, `name`:
     /// a hibaüzenetekhez.
     pub fn open_bytes(mut bytes: Box<dyn ByteSource>, container: Container, ext: Option<&str>, name: &str) -> Result<Self> {
-        let source: Box<dyn MediaSource> = if container == Container::Flac {
-            let len = audio_len_without_trailing_tags(bytes.as_mut()).map_err(|e| Error::Network(format!("{name}: {e}")))?;
-            Box::new(Bounded { inner: bytes, len, pos: 0 })
+        // Az átkódolt folyam nem kereshető: a Symphonia ne keresse a végét (az csak a teljes
+        // letöltés után lenne meg).
+        let seekable = bytes.seekable();
+        let len = if container == Container::Flac && seekable {
+            audio_len_without_trailing_tags(bytes.as_mut()).map_err(|e| Error::Network(format!("{name}: {e}")))?
         } else {
-            let len = bytes.len();
-            Box::new(Bounded { inner: bytes, len, pos: 0 })
+            bytes.len()
         };
+        let source: Box<dyn MediaSource> = Box::new(Bounded { inner: bytes, len, pos: 0, seekable });
         let mss = MediaSourceStream::new(source, MediaSourceStreamOptions::default());
 
         let mut hint = Hint::new();
@@ -96,7 +123,8 @@ impl PcmSource {
             .default_track(TrackType::Audio)
             .ok_or_else(|| Error::Unsupported("nincs hangsáv a fájlban".into()))?;
         let track_id = track.id;
-        let total_frames = track.num_frames;
+        let mut total_frames = track.num_frames;
+        let delay = track.delay;
         let track_time_base = track.time_base;
         let start_ts = track.start_ts.get();
         let params = match &track.codec_params {
@@ -104,7 +132,7 @@ impl PcmSource {
             _ => return Err(Error::Unsupported("nincs hang-kodek paraméter".into())),
         };
 
-        let decoder = symphonia::default::get_codecs()
+        let decoder = codecs()
             .make_audio_decoder(&params, &AudioDecoderOptions::default())
             .map_err(|e| Error::Unsupported(format!("kodek: {e}")))?;
 
@@ -116,9 +144,12 @@ impl PcmSource {
             .as_ref()
             .map(|c| c.count())
             .ok_or_else(|| Error::Malformed("ismeretlen csatornaszám".into()))?;
+        let lossy = crate::format::LOSSY_CODECS.contains(&decoder.codec_info().short_name);
+        // Az Ogg a késleltetést csak a sávon jelzi, a csomagokból nem vágja le.
+        let lead_in = if decoder.codec_info().short_name == "opus" { u64::from(delay.unwrap_or(0)) } else { 0 };
+        total_frames = total_frames.map(|t| t.saturating_sub(lead_in));
         // Az ALAC bitmélysége csak a kodek konfigurációjában („magic cookie”) van meg.
-        let bits = params
-            .bits_per_sample
+        let bits = (if lossy { Some(LOSSY_BITS) } else { params.bits_per_sample })
             .or_else(|| params.extra_data.as_deref().and_then(alac_bit_depth))
             .ok_or_else(|| Error::Unsupported("ismeretlen bitmélység (lebegőpontos vagy veszteséges forrás?)".into()))?;
         if !(8..=32).contains(&bits) {
@@ -160,20 +191,24 @@ impl PcmSource {
             start_ts,
             seek_target: None,
             at_end: false,
+            lossy,
+            lead_in,
         })
     }
 
     /// Időbélyeg → keret (a szám elejétől).
-    fn ts_to_frame(&self, ts: i64) -> u64 {
+    /// (A késleltetés miatt a szám eleje előtt negatív.)
+    fn ts_to_frame(&self, ts: i64) -> i64 {
         let rel = (ts - self.start_ts).max(0) as u128;
         let tb = &self.time_base;
-        (rel * u128::from(tb.numer.get()) * u128::from(self.info.sample_rate) / u128::from(tb.denom.get())) as u64
+        let frame = rel * u128::from(tb.numer.get()) * u128::from(self.info.sample_rate) / u128::from(tb.denom.get());
+        frame as i64 - self.lead_in as i64
     }
 
     /// Keret → időbélyeg.
     fn frame_to_ts(&self, frame: u64) -> i64 {
         let tb = &self.time_base;
-        let rel = u128::from(frame) * u128::from(tb.denom.get())
+        let rel = u128::from(frame + self.lead_in) * u128::from(tb.denom.get())
             / (u128::from(tb.numer.get()) * u128::from(self.info.sample_rate));
         self.start_ts + rel as i64
     }
@@ -219,7 +254,7 @@ impl AudioSource for PcmSource {
                 .decoder
                 .decode(&packet)
                 .map_err(|e| Error::Decode(e.to_string()))?;
-            if matches!(decoded, GenericAudioBufferRef::F32(_) | GenericAudioBufferRef::F64(_)) {
+            if !self.lossy && matches!(decoded, GenericAudioBufferRef::F32(_) | GenericAudioBufferRef::F64(_)) {
                 return Err(Error::Unsupported("lebegőpontos PCM".into()));
             }
             let frames = decoded.frames();
@@ -229,10 +264,11 @@ impl AudioSource for PcmSource {
             // A csomag eleje/vége, ami nem tartozik a hanghoz (kódolói késleltetés, kitöltés).
             let mut begin = (packet.trim_start.get() as usize).min(frames);
             let end = frames.saturating_sub(packet.trim_end.get() as usize);
-            // Tekerés után: a cél előtti keretek eldobása.
-            if let Some(target) = self.seek_target {
-                let skip = target.saturating_sub(packet_frame) as usize;
-                if begin + skip >= end {
+            // Tekerés után a cél előtti, és a szám eleje előtti (késleltetés) keretek eldobása.
+            let floor = self.seek_target.map_or(0, |t| t as i64);
+            let skip = usize::try_from(floor - packet_frame).unwrap_or(0);
+            if skip > 0 || self.seek_target.is_some() {
+                if begin.saturating_add(skip) >= end {
                     continue;
                 }
                 begin += skip;
@@ -311,6 +347,7 @@ struct Bounded {
     inner: Box<dyn ByteSource>,
     len: u64,
     pos: u64,
+    seekable: bool,
 }
 
 impl Read for Bounded {
@@ -345,11 +382,11 @@ impl Seek for Bounded {
 
 impl MediaSource for Bounded {
     fn is_seekable(&self) -> bool {
-        true
+        self.seekable
     }
 
     fn byte_len(&self) -> Option<u64> {
-        Some(self.len)
+        self.seekable.then_some(self.len)
     }
 }
 
@@ -376,6 +413,97 @@ fn alac_bit_depth(extra: &[u8]) -> Option<u32> {
 mod tests {
     use super::*;
 
+    /// Ogg-lap (RFC 3533) a megadott csomagokkal; a CRC a lap egészére, nullázott mezővel.
+    fn ogg_page(out: &mut Vec<u8>, header_type: u8, granule: i64, seq: u32, packets: &[&[u8]]) {
+        let mut segments = Vec::new();
+        for p in packets {
+            let mut left = p.len();
+            loop {
+                let n = left.min(255);
+                segments.push(n as u8);
+                left -= n;
+                if n < 255 {
+                    break;
+                }
+            }
+        }
+        let start = out.len();
+        out.extend_from_slice(b"OggS");
+        out.push(0);
+        out.push(header_type);
+        out.extend_from_slice(&granule.to_le_bytes());
+        out.extend_from_slice(&0x5645_4C41u32.to_le_bytes());
+        out.extend_from_slice(&seq.to_le_bytes());
+        out.extend_from_slice(&[0; 4]);
+        out.push(segments.len() as u8);
+        out.extend_from_slice(&segments);
+        for p in packets {
+            out.extend_from_slice(p);
+        }
+        let mut crc = 0u32;
+        for &b in &out[start..] {
+            crc ^= u32::from(b) << 24;
+            for _ in 0..8 {
+                crc = if crc & 0x8000_0000 != 0 { (crc << 1) ^ 0x04C1_1DB7 } else { crc << 1 };
+            }
+        }
+        out[start + 22..start + 26].copy_from_slice(&crc.to_le_bytes());
+    }
+
+    /// Ogg Opus sztereó folyam `packets` darab 20 ms-os csendkerettel (0 bájtos CELT-keretek).
+    fn ogg_opus(packets: usize, pre_skip: u16) -> Vec<u8> {
+        let mut head = b"OpusHead".to_vec();
+        head.push(1);
+        head.push(2);
+        head.extend_from_slice(&pre_skip.to_le_bytes());
+        head.extend_from_slice(&48_000u32.to_le_bytes());
+        head.extend_from_slice(&0i16.to_le_bytes());
+        head.push(0);
+        let mut tags = b"OpusTags".to_vec();
+        tags.extend_from_slice(&4u32.to_le_bytes());
+        tags.extend_from_slice(b"vela");
+        tags.extend_from_slice(&0u32.to_le_bytes());
+        let mut out = Vec::new();
+        ogg_page(&mut out, 0x02, 0, 0, &[&head]);
+        ogg_page(&mut out, 0x00, 0, 1, &[&tags]);
+        // TOC: CELT, teljes sáv, 20 ms (31. konfiguráció), sztereó, egy keret.
+        let frame = [0xFCu8];
+        let per_page = 10;
+        let mut seq = 2;
+        let mut done = 0;
+        while done < packets {
+            let n = per_page.min(packets - done);
+            done += n;
+            let pkts: Vec<&[u8]> = (0..n).map(|_| &frame[..]).collect();
+            let last = done == packets;
+            ogg_page(&mut out, if last { 0x04 } else { 0 }, (done * 960) as i64, seq, &pkts);
+            seq += 1;
+        }
+        out
+    }
+
+    #[test]
+    fn opus_ogg_ban_24_bites_egesz_mintakkal() {
+        let dir = std::env::temp_dir().join("vela-engine-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(format!("{}-csend.opus", std::process::id()));
+        std::fs::write(&path, ogg_opus(50, 312)).unwrap();
+        let mut src = PcmSource::open(&path).unwrap();
+        assert_eq!(src.info().codec, "opus");
+        assert_eq!(src.info().sample_rate, 48_000);
+        assert_eq!(src.info().channels, 2);
+        assert_eq!(src.info().kind, SampleKind::Pcm { bits: 24 });
+        assert_eq!(src.info().label(), "Opus 48");
+        let mut frames = 0usize;
+        while let Some(Chunk::Pcm(s)) = src.next_chunk().unwrap() {
+            assert!(s.iter().all(|v| v.abs() < 256), "csend helyett: {:?}", &s[..4.min(s.len())]);
+            frames += s.len() / 2;
+        }
+        // 50 × 20 ms, a kódolói késleltetés (pre-skip) nélkül.
+        assert_eq!(frames, 50 * 960 - 312);
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[test]
     fn trailing_tags_are_hidden() {
         let dir = std::env::temp_dir().join("vela-engine-tests");
@@ -401,7 +529,7 @@ mod tests {
 
         let mut f = FileBytes::open(&path).unwrap();
         assert_eq!(audio_len_without_trailing_tags(&mut f).unwrap(), 1000);
-        let mut b = Bounded { inner: Box::new(f), len: 1000, pos: 0 };
+        let mut b = Bounded { inner: Box::new(f), len: 1000, pos: 0, seekable: true };
         let mut all = Vec::new();
         b.read_to_end(&mut all).unwrap();
         assert_eq!(all, audio);

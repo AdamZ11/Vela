@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -689,4 +690,157 @@ String formatLongDuration(int ms) {
   final h = m ~/ 60;
   final r = m % 60;
   return r == 0 ? '$h óra' : '$h óra $r perc';
+}
+
+/// A szóló szám jele: három mozgó hangoszlop (szünetben áll).
+class PlayingBars extends StatefulWidget {
+  const PlayingBars({super.key, required this.playing, this.color});
+  final bool playing;
+  final Color? color;
+
+  @override
+  State<PlayingBars> createState() => _PlayingBarsState();
+}
+
+class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: VelaMotion.nowPlayingIndicatorCycle);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(PlayingBars old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.playing && !reduce) {
+      if (!_c.isAnimating) _c.repeat();
+    } else {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.color ?? context.vela.actionAccentText;
+    return Semantics(
+      label: widget.playing ? 'Most szól' : 'Szünetel',
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => SizedBox(
+          width: 14,
+          height: 12,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Container(
+                  width: 3,
+                  height: 3 + 9 * (0.5 + 0.5 * math.sin((_c.value + i * 0.3) * 2 * math.pi)).abs() * (widget.playing ? 1 : 0.4),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Üres állapot: a Vela jel szaggatott rajza, cím, szöveg, gomb.
+class EmptyNote extends StatelessWidget {
+  const EmptyNote({super.key, required this.title, required this.text, this.action});
+  final String title;
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CustomPaint(size: const Size(96, 80), painter: _DashedMark(c.textMuted)),
+            const SizedBox(height: VelaSpace.s6),
+            Text(title, textAlign: TextAlign.center, style: VelaTypography.h2.copyWith(color: c.textPrimary)),
+            const SizedBox(height: VelaSpace.s2),
+            Text(text, textAlign: TextAlign.center, style: VelaTypography.body.copyWith(color: c.textSecondary)),
+            if (action != null) ...[const SizedBox(height: VelaSpace.s5), action!],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedMark extends CustomPainter {
+  _DashedMark(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    final s = size.width / 52;
+    Path tr(Path path) => path.transform(Matrix4.diagonal3Values(s, s, 1).storage);
+    final sail = tr(Path()
+      ..moveTo(4, 2)
+      ..lineTo(25, 46)
+      ..lineTo(25, 10)
+      ..close());
+    _dash(canvas, sail, p);
+    final bars = [(31.0, 9.2, 32.6), (36.5, 7.1, 23.2), (42.0, 5.1, 13.7), (47.5, 3.0, 4.3)];
+    for (final (x, y, h) in bars) {
+      _dash(canvas, tr(Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 4, h), const Radius.circular(2)))), p);
+    }
+  }
+
+  void _dash(Canvas canvas, Path path, Paint p) {
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 9) {
+        canvas.drawPath(m.extractPath(d, math.min(d + 5, m.length)), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedMark old) => old.color != color;
+}
+
+/// A „Kedvenc dalok” borítója: rózsaszín–lila színátmenet, szív.
+class HeartTile extends StatelessWidget {
+  const HeartTile({super.key, required this.size, this.radius = VelaRadius.card});
+  final double size;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFEC6F9B), Color(0xFFA78BFA)]),
+        ),
+        alignment: Alignment.center,
+        child: VelaSvgIcon(VelaIcons.heartFilled, size: (size * 0.38).roundToDouble(), color: Colors.white),
+      );
 }

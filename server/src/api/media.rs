@@ -52,7 +52,8 @@ pub struct StreamQuery {
 
 /// A szám hangja. Alapból az eredeti fájl, változtatás nélkül, `Range` támogatással (tekerés).
 /// A `format` paraméterrel átkódolva jön (mobilnethez): ilyenkor nincs `Range`, a tekerés a
-/// `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát.
+/// `start` paraméterrel megy, és az `X-Vela-Format` fejléc mondja meg a kimenet formátumát, az
+/// `X-Vela-Duration-Ms` pedig a hátralévő hosszt (a folyamból ez előre nem derül ki).
 #[utoipa::path(get, path = "/api/tracks/{id}/stream", tag = "Lejátszás",
     params(("id" = i64, Path, description = "A szám azonosítója"), StreamQuery),
     responses(
@@ -88,8 +89,11 @@ pub async fn stream(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Query(
         channels: u32::try_from(t.channels).unwrap_or(2),
         dsd: t.dsd,
     };
+    let start = q.start.unwrap_or(0);
+    let duration_ms: i64 = sqlx::query_scalar("SELECT duration_ms FROM tracks WHERE id = $1").bind(id).fetch_one(&s.pool).await?;
+    let left = u64::try_from(duration_ms).unwrap_or(0).saturating_sub(start);
     let running = transcoder
-        .start(profile, src, std::path::Path::new(&t.path), q.start.unwrap_or(0))
+        .start(profile, src, std::path::Path::new(&t.path), start)
         .map_err(ApiError::internal)?
         .ok_or_else(|| ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "transcoding_busy", "Most túl sok átkódolás fut egyszerre; próbáld újra kicsit később."))?;
     let label = running.output.label(profile);
@@ -107,6 +111,7 @@ pub async fn stream(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Query(
     h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("none"));
     h.insert("x-vela-format", HeaderValue::from_str(&label).map_err(ApiError::internal)?);
     h.insert("x-vela-sample-rate", HeaderValue::from_str(&rate).map_err(ApiError::internal)?);
+    h.insert("x-vela-duration-ms", HeaderValue::from(left));
     Ok(res)
 }
 

@@ -6,7 +6,6 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../library/track_menu.dart';
-import '../library/widgets.dart';
 
 /// A lejátszási sor panelje nyitva van-e (a lejátszósáv és a Most szól „Sor” gombja).
 final queuePanelOpenProvider = NotifierProvider<QueuePanelOpen, bool>(QueuePanelOpen.new);

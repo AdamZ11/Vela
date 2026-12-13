@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
+
+import 'covers.dart';
+import 'settings.dart';
+import 'splash_covers.dart';
 
 /// Indítás (X3): a Vela jel, mögötte a gyorsítótárban lévő borítók villannak fel egymás után;
 /// alatta „Zenetár betöltése”. Borítók nélkül csak a csempék lélegeznek.

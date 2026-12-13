@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::http::HttpOptions;
+use crate::http::{HttpOptions, Remote};
 use crate::input::{ByteSource, Container, Location};
 use crate::{Error, Result, StreamInfo, dsd, pcm};
 
@@ -85,8 +85,19 @@ pub fn open(path: &Path) -> Result<Box<dyn AudioSource>> {
 
 /// Egy szám megnyitása a helye alapján (helyi fájl vagy a szerver címe).
 pub fn open_location(location: &Location, http: &HttpOptions) -> Result<Box<dyn AudioSource>> {
+    if let Location::Url(url) = location {
+        return open_remote(crate::http::open(url, http)?, url, http);
+    }
     let bytes = crate::input::open_bytes(location, http)?;
     open_bytes(bytes, location.extension().as_deref(), &location.to_string())
+}
+
+/// Egy megnyitott cím: fájl (Range-dzsel kereshető), vagy átkódolt folyam.
+pub fn open_remote(remote: Remote, url: &str, http: &HttpOptions) -> Result<Box<dyn AudioSource>> {
+    match remote {
+        Remote::File(bytes) => open_bytes(Box::new(bytes), None, url),
+        Remote::Stream(bytes) => Ok(Box::new(crate::transcoded::Transcoded::new(bytes, url, http)?)),
+    }
 }
 
 /// Megnyitás egy bájtforrásból; `ext`: kiterjesztés-tipp, `name`: a hibaüzenetekhez.

@@ -46,6 +46,9 @@ android {
 
     defaultConfig {
         minSdkVersion 29
+        // A `VelaUsbAudio` metódusait csak a Rust hívja JNI-n át: a kiadási build kódzsugorítása
+        // (R8) ezt nem látja, ezért a szabály nélkül törölné vagy átnevezné őket.
+        consumerProguardFiles 'proguard-rules.pro'
     }
 }
 

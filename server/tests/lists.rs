@@ -337,6 +337,8 @@ async fn transcoding_with_ffmpeg() {
     let (status, headers, bytes) = t.raw(Method::GET, &format!("/api/tracks/{id}/stream?format=opus128&start=500"), None, &h).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["x-vela-format"], "Opus 128 kbps");
+    let left: u64 = headers["x-vela-duration-ms"].to_str().unwrap().parse().unwrap();
+    assert!(left > 0, "a hátralévő hossz");
     assert!(bytes.starts_with(b"OggS"), "Ogg kimenet");
     let (_, health) = t.call_as("", Method::GET, "/api/health", None).await;
     assert_eq!(health["transcoding"], json!(["flac", "opus256", "opus128"]));

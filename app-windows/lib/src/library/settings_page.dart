@@ -9,7 +9,6 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../login/login_page.dart' show digitsOnly;
-import '../login/password_page.dart';
 import '../now_playing/top_bar.dart' show shortDeviceName;
 
 enum _Section { playback, account, about }
@@ -248,7 +247,7 @@ class _Playback extends ConsumerWidget {
               ? 'A szerveren ki van kapcsolva az átkódolás, ezért mindig az eredeti fájl szól.'
               : 'VPN-en át, ha lassú a kapcsolat. Otthon mindig az eredeti fájl szól.',
           trailing: Segmented<StreamQuality>(
-            options: [for (final q in StreamQuality.values) if (q.format == null || transcoding.contains(q.format)) (q, q.label)],
+            options: [for (final q in StreamQuality.values) if (q != StreamQuality.opus128 && (q.format == null || transcoding.contains(q.format))) (q, q.label)],
             selected: quality,
             onSelected: ref.read(streamQualityProvider.notifier).set,
           ),

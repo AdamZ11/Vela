@@ -23,10 +23,14 @@ final class FormatChip {
   String toString() => quality == null ? text : '$text ($quality)';
 }
 
-/// Hi-Res: 16 bitnél több vagy 48 kHz fölötti PCM. A veszteséges fájlokat a motor nem
-/// játssza le, ezért azok itt nem fordulnak elő.
+/// Veszteséges kodek-e (a motor ezek közül az Opust játssza le: a szerver mobilnetes
+/// átkódolása).
+bool isLossyCodec(String codec) => const {'opus', 'vorbis', 'mp3', 'aac'}.contains(codec.toLowerCase());
+
+/// Hi-Res: 16 bitnél több vagy 48 kHz fölötti PCM. Veszteséges: a mobilnetes Opus.
 Quality qualityOf(SourceFormat f) {
   if (f.dsd) return Quality.dsd;
+  if (isLossyCodec(f.codec)) return Quality.lossy;
   if ((f.bits ?? 16) > 16 || f.sampleRate > 48000) return Quality.hiRes;
   return Quality.cd;
 }
@@ -42,6 +46,8 @@ String qualityLabel(SourceFormat f) => switch (qualityOf(f)) {
 String codecName(String codec) => switch (codec.toLowerCase()) {
       'aif' => 'AIFF',
       'mka' || 'mkv' => 'MKA',
+      'opus' => 'Opus',
+      'vorbis' => 'Vorbis',
       final c => c.toUpperCase(),
     };
 
@@ -67,14 +73,18 @@ List<FormatChip> sourceChips(SourceFormat f) => [
       FormatChip(qualityLabel(f), qualityOf(f)),
       FormatChip(f.dsd
           ? '${codecName(f.codec)} · ${formatRate(f.sampleRate)} · 1 bit'
-          : '${codecName(f.codec)} · ${formatRate(f.sampleRate)} · ${f.bits} bit'),
+          : isLossyCodec(f.codec)
+              ? '${codecName(f.codec)} · ${formatRate(f.sampleRate)}'
+              : '${codecName(f.codec)} · ${formatRate(f.sampleRate)} · ${f.bits} bit'),
       FormatChip(channelsLabel(f.channels)),
     ];
 
 /// A jelút „Forrás” sora.
 String sourceLine(SourceFormat f) => f.dsd
     ? '${codecName(f.codec)} · ${f.label} · ${formatRate(f.sampleRate)} · 1 bit'
-    : '${codecName(f.codec)} · ${f.bits} bit · ${formatRate(f.sampleRate)}';
+    : isLossyCodec(f.codec)
+        ? '${codecName(f.codec)} · veszteséges · ${formatRate(f.sampleRate)}'
+        : '${codecName(f.codec)} · ${f.bits} bit · ${formatRate(f.sampleRate)}';
 
 /// A jelút második sora: helyi lejátszásnál a motor (a szerveres lejátszásnál a szerver).
 /// [output]: a megnyitott kimenet; ha a DSD PCM-ként megy rajta, az átalakítást mutatja.

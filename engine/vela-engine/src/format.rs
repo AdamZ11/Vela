@@ -11,6 +11,9 @@ pub enum SampleKind {
     Dsd { rate: u32 },
 }
 
+/// A veszteséges kodekek rövid nevei (a Symphonia szerint).
+pub const LOSSY_CODECS: [&str; 4] = ["opus", "vorbis", "mp3", "aac"];
+
 /// Egy megnyitott forrás jellemzői.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StreamInfo {
@@ -32,8 +35,18 @@ impl StreamInfo {
     }
 
     /// A felületen használt formátumcímke, pl. „FLAC 24/96”, „DSD128”.
+    /// Veszteséges kodek (a szerver mobilnetes Opusa): a bitmélység itt nem a forrásé.
+    pub fn lossy(&self) -> bool {
+        LOSSY_CODECS.contains(&self.codec.as_str())
+    }
+
     pub fn label(&self) -> String {
         match self.kind {
+            SampleKind::Pcm { .. } if self.lossy() => {
+                let mut c = self.codec.chars();
+                let name: String = c.next().map(|f| f.to_ascii_uppercase()).into_iter().chain(c).collect();
+                format!("{name} {}", khz_short(self.sample_rate))
+            }
             SampleKind::Pcm { bits } => {
                 format!("{} {}/{}", self.codec.to_uppercase(), bits, khz_short(self.sample_rate))
             }

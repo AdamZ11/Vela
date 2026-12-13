@@ -1,0 +1,427 @@
+/// Zenetár: Albumok, Előadók, Dalok, Mappák, Listák (felül chipek). Az albumok kétoszlopos
+/// rácsban vagy listában, rendezéssel; minden fokozatosan töltődik görgetéskor.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' hide Page;
+import 'package:vela_api/vela_api.dart';
+import 'package:vela_core/vela_core.dart';
+import 'package:vela_ui/vela_ui.dart';
+
+import '../actions/track_sheet.dart';
+import '../shell/nav.dart';
+import '../widgets.dart';
+import 'album_grid.dart';
+import 'artist_page.dart';
+import 'folder_page.dart';
+import 'playlist_page.dart';
+
+enum LibraryTab {
+  albums('Albumok'),
+  artists('Előadók'),
+  tracks('Dalok'),
+  folders('Mappák'),
+  lists('Listák');
+
+  const LibraryTab(this.label);
+  final String label;
+}
+
+final libraryTabProvider = NotifierProvider<_TabNotifier, LibraryTab>(_TabNotifier.new);
+
+class _TabNotifier extends Notifier<LibraryTab> {
+  @override
+  LibraryTab build() => LibraryTab.albums;
+  void set(LibraryTab t) => state = t;
+}
+
+class LibraryPage extends ConsumerWidget {
+  const LibraryPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final tab = ref.watch(libraryTabProvider);
+    ref.watch(libraryEpochProvider);
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: PageGlow(
+        color: const Color(0xFF3F5FA8),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(pageMargin, 14, pageMargin, 12),
+                child: Text('Zenetár', style: VelaTypography.h1.copyWith(fontSize: 30, color: c.textPrimary)),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+                child: FilterChips<LibraryTab>(
+                  options: [for (final t in LibraryTab.values) (t, t.label)],
+                  selected: tab,
+                  onSelected: ref.read(libraryTabProvider.notifier).set,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: switch (tab) {
+                  LibraryTab.albums => const _Albums(),
+                  LibraryTab.artists => const _Artists(),
+                  LibraryTab.tracks => const _Tracks(),
+                  LibraryTab.folders => const FolderList(path: null),
+                  LibraryTab.lists => const _Lists(),
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Egy fokozatosan töltődő lista állapota (a fülön belül megmarad).
+mixin _Paged<T, W extends ConsumerStatefulWidget> on ConsumerState<W> {
+  late PagedList<T> list = _make();
+
+  Future<Page<T>> fetch(VelaClient api, int offset, int limit);
+
+  PagedList<T> _make() {
+    final l = PagedList<T>((offset, limit) async {
+      try {
+        return await fetch(ref.read(apiProvider), offset, limit);
+      } catch (e) {
+        ref.read(connectionProvider.notifier).reportFailure(e);
+        rethrow;
+      }
+    }, pageSize: 60);
+    l.addListener(_changed);
+    l.more();
+    return l;
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void reload() {
+    final old = list;
+    setState(() => list = _make());
+    old.dispose();
+  }
+
+  @override
+  void dispose() {
+    list.dispose();
+    super.dispose();
+  }
+
+  bool onScroll(ScrollNotification n) {
+    if (n.metrics.pixels > n.metrics.maxScrollExtent - 900) list.more();
+    return false;
+  }
+
+  /// A lista alja: töltés, hiba vagy semmi.
+  Widget footer() {
+    if (list.error != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: LoadError(error: list.error!, onRetry: list.more),
+      );
+    }
+    if (list.loading) return const Loading();
+    return const BottomGap();
+  }
+}
+
+class _Albums extends ConsumerStatefulWidget {
+  const _Albums();
+  @override
+  ConsumerState<_Albums> createState() => _AlbumsState();
+}
+
+class _AlbumsState extends ConsumerState<_Albums> with _Paged<AlbumSummary, _Albums> {
+  @override
+  Future<Page<AlbumSummary>> fetch(VelaClient api, int offset, int limit) =>
+      api.albums(sort: ref.read(albumPrefsProvider).sort.name, limit: limit, offset: offset);
+
+  Future<void> _sortSheet() async {
+    final current = ref.read(albumPrefsProvider).sort;
+    final chosen = await showVelaSheet<AlbumSort>(
+      context,
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(pageMargin, 0, pageMargin, 8),
+            child: Text('Rendezés', style: VelaTypography.title.copyWith(fontSize: 19, color: context.vela.textPrimary)),
+          ),
+          for (final s in AlbumSort.values)
+            SheetItem(icon: s == current ? VelaIcons.check : VelaIcons.list, label: s.label, onTap: () => Navigator.of(context).pop(s)),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+    if (chosen == null || chosen == current) return;
+    await ref.read(albumPrefsProvider.notifier).setSort(chosen);
+    reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final prefs = ref.watch(albumPrefsProvider);
+    ref.listen(libraryEpochProvider, (_, _) => reload());
+    if (list.isEmpty) return const _EmptyLibrary();
+    return NotificationListener<ScrollNotification>(
+      onNotification: onScroll,
+      child: RefreshIndicator(
+        onRefresh: () async => reload(),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(pageMargin, 6, 10, 8),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: _sortSheet,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                prefs.sort.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: VelaTypography.body.copyWith(color: c.textSecondary),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            VelaSvgIcon(VelaIcons.chevronDown, size: 16, color: c.textSecondary),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    if (list.total != null) Text('${list.total} album', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
+                    TopIcon(
+                      prefs.view == AlbumView.grid ? VelaIcons.list : VelaIcons.grid,
+                      tooltip: prefs.view == AlbumView.grid ? 'Listanézet' : 'Rácsnézet',
+                      color: c.textSecondary,
+                      onPressed: () => ref.read(albumPrefsProvider.notifier).setView(prefs.view == AlbumView.grid ? AlbumView.list : AlbumView.grid),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (prefs.view == AlbumView.grid)
+              AlbumGridSliver(albums: list.items)
+            else
+              SliverList.builder(
+                itemCount: list.items.length,
+                itemBuilder: (_, i) => AlbumRow(album: list.items[i]),
+              ),
+            SliverToBoxAdapter(child: footer()),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Artists extends ConsumerStatefulWidget {
+  const _Artists();
+  @override
+  ConsumerState<_Artists> createState() => _ArtistsState();
+}
+
+class _ArtistsState extends ConsumerState<_Artists> with _Paged<ArtistSummary, _Artists> {
+  @override
+  Future<Page<ArtistSummary>> fetch(VelaClient api, int offset, int limit) => api.artists(sort: 'name', limit: limit, offset: offset);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    if (list.isEmpty) return const _EmptyLibrary();
+    return NotificationListener<ScrollNotification>(
+      onNotification: onScroll,
+      child: ListView.builder(
+        itemCount: list.items.length + 1,
+        itemBuilder: (_, i) {
+          if (i == list.items.length) return footer();
+          final a = list.items[i];
+          return InkWell(
+            onTap: () => openPage(ref, ArtistPage(id: a.id, name: a.name)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pageMargin, vertical: 8),
+              child: Row(
+                children: [
+                  Cover(a.cover, size: 56, round: true),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          a.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary),
+                        ),
+                        Text('${a.albumCount} album · ${a.trackCount} szám', style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  VelaSvgIcon(VelaIcons.chevronRight, size: 18, color: c.textMuted),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Tracks extends ConsumerStatefulWidget {
+  const _Tracks();
+  @override
+  ConsumerState<_Tracks> createState() => _TracksState();
+}
+
+class _TracksState extends ConsumerState<_Tracks> with _Paged<Track, _Tracks> {
+  @override
+  Future<Page<Track>> fetch(VelaClient api, int offset, int limit) => api.tracks(sort: 'title', limit: limit, offset: offset);
+
+  @override
+  Widget build(BuildContext context) {
+    if (list.isEmpty) return const _EmptyLibrary();
+    const from = PlayingFrom('Dalok', 'dalok');
+    final player = ref.read(playerProvider.notifier);
+    return NotificationListener<ScrollNotification>(
+      onNotification: onScroll,
+      child: ListView.builder(
+        itemCount: list.items.length + 1,
+        itemBuilder: (_, i) => i == list.items.length
+            ? footer()
+            : TrackTile(
+                track: list.items[i],
+                from: from,
+                onPlay: () => player.playTracks(list.items, start: i, from: from),
+              ),
+      ),
+    );
+  }
+}
+
+class _Lists extends ConsumerWidget {
+  const _Lists();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final async = ref.watch(playlistsProvider);
+    Widget row({required Widget art, required String title, String? subtitle, required VoidCallback onTap, VoidCallback? onLong}) => InkWell(
+      onTap: onTap,
+      onLongPress: onLong,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: pageMargin, vertical: 8),
+        child: Row(
+          children: [
+            art,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary),
+                  ),
+                  if (subtitle != null) Text(subtitle, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    final favCount = ref.watch(favoritesProvider).value?.tracks.length;
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(playlistsProvider.future),
+      child: ListView(
+        padding: EdgeInsets.only(bottom: bottomGap(context)),
+        children: [
+          row(
+            art: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0x38FFFFFF), width: 1.5),
+              ),
+              alignment: Alignment.center,
+              child: VelaSvgIcon(VelaIcons.plus, size: 22, color: c.textSecondary),
+            ),
+            title: 'Új lista',
+            onTap: () async {
+              final p = await showPlaylistNameDialog(context);
+              if (p != null) openPage(ref, PlaylistPage(id: p.id));
+            },
+          ),
+          row(
+            art: const HeartTile(size: 56, radius: 10),
+            title: 'Kedvenc dalok',
+            subtitle: favCount == null ? null : '$favCount szám',
+            onTap: () => openPage(ref, const FavoritesPage()),
+          ),
+          ...switch (async) {
+            AsyncData(:final value) => [
+              for (final p in value)
+                row(
+                  art: CoverMosaic(covers: p.covers, size: 56, radius: 10),
+                  title: p.name,
+                  subtitle: '${p.trackCount} szám${p.durationMs > 0 ? ' · ${longDuration(p.durationMs)}' : ''}',
+                  onTap: () => openPage(ref, PlaylistPage(id: p.id)),
+                  onLong: () => showTrackSheet(
+                    context,
+                    ref,
+                    TrackTarget.withClient(
+                      ref,
+                      (api) => TrackTarget(
+                        title: p.name,
+                        subtitle: 'Lejátszási lista · ${p.trackCount} szám',
+                        covers: p.covers,
+                        load: () async => [for (final i in (await api.playlist(p.id)).items) i.track],
+                        from: PlayingFrom(p.name, 'lista'),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+            AsyncError(:final error) => [LoadError(error: error, onRetry: () => ref.invalidate(playlistsProvider))],
+            _ => [const Loading()],
+          },
+        ],
+      ),
+    );
+  }
+}
+
+/// A zenetár még üres: a jel szaggatott rajza és a teendő.
+class _EmptyLibrary extends StatelessWidget {
+  const _EmptyLibrary();
+
+  @override
+  Widget build(BuildContext context) => const SingleChildScrollView(
+    child: EmptyNote(title: 'A zenetár még üres', text: 'A szerver még nem olvasott be zenét. Zenemappát a webes adminban lehet hozzáadni.'),
+  );
+}

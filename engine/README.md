@@ -27,6 +27,11 @@ Kész:
 - címkék és borító a helyi fájlokból (FLAC, M4A, WAV, AIFF, DSF, DFF; ha nincs beágyazott borító, a mappa képe):
   cím, előadók, album, sorszámok, év, műfaj, kiadó, katalógusszám, MusicBrainz-kiadásazonosító.
   A `read_embedded` csak a fájlban lévő adatokat adja (a szerver maga keres borítót a mappában)
+- **a szerverről:** HTTP-forrás tokennel; az eredeti fájl blokkonként, Range-kérésekkel töltődik
+  (tekerés bárhová), a szerver átkódolt folyama (mobilnet, távoli elérés) sorban jön, tekeréskor
+  a motor újrakéri a kért ponttól (`start`), a hosszt a szerver fejléce adja
+- **Opus** (Ogg) dekódolás a mobilnetes folyamhoz (`symphonia-opus`, tisztán Rust, MPL-2.0): a
+  veszteséges kodekek 24 bites PCM-ként mennek tovább, az Ogg előtöltése (pre-skip) levágva
 - Dart-kötés a Flutter appoknak: [`packages/vela_engine`](../packages/vela_engine/)
 
 Még nincs: EQ, ReplayGain, Automix.
