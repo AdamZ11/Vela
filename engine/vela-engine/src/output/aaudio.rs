@@ -138,9 +138,16 @@ impl AAudioBackend {
     fn direct_format(&self, spec: &StreamSpec) -> Option<OpenFormat> {
         let d = self.direct.as_ref()?;
         if !UsbBackend::available() {
+            log::info!(
+                "USB-meghajtó: nem használható (bekapcsolva: {}, állapot: {:?})",
+                super::usb::enabled(),
+                super::usb::host().map(|h| h.state())
+            );
             return None;
         }
-        d.negotiate(spec)
+        let f = d.negotiate(spec);
+        log::info!("USB-meghajtó: {spec} → {f:?}");
+        f
     }
 
     /// Az első eszközformátum, amelyben az USB DAC bit-perfect módon fogadja a számot.

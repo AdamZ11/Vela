@@ -128,6 +128,7 @@ impl UsbBackend {
         match h.state() {
             HostState::Ready => {}
             HostState::NeedsPermission => {
+                log::info!("USB-meghajtó: engedély kell");
                 if !self.asked.swap(true, Ordering::SeqCst) {
                     h.request_permission();
                 }
@@ -135,7 +136,10 @@ impl UsbBackend {
             }
             HostState::None => return false,
         }
-        let Some((fd, raw)) = h.open() else { return false };
+        let Some((fd, raw)) = h.open() else {
+            log::warn!("USB-meghajtó: a DAC nem nyitható meg");
+            return false;
+        };
         let Some(device) = desc::parse(&raw) else {
             log::info!("USB-meghajtó: a csatlakoztatott eszközön nincs hangkimenet");
             h.close();

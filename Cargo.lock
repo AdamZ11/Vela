@@ -3470,6 +3470,7 @@ dependencies = [
 name = "vela_engine_bridge"
 version = "0.1.0"
 dependencies = [
+ "android_logger",
  "anyhow",
  "flutter_rust_bridge",
  "jni",

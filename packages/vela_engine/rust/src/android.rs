@@ -140,6 +140,9 @@ impl UsbHost for JavaUsbDirect {
 /// így az app osztálybetöltője megtalálja az osztályt).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_hu_vela_vela_1engine_VelaEnginePlugin_nativeInit(mut env: JNIEnv, _class: JClass) {
+    android_logger::init_once(
+        android_logger::Config::default().with_tag("Vela").with_max_level(log::LevelFilter::Info),
+    );
     let mut init = || -> jni::errors::Result<JavaUsb> {
         let vm = env.get_java_vm()?;
         let class = env.find_class(CLASS)?;
