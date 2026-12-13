@@ -72,6 +72,15 @@ class _Album extends ConsumerWidget {
               if (v?.mqa ?? a.mqa) const MqaTag(),
               if (v?.explicit ?? a.explicit) const Padding(padding: EdgeInsets.only(top: 3), child: ExplicitMark()),
             ]),
+            // Összevont album: a verziók egy kattintással választhatók (a „…” menüben is).
+            if (detail.versions.length > 1) ...[
+              const SizedBox(height: VelaSpace.s3),
+              FilterChips<int>(
+                options: [for (final ver in detail.versions) (ver.id, versionLabel(ver))],
+                selected: detail.versionId,
+                onSelected: (id) => ref.read(navProvider.notifier).replace(AlbumDest(a.id, versionId: id)),
+              ),
+            ],
             const SizedBox(height: VelaSpace.s5),
             Row(children: [
               VelaPlayButton(playing: false, size: 52, onPressed: detail.tracks.isEmpty ? null : () => _play(ref)),
@@ -214,7 +223,7 @@ class _MoreMenu extends ConsumerWidget {
             MenuItemButton(
               leadingIcon: SizedBox(width: 16, child: v.id == detail.versionId ? VelaSvgIcon(VelaIcons.check, size: 14, color: c.actionAccent) : null),
               onPressed: () => nav.replace(AlbumDest(detail.album.id, versionId: v.id)),
-              child: Text([v.format, if (v.year != null) '${v.year}', if (v.label != null) v.label!].join(' · ')),
+              child: Text(versionLabel(v, long: true)),
             ),
         ],
       ],

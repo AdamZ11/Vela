@@ -527,6 +527,26 @@ class PlayerController extends Notifier<PlayerViewState> {
     _load(_serverItems(tracks), start.clamp(0, tracks.length - 1), from: from);
   }
 
+  /// A most szóló szám cseréje egy másik verziójára (pl. 24/96 a CD helyett): a sor marad, és
+  /// ugyanonnan folytatódik (szünetben szünetben marad).
+  void swapCurrent(api.Track replacement) {
+    final s = state;
+    final index = s.index;
+    final engine = _engine;
+    if (s.remote != null || engine == null || index == null || index >= s.queue.length) return;
+    final made = _serverItems([replacement]);
+    if (made.isEmpty) return;
+    final old = s.queue[index];
+    final item = QueueItem.server(made.first.location, replacement, suggestion: old.suggestion);
+    final queue = [...s.queue]..[index] = item;
+    _ordered = _ordered?.map((q) => identical(q, old) ? item : q).toList();
+    engine.load([for (final q in queue) q.location], start: index);
+    if (s.position > const Duration(seconds: 1)) engine.seek(s.position);
+    if (s.state == PlaybackState.paused) engine.pause();
+    _await();
+    state = state.copyWith(queue: queue, source: () => null, verdict: () => null, outputError: () => null);
+  }
+
   /// Az ajánló számainak lejátszása (rádió, napi mix, hangulat-mix): új sor, a számok mellett
   /// a javaslat okaival.
   void playSuggestions(List<api.Suggestion> list, {int start = 0, PlayingFrom? from}) {

@@ -24,6 +24,8 @@ const AUDCLNT_E_UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
 const AUDCLNT_E_DEVICE_IN_USE: u32 = 0x8889_000A;
 const AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED: u32 = 0x8889_000E;
 const AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED: u32 = 0x8889_0019;
+/// Megosztott módban a puffer hossza (100 ns egységben): 100 ms.
+const SHARED_BUFFER_HNS: i64 = 1_000_000;
 
 fn com_init() {
     // S_FALSE (már inicializálva) is rendben van; más szálmodell esetén a hívások hibáznak.
@@ -136,6 +138,15 @@ impl OutputBackend for WasapiBackend {
                 _ => tried.push(fmt.label()),
             }
         }
+        // Kizárólagos módban egyik formátum sem megy (pl. HDMI vagy Bluetooth, amelyik nem tud
+        // 44,1 kHz-et, vagy a kizárólagos mód tiltva van): a Windows keverőjén át szól, nem
+        // bit-perfect módon. DoP így nem mehet (a keverő tönkretenné a jelölőket).
+        if !spec.dop
+            && let Some(fmt) = pack::candidates(spec.bits).into_iter().next()
+        {
+            log::warn!("WASAPI: kizárólagos módban nem megy ({spec}; próbált: {}), megosztott mód", tried.join(", "));
+            return Ok(OpenFormat::pcm(spec.rate, spec.channels, fmt, false).into_shared());
+        }
         Err(Error::FormatNotSupported(format!("{spec} (próbált: {})", tried.join(", "))))
     }
 
@@ -146,6 +157,17 @@ impl OutputBackend for WasapiBackend {
         // Az alapértelmezett periódussal; igazítatlan puffer esetén a Microsoft által leírt
         // módon újrapróbáljuk.
         let mut client = device.get_iaudioclient().map_err(win_err)?;
+        if format.shared {
+            // A Windows keverője alakítja át (mintavétel, bitmélység): nem bit-perfect.
+            client
+                .initialize_client(&wf, Direction::Render, StreamMode::EventsShared { autoconvert: true, buffer_duration_hns: SHARED_BUFFER_HNS }, None)
+                .map_err(win_err)?;
+            let event = client.set_get_eventhandle().map_err(win_err)?;
+            let render = client.get_audiorenderclient().map_err(win_err)?;
+            let buffer = client.get_buffer_size().map_err(win_err)? as usize;
+            log::info!("WASAPI megosztott (keverőn át): {} · {} · puffer {} keret", info.name, format, buffer);
+            return Ok((Box::new(WasapiStream { client, render, event, buffer, running: false }), info));
+        }
         let (def_period, _min_period) = client.get_device_period().map_err(win_err)?;
         match client.initialize_client(&wf, Direction::Render, StreamMode::EventsExclusive { period_hns: def_period }, None) {
             Ok(()) => {}

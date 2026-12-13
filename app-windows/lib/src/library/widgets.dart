@@ -24,6 +24,10 @@ final releaseFilters = <(ReleaseGroup?, String)>[
   for (final g in ReleaseGroup.values) (g, g.title),
 ];
 
+/// Egy albumverzió neve a választóban: `FLAC 24/96 · 2021`; hosszan a kiadóval is.
+String versionLabel(AlbumVersion v, {bool long = false}) =>
+    [v.format, if (v.mqa) 'MQA', if (v.year != null) '${v.year}', if (long && v.label != null) v.label!].join(' · ');
+
 /// A formátumcímke szövege: `DSF · DSD128`, `FLAC · 24/96`.
 String formatTagText(AudioFormat f) => f.codecLabel == f.resolution ? f.format : '${f.codecLabel} · ${f.resolution}';
 

@@ -20,7 +20,8 @@ Future<void> playAlbum(WidgetRef ref, int albumId, {int start = 0, bool shuffle 
 }
 
 /// A szűrőnek megfelelő albumok.
-List<AlbumSummary> _filtered(List<AlbumSummary> list, Quality? q) => q == null ? list : list.where((a) => a.quality == q).toList();
+List<AlbumSummary> _filtered(List<AlbumSummary> list, Quality? q) =>
+    q == null ? list : list.where((a) => q == Quality.mqa ? a.mqa : a.quality == q).toList();
 
 /// Kezdőlap: Folytasd, Nemrég hozzáadva, Nemrég játszott; a minőségszűrők a sorokra hatnak.
 class HomePage extends ConsumerStatefulWidget {

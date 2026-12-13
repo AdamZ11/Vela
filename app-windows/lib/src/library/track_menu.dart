@@ -142,6 +142,18 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
     ref.read(navProvider.notifier).go(ArtistDest(target.artist!.id));
   }
 
+  /// A szám egy másik albumverzióból (pl. 24/96 a CD helyett), az album többi számával.
+  Future<void> _playVersion(Track t, AlbumSummary album, AlbumVersion v) async {
+    _close();
+    final detail = await ref.read(albumDetailProvider((album.id, v.id)).future);
+    final i = matchingTrackIndex(detail.tracks, t);
+    if (i == null) {
+      ref.read(toastProvider.notifier).show('Ebben a verzióban nincs meg ez a szám', tone: ToastTone.error);
+      return;
+    }
+    ref.read(playerProvider.notifier).playTracks(detail.tracks, start: i, from: PlayingFrom(album.title, 'album', albumId: album.id));
+  }
+
   void _radio(MenuTarget target) {
     _close();
     ref.read(nowPlayingOpenProvider.notifier).close();
@@ -230,6 +242,23 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
       if (target.artist != null) item(VelaIcons.user, 'Ugrás az előadóhoz', () => _artist(target)),
       if (target.track != null || target.album != null) item(VelaIcons.radio, 'Rádió indítása', () => _radio(target)),
       if (target.suggested && target.track != null) item(VelaIcons.eyeOff, 'Ne javasold', () => _dontSuggest(target)),
+      if (target.track case final t?)
+        if (ref.watch(albumDetailProvider((t.albumId, null))).value case final d? when d.versions.length > 1)
+          SubmenuButton(
+            style: style,
+            menuStyle: velaMenuStyle(context),
+            leadingIcon: icon(VelaIcons.disc),
+            menuChildren: [
+              for (final v in d.versions)
+                MenuItemButton(
+                  style: style,
+                  leadingIcon: SizedBox(width: 16, child: v.id == t.versionId ? VelaSvgIcon(VelaIcons.check, size: 14, color: c.actionAccent) : null),
+                  onPressed: () => _playVersion(t, d.album, v),
+                  child: Text(versionLabel(v, long: true)),
+                ),
+            ],
+            child: const Text('Lejátszás másik verzióban'),
+          ),
       if (target.track != null) ...[
         divider,
         item(VelaIcons.info, 'Fájlinformáció', () => _info(target), key: const SingleActivator(LogicalKeyboardKey.keyI)),

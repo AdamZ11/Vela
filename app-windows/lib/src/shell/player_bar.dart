@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_api/vela_api.dart' show AlbumVersion;
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../library/track_menu.dart' show velaMenuItemStyle, velaMenuStyle;
+import '../library/widgets.dart' show versionLabel;
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/signal_popup.dart';
 import 'automix_pill.dart';
@@ -181,7 +184,7 @@ class _Playing extends ConsumerWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (chip.isNotEmpty) FormatTag(chip, tone: tone),
+              if (chip.isNotEmpty) VersionChip(child: FormatTag(chip, tone: tone)),
               if (view.chips.any((c) => c.$2 == TagTone.mqa)) ...[const SizedBox(width: VelaSpace.s2), const MqaTag()],
               if (verdictText.isNotEmpty || s.remote?.format != null) ...[
                 const SizedBox(width: VelaSpace.s2),
@@ -220,4 +223,73 @@ class _Playing extends ConsumerWidget {
         Quality.cd => TagTone.cd,
         Quality.lossy => TagTone.lossy,
       };
+}
+
+/// A lejátszósáv formátumcímkéje kattintható: a most szóló szám verziói (összevont albumnál),
+/// és választásra ugyanonnan folytatódik a másik verzióból.
+class VersionChip extends ConsumerStatefulWidget {
+  const VersionChip({super.key, required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<VersionChip> createState() => _VersionChipState();
+}
+
+class _VersionChipState extends ConsumerState<VersionChip> {
+  final _menu = MenuController();
+  bool _open = false;
+
+  Future<void> _choose(int albumId, AlbumVersion v) async {
+    final current = ref.read(playerProvider).current?.track;
+    if (current == null) return;
+    final detail = await ref.read(albumDetailProvider((albumId, v.id)).future);
+    final i = matchingTrackIndex(detail.tracks, current);
+    if (i == null) {
+      ref.read(toastProvider.notifier).show('Ebben a verzióban nincs meg ez a szám', tone: ToastTone.error);
+      return;
+    }
+    ref.read(playerProvider.notifier).swapCurrent(detail.tracks[i]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final track = ref.watch(playerProvider.select((s) => s.current?.track));
+    if (track == null) return widget.child;
+    final style = velaMenuItemStyle(context);
+    // A verziókat csak a menü megnyitásakor kéri le.
+    final detail = _open ? ref.watch(albumDetailProvider((track.albumId, null))) : null;
+    final versions = detail?.value?.versions ?? const <AlbumVersion>[];
+    return MenuAnchor(
+      controller: _menu,
+      style: velaMenuStyle(context),
+      onOpen: () => setState(() => _open = true),
+      onClose: () => setState(() => _open = false),
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+          child: Text('VERZIÓ', style: VelaTypography.labelCaps.copyWith(color: c.textMuted)),
+        ),
+        if (detail == null || detail.isLoading)
+          MenuItemButton(style: style, child: const Text('Betöltés…'))
+        else if (versions.length < 2)
+          MenuItemButton(style: style, child: const Text('Ennek az albumnak egy verziója van'))
+        else
+          for (final v in versions)
+            MenuItemButton(
+              style: style,
+              leadingIcon: SizedBox(width: 16, child: v.id == track.versionId ? VelaSvgIcon(VelaIcons.check, size: 14, color: c.actionAccent) : null),
+              onPressed: v.id == track.versionId ? null : () => _choose(track.albumId, v),
+              child: Text(versionLabel(v, long: true)),
+            ),
+      ],
+      child: Tooltip(
+        message: 'Verzió választása',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(onTap: () => _menu.isOpen ? _menu.close() : _menu.open(), child: widget.child),
+        ),
+      ),
+    );
+  }
 }
