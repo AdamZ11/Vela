@@ -18,5 +18,6 @@ export 'src/settings.dart';
 export 'src/splash_covers.dart';
 export 'src/splash_screen.dart';
 export 'src/token_store.dart';
+export 'src/track_sort.dart';
 export 'src/track_view.dart';
 export 'src/waveform.dart';

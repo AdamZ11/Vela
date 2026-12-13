@@ -14,6 +14,7 @@ import '../widgets.dart';
 import 'album_grid.dart';
 import 'artist_page.dart';
 import 'folder_page.dart';
+import '../home/home_page.dart' show MixCard;
 import 'playlist_page.dart';
 
 enum LibraryTab {
@@ -339,98 +340,182 @@ class _TracksState extends ConsumerState<_Tracks> with _Paged<Track, _Tracks> {
   }
 }
 
-class _Lists extends ConsumerWidget {
+/// Listák (L1): felül „Neked készült” (Kedvenc dalok, napi mixek) vízszintesen, alatta a saját
+/// listák két oszlopban, borítómozaikkal, rendezhetően; elöl „Új lista”.
+class _Lists extends ConsumerStatefulWidget {
   const _Lists();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Lists> createState() => _ListsState();
+}
+
+enum _ListSort {
+  updated('Legutóbb módosított'),
+  name('Név'),
+  tracks('Számok száma');
+
+  const _ListSort(this.label);
+  final String label;
+}
+
+class _ListsState extends ConsumerState<_Lists> {
+  _ListSort _sort = _ListSort.updated;
+
+  Future<void> _pickSort() async {
+    final c = context.vela;
+    final picked = await showVelaSheet<_ListSort>(
+      context,
+      builder: (context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final s in _ListSort.values)
+          InkWell(
+            onTap: () => Navigator.of(context).pop(s),
+            child: SizedBox(
+              height: 50,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(s.label, style: VelaTypography.bodyLg.copyWith(color: s == _sort ? c.actionAccentText : c.textPrimary)),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+      ]),
+    );
+    if (picked != null && mounted) setState(() => _sort = picked);
+  }
+
+  Future<void> _create() async {
+    final p = await showPlaylistNameDialog(context);
+    if (p != null) openPage(ref, PlaylistPage(id: p.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.vela;
     final async = ref.watch(playlistsProvider);
-    Widget row({required Widget art, required String title, String? subtitle, required VoidCallback onTap, VoidCallback? onLong}) => InkWell(
-      onTap: onTap,
-      onLongPress: onLong,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: pageMargin, vertical: 8),
-        child: Row(
+    final favCount = ref.watch(favoritesProvider).value?.tracks.length;
+    final mixes = ref.watch(discoverProvider).value?.mixes ?? const <MixSummary>[];
+    List<PlaylistSummary> sorted(List<PlaylistSummary> l) => [...l]..sort((a, b) => switch (_sort) {
+          _ListSort.updated => (b.updatedAt ?? DateTime(0)).compareTo(a.updatedAt ?? DateTime(0)),
+          _ListSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          _ListSort.tracks => b.trackCount.compareTo(a.trackCount),
+        });
+
+    Widget tile({required Widget art, required String title, String? subtitle, required VoidCallback onTap, VoidCallback? onLong, required double w}) =>
+        Semantics(
+          button: true,
+          label: [title, ?subtitle].join(', '),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            onLongPress: onLong,
+            child: SizedBox(
+              width: w,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                art,
+                const SizedBox(height: 8),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary)),
+                if (subtitle != null)
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+              ]),
+            ),
+          ),
+        );
+
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(playlistsProvider.future),
+      child: LayoutBuilder(builder: (context, box) {
+        const gap = 14.0;
+        final cols = box.maxWidth > 600 ? 4 : (box.maxWidth > 440 ? 3 : 2);
+        final w = (box.maxWidth - 2 * pageMargin - (cols - 1) * gap) / cols;
+        return ListView(
+          padding: EdgeInsets.only(bottom: bottomGap(context)),
           children: [
-            art,
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const SectionTitle('Neked készült', padding: EdgeInsets.fromLTRB(pageMargin, 10, pageMargin, 12)),
+            SizedBox(
+              height: 214,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: pageMargin),
                 children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary),
+                  tile(
+                    w: 150,
+                    art: const HeartTile(size: 150, radius: 12),
+                    title: 'Kedvenc dalok',
+                    subtitle: favCount == null ? 'automatikus' : '$favCount szám',
+                    onTap: () => openPage(ref, const FavoritesPage()),
                   ),
-                  if (subtitle != null) Text(subtitle, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+                  for (final m in mixes) ...[const SizedBox(width: 14), MixCard(mix: m)],
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-    final favCount = ref.watch(favoritesProvider).value?.tracks.length;
-    return RefreshIndicator(
-      onRefresh: () => ref.refresh(playlistsProvider.future),
-      child: ListView(
-        padding: EdgeInsets.only(bottom: bottomGap(context)),
-        children: [
-          row(
-            art: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0x38FFFFFF), width: 1.5),
-              ),
-              alignment: Alignment.center,
-              child: VelaSvgIcon(VelaIcons.plus, size: 22, color: c.textSecondary),
-            ),
-            title: 'Új lista',
-            onTap: () async {
-              final p = await showPlaylistNameDialog(context);
-              if (p != null) openPage(ref, PlaylistPage(id: p.id));
-            },
-          ),
-          row(
-            art: const HeartTile(size: 56, radius: 10),
-            title: 'Kedvenc dalok',
-            subtitle: favCount == null ? null : '$favCount szám',
-            onTap: () => openPage(ref, const FavoritesPage()),
-          ),
-          ...switch (async) {
-            AsyncData(:final value) => [
-              for (final p in value)
-                row(
-                  art: CoverMosaic(covers: p.covers, size: 56, radius: 10),
-                  title: p.name,
-                  subtitle: '${p.trackCount} szám${p.durationMs > 0 ? ' · ${longDuration(p.durationMs)}' : ''}',
-                  onTap: () => openPage(ref, PlaylistPage(id: p.id)),
-                  onLong: () => showTrackSheet(
-                    context,
-                    ref,
-                    TrackTarget.withClient(
-                      ref,
-                      (api) => TrackTarget(
-                        title: p.name,
-                        subtitle: 'Lejátszási lista · ${p.trackCount} szám',
-                        covers: p.covers,
-                        load: () async => [for (final i in (await api.playlist(p.id)).items) i.track],
-                        from: PlayingFrom(p.name, 'lista'),
-                      ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(pageMargin, 18, pageMargin - 6, 10),
+              child: Row(children: [
+                Text('Saját listák', maxLines: 1, style: VelaTypography.title.copyWith(fontSize: 20, color: c.textPrimary)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _pickSort,
+                      style: TextButton.styleFrom(foregroundColor: c.textSecondary),
+                      child: Text(_sort.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
                     ),
                   ),
                 ),
-            ],
-            AsyncError(:final error) => [LoadError(error: error, onRetry: () => ref.invalidate(playlistsProvider))],
-            _ => [const Loading()],
-          },
-        ],
-      ),
+              ]),
+            ),
+            ...switch (async) {
+              AsyncData(:final value) => [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+                  child: Wrap(spacing: gap, runSpacing: 18, children: [
+                    tile(
+                      w: w,
+                      art: Container(
+                        width: w,
+                        height: w,
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0x38FFFFFF), width: 1.5)),
+                        alignment: Alignment.center,
+                        child: VelaSvgIcon(VelaIcons.plus, size: 28, color: c.textSecondary),
+                      ),
+                      title: 'Új lista',
+                      onTap: _create,
+                    ),
+                    for (final p in sorted(value))
+                      tile(
+                        w: w,
+                        art: CoverMosaic(covers: p.covers, size: w, radius: 12),
+                        title: p.name,
+                        subtitle: '${p.trackCount} szám${p.durationMs > 0 ? ' · ${longDuration(p.durationMs)}' : ''}',
+                        onTap: () => openPage(ref, PlaylistPage(id: p.id)),
+                        onLong: () => showTrackSheet(
+                          context,
+                          ref,
+                          TrackTarget.withClient(
+                            ref,
+                            (api) => TrackTarget(
+                              title: p.name,
+                              subtitle: 'Lejátszási lista · ${p.trackCount} szám',
+                              covers: p.covers,
+                              load: () async => [for (final i in (await api.playlist(p.id)).items) i.track],
+                              from: PlayingFrom(p.name, 'lista'),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ],
+              AsyncError(:final error) => [LoadError(error: error, onRetry: () => ref.invalidate(playlistsProvider))],
+              _ => [const Loading()],
+            },
+          ],
+        );
+      }),
     );
   }
 }

@@ -1,5 +1,6 @@
-/// Előadóoldal: kerek kép, név, „3 album · 31 szám”, Lejátszás/Keverés, népszerű dalok,
-/// albumok, közreműködések.
+/// Előadóoldal (E1 · Borítófény): kerek kép a borító fényével, név, összesítő, Lejátszás /
+/// Keverés / Rádió; az összes dal rendezhetően (S2); a diszkográfia típusonként vízszintes
+/// sávokban (D3); végül a hasonló előadók (K1).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../shell/nav.dart';
 import '../widgets.dart';
 import 'album_grid.dart';
 
@@ -41,51 +43,191 @@ class ArtistPage extends ConsumerWidget {
   }
 }
 
-class _Body extends ConsumerWidget {
+/// A rendezés oszlopai a telefonon (a fejléc helyett egy választóban).
+const _sortLabels = {
+  TrackColumn.title: 'Cím',
+  TrackColumn.album: 'Album',
+  TrackColumn.bpm: 'Tempó (BPM)',
+  TrackColumn.key: 'Hangnem',
+  TrackColumn.loudness: 'Hangosság',
+  TrackColumn.format: 'Formátum',
+  TrackColumn.duration: 'Hossz',
+};
+
+class _Body extends ConsumerStatefulWidget {
   const _Body({required this.detail});
   final ArtistDetail detail;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends ConsumerState<_Body> {
+  ColumnSort? _sort;
+
+  /// Rendezés választása: ugyanazt újra választva növekvő → csökkenő → alapértelmezett.
+  Future<void> _pickSort() async {
     final c = context.vela;
+    final picked = await showVelaSheet<TrackColumn>(
+      context,
+      builder: (context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(pageMargin, 4, pageMargin, 8),
+          child: Text('Rendezés', style: VelaTypography.title.copyWith(color: c.textPrimary)),
+        ),
+        for (final e in _sortLabels.entries)
+          InkWell(
+            onTap: () => Navigator.of(context).pop(e.key),
+            child: SizedBox(
+              height: 50,
+              child: Row(children: [
+                const SizedBox(width: pageMargin),
+                Expanded(
+                  child: Text(e.value,
+                      style: VelaTypography.bodyLg.copyWith(color: _sort?.column == e.key ? c.actionAccentText : c.textPrimary)),
+                ),
+                if (_sort?.column == e.key)
+                  Text(_sort!.descending ? 'csökkenő ↓' : 'növekvő ↑', style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+                const SizedBox(width: pageMargin),
+              ]),
+            ),
+          ),
+        const SizedBox(height: 8),
+      ]),
+    );
+    if (picked != null && mounted) setState(() => _sort = ColumnSort.next(_sort, picked));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final detail = widget.detail;
     final a = detail.artist;
     final tracks = ref.watch(artistTracksProvider(a.id)).value ?? const <Track>[];
+    final order = sortedOrder(tracks, _sort);
+    final ordered = [for (final i in order) tracks[i]];
     final from = PlayingFrom(a.name, 'előadó');
     final player = ref.read(playerProvider.notifier);
+    final similar = ref.watch(similarArtistsProvider(a.id)).value ?? const <ArtistSummary>[];
+    final genre = detail.albums.map((al) => al.genre?.trim()).whereType<String>().where((g) => g.isNotEmpty).firstOrNull;
+
+    String detailLine(Track t) => [
+          t.albumTitle,
+          if (t.bpm != null) '${t.bpm!.round()} BPM',
+          ?t.camelot,
+          if (t.loudness != null) '${formatDb(t.loudness!)} dB',
+        ].join(' · ');
+
     return CustomScrollView(slivers: [
       const SliverToBoxAdapter(child: BackRow()),
       SliverToBoxAdapter(
         child: Column(children: [
-          Cover(a.cover, size: 170, round: true, glow: true),
-          const SizedBox(height: 20),
+          Cover(a.cover, size: 150, round: true, glow: true),
+          const SizedBox(height: 18),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: pageMargin),
-            child: Text(a.name, textAlign: TextAlign.center, style: VelaTypography.h2.copyWith(fontSize: 28, color: c.textPrimary)),
+            child: Text(a.name, textAlign: TextAlign.center, style: VelaTypography.h2.copyWith(fontSize: 30, color: c.textPrimary)),
           ),
           const SizedBox(height: 6),
-          Text('${a.albumCount} album · ${a.trackCount} szám', style: VelaTypography.bodyLg.copyWith(color: c.textSecondary)),
-          PlayShuffleButtons(
-            onPlay: tracks.isEmpty ? null : () => player.playTracks(tracks, from: from),
-            onShuffle: tracks.isEmpty ? null : () => player.playTracks(tracks, from: from, shuffle: true),
+          Text(
+            ['${a.albumCount} album', '${tracks.isEmpty ? a.trackCount : tracks.length} szám', ?genre].join(' · '),
+            style: VelaTypography.bodyLg.copyWith(color: c.textSecondary),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(pageMargin, 16, pageMargin, 4),
+            child: Row(children: [
+              Expanded(flex: 4, child: PillButton(label: 'Lejátszás', icon: VelaIcons.play, onPressed: tracks.isEmpty ? null : () => player.playTracks(tracks, from: from))),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 3,
+                child: PillButton(
+                  label: 'Keverés',
+                  icon: VelaIcons.shuffle,
+                  primary: false,
+                  onPressed: tracks.isEmpty ? null : () => player.playTracks(tracks, from: from, shuffle: true),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(flex: 3, child: PillButton(label: 'Rádió', primary: false, onPressed: () => player.startRadio(artistId: a.id, name: a.name))),
+            ]),
           ),
         ]),
       ),
-      // Külön sávban az albumok, a koncertalbumok, az EP-k és kislemezek.
+      if (tracks.isNotEmpty) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(pageMargin, 26, pageMargin - 6, 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Text('Dalok', maxLines: 1, style: VelaTypography.title.copyWith(fontSize: 20, color: c.textPrimary)),
+              const Spacer(),
+              TextButton(
+                onPressed: _pickSort,
+                style: TextButton.styleFrom(foregroundColor: c.textSecondary),
+                child: Text(
+                  _sort == null ? 'Rendezés' : '${_sortLabels[_sort!.column]} ${_sort!.descending ? '↓' : '↑'}',
+                  style: VelaTypography.bodySm.copyWith(color: _sort == null ? c.textSecondary : c.actionAccentText),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        SliverList.builder(
+          itemCount: ordered.length,
+          itemBuilder: (_, i) => TrackTile(
+            track: ordered[i],
+            from: from,
+            subtitle: detailLine(ordered[i]),
+            onPlay: () => player.playTracks(ordered, start: i, from: from),
+          ),
+        ),
+      ],
+      // Típusonként egy-egy vízszintes sáv, a legújabb elöl.
       for (final g in ReleaseGroup.values)
-        if (detail.albums.where((a) => a.releaseType.group == g).toList() case final list when list.isNotEmpty) ...[
+        if ([...detail.albums.where((al) => al.releaseType.group == g)]..sort((x, y) => (y.year ?? 0).compareTo(x.year ?? 0)) case final list
+            when list.isNotEmpty) ...[
           SliverToBoxAdapter(child: SectionTitle(g.title)),
           SliverToBoxAdapter(child: AlbumStrip(albums: list, size: 140)),
         ],
-      if (tracks.isNotEmpty) ...[
-        const SliverToBoxAdapter(child: SectionTitle('Dalok')),
-        SliverList.builder(
-          itemCount: tracks.length.clamp(0, 10),
-          itemBuilder: (_, i) => TrackTile(track: tracks[i], from: from, onPlay: () => player.playTracks(tracks, start: i, from: from)),
-        ),
-      ],
       if (detail.appearsOn.isNotEmpty) ...[
         const SliverToBoxAdapter(child: SectionTitle('Közreműködött')),
         SliverToBoxAdapter(child: AlbumStrip(albums: detail.appearsOn, size: 140)),
+      ],
+      if (similar.isNotEmpty) ...[
+        const SliverToBoxAdapter(child: SectionTitle('Hasonló előadók')),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: 140,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+              itemCount: similar.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 16),
+              itemBuilder: (_, i) {
+                final s = similar[i];
+                return Semantics(
+                  button: true,
+                  label: s.name,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => openPage(ref, ArtistPage(id: s.id, name: s.name)),
+                    child: SizedBox(
+                      width: 96,
+                      child: Column(children: [
+                        Cover(s.cover, size: 96, round: true),
+                        const SizedBox(height: 8),
+                        Text(s.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary)),
+                      ]),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
       ],
       const SliverToBoxAdapter(child: BottomGap()),
     ]);

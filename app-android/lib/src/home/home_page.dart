@@ -215,7 +215,7 @@ class _Mixes extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: pageMargin),
             itemCount: d.mixes.length,
             separatorBuilder: (_, _) => const SizedBox(width: 14),
-            itemBuilder: (_, i) => _MixCard(mix: d.mixes[i]),
+            itemBuilder: (_, i) => MixCard(mix: d.mixes[i]),
           ),
         ),
       ],
@@ -230,8 +230,9 @@ class _Mixes extends ConsumerWidget {
   }
 }
 
-class _MixCard extends ConsumerWidget {
-  const _MixCard({required this.mix});
+/// Egy napi mix kártyája (a hangulat színes borítója); koppintásra szól.
+class MixCard extends ConsumerWidget {
+  const MixCard({super.key, required this.mix});
   final MixSummary mix;
 
   Future<void> _play(WidgetRef ref) async {

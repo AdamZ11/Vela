@@ -8,6 +8,7 @@ import 'package:vela_api/vela_api.dart' as api;
 import 'package:vela_core/testing.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
+import 'package:vela_mobile/src/library/artist_page.dart';
 import 'package:vela_mobile/src/now/lyrics_page.dart';
 import 'package:vela_mobile/src/now/now_playing.dart';
 import 'package:vela_mobile/src/platform.dart';
@@ -62,6 +63,21 @@ FakeServer library() => FakeServer({
             }
           : {'items': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió')], 'total': 2},
       '/api/favorites': (_) => {'tracks': [], 'albums': []},
+      '/api/artists/7': (_) => {
+            'artist': {'id': 7, 'name': 'Lidia Mare', 'albumCount': 2, 'trackCount': 2},
+            'albums': [albumJson(1), {...albumJson(3, title: 'Só és szél'), 'releaseType': 'single'}],
+            'appearsOn': [],
+          },
+      '/api/artists/7/similar': (_) => [
+            {'id': 8, 'name': 'Kovács Trió', 'albumCount': 1, 'trackCount': 1},
+          ],
+      '/api/tracks': (_) => {
+            'items': [
+              {...tracks[0], 'bpm': 92.4, 'camelot': '8A', 'keyTonic': 'A', 'keyScale': 'minor', 'loudness': -9.1},
+              {...tracks[1], 'bpm': 128.0, 'camelot': '9B', 'keyTonic': 'G', 'keyScale': 'major', 'loudness': -7.3},
+            ],
+            'total': 2,
+          },
       'PUT /api/favorites/tracks/11': (_) => null,
       '/api/playlists': (_) => [listJson(5, 'Esti válogatás')],
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac']},
@@ -307,6 +323,38 @@ void main() {
     expect(find.text('Új lista'), findsOneWidget);
     expect(find.text('Kedvenc dalok'), findsOneWidget);
     expect(find.text('Esti válogatás'), findsOneWidget);
+    expect(find.text('Neked készült'), findsOneWidget);
+    expect(find.text('Saját listák'), findsOneWidget);
+  });
+
+  testWidgets('előadó: összes dal rendezhetően, sávok, hasonló előadók, rádió', (tester) async {
+    await pumpShell(tester);
+    await tester.pumpWidget(app(const ArtistPage(id: 7, name: 'Lidia Mare')));
+    await tester.pumpAndSettle();
+    expect(find.text('Lidia Mare'), findsOneWidget);
+    expect(find.text('Rádió'), findsOneWidget);
+    expect(find.text('Dalok'), findsOneWidget);
+    expect(find.textContaining('92 BPM · 8A · −9,1 dB'), findsOneWidget);
+
+    // Rendezés tempó szerint: először növekvő, újra választva csökkenő.
+    double y(String t) => tester.getTopLeft(find.textContaining(t)).dy;
+    await tester.tap(find.text('Rendezés'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tempó (BPM)'));
+    await tester.pumpAndSettle();
+    expect(y('92 BPM'), lessThan(y('128 BPM')));
+    await tester.tap(find.text('Tempó (BPM) ↑'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tempó (BPM)'));
+    await tester.pumpAndSettle();
+    expect(y('128 BPM'), lessThan(y('92 BPM')));
+    expect(find.text('Tempó (BPM) ↓'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Hasonló előadók'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.text('EP-k és kislemezek'), findsOneWidget);
+    expect(find.text('Kovács Trió'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('belépés: a talált szerver, hibás jelszó', (tester) async {

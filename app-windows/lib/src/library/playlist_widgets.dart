@@ -42,18 +42,6 @@ class CoverMosaic extends ConsumerWidget {
   }
 }
 
-/// A mozaik rácsa (oszlop, sor) a különböző borítók számából: 4 → 2×2, 8 → 4×2, 16 → 4×4,
-/// 32 → 8×4 (legfeljebb 32); kevesebb borítónál a kisebb lépcső, négynél kevesebbnél egy
-/// borító. Kis méretben (oldalsáv, menü) legfeljebb 2×2.
-(int, int) mosaicGrid(int count, double size) {
-  final max = size < 80 ? 4 : (size < 140 ? 16 : 32);
-  if (count >= 32 && max >= 32) return (8, 4);
-  if (count >= 16 && max >= 16) return (4, 4);
-  if (count >= 8 && max >= 8) return (4, 2);
-  if (count >= 4) return (2, 2);
-  return (1, 1);
-}
-
 /// Üvegpanel párbeszédablakban (új lista, átnevezés, törlés megerősítése).
 Future<T?> showGlassDialog<T>(BuildContext context, Widget child) => showDialog<T>(
       context: context,

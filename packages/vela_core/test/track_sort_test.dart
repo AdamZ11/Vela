@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vela_api/vela_api.dart';
-import 'package:vela/src/library/widgets.dart';
+import 'package:vela_core/vela_core.dart';
 
 Track _t(int id, {double? bpm, String? camelot, double? loudness, String title = 'x'}) => Track(
       id: id,
