@@ -132,3 +132,82 @@ class PagedList<T> extends ChangeNotifier {
     super.dispose();
   }
 }
+
+// Előadók, mappák, listák
+
+final artistDetailProvider = FutureProvider.autoDispose.family<ArtistDetail, int>((ref, id) => load(ref, (api) => api.artist(id)));
+
+/// Egy előadó összes száma, az újabb albumok elöl (az előadó oldalához és a lejátszásához).
+final artistTracksProvider = FutureProvider.autoDispose.family<List<Track>, int>(
+  (ref, id) async => (await load(ref, (api) => api.tracks(artistId: id, sort: 'year', limit: 500))).items,
+);
+
+final artistLettersProvider = FutureProvider.autoDispose<List<ArtistLetter>>((ref) => load(ref, (api) => api.artistLetters()));
+
+final browseProvider = FutureProvider.autoDispose.family<BrowseResult, String?>((ref, path) => load(ref, (api) => api.browse(path: path)));
+
+/// A saját listák (oldalsáv, Listák oldal, „Hozzáadás listához”).
+final playlistsProvider = FutureProvider<List<PlaylistSummary>>((ref) => load(ref, (api) => api.playlists()));
+
+final playlistDetailProvider = FutureProvider.autoDispose.family<PlaylistDetail, int>((ref, id) => load(ref, (api) => api.playlist(id)));
+
+/// A kedvenc dalok, a legutóbb jelöltek elöl.
+final favoriteTracksProvider = FutureProvider.autoDispose<List<Track>>((ref) async => (await load(ref, (api) => api.favoriteTracks())).items);
+
+final playlistActionsProvider = Provider<PlaylistActions>(PlaylistActions.new);
+
+/// A listák módosítása; utána frissül a lista (és az oldalsáv).
+class PlaylistActions {
+  PlaylistActions(this._ref);
+  final Ref _ref;
+
+  Future<T> _run<T>(Future<T> Function(VelaClient api) f) async {
+    try {
+      return await f(_ref.read(apiProvider));
+    } catch (e) {
+      _ref.read(connectionProvider.notifier).reportFailure(e);
+      rethrow;
+    }
+  }
+
+  void _changed([int? id]) {
+    _ref.invalidate(playlistsProvider);
+    if (id != null) _ref.invalidate(playlistDetailProvider(id));
+  }
+
+  /// Új lista (foglalt névnél [ApiException] 409-cel).
+  Future<PlaylistSummary> create(String name, {List<int> trackIds = const []}) async {
+    final p = await _run((api) => api.createPlaylist(name, trackIds: trackIds));
+    _changed();
+    return p;
+  }
+
+  Future<void> rename(int id, String name) async {
+    await _run((api) => api.renamePlaylist(id, name));
+    _changed(id);
+  }
+
+  Future<void> delete(int id) async {
+    await _run((api) => api.deletePlaylist(id));
+    _ref.invalidate(playlistsProvider);
+  }
+
+  Future<void> add(int id, List<int> trackIds, {int? position, bool refresh = true}) async {
+    await _run((api) => api.addToPlaylist(id, trackIds, position: position));
+    if (refresh) _changed(id);
+  }
+
+  /// Eltávolítás és áthelyezés: a listaoldal maga frissül, csak az összesítők kellenek.
+  Future<void> remove(int id, int itemId) async {
+    await _run((api) => api.removeFromPlaylist(id, itemId));
+    _ref.invalidate(playlistsProvider);
+  }
+
+  Future<void> move(int id, int itemId, int position) async {
+    await _run((api) => api.movePlaylistItem(id, itemId, position));
+    _ref.invalidate(playlistsProvider);
+  }
+}
+
+/// Ilyen nevű lista már van (409).
+bool isNameTaken(Object e) => e is ApiException && e.status == 409;

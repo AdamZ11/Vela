@@ -16,8 +16,21 @@ Az app a Vela-szerverről játszik (a jóváhagyott terv: `design/tervek/appok-1
   admin így hozta létre a fiókot.
 - **Zenetár:** kezdőlap (folytatás, nemrég hozzáadva, nemrég játszott, minőségszűrő), keresés
   (lenyíló találatok gépelés közben, teljes találati oldal), albumok (rács vagy lista, rendezés,
-  szűrés, előadó szerint), album (számok, lemezek, verziók, fájlinformáció), dalok.
-- **Lejátszás:** a lejátszósáv mindig látszik; a „Most szól” felcsúszik (Esc vagy lefelé nyíl zárja).
+  szűrés, előadó szerint), album (számok, lemezek, verziók, fájlinformáció), dalok, **előadók**
+  (kerek képek, kezdőbetű szerinti ugrás; az előadó oldala a számaival és albumaival), **mappák**
+  (a figyelt mappák, almappák számmal, minőséggel, mérettel; egy mappa egészben lejátszható).
+- **Listák:** a „Kedvenc dalok” (a szívvel jelöltek) és a saját listák az oldalsávban és a Listák
+  oldalon (borítómozaik); új lista (foglalt névnél a mező alatt jelez), átnevezés, törlés
+  megerősítéssel; a lista oldalán húzással rendezhető, a jobb kattintással eltávolított szám
+  visszavonható.
+- **Jobb kattintás** számon, albumon, előadón, mappán, listán: lejátszás, lejátszás következőként,
+  hozzáadás a sorhoz (Q), hozzáadás listához (új lista is), kedvenc (L), ugrás az előadóhoz,
+  fájlinformáció (I).
+- **Lejátszás:** a lejátszósáv mindig látszik; a „Most szól” felcsúszik (Esc vagy lefelé nyíl zárja):
+  a borító mögül kicsúszó, lejátszás közben forgó lemez (szünetben megáll, számváltáskor visszacsúszik),
+  alatta üveg vezérlősáv. A zöld bit-perfect jelre a **jelút** nyílik fel. A **lejátszási sor**
+  lebegő panelen: húzással rendezhető, Del-lel törölhető (visszavonható), keverhető (kikapcsolva
+  visszaáll az eredeti sorrend), üríthető; a módosítás nem szakítja meg a szóló számot.
   A számok streamként jönnek, hézagmentesen, a token a motor kéréseiben megy. Otthon mindig az
   eredeti fájl szól (bit-perfect); távoli elérésnél választható FLAC 16/48 vagy Opus 256.
   A meghallgatást (30 mp, vagy a szám fele) jelenti a szervernek.
@@ -30,8 +43,8 @@ Az app a Vela-szerverről játszik (a jóváhagyott terv: `design/tervek/appok-1
 - **Billentyűk:** Szóköz lejátszás/szünet, Ctrl + ← / → előző / következő, Ctrl + F vagy Ctrl + K
   keresés, Alt + ← / → és az egér oldalsó gombjai vissza / előre, médiabillentyűk.
 
-A token a Windows saját titkosításával (DPAPI, a felhasználói fiókhoz kötve) tárolódik. A sor, a
-listák, az előadók és a mappák nézete a következő lépésben jön.
+A token a Windows saját titkosításával (DPAPI, a felhasználói fiókhoz kötve) tárolódik. Még nincs:
+ismétlés, több elem kijelölése egyszerre, hangerő az appban (a hangerő a DAC-on marad).
 
 A helyi fájlok lejátszása (a „Most szól” megnyitás menüjéből) továbbra is megmaradt.
 

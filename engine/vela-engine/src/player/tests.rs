@@ -397,6 +397,75 @@ fn append_after_end_continues() {
 }
 
 #[test]
+fn set_upcoming_replaces_next_without_interrupting() {
+    // Hosszú szám: a dekódoló még ezen dolgozik, amikor a „Következik” megváltozik.
+    let rate = 48_000;
+    let a = noise(2 * 6 * rate, 16, 40);
+    let b = noise(2 * rate / 2, 16, 41);
+    let c = noise(2 * rate / 3, 16, 42);
+    let (fa, fb, fc) = (wav_file("q-a", rate as u32, 16, &a), wav_file("q-b", rate as u32, 16, &b), wav_file("q-c", rate as u32, 16, &c));
+    let mut h = Harness::new(Some(10.0), HoldPolicy::default());
+    h.player.load(vec![fa, fb], 0);
+    h.wait_track(0);
+    h.player.set_upcoming(0, vec![fc]);
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.started(), [0, 1]);
+    assert!(h.seeks().is_empty(), "nem kellett újra dekódolni");
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&c, 16)]), "a szóló szám végig, utána az új következő");
+}
+
+#[test]
+fn set_upcoming_redecodes_when_next_was_already_decoded() {
+    // Rövid szám: a dekódoló már a következőnél jár, annak az adatát el kell dobni.
+    let rate = 48_000;
+    let a = noise(2 * rate / 2, 16, 43);
+    let b = noise(2 * 2 * rate, 16, 44);
+    let c = noise(2 * rate / 3, 16, 45);
+    let (fa, fb, fc) = (wav_file("r-a", rate as u32, 16, &a), wav_file("r-b", rate as u32, 16, &b), wav_file("r-c", rate as u32, 16, &c));
+    let mut h = Harness::new(Some(2.0), HoldPolicy::default());
+    h.player.load(vec![fa, fb], 0);
+    h.wait_track(0);
+    h.player.set_upcoming(0, vec![fc]);
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.started(), [0, 1], "a b nem szólalt meg");
+    let got = pack::unpack(&h.mem.bytes(), 16, F32);
+    let (head, tail) = got.split_at(got.len() - c.len());
+    assert_eq!(tail, &c[..], "a végén pontosan a c");
+    assert!(head.len() >= a.len() && head.starts_with(&a[..2000]) && head.ends_with(&a[a.len() - 2000..]), "előtte az a, végig");
+    assert!(!head.windows(64).any(|w| w == &b[..64]), "a b eleje sem ment ki");
+}
+
+#[test]
+fn set_upcoming_restarts_when_the_playing_track_is_replaced() {
+    let rate = 48_000;
+    let a = noise(2 * rate / 10, 16, 46);
+    let b = noise(2 * 5 * rate, 16, 47);
+    let c = noise(2 * rate / 3, 16, 48);
+    let (fa, fb, fc) = (wav_file("t-a", rate as u32, 16, &a), wav_file("t-b", rate as u32, 16, &b), wav_file("t-c", rate as u32, 16, &c));
+    let mut h = Harness::new(Some(10.0), HoldPolicy::default());
+    h.player.load(vec![fa, fb], 0);
+    h.wait_track(1);
+    // A felület még az első számnál tartott, amikor kivette a másodikat a sorból.
+    h.player.set_upcoming(0, vec![fc]);
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.started(), [0, 1, 1], "a helyére került szám az elejéről indul");
+    assert!(pack::unpack(&h.mem.bytes(), 16, F32).ends_with(&c));
+}
+
+#[test]
+fn set_upcoming_after_end_continues() {
+    let a = noise(2 * 900, 16, 49);
+    let b = noise(2 * 700, 16, 50);
+    let mut h = Harness::new(None, HoldPolicy::default());
+    h.player.load(vec![wav_file("u2-a", 44_100, 16, &a)], 0);
+    h.wait_state(PlayState::Ended);
+    h.player.set_upcoming(0, vec![wav_file("u2-b", 44_100, 16, &b)]);
+    h.wait_track(1);
+    h.wait_state(PlayState::Ended);
+    assert_eq!(h.mem.bytes(), packed(&[(&a, 16), (&b, 16)]));
+}
+
+#[test]
 fn unsupported_rate_reports_error_and_continues() {
     let a = noise(2 * 500, 16, 21);
     let b = noise(2 * 600, 16, 22);

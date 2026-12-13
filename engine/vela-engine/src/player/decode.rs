@@ -157,6 +157,7 @@ impl Decoder {
                     self.start_track(first_new, StartAt::Beginning, false, false);
                 }
             }
+            Cmd::SetUpcoming { after, items } => self.set_upcoming(after, items),
             Cmd::Jump(index) => self.goto(index, 0.0),
             Cmd::Next => {
                 if let Some(i) = self.playing_index() {
@@ -186,6 +187,49 @@ impl Decoder {
                 self.outbox.push_back(Msg::Stop { epoch: self.epoch });
             }
             Cmd::Quit => {}
+        }
+    }
+
+    /// A sor `after` utáni részének cseréje (lásd [`super::Player::set_upcoming`]).
+    fn set_upcoming(&mut self, after: usize, items: Vec<Location>) {
+        let old_len = self.queue.len();
+        let keep = after.saturating_add(1).min(old_len);
+        let old = self.queue.split_off(keep);
+        self.queue.extend(items);
+        // Az első index, ahol a sor megváltozott.
+        let changed_from = keep + old.iter().zip(&self.queue[keep..]).take_while(|(a, b)| a == b).count();
+        if changed_from >= old_len.max(self.queue.len()) {
+            return; // nincs változás
+        }
+        let playing = self.playing_index();
+        // Ameddig a dekódoló eljutott: eddig minden a kimenet felé tarthat.
+        let reached = match &self.current {
+            Some((i, _)) => Some(*i),
+            None if self.ended => old_len.checked_sub(1),
+            None => None,
+        };
+        match (playing, reached) {
+            // A szóló szám cserélődött ki (vagy tűnt el): a helyén lévő indul, új számként.
+            (Some(p), _) if p >= changed_from => {
+                self.current = None;
+                self.shared.index.store(usize::MAX, Ordering::Release);
+                self.goto(p, 0.0);
+            }
+            // Egy már előre dekódolt szám változott: a szóló szám helyétől újra.
+            (Some(p), Some(r)) if r >= changed_from => {
+                let pos = self.shared.position_secs();
+                self.goto(p, pos);
+            }
+            _ => {
+                if let Some((i, _)) = &self.current {
+                    let next = *i + 1;
+                    self.start_prefetch(next);
+                } else if self.ended && self.queue.len() > old_len.min(changed_from) {
+                    // A sor végén álltunk: folytatás az új számokkal, hézag nélkül, ha lehet.
+                    self.ended = false;
+                    self.start_track(old_len.min(changed_from), StartAt::Beginning, false, false);
+                }
+            }
         }
     }
 

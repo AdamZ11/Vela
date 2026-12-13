@@ -8,6 +8,9 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../library/album_page.dart';
 import '../library/albums_page.dart';
+import '../library/artists_page.dart';
+import '../library/folders_page.dart';
+import '../library/lists_page.dart';
 import '../library/home_page.dart';
 import '../library/search_page.dart';
 import '../library/settings_page.dart';
@@ -19,6 +22,7 @@ import '../server/connection.dart';
 import '../track_view.dart';
 import 'nav.dart';
 import 'player_bar.dart';
+import 'queue_panel.dart';
 import 'sidebar.dart';
 import 'top_bar.dart';
 
@@ -115,6 +119,7 @@ class Shell extends ConsumerWidget {
                     ),
                   ),
                 ),
+                const _QueueHost(),
               ],
             ),
           ),
@@ -129,8 +134,39 @@ class Shell extends ConsumerWidget {
         AlbumsDest() => AlbumsPage(dest: d),
         AlbumDest() => AlbumPage(dest: d),
         TracksDest() => const TracksPage(),
+        ArtistsDest() => const ArtistsPage(),
+        ArtistDest() => ArtistPage(dest: d),
+        FoldersDest() => FoldersPage(dest: d),
+        PlaylistsDest() => const PlaylistsPage(),
+        PlaylistDest() => PlaylistPage(dest: d),
         SettingsDest() => const SettingsPage(),
       };
+}
+
+/// A lejátszási sor panelje jobbra, a lejátszósáv fölött (a Most szól fölött is).
+class _QueueHost extends ConsumerWidget {
+  const _QueueHost();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(queuePanelOpenProvider);
+    return Positioned(
+      right: 24,
+      top: 64,
+      bottom: 104,
+      width: 400,
+      child: AnimatedSwitcher(
+        duration: VelaMotion.base,
+        switchInCurve: VelaMotion.enter,
+        switchOutCurve: VelaMotion.exit,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(position: Tween(begin: const Offset(0.08, 0), end: Offset.zero).animate(a), child: child),
+        ),
+        child: open ? const QueuePanel(key: ValueKey('sor')) : const SizedBox(key: ValueKey('nincs')),
+      ),
+    );
+  }
 }
 
 /// 10 mp kapcsolat nélkül: piros sáv a tartalom fölött, „Most” gombbal.

@@ -1,12 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../library/data.dart';
 import '../player_controller.dart';
-import '../settings.dart';
 import '../track_view.dart';
-import 'top_bar.dart';
+import '../ui/widgets.dart';
+import 'signal_popup.dart';
 
 TagTone toneOf(Quality? q) => switch (q) {
       Quality.hiRes => TagTone.hiRes,
@@ -16,172 +19,253 @@ TagTone toneOf(Quality? q) => switch (q) {
       null => TagTone.neutral,
     };
 
-/// A borító és mellette a szám: cím, előadó, formátum, jelút, folyamatjelző, vezérlők.
+/// A „Most szól” közepe (W5): a borító, mögüle kicsúszó, forgó lemez; alatta a cím, és egy
+/// üveg vezérlősáv (idő, vezérlők, minőség, jelút, kedvenc).
 class TrackPanel extends ConsumerWidget {
   const TrackPanel({super.key, required this.item});
   final QueueItem item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final view = ref.watch(trackViewProvider(item));
+    final year = item.track?.year;
+    final album = view.album == null ? null : (year == null ? view.album! : '${view.album!} ($year)');
+    final subtitle = [view.artist, album].whereType<String>().join(' · ');
     return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 900;
-      final cover = ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: _Cover(item: item),
-      );
-      final info = _TrackInfo(item: item);
-      if (!wide) {
-        return Column(children: [cover, const SizedBox(height: VelaSpace.s8), info]);
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Flexible(flex: 10, child: cover),
-          const SizedBox(width: 56),
-          Expanded(flex: 11, child: info),
+      final byHeight = box.maxHeight.isFinite ? box.maxHeight - 300 : 470.0;
+      final size = math.max(150.0, math.min(470.0, math.min(byHeight, (box.maxWidth - 40) / 1.5)));
+      return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Record(item: item, cover: view.cover, size: size),
+        const SizedBox(height: 20),
+        Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.hero.copyWith(fontSize: 44, color: c.textPrimary)),
+        if (subtitle.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.bodyLg.copyWith(fontSize: 17, color: const Color(0xFFE4E4E7))),
         ],
-      );
+        const SizedBox(height: 22),
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: _ControlBar(item: item)),
+      ]);
     });
   }
 }
 
-class _Cover extends ConsumerWidget {
-  const _Cover({required this.item});
+/// A borító és mögötte a lemez. Számváltáskor a lemez visszacsúszik a tokba és az új
+/// borítóval jön ki; szünetben megáll. Csökkentett mozgásnál nem forog, nem csúszik.
+class Record extends ConsumerStatefulWidget {
+  const Record({super.key, required this.item, required this.cover, required this.size});
   final QueueItem item;
+  final ImageProvider? cover;
+  final double size;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final cover = ref.watch(trackViewProvider(item)).cover;
-    return AspectRatio(
-      aspectRatio: 1,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(VelaRadius.coverLarge),
-          boxShadow: VelaElevation.hero,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF12324F), Color(0xFF071624)],
+  ConsumerState<Record> createState() => _RecordState();
+}
+
+class _RecordState extends ConsumerState<Record> with TickerProviderStateMixin {
+  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 4));
+  late final _slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 700), reverseDuration: const Duration(milliseconds: 320));
+  late ImageProvider? _label = widget.cover;
+  late QueueItem _shown = widget.item;
+
+  bool get _reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_reduce) {
+      _slide.value = 1;
+    } else if (_slide.value == 0 && !_slide.isAnimating) {
+      _slide.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(Record old) {
+    super.didUpdateWidget(old);
+    if (widget.item != _shown) {
+      _shown = widget.item;
+      if (_reduce) {
+        setState(() => _label = widget.cover);
+      } else {
+        _slide.reverse().then((_) {
+          if (!mounted) return;
+          setState(() => _label = widget.cover);
+          _slide.forward();
+        });
+      }
+    } else if (widget.cover != old.cover && !_slide.isAnimating) {
+      _label = widget.cover;
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playing = ref.watch(playerProvider.select((s) => s.playing));
+    if (playing && !_reduce) {
+      if (!_spin.isAnimating) _spin.repeat();
+    } else {
+      _spin.stop();
+    }
+    final glow = ref.watch(queueItemColorProvider(widget.item));
+    final size = widget.size;
+    final disc = size * 0.894;
+    final top = (size - disc) / 2;
+    return SizedBox(
+      width: size * 1.49,
+      height: size,
+      child: Stack(clipBehavior: Clip.none, children: [
+        AnimatedBuilder(
+          animation: _slide,
+          builder: (context, child) => Positioned(
+            left: (size - disc) / 2 + (size * 0.596 - (size - disc) / 2) * Curves.easeOutCubic.transform(_slide.value),
+            top: top,
+            child: child!,
+          ),
+          child: RotationTransition(turns: _spin, child: _Disc(size: disc, label: _label)),
+        ),
+        Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.7), blurRadius: 90, offset: const Offset(0, 40), spreadRadius: -10)],
+          ),
+          child: AnimatedSwitcher(
+            duration: VelaMotion.slow,
+            child: CoverBox(key: ValueKey(widget.item), image: widget.cover, size: size, radius: 8),
           ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: AnimatedSwitcher(
-          duration: VelaMotion.slow,
-          child: cover == null
-              ? Center(
-                  key: const ValueKey('nincs'),
-                  child: VelaSvgIcon(VelaIcons.file, size: 64, color: Colors.white.withValues(alpha: 0.25)),
-                )
-              : Image(
-                  image: cover,
-                  key: ValueKey(item),
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, _, _) => const SizedBox(),
-                ),
+      ]),
+    );
+  }
+}
+
+class _Disc extends StatelessWidget {
+  const _Disc({required this.size, required this.label});
+  final double size;
+  final ImageProvider? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = size * 0.34;
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x99000000), blurRadius: 50, offset: Offset(0, 20))]),
+      child: CustomPaint(
+        painter: _GroovePainter(),
+        child: Center(
+          child: Stack(alignment: Alignment.center, children: [
+            ClipOval(
+              child: SizedBox.square(
+                dimension: l,
+                child: label == null
+                    ? const ColoredBox(color: Color(0xFF2A2F3A))
+                    : Image(image: label!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF2A2F3A))),
+              ),
+            ),
+            Container(width: size * 0.03, height: size * 0.03, decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF0A0A0C))),
+          ]),
         ),
       ),
     );
   }
 }
 
-class _TrackInfo extends ConsumerWidget {
-  const _TrackInfo({required this.item});
+class _GroovePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2;
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF151515));
+    final groove = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = const Color(0xFF1E1E1E);
+    for (var rr = r * 0.33; rr < r - 2; rr += 3) {
+      canvas.drawCircle(c, rr, groove);
+    }
+    canvas.drawCircle(c, r * 0.315, Paint()..color = const Color(0xFF0B0B0B));
+    // Fényes sáv: a forgó lemezen látszik, hogy mozog.
+    final sheen = Paint()
+      ..shader = const SweepGradient(
+        colors: [Color(0x00FFFFFF), Color(0x14FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x0FFFFFFF), Color(0x00FFFFFF)],
+        stops: [0.0, 0.08, 0.18, 0.5, 0.58, 0.68],
+      ).createShader(Rect.fromCircle(center: c, radius: r));
+    canvas.drawCircle(c, r - 1, sheen);
+  }
+
+  @override
+  bool shouldRepaint(_GroovePainter old) => false;
+}
+
+class _ControlBar extends ConsumerWidget {
+  const _ControlBar({required this.item});
   final QueueItem item;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.vela;
     final view = ref.watch(trackViewProvider(item));
     final s = ref.watch(playerProvider);
     final player = ref.read(playerProvider.notifier);
-    // A motor jelzése a hiteles; amíg nem jött meg, a fájlból (vagy a szerverről) olvasott formátum.
     final source = s.source ?? view.format;
     final duration = s.duration ?? view.duration;
+    final (chip, tone) = source != null
+        ? (shortResolution(source), toneOf(qualityOf(source)))
+        : view.chips.isNotEmpty
+            ? view.chips.first
+            : ('', TagTone.neutral);
+    final track = item.track;
+    final favs = track == null ? null : ref.watch(favoritesProvider).value;
+    final fav = track != null && (favs?.tracks.contains(track.id) ?? false);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          view.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: VelaTypography.hero.copyWith(color: c.textPrimary),
-        ),
-        if (view.artist != null) ...[
-          const SizedBox(height: VelaSpace.s2),
-          Text(view.artist!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.titleSm.copyWith(fontWeight: FontWeight.w400, color: const Color(0xFFD4D4D8))),
-        ],
-        const SizedBox(height: 22),
-        if (source != null)
-          Wrap(
-            spacing: VelaSpace.s2,
-            runSpacing: VelaSpace.s2,
-            children: [for (final chip in sourceChips(source)) FormatTag(chip.text, tone: toneOf(chip.quality))],
-          )
-        else if (view.chips.isNotEmpty)
-          Wrap(
-            spacing: VelaSpace.s2,
-            runSpacing: VelaSpace.s2,
-            children: [for (final (text, tone) in view.chips) FormatTag(text, tone: tone)],
-          ),
-        const SizedBox(height: 22),
-        _SignalPath(source: source, state: s, asio: ref.watch(outputSettingsProvider.select((o) => o.asio))),
-        const SizedBox(height: 22),
+    return GlassPanel(
+      radius: 26,
+      padding: const EdgeInsets.fromLTRB(26, 14, 26, 14),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
         VelaSeekBar(position: s.position, duration: duration, onSeek: s.hasQueue ? player.seek : null, timeLabel: formatTime),
-        const SizedBox(height: VelaSpace.s3),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverés – hamarosan'),
-            VelaIconButton(icon: VelaIcons.previous, label: 'Előző', iconSize: 26, onPressed: player.previous),
-            VelaPlayButton(playing: s.playing, onPressed: player.togglePlay),
-            VelaIconButton(icon: VelaIcons.next, label: 'Következő', iconSize: 26, onPressed: player.next),
-            const VelaIconButton(icon: VelaIcons.repeat, label: 'Ismétlés – hamarosan'),
-          ],
-        ),
-      ],
+        const SizedBox(height: VelaSpace.s2),
+        Row(children: [
+          Expanded(
+            child: Row(children: [
+              if (chip.isNotEmpty) ...[FormatTag(chip, tone: tone), const SizedBox(width: VelaSpace.s2)],
+              const Flexible(child: VerdictChip(color: Color(0xFFD4D4D8))),
+            ]),
+          ),
+          VelaIconButton(icon: VelaIcons.shuffle, label: s.shuffle ? 'Keverés kikapcsolása' : 'Keverés', size: 44, iconSize: 20, active: s.shuffle, onPressed: () => player.setShuffle(!s.shuffle)),
+          const SizedBox(width: 18),
+          VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 48, iconSize: 24, onPressed: player.previous),
+          const SizedBox(width: 18),
+          VelaPlayButton(playing: s.playing, size: 58, onPressed: player.togglePlay),
+          const SizedBox(width: 18),
+          VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 48, iconSize: 24, onPressed: player.next),
+          const SizedBox(width: 18),
+          const VelaIconButton(icon: VelaIcons.repeat, label: 'Ismétlés – hamarosan', size: 44, iconSize: 20),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: track == null
+                  ? const SizedBox()
+                  : VelaIconButton(
+                      icon: fav ? VelaIcons.heartFilled : VelaIcons.heart,
+                      label: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
+                      size: 40,
+                      iconSize: 20,
+                      active: fav,
+                      onPressed: () => ref.read(favoritesProvider.notifier).toggleTrack(track.id).catchError((Object _) {}),
+                    ),
+            ),
+          ),
+        ]),
+      ]),
     );
   }
-}
-
-class _SignalPath extends StatelessWidget {
-  const _SignalPath({required this.source, required this.state, required this.asio});
-  final SourceFormat? source;
-  final PlayerViewState state;
-
-  /// ASIO-meghajtón szól (különben WASAPI kizárólagos mód).
-  final bool asio;
-
-  @override
-  Widget build(BuildContext context) {
-    final source = this.source;
-    final output = state.output;
-    final verdict = state.verdict;
-    final device = state.device;
-    final (bitPerfect, status) = switch ((state.outputError, verdict)) {
-      (final String _, _) => (false, 'Kimeneti hiba'),
-      (null, final PathVerdict v) => (v.bitPerfect, v.chipText),
-      _ => (false, 'Megnyitás…'),
-    };
-    return SignalPathPanel(
-      bitPerfect: bitPerfect,
-      statusText: status,
-      accent: source == null ? null : _accent(context, qualityOf(source)),
-      steps: [
-        SignalStep('Forrás', source == null ? '–' : sourceLine(source)),
-        SignalStep('Lejátszó', source == null ? '–' : decoderLine(source)),
-        SignalStep('Átvitel', output == null ? '–' : transportLine(output)),
-        SignalStep('Kimenet', device == null ? '–' : outputLine(shortDeviceName(device), asio: asio)),
-      ],
-    );
-  }
-
-  static Color _accent(BuildContext context, Quality q) => switch (q) {
-        Quality.hiRes => context.vela.qualityHires,
-        Quality.cd => context.vela.qualityCd,
-        _ => context.vela.qualityDsd,
-      };
 }

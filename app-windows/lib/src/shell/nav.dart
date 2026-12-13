@@ -53,6 +53,55 @@ final class TracksDest extends Dest {
   int get hashCode => 2;
 }
 
+/// Előadók (rács, betű szerinti ugrással).
+final class ArtistsDest extends Dest {
+  const ArtistsDest();
+  @override
+  bool operator ==(Object other) => other is ArtistsDest;
+  @override
+  int get hashCode => 4;
+}
+
+/// Egy előadó oldala.
+final class ArtistDest extends Dest {
+  const ArtistDest(this.id);
+  final int id;
+  @override
+  bool operator ==(Object other) => other is ArtistDest && other.id == id;
+  @override
+  int get hashCode => Object.hash('előadó', id);
+}
+
+/// Mappák: [path] nélkül a figyelt mappák.
+final class FoldersDest extends Dest {
+  const FoldersDest([this.path]);
+  final String? path;
+  @override
+  bool operator ==(Object other) => other is FoldersDest && other.path == path;
+  @override
+  int get hashCode => Object.hash('mappa', path);
+}
+
+/// A lejátszási listák rácsa.
+final class PlaylistsDest extends Dest {
+  const PlaylistsDest();
+  @override
+  bool operator ==(Object other) => other is PlaylistsDest;
+  @override
+  int get hashCode => 5;
+}
+
+/// Egy lista oldala; [id] nélkül a „Kedvenc dalok”.
+final class PlaylistDest extends Dest {
+  const PlaylistDest([this.id]);
+  final int? id;
+  bool get favorites => id == null;
+  @override
+  bool operator ==(Object other) => other is PlaylistDest && other.id == id;
+  @override
+  int get hashCode => Object.hash('lista', id);
+}
+
 final class SettingsDest extends Dest {
   const SettingsDest();
   @override

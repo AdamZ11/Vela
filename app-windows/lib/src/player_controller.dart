@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -83,6 +84,7 @@ final class PlayerViewState {
     this.outputError,
     this.notice,
     this.from,
+    this.shuffle = false,
   });
 
   final List<QueueItem> queue;
@@ -106,7 +108,16 @@ final class PlayerViewState {
   final Notice? notice;
   final PlayingFrom? from;
 
+  /// Véletlen sorrend: a „Következik” keverve (kikapcsoláskor visszaáll az eredeti sorrend).
+  final bool shuffle;
+
   bool get playing => state == PlaybackState.playing;
+
+  /// A „Következik”: a szóló szám utáni elemek (ha nincs szóló, az egész sor).
+  List<QueueItem> get upcoming => index == null ? queue : queue.sublist(math.min(index! + 1, queue.length));
+
+  /// Az első „következő” elem helye a sorban.
+  int get upcomingStart => index == null ? 0 : math.min(index! + 1, queue.length);
   bool get hasQueue => queue.isNotEmpty;
   QueueItem? get current => index != null && index! < queue.length ? queue[index!] : null;
 
@@ -130,6 +141,7 @@ final class PlayerViewState {
     String? Function()? outputError,
     Notice? notice,
     PlayingFrom? Function()? from,
+    bool? shuffle,
   }) =>
       PlayerViewState(
         queue: queue ?? this.queue,
@@ -144,6 +156,7 @@ final class PlayerViewState {
         outputError: outputError != null ? outputError() : this.outputError,
         notice: notice ?? this.notice,
         from: from != null ? from() : this.from,
+        shuffle: shuffle ?? this.shuffle,
       );
 }
 
@@ -157,6 +170,10 @@ class PlayerController extends Notifier<PlayerViewState> {
 
   /// A jelenlegi sorból már jelentett számok helye (a szerver „előzményei”).
   final _reported = <int>{};
+
+  /// Véletlen sorrendnél a „Következik” eredeti sorrendje (a kikapcsoláshoz).
+  List<QueueItem>? _ordered;
+  final _random = math.Random();
 
   @override
   PlayerViewState build() {
@@ -267,10 +284,93 @@ class PlayerController extends Notifier<PlayerViewState> {
     }
   }
 
-  /// Szerverszámok lejátszása a [start]-adiktól (új sor).
-  void playTracks(List<api.Track> tracks, {int start = 0, PlayingFrom? from}) {
+  /// Szerverszámok lejátszása a [start]-adiktól (új sor). [shuffle]: keverve, véletlen
+  /// számmal kezdve (a „Keverés” gombok).
+  void playTracks(List<api.Track> tracks, {int start = 0, PlayingFrom? from, bool shuffle = false}) {
     if (tracks.isEmpty) return;
+    if (shuffle) {
+      state = state.copyWith(shuffle: true);
+      start = _random.nextInt(tracks.length);
+    }
     _load(_serverItems(tracks), start.clamp(0, tracks.length - 1), from: from);
+  }
+
+  /// Szerverszámok a szóló szám után (ha nincs sor, lejátszás).
+  void playNext(List<api.Track> tracks) {
+    if (tracks.isEmpty) return;
+    if (!state.hasQueue || state.index == null || state.state == PlaybackState.ended || state.state == PlaybackState.stopped) {
+      playTracks(tracks);
+      return;
+    }
+    final items = _serverItems(tracks);
+    _ordered = _ordered == null ? null : [...items, ..._ordered!];
+    _setUpcoming([...items, ...state.upcoming]);
+    _notify(items.length == 1 ? '1 szám következik.' : '${items.length} szám következik.');
+  }
+
+  /// Egy „következő” elem eltávolítása (a sorbeli helye alapján). Visszaadja a korábbi
+  /// „Következik”-et a visszavonáshoz.
+  List<QueueItem> removeAt(int queueIndex) {
+    final before = state.upcoming;
+    final i = queueIndex - state.upcomingStart;
+    if (i < 0 || i >= before.length) return before;
+    final removed = before[i];
+    _ordered?.remove(removed);
+    _setUpcoming([...before]..removeAt(i));
+    return before;
+  }
+
+  /// Egy „következő” elem áthelyezése a „Következik”-en belül ([from] és [to]: a listabeli
+  /// helyek, a [to] az eltávolítás utáni lista szerint).
+  void moveUpcoming(int from, int to) {
+    final list = [...state.upcoming];
+    if (from < 0 || from >= list.length) return;
+    final item = list.removeAt(from);
+    list.insert(to.clamp(0, list.length), item);
+    _setUpcoming(list);
+  }
+
+  /// A „Következik” ürítése; a szóló szám szól tovább. Visszaadja az eltávolítottakat.
+  List<QueueItem> clearUpcoming() {
+    final before = state.upcoming;
+    _ordered = null;
+    _setUpcoming(const []);
+    return before;
+  }
+
+  /// A „Következik” visszaállítása (visszavonás).
+  void restoreUpcoming(List<QueueItem> items) => _setUpcoming(items);
+
+  /// Véletlen sorrend be/ki. Bekapcsoláskor a „Következik” keveredik, kikapcsoláskor
+  /// visszaáll az eredeti sorrendje (az azóta hozzáadottak a végén maradnak).
+  void setShuffle(bool on) {
+    if (on == state.shuffle) return;
+    final upcoming = state.upcoming;
+    if (on) {
+      _ordered = upcoming;
+      state = state.copyWith(shuffle: true);
+      if (upcoming.length > 1) _setUpcoming([...upcoming]..shuffle(_random));
+    } else {
+      final ordered = _ordered;
+      _ordered = null;
+      state = state.copyWith(shuffle: false);
+      if (ordered != null) {
+        final rest = [...upcoming];
+        final back = <QueueItem>[];
+        for (final q in ordered) {
+          if (rest.remove(q)) back.add(q);
+        }
+        _setUpcoming([...back, ...rest]);
+      }
+    }
+  }
+
+  void _setUpcoming(List<QueueItem> upcoming) {
+    final engine = _engine;
+    final index = state.index;
+    if (engine == null || index == null) return;
+    engine.setUpcoming(index, [for (final q in upcoming) q.location]);
+    state = state.copyWith(queue: [...state.queue.take(index + 1), ...upcoming]);
   }
 
   /// Szerverszámok a sor végére (ha nincs sor, lejátszás).
@@ -295,6 +395,16 @@ class PlayerController extends Notifier<PlayerViewState> {
     final engine = _engine;
     if (engine == null || items.isEmpty) return;
     _reported.clear();
+    if (state.shuffle) {
+      // Keverve: a választott szám szól először, utána a többi véletlen sorrendben.
+      final first = items[start];
+      final rest = [...items]..removeAt(start);
+      _ordered = rest;
+      items = [first, ...([...rest]..shuffle(_random))];
+      start = 0;
+    } else {
+      _ordered = null;
+    }
     engine.load([for (final q in items) q.location], start: start);
     state = state.copyWith(
       queue: items,
@@ -310,6 +420,7 @@ class PlayerController extends Notifier<PlayerViewState> {
   void _append(List<QueueItem> items) {
     final engine = _engine;
     if (engine == null || items.isEmpty) return;
+    _ordered = _ordered == null ? null : [..._ordered!, ...items];
     engine.append([for (final q in items) q.location]);
     state = state.copyWith(queue: [...state.queue, ...items]);
     _notify(items.length == 1 ? '1 szám a sor végére került.' : '${items.length} szám a sor végére került.');

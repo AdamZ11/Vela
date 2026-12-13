@@ -4,10 +4,12 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../library/data.dart';
+import '../now_playing/signal_popup.dart';
 import '../player_controller.dart';
 import '../track_view.dart';
 import '../ui/widgets.dart';
 import 'nav.dart';
+import 'queue_panel.dart';
 
 /// A lejátszósáv (P2): a szóló szám, vezérlők, folyamatjelző, minőség és jelút.
 class PlayerBar extends ConsumerWidget {
@@ -123,7 +125,14 @@ class _Playing extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverés – hamarosan', size: 34, iconSize: 17),
+                    VelaIconButton(
+                      icon: VelaIcons.shuffle,
+                      label: s.shuffle ? 'Keverés kikapcsolása' : 'Keverés',
+                      size: 34,
+                      iconSize: 17,
+                      active: s.shuffle,
+                      onPressed: () => player.setShuffle(!s.shuffle),
+                    ),
                     const SizedBox(width: VelaSpace.s2),
                     VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 36, iconSize: 18, onPressed: player.previous),
                     const SizedBox(width: VelaSpace.s2),
@@ -155,28 +164,18 @@ class _Playing extends ConsumerWidget {
             children: [
               if (chip.isNotEmpty) FormatTag(chip, tone: tone),
               if (verdictText.isNotEmpty) ...[
-                const SizedBox(width: VelaSpace.s3),
-                Flexible(
-                  child: Tooltip(
-                    message: 'A jelút a Most szól képernyőn',
-                    child: GestureDetector(
-                      onTap: openNow,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          StatusDot(color: dot, size: 7),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(verdictText, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textPrimary)),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
+                const SizedBox(width: VelaSpace.s2),
+                const Flexible(child: VerdictChip()),
               ],
               const SizedBox(width: VelaSpace.s2),
-              VelaIconButton(icon: VelaIcons.queue, label: 'Lejátszási sor', size: 36, iconSize: 18, onPressed: openNow),
+              VelaIconButton(
+                icon: VelaIcons.queue,
+                label: 'Lejátszási sor',
+                size: 36,
+                iconSize: 18,
+                active: ref.watch(queuePanelOpenProvider),
+                onPressed: ref.read(queuePanelOpenProvider.notifier).toggle,
+              ),
             ],
           ),
         ),

@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,8 @@ import 'package:vela/src/player_controller.dart';
 import 'package:vela/src/server/connection.dart';
 import 'package:vela/src/server/session.dart';
 import 'package:vela/src/settings.dart';
+import 'package:vela/src/shell/queue_panel.dart';
+import 'package:vela/src/ui/widgets.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
@@ -24,7 +28,8 @@ late ProviderContainer container;
 FakeEngine get engine => engines.last;
 
 void main() {
-  Future<void> start(WidgetTester tester) async {
+  /// [animations]: a lemez forog (ilyenkor nem lehet `pumpAndSettle`).
+  Future<void> start(WidgetTester tester, {bool animations = false}) async {
     tester.view.physicalSize = const Size(1440, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -47,12 +52,16 @@ void main() {
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(theme: VelaTheme.dark(), home: const NowPlayingPage()),
+      child: MaterialApp(
+        theme: VelaTheme.dark(),
+        builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: !animations), child: child!),
+        home: const Row(children: [Expanded(child: NowPlayingPage()), SizedBox(width: 400, child: QueuePanel())]),
+      ),
     ));
     await tester.pump();
   }
 
-  Future<void> openAndStart(WidgetTester tester) async {
+  Future<void> openAndStart(WidgetTester tester, {bool settle = true}) async {
     await container.read(playerProvider.notifier).openPaths([r'E:\Zenetár']);
     engine.emit(const DeviceOpened(
       device: 'Hangszórók (FiiO BTR17)',
@@ -67,7 +76,7 @@ void main() {
     ));
     engine.emit(const StateChanged(PlaybackState.playing));
     engine.emit(const PositionChanged(index: 0, secs: 121.4));
-    await tester.pumpAndSettle();
+    settle ? await tester.pumpAndSettle() : await tester.pump();
   }
 
   testWidgets('üres sor: megnyitásra hív', (tester) async {
@@ -83,21 +92,41 @@ void main() {
 
     expect(engine.calls, ['load 3 0']);
     expect(find.text('Partvonal'), findsWidgets);
-    expect(find.text('Lidia Mare'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TrackPanel), matching: find.text('Lidia Mare · Fekete tenger')), findsOneWidget);
     expect(find.text('Lejátszás innen: Fekete tenger · album'), findsOneWidget);
-    for (final t in ['DSD128', 'DSF · 5,6448 MHz · 1 bit', '2.0']) {
-      final inPanel = find.descendant(of: find.byType(TrackPanel), matching: find.widgetWithText(FormatTag, t));
-      expect(inPanel, findsOneWidget, reason: t);
-    }
+    expect(find.descendant(of: find.byType(TrackPanel), matching: find.widgetWithText(FormatTag, 'DSD128')), findsOneWidget);
     expect(find.text('Bit-perfect'), findsOneWidget);
+    expect(find.text('2:01'), findsOneWidget);
+    expect(find.text('6:07'), findsWidgets);
+    expect(find.byTooltip('Szünet'), findsOneWidget);
+
+    // A jelút a bit-perfect jelre nyílik.
+    await tester.tap(find.text('Bit-perfect'));
+    await tester.pumpAndSettle();
     expect(find.text('DSF · DSD128 · 5,6448 MHz · 1 bit'), findsOneWidget);
     expect(find.text('DoP · 24 bit / 352,8 kHz konténer'), findsOneWidget);
     expect(find.text('FiiO BTR17 · kizárólagos mód · hangerő a DAC-on'), findsOneWidget);
     expect(find.text('FiiO BTR17 · kizárólagos mód'), findsOneWidget);
-    expect(find.text('2:01'), findsOneWidget);
-    expect(find.text('6:07'), findsWidgets);
-    expect(find.byTooltip('Szünet'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('DoP · 24 bit / 352,8 kHz konténer'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a lemez lejátszás közben forog, szünetben áll', (tester) async {
+    await start(tester, animations: true);
+    await openAndStart(tester, settle: false);
+    RotationTransition disc() => tester.widget<RotationTransition>(find.descendant(of: find.byType(Record), matching: find.byType(RotationTransition)));
+    await tester.pump(const Duration(milliseconds: 800));
+    final t1 = disc().turns.value;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(disc().turns.value, isNot(t1));
+    engine.emit(const StateChanged(PlaybackState.paused));
+    await tester.pump();
+    final t2 = disc().turns.value;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(disc().turns.value, t2);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('tekerés: csak a pozíció változik, a szám nem', (tester) async {
@@ -115,9 +144,56 @@ void main() {
     await tester.tap(find.byType(VelaPlayButton));
     await tester.tap(find.byTooltip('Következő'));
     await tester.tap(find.byTooltip('Előző'));
-    await tester.tap(find.text('Hajnal'));
-    await tester.pump();
+    final hajnal = find.descendant(of: find.byType(QueuePanel), matching: find.text('Hajnal'));
+    await tester.tap(hajnal);
+    await tester.pump(kDoubleTapMinTime);
+    await tester.tap(hajnal);
+    await tester.pumpAndSettle();
     expect(engine.calls.skip(1), ['togglePause', 'next', 'previous', 'jump 2']);
+  });
+
+  testWidgets('sor: eltávolítás Del-lel és visszavonás, keverés és vissza, ürítés', (tester) async {
+    await start(tester);
+    await openAndStart(tester);
+    final player = container.read(playerProvider.notifier);
+    String names() => [for (final q in container.read(playerProvider).queue) q.location.split(r'\').last].join(', ');
+    expect(find.text('KÖVETKEZIK · 2 szám'), findsOneWidget);
+
+    // Kijelölés kattintással, Del: kikerül, a lejátszás nem szakad meg.
+    await tester.tap(find.descendant(of: find.byType(QueuePanel), matching: find.text('Só és szél')));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(engine.calls.last, 'setUpcoming 0 1');
+    expect(engine.upcoming, [c]);
+    expect(names(), '01 Partvonal.dsf, 03 Hajnal.flac');
+    final toast = container.read(toastProvider)!;
+    expect(toast.text, 'Eltávolítva a sorból');
+    toast.action!();
+    await tester.pumpAndSettle();
+    expect(engine.upcoming, [b, c]);
+
+    // Véletlen: a következők keverednek; Sorrendben: visszaáll az eredeti sorrend.
+    await tester.tap(find.text('Véletlen'));
+    await tester.pumpAndSettle();
+    expect(container.read(playerProvider).shuffle, isTrue);
+    expect(engine.upcoming.toSet(), {b, c});
+    player.moveUpcoming(1, 0);
+    await tester.tap(find.text('Sorrendben'));
+    await tester.pumpAndSettle();
+    expect(engine.upcoming, [b, c]);
+
+    // Áthelyezés, majd ürítés visszavonással.
+    player.moveUpcoming(1, 0);
+    expect(engine.upcoming, [c, b]);
+    await tester.tap(find.byTooltip('A sor ürítése'));
+    await tester.pumpAndSettle();
+    expect(engine.upcoming, isEmpty);
+    expect(find.text('KÖVETKEZIK'), findsOneWidget);
+    container.read(toastProvider)!.action!();
+    await tester.pumpAndSettle();
+    expect(engine.upcoming, [c, b]);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('hibás szám: üzenet', (tester) async {
@@ -161,9 +237,14 @@ void main() {
     ));
     engine.emit(const StateChanged(PlaybackState.playing));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Bit-perfect'));
+    await tester.pumpAndSettle();
     expect(find.text('Natív DSD · DSD128 · 5,6448 MHz'), findsOneWidget);
     expect(find.text('FiiO ASIO Driver · ASIO · hangerő a DAC-on'), findsOneWidget);
     expect(find.text('FiiO ASIO Driver · ASIO'), findsOneWidget);
+    expect(find.text('ASIO-meghajtó'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
 
     await settings.setNativeDsd(false);
     await tester.pump();

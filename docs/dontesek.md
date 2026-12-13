@@ -170,3 +170,15 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Adathiány | a visszahívás csenddel tölt: PCM-nél 0, natív DSD-nél `0x69`, DoP-nál a jelölők folytatásával | a DAC ne kattanjon, és DoP-nál ne essen ki a DSD-módból |
 | Mód a felületen | az eszköz azonosítója dönti el: `asio:<meghajtó>` → ASIO, egyébként WASAPI | nem kell külön mentett mód, és a „Most szól” eszközmenüjéből is választható |
 | Ellenőrzés | csak néma vizsgálat (meghajtó betöltése, képességek lekérdezése, `ASIOStart` nélkül); a hallgatásos próba a felhasználóé | a projekt szabálya: nincs hallható teszt |
+
+## 2026. december 11. – Sor, listák, előadók, mappák (Windows)
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| A sor módosítása | a motor új művelete: `set_upcoming(után, címek)` a szóló szám utáni részt cseréli; ha a következő szám már elő volt dekódolva, a szóló számot ugyanonnan újranyitja | a „következőként”, az eltávolítás, a rendezés és a keverés így nem szakítja meg a lejátszást, és a hézagmentes átmenet is a helyes számra történik |
+| Keverés | az app keveri a „Következik”-et (a választott szám szól először), és megjegyzi az eredeti sorrendet; kikapcsoláskor az visszaáll, az azóta hozzáadottak a végére kerülnek | a motor egyszerű marad (mindig sorrendben játszik), és a sor panel azt mutatja, ami tényleg szólni fog |
+| Visszavonás | eltávolításnál és ürítésnél a sziget „Visszavonás” gombja a korábbi „Következik”-et állítja vissza; listánál a számot az eredeti helyére teszi vissza | a terv szerint törlés megerősítés nélkül, de visszavonhatóan |
+| Rendezés húzással | saját húzható sorlista, borostyánszínű vonal jelzi a helyet; a fogantyúval indul | a Flutter beépített rendezője hézagot nyit, a terv vonalat kér; a sor többi része kattintható marad |
+| Jobb klikkes menü | egy közös menü (szám, album, előadó, mappa, lista), a számok csak a választáskor töltődnek be; a rövidítések nyitott menüben működnek | a sorok olcsók maradnak, és minden nézetben ugyanaz a menü |
+| „Most szól” | a W5 terv: lemez a tokból, üveg vezérlősáv; a jelút felugró panelben (a lejátszósávról is), a fájl adatai külön ablakban (I) | a kép a terv szerinti; a részletek egy kattintásra vannak, nem foglalnak helyet |
+| Csökkentett mozgás | ha a Windowsban ki van kapcsolva az animáció, a lemez nem forog és nem csúszik, a hangoszlopok állnak | akadálymentesség |

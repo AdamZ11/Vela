@@ -61,6 +61,10 @@ abstract interface class PlaybackEngine {
   /// vagy a szerver stream címe (`http://…/api/tracks/{id}/stream`).
   void load(List<String> paths, {int start = 0});
   void append(List<String> paths);
+
+  /// A sor [after] utáni részének cseréje (a „Következik” szerkesztése: következőként,
+  /// eltávolítás, átrendezés, keverés, ürítés). A szóló szám nem szakad meg.
+  void setUpcoming(int after, List<String> paths);
   void play();
   void pause();
   void togglePause();
@@ -120,6 +124,8 @@ final class RustPlaybackEngine implements PlaybackEngine {
   void load(List<String> paths, {int start = 0}) => _player.load(paths: paths, start: start);
   @override
   void append(List<String> paths) => _player.append(paths: paths);
+  @override
+  void setUpcoming(int after, List<String> paths) => _player.setUpcoming(after: after, paths: paths);
   @override
   void play() => _player.play();
   @override

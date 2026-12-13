@@ -35,6 +35,14 @@ class FakeEngine implements PlaybackEngine {
   @override
   void append(List<String> paths) => calls.add('append ${paths.length}');
   @override
+  void setUpcoming(int after, List<String> paths) {
+    upcoming = paths;
+    calls.add('setUpcoming $after ${paths.length}');
+  }
+
+  /// A legutóbb beállított „következők”.
+  List<String> upcoming = const [];
+  @override
   void play() => calls.add('play');
   @override
   void pause() => calls.add('pause');
