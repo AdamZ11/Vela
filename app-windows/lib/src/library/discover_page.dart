@@ -173,20 +173,21 @@ class _MixRow extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       const gap = VelaSpace.s5;
       final w = math.min(220.0, (box.maxWidth - gap * 3) / 4);
-      return Wrap(spacing: gap, runSpacing: VelaSpace.s6, children: [for (final m in mixes) SizedBox(width: w, child: _MixCard(mix: m))]);
+      return Wrap(spacing: gap, runSpacing: VelaSpace.s6, children: [for (final m in mixes) SizedBox(width: w, child: MixCard(mix: m))]);
     });
   }
 }
 
-class _MixCard extends ConsumerStatefulWidget {
-  const _MixCard({required this.mix});
+/// Egy napi mix kártyája: a hangulat színes borítója, rákattintva szól.
+class MixCard extends ConsumerStatefulWidget {
+  const MixCard({super.key, required this.mix});
   final MixSummary mix;
 
   @override
-  ConsumerState<_MixCard> createState() => _MixCardState();
+  ConsumerState<MixCard> createState() => MixCardState();
 }
 
-class _MixCardState extends ConsumerState<_MixCard> {
+class MixCardState extends ConsumerState<MixCard> {
   bool _hover = false;
 
   @override

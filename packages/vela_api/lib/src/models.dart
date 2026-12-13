@@ -585,7 +585,7 @@ final class FavoriteIds {
 }
 
 final class PlaylistSummary {
-  const PlaylistSummary({required this.id, required this.name, this.description, required this.trackCount, required this.durationMs, required this.covers, this.containsTrack});
+  const PlaylistSummary({required this.id, required this.name, this.description, required this.trackCount, required this.durationMs, required this.covers, this.containsTrack, this.updatedAt});
   factory PlaylistSummary.fromJson(Json j) => PlaylistSummary(
         id: _int(j['id'])!,
         name: j['name'] as String? ?? '',
@@ -594,6 +594,7 @@ final class PlaylistSummary {
         durationMs: _int(j['durationMs']) ?? 0,
         covers: [for (final c in (j['covers'] as List? ?? const [])) c as String],
         containsTrack: j['containsTrack'] as bool?,
+        updatedAt: _date(j['updatedAt']),
       );
   final int id;
   final String name;
@@ -602,6 +603,9 @@ final class PlaylistSummary {
   final int durationMs;
   final List<String> covers;
   final bool? containsTrack;
+
+  /// Mikor módosult utoljára (rendezéshez).
+  final DateTime? updatedAt;
 }
 
 /// Egy szám egy listán (ugyanaz a szám többször is szerepelhet, ezért külön azonosítója van).

@@ -7,6 +7,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../shell/nav.dart';
+import 'discover_page.dart' show MixCard;
 import 'playlist_widgets.dart';
 import 'track_menu.dart';
 import 'widgets.dart';
@@ -36,7 +37,26 @@ Future<void> playFavorites(WidgetRef ref, {bool shuffle = false}) async {
   }
 }
 
-/// Lejátszási listák: a „Kedvenc dalok” elöl, a listák borítómozaikkal, végül „Új lista”.
+/// A saját listák rendezése a Listák oldalon.
+enum PlaylistSort {
+  updated('Legutóbb módosított'),
+  name('Név'),
+  tracks('Számok száma');
+
+  const PlaylistSort(this.label);
+  final String label;
+}
+
+final playlistSortProvider = NotifierProvider<PlaylistSortNotifier, PlaylistSort>(PlaylistSortNotifier.new);
+
+class PlaylistSortNotifier extends Notifier<PlaylistSort> {
+  @override
+  PlaylistSort build() => PlaylistSort.updated;
+  void set(PlaylistSort s) => state = s;
+}
+
+/// Lejátszási listák (L1): felül „Neked készült” (Kedvenc dalok, napi mixek), alatta a saját
+/// listák rácsban, borítómozaikkal, rendezhetően; végül „Új lista”.
 class PlaylistsPage extends ConsumerWidget {
   const PlaylistsPage({super.key});
 
@@ -45,16 +65,29 @@ class PlaylistsPage extends ConsumerWidget {
     final c = context.vela;
     final lists = ref.watch(playlistsProvider);
     final favCount = ref.watch(favoritesProvider).value?.tracks.length;
+    final mixes = ref.watch(discoverProvider).value?.mixes ?? const <MixSummary>[];
+    final sort = ref.watch(playlistSortProvider);
     final nav = ref.read(navProvider.notifier);
     Future<void> create() async {
       final p = await showPlaylistNameDialog(context);
       if (p != null) nav.go(PlaylistDest(p.id));
     }
 
+    List<PlaylistSummary> sorted(List<PlaylistSummary> l) => [...l]..sort((a, b) => switch (sort) {
+          PlaylistSort.updated => (b.updatedAt ?? DateTime(0)).compareTo(a.updatedAt ?? DateTime(0)),
+          PlaylistSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          PlaylistSort.tracks => b.trackCount.compareTo(a.trackCount),
+        });
+
+    Widget heading(String text, {Widget? trailing}) => Padding(
+          padding: const EdgeInsets.only(bottom: VelaSpace.s4),
+          child: Row(children: [Expanded(child: Text(text, style: VelaTypography.title.copyWith(color: c.textPrimary))), ?trailing]),
+        );
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       PageTitle(
         'Lejátszási listák',
-        count: lists.value == null ? null : '${lists.value!.length} lista + kedvencek',
+        count: lists.value == null ? null : '${lists.value!.length} saját lista',
         trailing: FilledButton.icon(
           onPressed: create,
           style: FilledButton.styleFrom(
@@ -73,9 +106,9 @@ class PlaylistsPage extends ConsumerWidget {
           AsyncError(:final error) when !lists.hasValue => LoadError(error: error, onRetry: () => ref.invalidate(playlistsProvider)),
           AsyncValue(:final value?) => LayoutBuilder(builder: (context, box) {
               const gap = VelaSpace.s5;
-              final n = math.max(2, ((box.maxWidth + gap) / (200 + gap)).floor());
+              final n = math.max(2, ((box.maxWidth + gap) / (190 + gap)).floor());
               final w = (box.maxWidth - gap * (n - 1)) / n;
-              final cards = <Widget>[
+              final made = <Widget>[
                 _ListCard(
                   cover: HeartTile(size: w, radius: 14),
                   title: 'Kedvenc dalok',
@@ -84,7 +117,10 @@ class PlaylistsPage extends ConsumerWidget {
                   onPlay: () => playFavorites(ref),
                   menu: () => MenuTarget(load: () => ref.read(favoriteTracksProvider.future), from: const PlayingFrom('Kedvenc dalok', 'lista')),
                 ),
-                for (final p in value)
+                for (final m in mixes) MixCard(mix: m),
+              ];
+              final own = <Widget>[
+                for (final p in sorted(value))
                   _ListCard(
                     cover: CoverMosaic(covers: p.covers, size: w, radius: 14),
                     title: p.name,
@@ -98,9 +134,39 @@ class PlaylistsPage extends ConsumerWidget {
                   ),
                 _NewTile(size: w, onTap: create),
               ];
+              Widget grid(List<Widget> cards) =>
+                  Wrap(spacing: gap, runSpacing: VelaSpace.s6, children: [for (final card in cards) SizedBox(width: w, child: card)]);
               return SingleChildScrollView(
                 padding: const EdgeInsets.only(bottom: VelaSpace.s8),
-                child: Wrap(spacing: gap, runSpacing: VelaSpace.s6, children: [for (final card in cards) SizedBox(width: w, child: card)]),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  heading('Neked készült'),
+                  grid(made),
+                  const SizedBox(height: VelaSpace.s8),
+                  heading(
+                    'Saját listák',
+                    trailing: PopupMenuButton<PlaylistSort>(
+                      tooltip: 'Rendezés',
+                      initialValue: sort,
+                      color: c.backgroundPopover,
+                      onSelected: (s) => ref.read(playlistSortProvider.notifier).set(s),
+                      itemBuilder: (_) => [for (final s in PlaylistSort.values) PopupMenuItem(value: s, child: Text(s.label))],
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(sort.label, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+                        const SizedBox(width: VelaSpace.s1),
+                        VelaSvgIcon(VelaIcons.chevronDown, size: 14, color: c.textSecondary),
+                      ]),
+                    ),
+                  ),
+                  if (value.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: VelaSpace.s4),
+                      child: Text(
+                        'Még nincs saját listád. Készíts egyet, vagy jobb kattintással adj hozzá számot egy új listához.',
+                        style: VelaTypography.body.copyWith(color: c.textSecondary),
+                      ),
+                    ),
+                  grid(own),
+                ]),
               );
             }),
           _ => const Center(child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))),

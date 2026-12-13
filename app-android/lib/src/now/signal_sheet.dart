@@ -141,7 +141,7 @@ class OutputPicker extends ConsumerWidget {
 
 /// A DAC hardveres hangereje, amíg a saját USB-meghajtón szól (a lejátszás változásakor újra
 /// lekérdezi: a DAC-ot csak lejátszás közben és utána a tartási időben fogja a Vela).
-final _dacVolumeProvider = StreamProvider.autoDispose<double?>((ref) {
+final dacVolumeProvider = StreamProvider.autoDispose<double?>((ref) {
   ref.watch(playerProvider.select((s) => (s.current, s.verdict?.bitPerfect, s.outputError)));
   final id = ref.watch(outputSettingsProvider.select((o) => o.deviceId));
   return pollDeviceVolume(ref, ref.watch(mediaLibraryProvider), id);
@@ -188,7 +188,7 @@ class _DacVolumeState extends ConsumerState<DacVolume> {
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
-    final volume = ref.watch(_dacVolumeProvider).value;
+    final volume = ref.watch(dacVolumeProvider).value;
     if (volume == null) return const SizedBox.shrink();
     final value = (_dragging ?? volume).clamp(0.0, 1.0);
     return Padding(
@@ -206,7 +206,7 @@ class _DacVolumeState extends ConsumerState<DacVolume> {
             onChanged: _set,
             onChangeEnd: (_) {
               setState(() => _dragging = null);
-              ref.invalidate(_dacVolumeProvider);
+              ref.invalidate(dacVolumeProvider);
             },
           ),
         ),

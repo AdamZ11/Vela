@@ -396,13 +396,20 @@ void main() {
     await settle(tester);
     expect(find.byType(ArtistPage), findsOneWidget);
     expect(find.text('ELŐADÓ'), findsOneWidget);
-    expect(find.text('Számok'), findsOneWidget);
-    // Külön szakaszban az albumok, a koncertalbumok, az EP-k és kislemezek.
+    expect(find.descendant(of: find.byType(ArtistPage), matching: find.text('Dalok')), findsOneWidget);
+    expect(find.text('Rádió'), findsOneWidget);
+    // Külön szakaszban az albumok, a koncertalbumok, az EP-k és kislemezek (a dalok alatt).
+    await tester.scrollUntilVisible(find.text('EP-k és kislemezek'), 300,
+        scrollable: find.descendant(of: find.byType(ArtistPage), matching: find.byType(Scrollable)).first);
+    await settle(tester);
     expect(find.descendant(of: find.byType(ArtistPage), matching: find.text('Albumok')), findsOneWidget);
     expect(find.text('Koncertalbumok'), findsOneWidget);
     expect(find.text('EP-k és kislemezek'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Koncertalbumok')).dy, lessThan(tester.getTopLeft(find.text('EP-k és kislemezek')).dy));
     expect(tester.getTopLeft(find.text('Élő a Müpában')).dy, greaterThan(tester.getTopLeft(find.text('Koncertalbumok')).dy));
+    await tester.scrollUntilVisible(find.text('ELŐADÓ'), -300,
+        scrollable: find.descendant(of: find.byType(ArtistPage), matching: find.byType(Scrollable)).first);
+    await settle(tester);
     await tester.tap(find.descendant(of: find.byType(ArtistPage), matching: find.byType(VelaPlayButton)).first);
     await tester.pump();
     expect(engine.loaded, hasLength(2));
@@ -432,7 +439,8 @@ void main() {
     await pumpShell(tester);
     await tapAndSettle(tester, find.text('LEJÁTSZÁSI LISTÁK'));
     expect(find.byType(PlaylistsPage), findsOneWidget);
-    expect(find.text('1 lista + kedvencek'), findsOneWidget);
+    expect(find.text('1 saját lista'), findsOneWidget);
+    expect(find.text('Neked készült'), findsOneWidget);
     expect(find.text('Kedvenc dalok'), findsWidgets);
 
     await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Új lista'));

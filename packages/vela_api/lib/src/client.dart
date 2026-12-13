@@ -194,6 +194,10 @@ class VelaClient {
 
   Future<ArtistDetail> artist(int id) async => ArtistDetail.fromJson(await _json('GET', '/api/artists/$id'));
 
+  /// Hasonló előadók a zenetárból (az elemzés hangzása alapján).
+  Future<List<ArtistSummary>> similarArtists(int id, {int? limit}) async =>
+      [for (final a in await _jsonList('/api/artists/$id/similar', query: {'limit': limit})) ArtistSummary.fromJson(a as Json)];
+
   /// A [by] oszlop szerinti rendezés (`title`, `album`, `bpm`, `key`, `loudness`, `format`,
   /// `duration`), [desc]: csökkenő; ha meg van adva, a [sort] helyett ez számít.
   Future<Page<Track>> tracks(

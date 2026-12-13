@@ -716,6 +716,38 @@ pub async fn artist(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> Api
     Ok(Json(ArtistDetail { artist, albums: album_summaries(&s.pool, &own).await?, appears_on: album_summaries(&s.pool, &appears).await? }))
 }
 
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct SimilarArtistsQuery {
+    /// 1–30, alapból 12.
+    pub limit: Option<i64>,
+}
+
+/// Hasonló előadók a zenetárból: az előadó számainak átlagos hangzása (az elemzés
+/// beágyazása) alapján a legközelebbiek. Üres, ha az előadó számai még nincsenek elemezve.
+#[utoipa::path(get, path = "/api/artists/{id}/similar", tag = "Zenetár", operation_id = "similar_artists",
+    params(("id" = i64, Path, description = "Az előadó azonosítója"), SimilarArtistsQuery),
+    responses((status = 200, body = Vec<ArtistSummary>)), security(("token" = []), ("cookie" = [])))]
+pub async fn similar_artists(
+    State(s): State<AppState>,
+    UrlPath(id): UrlPath<i64>,
+    Query(q): Query<SimilarArtistsQuery>,
+) -> ApiResult<Json<Vec<ArtistSummary>>> {
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "WITH ta AS (
+             SELECT COALESCE(t.artist_id, v.artist_id) AS artist_id, a.embedding
+             FROM track_analysis a JOIN tracks t ON t.id = a.track_id JOIN album_versions v ON v.id = t.version_id
+             WHERE a.embedding IS NOT NULL),
+         c AS (SELECT avg(embedding) AS e FROM ta WHERE artist_id = $1),
+         ar AS (SELECT artist_id, avg(embedding) AS e FROM ta WHERE artist_id IS NOT NULL AND artist_id <> $1 GROUP BY artist_id)
+         SELECT ar.artist_id FROM ar, c WHERE c.e IS NOT NULL ORDER BY ar.e <=> c.e LIMIT $2",
+    )
+    .bind(id)
+    .bind(q.limit.unwrap_or(12).clamp(1, 30))
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(artist_summaries(&s.pool, &ids).await?))
+}
+
 // ---------------------------------------------------------------------------------------
 // Számok és keresés
 

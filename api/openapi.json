@@ -795,6 +795,62 @@
         ]
       }
     },
+    "/api/artists/{id}/similar": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Hasonló előadók a zenetárból: az előadó számainak átlagos hangzása (az elemzés\nbeágyazása) alapján a legközelebbiek. Üres, ha az előadó számai még nincsenek elemezve.",
+        "operationId": "similar_artists",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az előadó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–30, alapból 12.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtistSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -8854,7 +8910,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Az első (legfeljebb) négy különböző borító a mozaikhoz."
+            "description": "Az első (legfeljebb) 32 különböző borító a mozaikhoz (a lista sorrendjében)."
           },
           "createdAt": {
             "type": "string",

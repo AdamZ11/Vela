@@ -281,6 +281,26 @@ class _TrackRowState extends ConsumerState<TrackRow> {
     final (playingId, playing) = ref.watch(playingTrackIdProvider);
     final current = playingId == t.id;
     final titleColor = current ? c.actionAccentText : c.textPrimary;
+    final row = _row(context, t, current, playing, titleColor);
+    // Húzható az oldalsáv listáira (a húzással rendezhető listákon nem: ott a fogantyú húz).
+    if (widget.leading != null) return row;
+    return Draggable<Track>(
+      data: t,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        color: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: c.backgroundPopover, borderRadius: BorderRadius.circular(VelaRadius.control), boxShadow: VelaElevation.floating),
+          child: Text(t.title, style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+        ),
+      ),
+      child: row,
+    );
+  }
+
+  Widget _row(BuildContext context, Track t, bool current, bool playing, Color titleColor) {
+    final c = context.vela;
     return ContextMenuArea(
       target: widget.menu ?? () => MenuTarget.track(t, play: widget.onPlay),
       child: MouseRegion(

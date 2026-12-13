@@ -237,6 +237,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artists/{id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hasonló előadók a zenetárból: az előadó számainak átlagos hangzása (az elemzés
+         *     beágyazása) alapján a legközelebbiek. Üres, ha az előadó számai még nincsenek elemezve.
+         */
+        get: operations["similar_artists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -2793,7 +2813,7 @@ export interface components {
         PlaylistSummary: {
             /** @description Szerepel-e rajta a `containsTrack` paraméterben kért szám (csak akkor van megadva). */
             containsTrack?: boolean | null;
-            /** @description Az első (legfeljebb) négy különböző borító a mozaikhoz. */
+            /** @description Az első (legfeljebb) 32 különböző borító a mozaikhoz (a lista sorrendjében). */
             covers: string[];
             /** Format: date-time */
             createdAt: string;
@@ -4057,6 +4077,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    similar_artists: {
+        parameters: {
+            query?: {
+                /** @description 1–30, alapból 12. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Az előadó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistSummary"][];
                 };
             };
         };

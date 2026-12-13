@@ -154,6 +154,11 @@ final artistTracksProvider = FutureProvider.autoDispose.family<List<Track>, int>
   (ref, id) async => (await load(ref, (api) => api.tracks(artistId: id, sort: 'year', limit: 500))).items,
 );
 
+/// Hasonló előadók a zenetárból (az elemzés alapján); üres, ha még nincs elemezve.
+final similarArtistsProvider = FutureProvider.autoDispose.family<List<ArtistSummary>, int>(
+  (ref, id) => load(ref, (api) => api.similarArtists(id)),
+);
+
 final artistLettersProvider = FutureProvider.autoDispose<List<ArtistLetter>>((ref) => load(ref, (api) => api.artistLetters()));
 
 final browseProvider = FutureProvider.autoDispose.family<BrowseResult, String?>((ref, path) => load(ref, (api) => api.browse(path: path)));
