@@ -44,6 +44,15 @@ pub struct Config {
     /// `VELA_ANALYZER_TOKEN`: az elemző tokenje. Ha nincs megadva, a szerver az adatmappában
     /// lévő `analyzer-token` fájlt használja (és létrehozza).
     pub analyzer_token: Option<String>,
+    /// `VELA_UPDATE`: keressen-e új szerververziót a GitHubon (`igen`/`ki`), alapból igen.
+    pub update: bool,
+    /// `VELA_UPDATE_REPO`: a kiadásokat adó GitHub-tároló, alapból `AdamZ11/Vela`.
+    pub update_repo: String,
+    /// `VELA_UPDATER_URL`: Dockerben a frissítő segédtároló címe (pl. `http://frissito:8090`).
+    /// Nélküle a webes admin csak a kézi frissítés parancsát mutatja.
+    pub updater_url: Option<String>,
+    /// `VELA_UPDATER_TOKEN`: a frissítő segédtároló közös titka (a segédtároló ugyanezt kapja).
+    pub updater_token: Option<String>,
 }
 
 pub const DEFAULT_LRCLIB_URL: &str = "https://lrclib.net";
@@ -91,6 +100,20 @@ impl Config {
             None => default_threads,
             Some(v) => v.trim().parse().ok().filter(|n| *n > 0).with_context(|| format!("VELA_SCAN_THREADS: pozitív egész kell, nem „{v}”"))?,
         };
+        let update_repo = get("VELA_UPDATE_REPO").map_or_else(|| crate::update::DEFAULT_REPO.to_owned(), |r| r.trim().to_owned());
+        let valid_repo = update_repo.split_once('/').is_some_and(|(owner, repo)| {
+            let ok = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+            ok(owner) && ok(repo) && repo != ".."
+        });
+        if !valid_repo {
+            bail!("VELA_UPDATE_REPO: tulajdonos/tároló kell (pl. AdamZ11/Vela), nem „{update_repo}”");
+        }
+        let updater_url = get("VELA_UPDATER_URL").map(|u| u.trim().trim_end_matches('/').to_owned());
+        if let Some(u) = &updater_url
+            && !(u.starts_with("http://") || u.starts_with("https://"))
+        {
+            bail!("VELA_UPDATER_URL: http:// vagy https:// cím kell (pl. http://frissito:8090), nem „{u}”");
+        }
         let name = get("VELA_NAME").map_or_else(|| "Vela".to_owned(), |n| n.trim().chars().take(64).collect());
         Ok(Self {
             database_url,
@@ -108,6 +131,10 @@ impl Config {
             musicbrainz_url: get("VELA_MUSICBRAINZ_URL").map_or_else(|| DEFAULT_MUSICBRAINZ_URL.to_owned(), |u| u.trim().to_owned()),
             coverart_url: get("VELA_COVERART_URL").map_or_else(|| DEFAULT_COVERART_URL.to_owned(), |u| u.trim().to_owned()),
             analyzer_token: get("VELA_ANALYZER_TOKEN"),
+            update: yes_no("VELA_UPDATE", get("VELA_UPDATE"), true)?,
+            update_repo,
+            updater_url,
+            updater_token: get("VELA_UPDATER_TOKEN").map(|t| t.trim().to_owned()),
         })
     }
 }
@@ -133,6 +160,26 @@ mod tests {
         assert!(c.scan_threads >= 1);
         assert_eq!((c.name.as_str(), c.web_dir), ("Vela", None));
         assert_eq!((c.ffmpeg, c.mdns), (Some(PathBuf::from("ffmpeg")), true));
+        assert!(c.update);
+        assert_eq!((c.update_repo.as_str(), c.updater_url, c.updater_token), ("AdamZ11/Vela", None, None));
+    }
+
+    #[test]
+    fn parses_update_settings() {
+        let c = config(&[
+            ("DATABASE_URL", "x"),
+            ("VELA_UPDATE", "ki"),
+            ("VELA_UPDATE_REPO", "valaki/vela-fork"),
+            ("VELA_UPDATER_URL", "http://frissito:8090/"),
+            ("VELA_UPDATER_TOKEN", " titok "),
+        ])
+        .unwrap();
+        assert!(!c.update);
+        assert_eq!(c.update_repo, "valaki/vela-fork");
+        assert_eq!((c.updater_url.as_deref(), c.updater_token.as_deref()), (Some("http://frissito:8090"), Some("titok")));
+        assert!(config(&[("DATABASE_URL", "x"), ("VELA_UPDATE_REPO", "nincs-perjel")]).is_err());
+        assert!(config(&[("DATABASE_URL", "x"), ("VELA_UPDATE_REPO", "a/b?c")]).is_err());
+        assert!(config(&[("DATABASE_URL", "x"), ("VELA_UPDATER_URL", "frissito:8090")]).is_err());
     }
 
     #[test]

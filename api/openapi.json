@@ -4520,6 +4520,125 @@
         ]
       }
     },
+    "/api/update": {
+      "get": {
+        "tags": [
+          "Szerver"
+        ],
+        "summary": "A futó és a legújabb verzió, a jegyzet, a frissítés módja és állapota (a legújabb kiadást\nlegfeljebb óránként nézi meg a GitHubon).",
+        "operationId": "update_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateInfo"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Szerver"
+        ],
+        "summary": "A frissítés indítása a legújabb verzióra. A munka a háttérben fut (letöltés, ellenőrzés,\ncsere); a végén a szerver újraindul, ezért a felület a `/api/health` verzióját figyeli.",
+        "operationId": "start_update",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateInfo"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nincs újabb verzió, már fut egy frissítés, vagy itt nem lehet frissíteni",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/update/check": {
+      "post": {
+        "tags": [
+          "Szerver"
+        ],
+        "summary": "A legújabb kiadás megnézése most (a gyorsítótár nélkül).",
+        "operationId": "check_update",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateInfo"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/users": {
       "get": {
         "tags": [
@@ -6663,6 +6782,39 @@
           }
         }
       },
+      "HelperState": {
+        "type": "object",
+        "description": "A Docker-frissítő segédtároló utolsó munkája.",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "description": "`tetlen` | `fut` | `kesz` | `hiba`"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A telepítendő verzió."
+          }
+        }
+      },
       "Home": {
         "type": "object",
         "required": [
@@ -7279,6 +7431,17 @@
           }
         }
       },
+      "Mode": {
+        "type": "string",
+        "description": "Hogyan frissülhet ez a szerver.",
+        "enum": [
+          "binary",
+          "docker",
+          "docker-manual",
+          "unsupported",
+          "disabled"
+        ]
+      },
       "ModelResult": {
         "type": "object",
         "description": "A gépi tanulás eredménye.",
@@ -7660,6 +7823,20 @@
             "description": "Az új ideiglenes jelszó; ha nincs megadva, a szerver generál egyet."
           }
         }
+      },
+      "Phase": {
+        "type": "string",
+        "description": "A frissítés állapota.",
+        "enum": [
+          "idle",
+          "checking",
+          "available",
+          "downloading",
+          "verifying",
+          "installing",
+          "restarting",
+          "error"
+        ]
       },
       "Plan": {
         "type": "object",
@@ -9369,6 +9546,126 @@
           "seenAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "UpdateInfo": {
+        "type": "object",
+        "description": "A frissítés oldal adatai.",
+        "required": [
+          "current",
+          "updateAvailable",
+          "mode",
+          "status"
+        ],
+        "properties": {
+          "checkError": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az utolsó keresés hibája."
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Mikor nézte meg utoljára."
+          },
+          "command": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dockerben, segédtároló nélkül: a kézi frissítés parancsa."
+          },
+          "current": {
+            "type": "string",
+            "description": "A futó verzió."
+          },
+          "helper": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HelperState",
+                "description": "Docker-módban a segédtároló utolsó munkája, ha elérhető."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A legújabb szerverkiadás verziója (ha már sikerült megnézni)."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "modeNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Megjegyzés a módhoz (pl. miért nem cseréli a webes felületet)."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A legújabb kiadás jegyzete (Markdown)."
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "releaseUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A kiadás oldala a GitHubon."
+          },
+          "status": {
+            "$ref": "#/components/schemas/UpdateStatus"
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdateStatus": {
+        "type": "object",
+        "required": [
+          "phase"
+        ],
+        "properties": {
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Magyar nyelvű leírás (hibánál az ok)."
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A letöltés állása (0–100).",
+            "minimum": 0
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
           }
         }
       },

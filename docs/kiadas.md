@@ -93,6 +93,17 @@ A verzió a gyökér `Cargo.toml` `[workspace.package]` részéből jön.
    `vela-server-X.Y.Z-linux-x64.tar.gz`, mellé `.sha256`.
 5. `gh release create server-vX.Y.Z <csomagok> --title "Vela szerver X.Y.Z" --notes-file jegyzet.md --latest=false`
 
+A szerver frissítője (a webes admin Frissítés oldala, `server/src/update.rs`) erre épít, ezért
+ezek ne változzanak:
+
+- a címke `server-vX.Y.Z` (az előzetes és a piszkozat kiadást kihagyja);
+- a csomagnevek `vela-server-X.Y.Z-windows-x64.zip` és `vela-server-X.Y.Z-linux-x64.tar.gz`, mellettük
+  `<név>.sha256` egy sorral: `<sha256> *<név>`;
+- a csomagban a `vela-server-X.Y.Z/` mappa, benne a `vela-server(.exe)` és a `web/` mappa;
+- a Docker-kép `ghcr.io/adamz11/vela-server:X.Y.Z` (a frissítő segédtároló ezt tölti le), és a
+  `:latest` is legyen feltöltve;
+- a jegyzet (Markdown) az admin Frissítés oldalán jelenik meg.
+
 Az elemző (`analyzer`) képét nem töltjük fel: az Essentia AGPL-licences, ezért a compose helyben
 építi.
 

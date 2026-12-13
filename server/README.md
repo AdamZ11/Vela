@@ -333,6 +333,10 @@ a szerverről szól azon az eszközön, amelyik játssza, így a minőség nem r
 | `VELA_COVERART_URL` | `https://coverartarchive.org` | a Cover Art Archive címe a borítókhoz |
 | `VELA_ANALYZER_TOKEN` | – (az adatmappa `analyzer-token` fájlja) | az elemző tokenje; ha nincs megadva, a szerver első induláskor elkészíti |
 | `VELA_MDNS` | `igen` | hirdesse-e magát a helyi hálózaton (mDNS, `_vela._tcp`); Dockerben csak gazdagép-hálózattal működik |
+| `VELA_UPDATE` | `igen` | keressen-e új szerververziót a GitHubon (a webes admin Frissítés oldala); `ki`: nem |
+| `VELA_UPDATE_REPO` | `AdamZ11/Vela` | a kiadásokat adó GitHub-tároló |
+| `VELA_UPDATER_URL` | – | Dockerben a frissítő segédtároló címe (`http://frissito:8090`), lásd `deploy/README.md` |
+| `VELA_UPDATER_TOKEN` | – | a frissítő segédtároló közös titka |
 
 ## Futtatás fejlesztéshez
 
