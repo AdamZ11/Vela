@@ -269,3 +269,149 @@ pub fn probe_capabilities(device_query: Option<&str>, channels: usize) -> Result
     }
     Ok((info, supported))
 }
+
+/// A kimeneti eszköz hardveres hangereje (0,0–1,0), ha a DAC a Windowsnak felkínálja; `None`,
+/// ha nincs ilyen (csak szoftveres lenne, ami kizárólagos módban nem is hat). A hardveres
+/// hangerő a DAC-ban szabályoz: a jel bit-perfect marad.
+pub fn hardware_volume(device_query: Option<&str>) -> Result<Option<f32>> {
+    let (device, _) = find_device(device_query)?;
+    let Some(volume) = endpoint_volume(&device)? else { return Ok(None) };
+    let level = unsafe { volume.GetMasterVolumeLevelScalar() }.map_err(|e| Error::Output(e.to_string()))?;
+    Ok(Some(level.clamp(0.0, 1.0)))
+}
+
+/// A hardveres hangerő beállítása (0,0–1,0). Hibát ad, ha az eszköznek nincs ilyen.
+pub fn set_hardware_volume(device_query: Option<&str>, level: f32) -> Result<()> {
+    let (device, info) = find_device(device_query)?;
+    let volume = endpoint_volume(&device)?.ok_or_else(|| Error::Output(format!("{}: nincs állítható hardveres hangerő", info.name)))?;
+    unsafe { volume.SetMasterVolumeLevelScalar(level.clamp(0.0, 1.0), std::ptr::null()) }.map_err(|e| Error::Output(e.to_string()))
+}
+
+/// Az eszköz hangerő-szolgáltatása, ha a hangerőt hardveresen valósítja meg.
+fn endpoint_volume(device: &Device) -> Result<Option<windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume>> {
+    use windows::Win32::Media::Audio::ENDPOINT_HARDWARE_SUPPORT_VOLUME;
+    use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+    use windows::Win32::System::Com::CLSCTX_ALL;
+    let volume: IAudioEndpointVolume =
+        unsafe { device.as_immdevice().Activate(CLSCTX_ALL, None) }.map_err(|e| Error::Output(e.to_string()))?;
+    let mask = unsafe { volume.QueryHardwareSupport() }.map_err(|e| Error::Output(e.to_string()))?;
+    Ok((mask & ENDPOINT_HARDWARE_SUPPORT_VOLUME != 0).then_some(volume))
+}
+
+/// Milyen eszköz egy kimenet: ebből látszik, külső DAC-e.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeviceKind {
+    /// USB-s hangeszköz (külső DAC, fejhallgató-erősítő, USB-s hangkártya).
+    Usb,
+    /// HDMI/DisplayPort: monitor vagy tévé.
+    Display,
+    /// Optikai vagy koaxiális digitális kimenet.
+    Spdif,
+    Bluetooth,
+    /// Szoftveres (virtuális) eszköz, pl. Steam, VB-Cable.
+    Virtual,
+    /// Beépített hangkártya.
+    Internal,
+}
+
+/// Egy kimenet adatai a választóhoz: fajta és a kizárólagos módban elfogadott legjobb formátum.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceProfile {
+    pub kind: DeviceKind,
+    /// A legnagyobb bit-perfect mintavétel; `None`, ha kizárólagos módban semmit sem fogad.
+    pub max_rate: Option<u32>,
+    /// A legnagyobb érvényes bitmélység.
+    pub max_bits: Option<u16>,
+    /// DSD DoP-pal (24 bit 176,4 kHz-en).
+    pub dop: bool,
+}
+
+impl DeviceProfile {
+    /// Felismert DAC: külső (USB) eszköz, amely kizárólagos módban legalább 88,2 kHz-et fogad.
+    pub fn is_dac(&self) -> bool {
+        self.kind == DeviceKind::Usb && self.max_rate.is_some_and(|r| r >= 88_200)
+    }
+}
+
+/// Az eszköz fajtája és képessége (néhány tucat formátum-próba, ~10–50 ms).
+pub fn device_profile(device_query: Option<&str>) -> Result<DeviceProfile> {
+    let (device, _) = find_device(device_query)?;
+    let kind = device_kind(&device);
+    let (_, list) = probe_capabilities(device_query, 2)?;
+    Ok(DeviceProfile {
+        kind,
+        max_rate: list.iter().map(|(r, _)| *r).max(),
+        max_bits: list.iter().map(|(_, f)| f.valid_bits).max(),
+        dop: list.iter().any(|(r, f)| *r >= 176_400 && f.valid_bits >= 24),
+    })
+}
+
+fn device_kind(device: &Device) -> DeviceKind {
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_EnumeratorName;
+    use windows::Win32::Media::Audio::{DigitalAudioDisplayDevice, PKEY_AudioEndpoint_FormFactor, SPDIF};
+    use windows::Win32::System::Com::STGM_READ;
+    use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc, PropVariantToUInt32};
+
+    let Ok(store) = (unsafe { device.as_immdevice().OpenPropertyStore(STGM_READ) }) else { return DeviceKind::Internal };
+    let enumerator = unsafe {
+        store.GetValue(&PKEY_Device_EnumeratorName).ok().and_then(|mut v| {
+            let s = PropVariantToStringAlloc(&v).ok().and_then(|p| {
+                let s = p.to_string().ok();
+                windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const _));
+                s
+            });
+            let _ = PropVariantClear(&mut v);
+            s
+        })
+    }
+    .unwrap_or_default()
+    .to_uppercase();
+    let form = unsafe {
+        store.GetValue(&PKEY_AudioEndpoint_FormFactor).ok().and_then(|mut v| {
+            let n = PropVariantToUInt32(&v).ok();
+            let _ = PropVariantClear(&mut v);
+            n
+        })
+    };
+    log::debug!("eszköz-busz: {enumerator:?}, alak: {form:?}");
+    classify(&enumerator, form, SPDIF.0 as u32, DigitalAudioDisplayDevice.0 as u32)
+}
+
+/// A fajta a buszból (`USB`, `TUSBAUDIO_ENUM`, `HDAUDIO`, `BTHENUM`, `SWD`/`ROOT`) és a
+/// végpont alakjából.
+fn classify(enumerator: &str, form: Option<u32>, spdif: u32, display: u32) -> DeviceKind {
+    if form == Some(display) {
+        DeviceKind::Display
+    } else if form == Some(spdif) {
+        DeviceKind::Spdif
+    } else if enumerator.contains("USB") {
+        // A szabványos `USB` mellett a gyártói USB-meghajtók (pl. Thesycon: `TUSBAUDIO_ENUM`).
+        DeviceKind::Usb
+    } else if enumerator.starts_with("BTH") {
+        DeviceKind::Bluetooth
+    } else if enumerator.is_empty() || enumerator == "SWD" || enumerator == "ROOT" || enumerator == "SW" {
+        DeviceKind::Virtual
+    } else {
+        DeviceKind::Internal
+    }
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::*;
+
+    #[test]
+    fn classifies_by_bus_and_form_factor() {
+        assert_eq!(classify("USB", Some(3), 8, 9), DeviceKind::Usb);
+        assert_eq!(classify("TUSBAUDIO_ENUM", Some(1), 8, 9), DeviceKind::Usb);
+        assert_eq!(classify("HDAUDIO", Some(9), 8, 9), DeviceKind::Display);
+        assert_eq!(classify("HDAUDIO", Some(8), 8, 9), DeviceKind::Spdif);
+        assert_eq!(classify("HDAUDIO", Some(1), 8, 9), DeviceKind::Internal);
+        assert_eq!(classify("BTHHFENUM", None, 8, 9), DeviceKind::Bluetooth);
+        assert_eq!(classify("SWD", Some(1), 8, 9), DeviceKind::Virtual);
+        let p = DeviceProfile { kind: DeviceKind::Usb, max_rate: Some(768_000), max_bits: Some(32), dop: true };
+        assert!(p.is_dac());
+        assert!(!DeviceProfile { max_rate: Some(48_000), ..p.clone() }.is_dac());
+        assert!(!DeviceProfile { kind: DeviceKind::Display, ..p }.is_dac());
+    }
+}

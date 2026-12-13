@@ -31,6 +31,17 @@ final devicesProvider = FutureProvider.autoDispose<List<AudioDevice>>(
   (ref) => ref.watch(mediaLibraryProvider).listDevices(),
 );
 
+/// Egy kimenet fajtája és képessége (felismert DAC?); eszközönként egyszer méri fel.
+final deviceProfileProvider = FutureProvider.family<DeviceProfile, String>(
+  (ref, id) => ref.watch(mediaLibraryProvider).deviceProfile(id),
+);
+
+/// A választott kimenet hardveres hangereje (0–1); `null`: a DAC gombjával állítható.
+final deviceVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
+  final id = ref.watch(outputSettingsProvider.select((s) => s.deviceId));
+  return ref.watch(mediaLibraryProvider).deviceVolume(id);
+});
+
 /// Egy szám a sorban: helyi fájl, vagy a szerver száma (ekkor a [location] a stream címe).
 @immutable
 final class QueueItem {

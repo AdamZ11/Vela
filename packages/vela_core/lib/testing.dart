@@ -103,6 +103,17 @@ class FakeLibrary implements MediaLibrary {
         AudioDevice(id: 'btr', name: 'Hangszórók (FiiO BTR17)', isDefault: false, asio: false),
         AudioDevice(id: 'asio:FiiO ASIO Driver', name: 'FiiO ASIO Driver', isDefault: false, asio: true),
       ];
+  @override
+  Future<DeviceProfile> deviceProfile(String device) async => device == 'btr'
+      ? const DeviceProfile(kind: 'usb', dac: true, maxRate: 768000, maxBits: 32, dop: true)
+      : const DeviceProfile(kind: 'internal', dac: false, maxRate: 192000, maxBits: 24, dop: false);
+
+  /// A hardveres hangerő (`null`: nincs, a DAC gombjával).
+  double? volume;
+  @override
+  Future<double?> deviceVolume(String? device) async => volume;
+  @override
+  Future<void> setDeviceVolume(String? device, double level) async => volume = level;
 }
 
 TrackMeta meta(String path, {String? title, String? artist, String? album, SourceFormat? format}) => TrackMeta(

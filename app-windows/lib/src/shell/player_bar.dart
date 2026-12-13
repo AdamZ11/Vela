@@ -12,6 +12,7 @@ import '../now_playing/signal_popup.dart';
 import 'automix_pill.dart';
 import 'connect_pill.dart';
 import 'nav.dart';
+import 'output_picker.dart';
 import 'queue_panel.dart';
 
 /// A lejátszósáv (P2): a szóló szám, vezérlők, folyamatjelző, minőség és jelút.
@@ -21,12 +22,27 @@ class PlayerBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final item = ref.watch(playerProvider.select((s) => s.current));
+    // Borítófény: a sáv bal fele a borító színét kapja, jobbra a sötét üvegbe olvad.
+    final glow = item == null ? null : ref.watch(queueItemColorProvider(item));
     return GlassPanel(
       radius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s4, vertical: VelaSpace.s2),
-      child: SizedBox(
-        height: 72,
-        child: item == null ? const _Idle() : _Playing(item: item),
+      padding: EdgeInsets.zero,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: glow == null
+              ? null
+              : LinearGradient(
+                  colors: [glow.withValues(alpha: 0.42), glow.withValues(alpha: 0.10), Colors.transparent],
+                  stops: const [0, 0.38, 0.75],
+                ),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (item != null) const _EdgeSeek(),
+          Padding(
+            padding: EdgeInsets.fromLTRB(VelaSpace.s4, item == null ? VelaSpace.s2 : VelaSpace.s2 - 4, VelaSpace.s4, VelaSpace.s2),
+            child: SizedBox(height: 72, child: item == null ? const _Idle() : _Playing(item: item)),
+          ),
+        ]),
       ),
     );
   }
@@ -62,7 +78,6 @@ class _Playing extends ConsumerWidget {
     final favs = ref.watch(favoritesProvider).value;
     final fav = track != null && (favs?.tracks.contains(track.id) ?? false);
 
-    final automix = ref.watch(automixSettingsProvider.select((a) => a.on)) ? automixHighlight(s) : null;
     final source = s.source ?? view.format;
     final (chip, tone) = source != null
         ? (shortResolution(source), toneOf(source))
@@ -137,6 +152,8 @@ class _Playing extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    _Time(s.position),
+                    const SizedBox(width: VelaSpace.s3),
                     VelaIconButton(
                       icon: VelaIcons.shuffle,
                       label: s.shuffle ? 'Keverés kikapcsolása' : 'Keverés',
@@ -154,23 +171,10 @@ class _Playing extends ConsumerWidget {
                     const SizedBox(width: VelaSpace.s2),
                     const VelaIconButton(icon: VelaIcons.repeat, label: 'Ismétlés – hamarosan', size: 34, iconSize: 17),
                     const SizedBox(width: VelaSpace.s3),
+                    _Time(s.duration ?? view.duration),
+                    const SizedBox(width: VelaSpace.s4),
                     const AutomixPill(),
                   ],
-                ),
-                SizedBox(
-                  height: 30,
-                  child: OverflowBox(
-                    maxHeight: 40,
-                    alignment: Alignment.topCenter,
-                    child: VelaSeekBar(
-                      position: s.position,
-                      duration: s.duration ?? view.duration,
-                      onSeek: player.seek,
-                      timeLabel: formatTime,
-                      highlight: automix?.$1,
-                      highlightStrong: automix?.$2 ?? false,
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -180,16 +184,33 @@ class _Playing extends ConsumerWidget {
         const SizedBox(width: VelaSpace.s4),
         // Jobbra: minőség, jelút, eszköz, sor (távvezérléskor a szóló eszköz neve is).
         SizedBox(
-          width: s.remote == null ? side : side + 60,
+          width: s.remote == null ? side + 150 : side + 60,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (chip.isNotEmpty) VersionChip(child: FormatTag(chip, tone: tone)),
-              if (view.chips.any((c) => c.$2 == TagTone.mqa)) ...[const SizedBox(width: VelaSpace.s2), const MqaTag()],
-              if (verdictText.isNotEmpty || s.remote?.format != null) ...[
-                const SizedBox(width: VelaSpace.s2),
-                const Flexible(child: VerdictChip()),
-              ],
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s2, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.28),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.borderSubtle),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (chip.isNotEmpty) VersionChip(child: FormatTag(chip, tone: tone)),
+                    if (view.chips.any((c) => c.$2 == TagTone.mqa)) ...[const SizedBox(width: VelaSpace.s2), const MqaTag()],
+                    if (verdictText.isNotEmpty || s.remote?.format != null) ...[
+                      const SizedBox(width: VelaSpace.s2),
+                      const Flexible(child: VerdictChip()),
+                    ],
+                    if (s.remote == null) ...[
+                      const SizedBox(width: VelaSpace.s1),
+                      const Flexible(child: _OutputButton()),
+                      const VolumeControl(width: 80),
+                    ],
+                  ]),
+                ),
+              ),
               const SizedBox(width: VelaSpace.s2),
               const ConnectPill(),
               const SizedBox(width: VelaSpace.s1),
@@ -288,6 +309,134 @@ class _VersionChipState extends ConsumerState<VersionChip> {
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(onTap: () => _menu.isOpen ? _menu.close() : _menu.open(), child: widget.child),
+        ),
+      ),
+    );
+  }
+}
+
+/// Idő a vezérlők két oldalán (a szám eleje / hossza).
+class _Time extends StatelessWidget {
+  const _Time(this.value);
+  final Duration? value;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 40,
+        child: Text(value == null ? '–:––' : formatTime(value!),
+            textAlign: TextAlign.center, style: VelaTypography.mono.copyWith(fontSize: 11.5, color: context.vela.textMuted)),
+      );
+}
+
+/// Az idősáv a sáv felső élén: vékony, rámutatva vastagabb; kattintásra vagy húzásra teker.
+class _EdgeSeek extends ConsumerStatefulWidget {
+  const _EdgeSeek();
+
+  @override
+  ConsumerState<_EdgeSeek> createState() => _EdgeSeekState();
+}
+
+class _EdgeSeekState extends ConsumerState<_EdgeSeek> {
+  bool _hover = false;
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final (pos, dur) = ref.watch(playerProvider.select((s) => (s.position, s.duration)));
+    // Az Automix átúszása borostyánnal (átúszás közben erősebben), mint a Most szól idősávján.
+    final automix = ref.watch(automixSettingsProvider.select((a) => a.on)) ? automixHighlight(ref.watch(playerProvider)) : null;
+    final total = dur?.inMilliseconds ?? 0;
+    final frac = _drag ?? (total > 0 ? (pos.inMilliseconds / total).clamp(0.0, 1.0) : 0.0);
+    void seekTo(double x, double width) {
+      if (total <= 0 || width <= 0) return;
+      ref.read(playerProvider.notifier).seek(Duration(milliseconds: ((x / width).clamp(0.0, 1.0) * total).round()));
+    }
+
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth;
+      return Semantics(
+        slider: true,
+        label: 'Idősáv',
+        value: '${formatTime(pos)} / ${dur == null ? '–' : formatTime(dur)}',
+        child: MouseRegion(
+          cursor: total > 0 ? SystemMouseCursors.click : MouseCursor.defer,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (d) => seekTo(d.localPosition.dx, w),
+            onHorizontalDragUpdate: (d) => setState(() => _drag = (d.localPosition.dx / w).clamp(0.0, 1.0)),
+            onHorizontalDragEnd: (_) {
+              if (_drag != null) seekTo(_drag! * w, w);
+              setState(() => _drag = null);
+            },
+            child: SizedBox(
+              height: 10,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  height: _hover || _drag != null ? 5 : 3,
+                  color: c.textPrimary.withValues(alpha: 0.10),
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (automix case ((final a, final b), final strong))
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: b.clamp(0.0, 1.0),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FractionallySizedBox(
+                            widthFactor: b <= 0 ? 0 : ((b - a) / b).clamp(0.0, 1.0),
+                            child: ColoredBox(color: c.brandAmber.withValues(alpha: strong ? 0.7 : 0.35)),
+                          ),
+                        ),
+                      ),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: frac,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(gradient: LinearGradient(colors: [c.actionAccent, c.textPrimary])),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// A kimenetválasztó gomb a sávon: DAC-ikon (felismert DAC-nál aranyszínű), név, nyíl.
+class _OutputButton extends ConsumerWidget {
+  const _OutputButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final dac = outputIsDac(ref);
+    final name = outputName(ref);
+    return OutputMenu(
+      builder: (context, controller) => Tooltip(
+        message: 'Kimeneti eszköz',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => controller.isOpen ? controller.close() : controller.open(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s2, vertical: 5),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              VelaSvgIcon(VelaIcons.dac, size: 15, color: dac ? c.qualityHires : c.textSecondary),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textPrimary)),
+              ),
+              const SizedBox(width: 2),
+              VelaSvgIcon(VelaIcons.chevronDown, size: 13, color: c.textMuted),
+            ]),
+          ),
         ),
       ),
     );

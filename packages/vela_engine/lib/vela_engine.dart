@@ -7,5 +7,5 @@ export 'src/engine.dart';
 export 'src/events.dart';
 export 'src/labels.dart';
 export 'src/rust/api/discovery.dart' show FoundServer, discoverServers;
-export 'src/rust/api/library.dart' show AudioDevice, SourceFormat, TrackMeta;
+export 'src/rust/api/library.dart' show AudioDevice, DeviceProfile, SourceFormat, TrackMeta;
 export 'src/rust/api/player.dart' show AutomixTransition, OutputFormat, PathVerdict, PlaybackState;
