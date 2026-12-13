@@ -6,6 +6,8 @@ Vela a szerverről szolgálja ki az appoknak, és **bit-perfect** módon juttatj
 
 ## Részek és letöltés
 
+**Weboldal: [adamz11.github.io/Vela](https://adamz11.github.io/Vela/)**
+
 Egy tároló, három külön kiadású rész. Mindegyiknek saját címkéje és kiadása van a
 [Kiadások](https://github.com/AdamZ11/Vela/releases) oldalon.
 
@@ -52,6 +54,7 @@ Egy tároló, három külön kiadású rész. Mindegyiknek saját címkéje és 
 | [`deploy/`](deploy/) | docker compose, példa konfiguráció | Docker |
 | [`design/`](design/) | arculati csomag és design tokenek | |
 | [`docs/`](docs/) | döntések, kiadás menete | |
+| [`site/`](site/) | a bemutatkozó weboldal (GitHub Pages) | HTML, CSS, JS |
 | [`tools/`](tools/) | fejlesztői eszközök (pl. token generátor) | Python |
 
 ## Fejlesztőknek
