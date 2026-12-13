@@ -41,11 +41,48 @@ final dacInfoProvider = FutureProvider.autoDispose.family<List<DacInfoRow>, Stri
   (ref, id) => ref.watch(mediaLibraryProvider).dacInfo(id),
 );
 
-/// A választott kimenet hardveres hangereje (0–1); `null`: a DAC gombjával állítható.
-final deviceVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
+/// A választott kimenet hardveres hangereje (0–1); `null`: a DAC gombjával állítható. Amíg
+/// valami figyeli, rendszeresen újra lekérdezi, így a DAC saját gombjával vagy a Windows
+/// hangerőjével állított érték is látszik.
+final deviceVolumeProvider = StreamProvider.autoDispose<double?>((ref) {
   final id = ref.watch(outputSettingsProvider.select((s) => s.deviceId));
-  return ref.watch(mediaLibraryProvider).deviceVolume(id);
+  return pollDeviceVolume(ref, ref.watch(mediaLibraryProvider), id);
 });
+
+/// Milyen gyakran kérdezi le a DAC hangerejét, amíg látszik.
+const deviceVolumePollInterval = Duration(milliseconds: 700);
+
+/// A [device] hardveres hangereje folyamként: az elsőt azonnal, utána csak a változást adja.
+/// A lekérdezés a provider megszűnésekor leáll.
+Stream<double?> pollDeviceVolume(Ref ref, MediaLibrary library, String? device) {
+  final out = StreamController<double?>();
+  double? last;
+  var sent = false;
+  var busy = false;
+  Future<void> poll() async {
+    if (busy) return;
+    busy = true;
+    double? v;
+    try {
+      v = await library.deviceVolume(device);
+    } on Object {
+      v = null;
+    }
+    busy = false;
+    if (out.isClosed || (sent && v == last)) return;
+    sent = true;
+    last = v;
+    out.add(v);
+  }
+
+  unawaited(poll());
+  final timer = Timer.periodic(deviceVolumePollInterval, (_) => poll());
+  ref.onDispose(() {
+    timer.cancel();
+    out.close();
+  });
+  return out.stream;
+}
 
 /// Egy szám a sorban: helyi fájl, vagy a szerver száma (ekkor a [location] a stream címe).
 @immutable

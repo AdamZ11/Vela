@@ -37,6 +37,8 @@ pub struct PathFacts {
     pub eq_active: bool,
     pub replaygain_active: bool,
     pub automix_transition: bool,
+    /// Többcsatornás forrás lekeverve: (forrás, kimenet) csatornaszám.
+    pub downmix: Option<(u16, u16)>,
 }
 
 /// Miért nem bit-perfect a lejátszás.
@@ -45,6 +47,7 @@ pub enum Reason {
     SharedMode,
     Resampled { from: u32, to: u32 },
     BitDepthReduced { from: u32, to: u32 },
+    Downmix { from: u16, to: u16 },
     SoftwareVolume,
     Equalizer,
     ReplayGain,
@@ -60,6 +63,7 @@ impl fmt::Display for Reason {
             Reason::SharedMode => write!(f, "Megosztott mód"),
             Reason::Resampled { from, to } => write!(f, "Átmintavételezve · {} → {} Hz", from, to),
             Reason::BitDepthReduced { from, to } => write!(f, "Bitmélység csökkentve · {from} → {to} bit"),
+            Reason::Downmix { from, to } => write!(f, "Lekeverés · {} → {}", channel_layout(*from), channel_layout(*to)),
             Reason::SoftwareVolume => write!(f, "Szoftveres hangerő"),
             Reason::Equalizer => write!(f, "EQ aktív"),
             Reason::ReplayGain => write!(f, "Hangerő-kiegyenlítés"),
@@ -67,6 +71,17 @@ impl fmt::Display for Reason {
             Reason::DsdConvertedToPcm => write!(f, "DSD → PCM"),
             Reason::Bluetooth { codec } => write!(f, "Bluetooth · {codec}"),
         }
+    }
+}
+
+/// A csatornaszám szokásos neve (6 → „5.1”).
+fn channel_layout(channels: u16) -> String {
+    match channels {
+        1 => "mono".into(),
+        2 => "2.0".into(),
+        6 => "5.1".into(),
+        8 => "7.1".into(),
+        n => format!("{n} csatorna"),
     }
 }
 
@@ -104,7 +119,9 @@ pub fn evaluate(facts: &PathFacts) -> Verdict {
             if *rate != facts.source_rate {
                 reasons.push(Reason::Resampled { from: facts.source_rate, to: *rate });
             }
-            if valid_bits < bits {
+            if let Some((from, to)) = facts.downmix {
+                reasons.push(Reason::Downmix { from, to });
+            } else if valid_bits < bits {
                 reasons.push(Reason::BitDepthReduced { from: *bits, to: *valid_bits });
             }
         }
@@ -146,6 +163,7 @@ mod tests {
             eq_active: false,
             replaygain_active: false,
             automix_transition: false,
+            downmix: None,
         }
     }
 

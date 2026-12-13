@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use crate::dsd::testfiles;
-use crate::output::feeder::tests::{noise, temp_file, wav};
+use crate::output::feeder::tests::{noise, temp_file, wav, wav_multi};
 use crate::output::memory::{MemoryBackend, Recorded};
 use crate::pack::{self, DeviceFormat};
 
@@ -774,4 +774,49 @@ fn seeking_during_a_transition_restores_the_path() {
     h.wait("jelút", |e| matches!(e, Event::PathChanged { .. }));
     assert_eq!(h.verdicts().last().unwrap(), &(1, "Bit-perfect".to_string()));
     assert!(h.seeks().iter().any(|(i, s)| *i == 1 && (s - 2.5).abs() < 0.01));
+}
+
+#[test]
+fn surround_source_is_downmixed_in_exclusive_mode_on_a_stereo_device() {
+    // 5.1-es, 32 bites forrás sztereó eszközön: nem a rendszer keverőjén át (megosztott mód),
+    // hanem a motor keveri le, kizárólagos módban, és a jelút ezt jelzi.
+    let rate = 48_000u32;
+    let frames = rate as usize / 2;
+    let mut s = Vec::with_capacity(frames * 6);
+    for i in 0..frames {
+        let v = ((i % 200) as i32 - 100) << 20;
+        // FL FR FC LFE BL BR: csak a bal első és a középső szól.
+        s.extend_from_slice(&[v, 0, v, 1 << 30, 0, 0]);
+    }
+    let file = temp_file("player-surround.wav", &wav_multi(rate, 32, 6, &s));
+    let mut mem = MemoryBackend::new();
+    mem.max_channels = Some(2);
+    let (player, events) = Player::new(Arc::new(mem.clone()), PlayerConfig::default());
+    player.load(vec![file], 0);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut verdict = None;
+    loop {
+        match events.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(Event::TrackStarted { verdict: v, .. }) => verdict = Some(v),
+            Ok(Event::State(PlayState::Ended)) => break,
+            Ok(_) => {}
+            Err(e) => panic!("nem ért véget: {e:?}"),
+        }
+    }
+    let opened = mem.opens();
+    assert_eq!(opened.len(), 1);
+    let f = opened[0];
+    assert_eq!((f.channels, f.downmix_from, f.shared), (2, Some(6), false), "{f}");
+    let v = verdict.expect("indult");
+    assert!(v.reasons.iter().any(|r| matches!(r, crate::bitperfect::Reason::Downmix { from: 6, to: 2 })), "{:?}", v.reasons);
+    assert!(!v.reasons.contains(&crate::bitperfect::Reason::SharedMode));
+    let got = pack::unpack(&mem.bytes(), u32::from(f.format.valid_bits), f.format);
+    assert_eq!(got.len(), frames * 2, "sztereó keretek");
+    // Bal: (FL + 0,707·FC) / 2,414, 32 → 24 bit; jobb: 0,707·FC / 2,414. Az LFE kimarad.
+    let h = std::f64::consts::FRAC_1_SQRT_2;
+    for (i, pair) in got.as_chunks::<2>().0.iter().enumerate().step_by(997) {
+        let v = f64::from(((i % 200) as i32 - 100) << 20) / 256.0;
+        let (l, r) = ((v * (1.0 + h) / (1.0 + 2.0 * h)).round() as i32, (v * h / (1.0 + 2.0 * h)).round() as i32);
+        assert!((pair[0] - l).abs() <= 1 && (pair[1] - r).abs() <= 1, "{i}: {pair:?} != [{l}, {r}]");
+    }
 }
