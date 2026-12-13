@@ -4,6 +4,7 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use vela_engine::meta::{self, Cover, Tags};
+use vela_engine::mqa::{self, Mqa};
 
 use super::group::{AudioFile, Release, group};
 use super::walk::ReleaseDir;
@@ -45,13 +46,20 @@ pub struct ReadRelease {
     pub failed: Vec<(PathBuf, String)>,
 }
 
+/// A jelben ennyi másodpercig keresi az MQA szinkronszavát (ha a címke nem árulja el).
+const MQA_SCAN_SECS: f64 = 8.0;
+
 /// Beolvassa a mappa minden hangfájlját, és albumverziókba rendezi.
 pub fn read_release(dir: ReleaseDir) -> ReadRelease {
     let mut files = Vec::with_capacity(dir.files.len());
     let mut failed = Vec::new();
     for f in &dir.files {
-        let stream = match vela_engine::open(&f.path) {
-            Ok(source) => source.info().clone(),
+        let (stream, mqa) = match vela_engine::open(&f.path) {
+            Ok(mut source) => {
+                let stream = source.info().clone();
+                let mqa = mqa::from_tags(&f.path).or_else(|| mqa::detect(source.as_mut(), MQA_SCAN_SECS).then(Mqa::default));
+                (stream, mqa)
+            }
             Err(e) => {
                 failed.push((f.path.clone(), explain(&f.path, &e.to_string())));
                 continue;
@@ -62,7 +70,7 @@ pub fn read_release(dir: ReleaseDir) -> ReadRelease {
             Tags::default()
         });
         let tagged = Tags { cover: None, ..tags.clone() } != Tags::default();
-        files.push(AudioFile { path: f.path.clone(), size: f.size, modified: f.modified, tags, tagged, stream });
+        files.push(AudioFile { path: f.path.clone(), size: f.size, modified: f.modified, tags, tagged, stream, mqa });
     }
 
     let releases = group(&dir.dir, &files)

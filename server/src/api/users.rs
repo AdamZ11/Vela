@@ -153,6 +153,9 @@ pub async fn update(
         sqlx::query!("DELETE FROM sessions WHERE user_id = $1", id).execute(&mut *tx).await?;
     }
     tx.commit().await?;
+    if body.disabled == Some(true) {
+        s.connect.kick_user(id, None);
+    }
     Ok(Json(load_user(&s.pool, id).await?))
 }
 
@@ -181,6 +184,7 @@ pub async fn reset_password(
         auth::check_password(p, &user.username).map_err(|e| ApiError::bad_request("weak_password", e))?;
     }
     let temporary_password = auth::set_temporary_password(&s.pool, id, password).await.map_err(ApiError::internal)?;
+    s.connect.kick_user(id, None);
     tracing::info!("új ideiglenes jelszó: {}", user.username);
     Ok(Json(TemporaryPassword { temporary_password }))
 }
@@ -207,6 +211,7 @@ pub async fn delete(State(s): State<AppState>, Extension(me): Extension<CurrentU
     }
     sqlx::query!("DELETE FROM users WHERE id = $1", id).execute(&mut *tx).await?;
     tx.commit().await?;
+    s.connect.kick_user(id, None);
     Ok(StatusCode::NO_CONTENT)
 }
 

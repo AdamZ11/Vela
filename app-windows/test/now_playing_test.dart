@@ -206,6 +206,21 @@ void main() {
     expect(find.text('Nem játszható: 02 Só és szél.dsf – Hibás fájl'), findsOneWidget);
   });
 
+  testWidgets('kimenetválasztó: a felismert DAC arany kártyán, a többi a fajtájával', (tester) async {
+    await start(tester);
+    await openAndStart(tester);
+    await tester.tap(find.byTooltip('Kimeneti eszköz és szünet'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(InkWell), matching: find.text('FiiO BTR17')), findsOneWidget);
+    expect(find.text('USB DAC'), findsOneWidget);
+    expect(find.text('768 kHz · 32 bit'), findsOneWidget);
+    expect(find.text('DSD'), findsWidgets);
+    expect(find.text('192 kHz-ig · alapértelmezett'), findsOneWidget, reason: 'a beépített hangszóró a csúcsával');
+    await tester.tap(find.text('USB DAC'));
+    await tester.pumpAndSettle();
+    expect(container.read(outputSettingsProvider).deviceId, 'btr');
+  });
+
   testWidgets('másik DAC: a régi lejátszó elenged, az új ugyanonnan folytatja', (tester) async {
     await start(tester);
     await openAndStart(tester);

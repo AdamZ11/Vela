@@ -286,6 +286,12 @@ fn caps(device: Option<&str>, channels: usize) -> Result<()> {
         let fmts: Vec<String> = list.iter().filter(|(r, _)| *r == rate).map(|(_, f)| f.label()).collect();
         println!("  {:>9} Hz: {}", rate, fmts.join(", "));
     }
+    let profile = vela_engine::output::wasapi::device_profile(device)?;
+    println!("  fajta: {:?}{}", profile.kind, if profile.is_dac() { " · felismert DAC" } else { "" });
+    match vela_engine::output::wasapi::hardware_volume(device)? {
+        Some(v) => println!("  hardveres hangerő: {:.0}%", v * 100.0),
+        None => println!("  hardveres hangerő: nincs (a DAC gombjával)"),
+    }
     Ok(())
 }
 

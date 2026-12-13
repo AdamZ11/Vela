@@ -16,6 +16,7 @@ TagTone toneOfServer(api.Quality q) => switch (q) {
       api.Quality.dsd => TagTone.dsd,
       api.Quality.cd => TagTone.cd,
       api.Quality.lossy => TagTone.lossy,
+      api.Quality.mqa => TagTone.mqa,
     };
 
 /// Rövid felbontás a sávokon: `24/96`, `16/44,1`, `DSD128`.
@@ -39,6 +40,7 @@ final class TrackView {
     this.duration,
     this.details = const [],
     this.unplayable = false,
+    this.explicit = false,
   });
 
   final String title;
@@ -56,6 +58,16 @@ final class TrackView {
   /// A Fájl fül sorai (név, érték).
   final List<(String, String)> details;
   final bool unplayable;
+
+  /// Szókimondó tartalom (EXPLICIT).
+  final bool explicit;
+}
+
+/// Az MQA leírása a Fájl fülön: `eredetileg 192 kHz · a DAC bontja ki`.
+String mqaDescription(int? originalRate) {
+  final rate = originalRate == null ? null : originalRate / 1000;
+  final shown = rate == null ? null : (rate == rate.roundToDouble() ? '${rate.round()}' : rate.toStringAsFixed(1).replaceAll('.', ','));
+  return [if (shown != null) 'eredetileg $shown kHz', 'a DAC bontja ki, ha bit-perfect kapja'].join(' · ');
 }
 
 final trackViewProvider = Provider.autoDispose.family<TrackView, QueueItem>((ref, item) {
@@ -66,7 +78,12 @@ final trackViewProvider = Provider.autoDispose.family<TrackView, QueueItem>((ref
       artist: track.shownArtist,
       album: track.albumTitle,
       cover: ref.watch(coverImageProvider((track.cover, 512))),
-      chips: [(track.resolution, toneOfServer(track.quality)), if (track.codecLabel != track.resolution) (track.codecLabel, TagTone.neutral)],
+      chips: [
+        (track.resolution, toneOfServer(track.quality)),
+        if (track.codecLabel != track.resolution) (track.codecLabel, TagTone.neutral),
+        if (track.mqa) ('MQA', TagTone.mqa),
+      ],
+      explicit: track.explicit,
       duration: track.duration,
       details: [
         ('Fájl', track.fileName),
@@ -74,6 +91,7 @@ final trackViewProvider = Provider.autoDispose.family<TrackView, QueueItem>((ref
         ('Album', '${track.albumTitle} · ${track.albumArtist}'),
         if (track.year != null) ('Év', '${track.year}'),
         if (track.trackNo != null) ('Sorszám', [track.trackNo, if (track.discNo != null) '${track.discNo}. lemez'].join(' · ')),
+        if (track.mqa) ('MQA', mqaDescription(track.mqaOriginalRate)),
         ('Forrás', 'a szerverről'),
       ],
     );

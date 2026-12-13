@@ -15,6 +15,7 @@ public class VelaEnginePlugin implements FlutterPlugin {
     @Override
     public void onAttachedToEngine(FlutterPluginBinding binding) {
         VelaUsbAudio.init(binding.getApplicationContext());
+        VelaUsbDirect.init(binding.getApplicationContext());
         synchronized (VelaEnginePlugin.class) {
             if (loaded) return;
             try {

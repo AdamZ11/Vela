@@ -94,6 +94,22 @@ void main() {
     expect(a.releaseType, ReleaseType.album, reason: 'régi szervernél is album');
     final ep = AlbumSummary.fromJson({..._album(2), 'releaseType': 'single'});
     expect((ep.releaseType, ep.releaseType.label, ep.releaseType.group.title), (ReleaseType.single, 'Kislemez', 'EP-k és kislemezek'));
+    expect((a.mqa, a.explicit), (false, false), reason: 'régi szervernél nincs jelölés');
+  });
+
+  test('MQA és EXPLICIT: a mezők és a külön MQA-lista', () async {
+    late http.Request seen;
+    final c = VelaClient(_base, token: 'tok', httpClient: MockClient((r) async {
+      seen = r;
+      return _json({'items': [{..._album(3), 'mqa': true, 'explicit': true}], 'total': 1});
+    }));
+    final page = await c.albums(quality: Quality.mqa);
+    expect(seen.url.queryParameters['quality'], 'mqa');
+    expect((page.items.single.mqa, page.items.single.explicit), (true, true));
+    final t = Track.fromJson({..._track(7), 'mqa': true, 'mqaOriginalRate': 352800, 'explicit': true});
+    expect((t.mqa, t.mqaOriginalRate, t.explicit), (true, 352800, true));
+    expect(Quality.parse('mqa'), Quality.lossy, reason: 'a szám minősége sosem MQA');
+    expect(Quality.mqa.label, 'MQA');
   });
 
   test('a szerver hibája magyar üzenettel jön vissza', () async {

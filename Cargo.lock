@@ -3486,6 +3486,7 @@ version = "0.1.0"
 dependencies = [
  "cc",
  "flacenc",
+ "libc",
  "lofty",
  "log",
  "md-5 0.11.0",
@@ -3494,6 +3495,7 @@ dependencies = [
  "thiserror 2.0.21",
  "ureq",
  "wasapi",
+ "windows",
 ]
 
 [[package]]
@@ -3555,6 +3557,7 @@ dependencies = [
 name = "vela_engine_bridge"
 version = "0.1.0"
 dependencies = [
+ "android_logger",
  "anyhow",
  "flutter_rust_bridge",
  "jni",

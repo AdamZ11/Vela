@@ -155,6 +155,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               (Quality.dsd, Color(0xFF6A4FB0)),
               (Quality.cd, Color(0xFF2F6F8F)),
               (Quality.lossy, Color(0xFF5A5A66)),
+              (Quality.mqa, Color(0xFF1F7A70)),
             ])
               _QualityTile(quality: q, color: color),
           ],

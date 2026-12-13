@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- USB hangeszközök (Audio Class, AudioStreaming): csatlakoztatáskor a Vela felajánlható. -->
+<resources>
+    <usb-device class="1" subclass="2" />
+</resources>

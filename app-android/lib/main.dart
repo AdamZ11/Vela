@@ -28,6 +28,8 @@ Future<void> main() async {
   ]);
   // A hálózat típusát folyamatosan figyeljük (a következő szám már ehhez igazodik).
   container.listen(networkKindProvider, (_, _) {});
+  // A saját USB-meghajtó beállítása a motornak (az első szám előtt).
+  container.read(usbDirectProvider);
   unawaited(startMediaSession(container).catchError((Object e) => debugPrint('Médiavezérlők: $e')));
   runApp(UncontrolledProviderScope(container: container, child: const VelaApp()));
 }

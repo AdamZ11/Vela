@@ -49,4 +49,18 @@ void main() {
     expect(taps, 2);
     expect(find.byTooltip('Szünet'), findsOneWidget);
   });
+
+  testWidgets('MQA-jelvény és EXPLICIT-jel', (tester) async {
+    await tester.pumpWidget(_app(const Row(children: [MqaTag(), ExplicitMark()])));
+    expect(find.text('MQA'), findsOneWidget);
+    expect(find.text('E'), findsOneWidget);
+    expect(find.bySemanticsLabel('Szókimondó'), findsOneWidget);
+  });
+
+  test('Connect-ikon pulzálás: mindig pontosan egy ív világít', () {
+    final steps = [for (var i = 0; i < 100; i++) connectPulseArc(i / 100)];
+    expect(steps.toSet(), {0, 1, 2});
+    expect(connectPulseArc(0.999), 2);
+    expect(connectPulseArc(1), 2);
+  });
 }

@@ -249,6 +249,7 @@ class _ControlBar extends ConsumerWidget {
           Expanded(
             child: Row(children: [
               if (chip.isNotEmpty) ...[FormatTag(chip, tone: tone), const SizedBox(width: VelaSpace.s2)],
+              if (view.chips.any((c) => c.$2 == TagTone.mqa)) ...[const MqaTag(), const SizedBox(width: VelaSpace.s2)],
               const Flexible(child: VerdictChip(color: Color(0xFFD4D4D8))),
             ]),
           ),

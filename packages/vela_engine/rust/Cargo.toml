@@ -35,6 +35,8 @@ windows = { version = "0.62", features = [
 # Androidon a bit-perfect USB-lejátszás rendszeroldali része Java (AudioManager); JNI-n át hívjuk.
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
+# A motor naplója a logcatbe („Vela” címkével).
+android_logger = "0.15"
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vela_api/vela_api.dart' as api;
@@ -103,6 +104,21 @@ class FakeLibrary implements MediaLibrary {
         AudioDevice(id: 'btr', name: 'Hangszórók (FiiO BTR17)', isDefault: false, asio: false),
         AudioDevice(id: 'asio:FiiO ASIO Driver', name: 'FiiO ASIO Driver', isDefault: false, asio: true),
       ];
+  @override
+  Future<DeviceProfile> deviceProfile(String device) async => device == 'btr'
+      ? const DeviceProfile(kind: 'usb', dac: true, maxRate: 768000, maxBits: 32, dop: true)
+      : const DeviceProfile(kind: 'internal', dac: false, maxRate: 192000, maxBits: 24, dop: false);
+
+  /// A hardveres hangerő (`null`: nincs, a DAC gombjával).
+  double? volume;
+  @override
+  Future<double?> deviceVolume(String? device) async => volume;
+  @override
+  Future<void> setDeviceVolume(String? device, double level) async => volume = level;
+  @override
+  Future<List<DacInfoRow>> dacInfo(String? device) async => device == 'btr'
+      ? const [DacInfoRow(label: 'Eszköz', value: 'FiiO BTR17'), DacInfoRow(label: 'Mintavételek', value: '44,1 · 48 kHz')]
+      : const [];
 }
 
 TrackMeta meta(String path, {String? title, String? artist, String? album, SourceFormat? format}) => TrackMeta(
@@ -151,6 +167,9 @@ class FixedSession extends SessionController {
 
   @override
   Future<SessionState> build() async => initial;
+
+  /// Új munkamenet-állapot (pl. kijelentkezés) a tesztben.
+  void emit(SessionState next) => state = AsyncData(next);
 }
 
 /// Kapcsolatfigyelő időzítők nélkül.
@@ -164,6 +183,9 @@ class FakeConnectChannel implements api.ConnectChannel {
   final sent = <Map<String, Object?>>[];
   final _messages = StreamController<api.ConnectMessage>.broadcast();
   bool closed = false;
+
+  /// Nyitott-e a kapcsolat: ha nem, a küldés nem megy ki (`send` → `false`).
+  bool open = true;
 
   void receive(Map<String, Object?> json) {
     final m = api.ConnectMessage.fromJson(json);
@@ -179,7 +201,11 @@ class FakeConnectChannel implements api.ConnectChannel {
   @override
   Stream<api.ConnectMessage> get messages => _messages.stream;
   @override
-  void send(Map<String, Object?> message) => sent.add(message);
+  bool send(Map<String, Object?> message) {
+    if (!open) return false;
+    sent.add(message);
+    return true;
+  }
   @override
   Future<void> close() async {
     closed = true;
@@ -224,7 +250,7 @@ Map<String, Object?> loginJson({bool mustChange = false}) => {
       'token': 'tok-1',
     };
 
-Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String artist = 'Lidia Mare', String quality = 'dsd', String format = 'DSF DSD128'}) => {
+Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String artist = 'Lidia Mare', String quality = 'dsd', String format = 'DSF DSD128', bool mqa = false, bool explicit = false}) => {
       'id': id,
       'title': title,
       'artist': {'id': 30 + id, 'name': artist},
@@ -240,9 +266,12 @@ Map<String, Object?> albumJson(int id, {String title = 'Fekete tenger', String a
       'versionCount': 1,
       'addedAt': '2026-12-01T10:00:00Z',
       'cover': 'c$id',
+      'mqa': mqa,
+      'explicit': explicit,
     };
 
-Map<String, Object?> trackJson(int id, {String title = 'Partvonal', int albumId = 1, int no = 1}) => {
+Map<String, Object?> trackJson(int id, {String title = 'Partvonal', int albumId = 1, int no = 1, bool explicit = false}) => {
+      'explicit': explicit,
       'id': id,
       'title': title,
       'artist': null,

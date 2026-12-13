@@ -34,7 +34,10 @@ class AlbumCard extends ConsumerWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Cover(a.cover, size: size, radius: 12),
             const SizedBox(height: 9),
-            Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+            Row(children: [
+              Flexible(child: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary))),
+              if (a.explicit) ...[const SizedBox(width: 6), const ExplicitMark(size: 14)],
+            ]),
             const SizedBox(height: 2),
             Row(children: [
               Expanded(
@@ -70,7 +73,10 @@ class AlbumRow extends ConsumerWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary)),
+              Row(children: [
+                Flexible(child: Text(a.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w500, color: c.textPrimary))),
+                if (a.explicit) ...[const SizedBox(width: 6), const ExplicitMark(size: 14)],
+              ]),
               const SizedBox(height: 2),
               Text([a.releaseType.label, a.artist.name, if (a.year != null) '${a.year}'].join(' · '),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),

@@ -39,7 +39,7 @@ class SignalPath extends ConsumerWidget {
         SignalStep('Forrás', source == null ? '–' : sourceLine(source)),
         SignalStep('Lejátszó', source == null ? '–' : decoderLine(source, output)),
         SignalStep('Átvitel', output == null ? '–' : transportLine(output)),
-        SignalStep('Kimenet', device == null ? '–' : outputLine(shortDeviceName(device), asio: asio)),
+        SignalStep('Kimenet', device == null ? '–' : outputLine(shortDeviceName(device), asio: asio, shared: output?.shared ?? false)),
       ],
     );
   }
