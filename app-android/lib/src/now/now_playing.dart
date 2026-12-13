@@ -601,7 +601,12 @@ class _BigCover extends ConsumerWidget {
       height: height,
       width: double.infinity,
       child: image == null
-          ? const CoverBox(image: null, size: 1, radius: 0)
+          ? DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1F2430), Color(0xFF0F1117)]),
+              ),
+              child: Center(child: VelaSvgIcon(VelaIcons.disc, size: height * 0.22, color: context.vela.textMuted.withValues(alpha: 0.5))),
+            )
           : Image(image: image, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium),
     );
     return hero ? Hero(tag: 'now-cover', transitionOnUserGestures: true, child: cover) : cover;
