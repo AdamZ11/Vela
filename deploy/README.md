@@ -16,6 +16,16 @@ nano .env                     # zenei mappa, adatbázis-jelszó
 docker compose up -d --build
 ```
 
+Kész képpel (nem kell fordítani; a szerver Docker-képe a GitHubon van):
+
+```sh
+docker compose pull server
+docker compose up -d
+```
+
+Egy adott verzió: `VELA_VERSION=0.1.0` a `.env`-ben. Az elemző (`analyzer`) képe mindig helyben
+épül.
+
 - A szerver a `http://<gép-címe>:8080` címen érhető el (`VELA_PORT`); böngészőben ugyanitt van
   a webes admin felület.
 - Indulás után azonnal szkennel, utána naponta `VELA_SCAN_AT`-kor.

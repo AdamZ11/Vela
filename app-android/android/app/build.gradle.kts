@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,10 +31,26 @@ android {
         versionName = flutter.versionName
     }
 
+    // A kiadási kulcs a tárolón kívül van: a VELA_ANDROID_SIGNING egy key.properties fájlra mutat
+    // (storeFile, keyAlias, storePassword, keyPassword). Nélküle a debug kulccsal ír alá
+    // (fejlesztéshez); a nyilvános APK mindig a kiadási kulccsal készül (docs/kiadas.md).
+    val signing = System.getenv("VELA_ANDROID_SIGNING")?.let { file(it) }?.takeIf { it.exists() }?.let { f ->
+        Properties().apply { f.inputStream().use { load(it) } }
+    }
+    signingConfigs {
+        if (signing != null) {
+            create("vela") {
+                storeFile = file(signing.getProperty("storeFile"))
+                keyAlias = signing.getProperty("keyAlias")
+                storePassword = signing.getProperty("storePassword")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Saját aláírókulcs a kiadási lépésben jön; addig a debug kulccsal.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (signing != null) "vela" else "debug")
         }
     }
 }

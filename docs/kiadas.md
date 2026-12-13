@@ -1,4 +1,9 @@
-# Kiadás (Windows)
+# Kiadás
+
+A tárolóban három rész ad ki, mindegyik saját címkével: Windows (`windows-vX.Y.Z`, lent),
+szerver (`server-vX.Y.Z`) és Android (`android-vX.Y.Z`); ez utóbbi kettő a végén.
+
+# Windows
 
 A Windows app a GitHub-kiadásokból frissül: a telepített Vela indításkor (legfeljebb 12
 óránként) megnézi a legújabb kiadást, és ha az újabb, a felső sávban jelez. Ehhez a kiadásnak
@@ -62,3 +67,46 @@ gh release create windows-vX.Y.Z dist\Vela-Setup-X.Y.Z.exe dist\Vela-Setup-X.Y.Z
 2. Ha szól valami, a szám végéig vár (vagy „Most”).
 3. Elindítja a telepítőt `--frissites --var <pid> --hely <mappa>` kapcsolókkal, és kilép.
 4. A telepítő megvárja a kilépést, a `Vela.uj` mappába másol, cserél, és elindítja az új Velát.
+
+# Szerver
+
+A verzió a gyökér `Cargo.toml` `[workspace.package]` részéből jön.
+
+1. **Docker-kép** (a tároló gyökeréből):
+
+   ```powershell
+   docker build -f server/Dockerfile -t ghcr.io/adamz11/vela-server:X.Y.Z -t ghcr.io/adamz11/vela-server:latest `
+     --label org.opencontainers.image.source=https://github.com/AdamZ11/Vela .
+   docker push ghcr.io/adamz11/vela-server:X.Y.Z
+   docker push ghcr.io/adamz11/vela-server:latest
+   ```
+
+   A feltöltéshez a `gh` tokennek `write:packages` jog kell (`gh auth refresh -s write:packages`),
+   és `gh auth token | docker login ghcr.io -u <felhasználó> --password-stdin`. Az első feltöltés
+   után a csomagot a GitHubon nyilvánosra kell állítani (Packages → vela-server → Package
+   settings → Change visibility).
+2. **Linux-bináris**: a képből (`docker create`, majd `docker cp <id>:/usr/local/bin/vela-server`).
+   Debian 13 (trixie) vagy újabb glibc kell hozzá.
+3. **Windows-bináris**: `cargo build --release -p vela-server` (SQLX_OFFLINE=true).
+4. A bináris mellé a webes admin (`admin-web/dist`, `npm run build`) kerül `web` néven; a szerver
+   a `VELA_WEB_DIR`-ből szolgálja ki. Csomagok: `vela-server-X.Y.Z-windows-x64.zip`,
+   `vela-server-X.Y.Z-linux-x64.tar.gz`, mellé `.sha256`.
+5. `gh release create server-vX.Y.Z <csomagok> --title "Vela szerver X.Y.Z" --notes-file jegyzet.md --latest=false`
+
+Az elemző (`analyzer`) képét nem töltjük fel: az Essentia AGPL-licences, ezért a compose helyben
+építi.
+
+# Android
+
+A verzió az `app-android/pubspec.yaml`-ból jön.
+
+1. **Aláírás**: a kiadási kulcs a tárolón kívül van (`D:/Dev/vela-kulcsok`: `vela-release.jks`
+   és `key.properties`). A build akkor ír alá vele, ha a `VELA_ANDROID_SIGNING` erre a
+   `key.properties`-re mutat; különben a debug kulccsal (fejlesztéshez). **A kulcsról legyen
+   biztonsági másolat**: ha elvész, a telepített appok nem frissíthetők, csak eltávolítás után.
+2. Build: `flutter build apk --release` (az `app-android` mappában), utána `./gradlew --stop`.
+3. A kimenet `Vela-X.Y.Z.apk` néven, mellé `.sha256`.
+4. `gh release create android-vX.Y.Z Vela-X.Y.Z.apk Vela-X.Y.Z.apk.sha256 --title "Vela Android X.Y.Z" --notes-file jegyzet.md --latest=false`
+
+Ha a telefonon a debug kulccsal aláírt Vela van, az első kiadási APK csak annak eltávolítása után
+települ (az eltérő aláírás miatt).
