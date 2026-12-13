@@ -173,6 +173,10 @@ impl UsbBackend {
             return false;
         }
         let Ok(mut guard) = self.session.lock() else { return false };
+        // Számváltáskor az előző folyam lezárta (és elengedte) a DAC-ot: újra megnyitja.
+        if !self.ensure(&mut guard) {
+            return false;
+        }
         let Some(s) = guard.as_mut() else { return false };
         let spec = StreamSpec { rate: f.rate, channels: f.channels, bits: u32::from(f.format.valid_bits), dop: f.dop };
         choose(s, &spec).is_some_and(|(_, df)| df == f.format)

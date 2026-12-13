@@ -199,6 +199,7 @@ fn run(fd: RawFd, alt: &AltSetting, rate: u32, speed: Speed, frame_bytes: usize,
     }
 
     let mut reported = false;
+    let mut rejected = false;
     while fatal.is_none() && !shared.stop.load(Ordering::SeqCst) {
         let done = match usbfs::reap(fd) {
             Ok(p) => p,
@@ -226,9 +227,15 @@ fn run(fd: RawFd, alt: &AltSetting, rate: u32, speed: Speed, frame_bytes: usize,
             let p = f.packets()[0];
             if f.header().status == 0 && p.status == 0 && p.actual_length >= 3 {
                 let n = p.actual_length as usize;
-                if pacer.feedback(&f.buf[..n.min(f.buf.len())]) && !reported {
-                    log::info!("USB-meghajtó: a DAC órája szerint {:.4} keret/csomag", pacer.frames_per_packet());
-                    reported = true;
+                let raw = &f.buf[..n.min(f.buf.len())];
+                if pacer.feedback(raw) {
+                    if !reported {
+                        log::info!("USB-meghajtó: a DAC órája szerint {:.4} keret/csomag", pacer.frames_per_packet());
+                        reported = true;
+                    }
+                } else if !rejected {
+                    log::info!("USB-meghajtó: a visszajelzés ({raw:02x?}) messze a névlegestől, nem követi");
+                    rejected = true;
                 }
             }
             f.packets_mut()[0].length = f.buf.len() as u32;

@@ -85,7 +85,9 @@ impl Pacer {
     /// A visszajelző végpont értéke (3 vagy 4 bájt). A szabvány szerint teljes sebességnél
     /// 10.14, nagy sebességnél 16.16 fixpontos keret/buszkeret; sok DAC mégis a másikat küldi,
     /// ezért ha az érték nagyon messze van a névlegestől, eltolva is megpróbálja (mint a Linux
-    /// meghajtója). Igaz, ha elfogadta.
+    /// meghajtója). Csak a névlegestől legfeljebb 1%-ra eső értéket fogad el: egy DAC órája
+    /// ezreléknyit tér el, a nagyobb eltérés elavult érték (pl. mintavétel-váltás után még a
+    /// régi ütem). Igaz, ha elfogadta.
     pub fn feedback(&mut self, raw: &[u8]) -> bool {
         let v = match raw.len() {
             3 => u64::from(u32::from_le_bytes([raw[0], raw[1], raw[2], 0])),
@@ -97,7 +99,7 @@ impl Pacer {
         }
         let per_frame = self.nominal / u64::from(self.period);
         let standard = if self.speed == Speed::Full && raw.len() == 3 { v << 2 } else { v };
-        let close = |x: u64| x * 8 >= per_frame * 7 && x * 8 <= per_frame * 9;
+        let close = |x: u64| x * 100 >= per_frame * 99 && x * 100 <= per_frame * 101;
         let value = std::iter::once(standard)
             .chain((1..=4).flat_map(|s| [v << s, v >> s]))
             .find(|&x| close(x));
@@ -176,6 +178,10 @@ mod tests {
         // Nagy sebességen 10.14-et küld: eltolva megtalálja.
         let mut p = Pacer::new(48_000, Speed::High, 1, 1024, 8);
         assert!(p.feedback(&((6u32 << 14).to_le_bytes())));
+        assert!((p.frames_per_packet() - 6.0).abs() < 0.001);
+        // Mintavétel-váltás után még a régi ütem (44,1 kHz 48 kHz helyett): marad a névleges.
+        let mut p = Pacer::new(48_000, Speed::High, 1, 1024, 8);
+        assert!(!p.feedback(&(((5.5125 * 65536.0) as u32).to_le_bytes())));
         assert!((p.frames_per_packet() - 6.0).abs() < 0.001);
         // Képtelen érték: marad a névleges.
         let mut p = Pacer::new(48_000, Speed::Full, 1, 1024, 8);
