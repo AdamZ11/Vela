@@ -332,6 +332,18 @@ impl Hub {
         }
     }
 
+    /// A felhasználó minden kapcsolatát bezárja, a megadott munkamenetén kívül (jelszócsere,
+    /// letiltás, törlés: a munkamenetei megszűntek).
+    pub fn kick_user(&self, user: i64, except: Option<i64>) {
+        if let Some(u) = self.lock().get(&user) {
+            for (session, c) in &u.online {
+                if Some(*session) != except {
+                    c.cancel.cancel();
+                }
+            }
+        }
+    }
+
     /// Minden kapcsolatot bezár (a Connect kikapcsolásakor).
     pub fn close_all(&self) {
         for u in self.lock().values() {
@@ -505,7 +517,11 @@ impl Hub {
                     id: r.id,
                     name: r.device_name,
                     platform: live.as_ref().and_then(|l| l.platform).or_else(|| r.platform.as_deref().and_then(Platform::parse)),
-                    output: live.as_ref().and_then(|l| l.output.clone()).or(r.output),
+                    // Bemutatkozás után a kapcsolat kimenete számít (a „nincs” is); előtte a mentett.
+                    output: match &live {
+                        Some(l) if l.platform.is_some() => l.output.clone(),
+                        _ => r.output,
+                    },
                     online: live.is_some(),
                     last_seen_at: if live.is_some() { Utc::now() } else { r.last_seen_at },
                     state: live.as_ref().and_then(|l| l.state.clone()),
@@ -686,6 +702,23 @@ mod tests {
         assert!(new_cancel.is_cancelled());
         hub.leave(new);
         assert_eq!(hub.owner(10), None);
+    }
+
+    #[test]
+    fn kick_user_closes_every_connection_but_the_kept_one() {
+        let hub = Hub::default();
+        let (tx, _a) = mpsc::unbounded_channel();
+        let (_, pc) = hub.join(1, 10, tx);
+        let (tx, _b) = mpsc::unbounded_channel();
+        let (_, phone) = hub.join(1, 11, tx);
+        let (tx, _c) = mpsc::unbounded_channel();
+        let (_, other) = hub.join(2, 20, tx);
+        hub.kick_user(1, Some(10));
+        assert!(!pc.is_cancelled(), "a megtartott munkamenet marad");
+        assert!(phone.is_cancelled());
+        assert!(!other.is_cancelled(), "más felhasználóé marad");
+        hub.kick_user(1, None);
+        assert!(pc.is_cancelled());
     }
 
     #[test]

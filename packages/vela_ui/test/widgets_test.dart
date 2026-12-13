@@ -56,4 +56,11 @@ void main() {
     expect(find.text('E'), findsOneWidget);
     expect(find.bySemanticsLabel('Szókimondó'), findsOneWidget);
   });
+
+  test('Connect-ikon pulzálás: mindig pontosan egy ív világít', () {
+    final steps = [for (var i = 0; i < 100; i++) connectPulseArc(i / 100)];
+    expect(steps.toSet(), {0, 1, 2});
+    expect(connectPulseArc(0.999), 2);
+    expect(connectPulseArc(1), 2);
+  });
 }

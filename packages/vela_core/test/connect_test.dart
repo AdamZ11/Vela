@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vela_api/vela_api.dart' as api;
@@ -13,7 +15,7 @@ void main() {
   late FakeConnectChannel channel;
   var enabled = true;
 
-  ProviderContainer make() {
+  ProviderContainer make({Completer<api.ConnectChannel>? gate}) {
     channel = FakeConnectChannel();
     final server = FakeServer({
       'GET /api/connect/devices': (_) => {'enabled': enabled, 'devices': [], 'active': null},
@@ -27,7 +29,7 @@ void main() {
       mediaLibraryProvider.overrideWithValue(FakeLibrary(const {})),
       engineFactoryProvider.overrideWithValue(({deviceId, required hold, nativeDsd = true}) => engine = FakeEngine(deviceId: deviceId, hold: hold, nativeDsd: nativeDsd)),
       connectPlatformProvider.overrideWithValue(api.DevicePlatform.android),
-      connectChannelProvider.overrideWithValue((_) async => channel),
+      connectChannelProvider.overrideWithValue((_) => gate?.future ?? Future.value(channel)),
     ]);
     addTearDown(container.dispose);
     return container;
@@ -202,5 +204,48 @@ void main() {
     await settle();
     expect(container.read(connectProvider).status, ConnectStatus.disabled);
     expect(channel.sent, isEmpty);
+  });
+  test('kijelentkezés kapcsolódás közben: a később megnyílt csatorna bezárul', () async {
+    final gate = Completer<api.ConnectChannel>();
+    final container = make(gate: gate);
+    container.listen(connectProvider, (_, _) {});
+    await container.read(sessionProvider.future);
+    await settle();
+    (container.read(sessionProvider.notifier) as FixedSession).emit(const LoggedOut());
+    await settle();
+    gate.complete(channel);
+    await settle();
+    expect(channel.closed, isTrue, reason: 'a kijelentkezett munkamenet csatornája nem maradhat nyitva');
+    expect(container.read(connectProvider).status, ConnectStatus.offline);
+  });
+
+  test('véget ért helyi lejátszás után a választás távirányítás, nem átadás', () async {
+    final container = await online();
+    container.read(playerProvider.notifier).playTracks(tracks(2));
+    engine.emit(const StateChanged(PlaybackState.ended));
+    await settle();
+    expect(container.read(playerProvider).hasQueue, isTrue);
+    container.read(connectProvider.notifier).select(9);
+    expect(channel.kinds, isNot(contains('transfer')));
+    expect(container.read(connectProvider).target, 9);
+  });
+
+  test('távirányítás: a tört Automix-hossz megmarad, a ki nem ment parancs jelzést kap', () async {
+    final container = await online(active: 9);
+    channel.receive({'type': 'queue', 'device': 9, 'revision': 1, 'items': [{'track': trackJson(1, title: 'Mólón')}]});
+    channel.receive({
+      'type': 'state',
+      'device': 9,
+      'state': {'revision': 1, 'index': 0, 'positionMs': 0, 'playing': true, 'automix': true, 'automixLength': 6.5},
+    });
+    await settle();
+    expect(container.read(connectProvider).target, 9);
+    final player = container.read(playerProvider.notifier);
+    player.setAutomix(on: false);
+    expect((channel.last('command')!['command'] as Map)['length'], 6.5);
+
+    channel.open = false;
+    player.togglePlay();
+    expect(container.read(playerProvider).notice?.text, 'Nappali PC nem érhető el.');
   });
 }
