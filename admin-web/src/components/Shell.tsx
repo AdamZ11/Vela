@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
-import { issueCount, useInvalidateLibrary, useIssues, useScan, useServer } from '../api/queries';
+import { issueCount, useInvalidateLibrary, useIssues, useScan, useServer, useUpdate } from '../api/queries';
 import type { Me } from '../api/types';
 import { t } from '../i18n';
 import { uptime } from '../lib/format';
@@ -12,11 +12,27 @@ import { Logo, Mark } from './Logo';
 import { Odometer } from './motion';
 import { Avatar, userName } from './ui';
 
-function NavItem({ to, icon, label, badge, active }: { to: string; icon: IconName; label: string; badge?: number; active: boolean }) {
+function NavItem({
+  to,
+  icon,
+  label,
+  badge,
+  dot,
+  active,
+}: {
+  to: string;
+  icon: IconName;
+  label: string;
+  badge?: number;
+  /** Kis pont a menüpont mellett (pl. új verzió érhető el), a felirata a súgó. */
+  dot?: string;
+  active: boolean;
+}) {
   return (
-    <Link to={to} className={active ? 'nv on' : 'nv'} aria-current={active ? 'page' : undefined} title={label}>
+    <Link to={to} className={active ? 'nv on' : 'nv'} aria-current={active ? 'page' : undefined} title={dot ? `${label} · ${dot}` : label}>
       <Icon name={icon} />
       <span className="label">{label}</span>
+      {dot && <span className="ndot" role="status" aria-label={dot} />}
       {badge ? (
         <span className="nb">
           <Odometer value={badge} />
@@ -86,6 +102,7 @@ export function Shell({ me, onLogout, children }: { me: Me; onLogout: () => void
   const server = useServer();
   const issues = useIssues();
   const scan = useScan();
+  const update = useUpdate();
   const pending = issueCount(issues.data);
   const section = '/' + (path.split('/')[1] ?? '');
   const { nav, ind } = useNavIndicator(section);
@@ -120,6 +137,13 @@ export function Shell({ me, onLogout, children }: { me: Me; onLogout: () => void
           <div className="sh">{t.nav.system}</div>
           <NavItem to="/felhasznalok" icon="users" label={t.nav.users} active={section === '/felhasznalok'} />
           <NavItem to="/beallitasok" icon="settings" label={t.nav.settings} active={section === '/beallitasok'} />
+          <NavItem
+            to="/frissites"
+            icon="download"
+            label={t.nav.update}
+            dot={update.data?.updateAvailable ? t.nav.updateAvailable : undefined}
+            active={section === '/frissites'}
+          />
         </nav>
         <div className="acct-row">
           <Link to="/fiok" className={section === '/fiok' ? 'acct on' : 'acct'} title={t.nav.account} aria-current={section === '/fiok' ? 'page' : undefined}>

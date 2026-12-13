@@ -398,3 +398,65 @@ describe('metaadatok', () => {
     expect(calls.some((c) => c.path.includes('/matches'))).toBe(false);
   });
 });
+
+describe('frissítés', () => {
+  const info = (over: Partial<Record<string, unknown>> = {}) => ({
+    current: '0.1.0',
+    latest: '0.1.1',
+    updateAvailable: true,
+    notes: '## Vela szerver 0.1.1\n\n- **gyorsabb** szkennelés\n- javítások',
+    publishedAt: '2026-12-13T12:00:00Z',
+    releaseUrl: 'https://github.com/AdamZ11/Vela/releases/tag/server-v0.1.1',
+    checkedAt: new Date().toISOString(),
+    checkError: null,
+    mode: 'binary',
+    modeNote: null,
+    status: { phase: 'available', percent: null, message: null },
+    command: null,
+    helper: null,
+    ...over,
+  });
+
+  it('új verziónál jelez a menü, a jegyzet látszik, és a frissítés után az új verzióra vár', async () => {
+    let started = false;
+    const calls = mockApi({
+      ...emptyServer,
+      'GET /api/setup': { needed: false },
+      'GET /api/me': { user: user(), session: session() },
+      // A válasz `status` mezője miatt a törzs külön kell (különben a hamis API válaszkódnak venné).
+      'GET /api/update': () => ({ body: started ? info({ status: { phase: 'restarting', percent: null, message: 'A 0.1.1 telepítve; a szerver újraindul.' } }) : info() }),
+      'POST /api/update': () => {
+        started = true;
+        return { status: 202, body: info({ status: { phase: 'downloading', percent: 0, message: null } }) };
+      },
+      'GET /api/health': () => ({ body: { status: 'ok', version: started ? '0.1.1' : '0.1.0', name: 'vela-01', transcoding: [] } }),
+    });
+    history.replaceState(null, '', '/frissites');
+    renderApp();
+    expect(await screen.findByRole('status', { name: 'Új verzió érhető el' })).toBeInTheDocument();
+    expect(await screen.findByText('Vela szerver 0.1.1')).toBeInTheDocument();
+    expect(screen.getByText('gyorsabb').tagName).toBe('B');
+    await userEvent.click(screen.getByRole('button', { name: 'Frissítés 0.1.1-ra' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Frissítés' }));
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/update')).toBe(true);
+    expect(await screen.findByText('Letöltés…')).toBeInTheDocument();
+    expect(await screen.findByText('Várakozás a szerverre (0.1.1)…', {}, { timeout: 3_000 })).toBeInTheDocument();
+    expect(await screen.findByText('A szerver a 0.1.1 verzióval fut.', {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(calls.filter((c) => c.path === '/api/health').length).toBeGreaterThan(0);
+  }, 15_000);
+
+  it('Dockerben, segédtároló nélkül a kézi parancsot mutatja', async () => {
+    mockApi({
+      ...emptyServer,
+      'GET /api/setup': { needed: false },
+      'GET /api/me': { user: user(), session: session() },
+      'GET /api/update': { body: info({ mode: 'docker-manual', modeNote: 'A frissítő segédtároló nincs beállítva.', command: 'docker compose pull server && docker compose up -d' }) },
+    });
+    history.replaceState(null, '', '/frissites');
+    renderApp();
+    expect(await screen.findByText('docker compose pull server && docker compose up -d')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Frissítés 0.1.1-ra' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Másolás' })).toBeInTheDocument();
+  });
+});
