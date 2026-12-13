@@ -1509,6 +1509,184 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/video-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A videómappák. */
+        get: operations["list_video_folders"];
+        put?: never;
+        /** Új videómappa; utána elindul a videók szkennelése. */
+        post: operations["add_folder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/video-folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** A videómappa levétele (a fájlokhoz nem nyúl). */
+        delete: operations["remove_folder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A videók, előadó és év szerint. */
+        get: operations["list_videos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A videók feldolgozásának állapota. */
+        get: operations["video_scan_status"];
+        put?: never;
+        /** A videómappák szkennelése, a hangsávok kivonása és a koncertek számokra bontása. */
+        post: operations["start_video_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Egy videó a fejezeteivel (koncertnél: melyik szám mikor szól). */
+        get: operations["get_video"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A videó hangsávja FLAC-ban (a forrás minőségében; `Range`-dzsel). Ezt játssza a hangmotor. */
+        get: operations["audio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{id}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** A fejezetek kézi beállítása (koncertnél: a számok és a kezdetük). Üres lista: nincsenek. */
+        put: operations["set_chapters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{id}/chapters/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A fejezetek újrakeresése (a fájlból, vagy a MusicBrainz számlistájából) a háttérben;
+         *     a kézzel beállítottakat is felülírja.
+         */
+        post: operations["detect_chapters"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** A cím, az előadó, az év vagy a fajta javítása. */
+        patch: operations["patch"];
+        trace?: never;
+    };
+    "/api/videos/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A videófájl, változatlanul (`Range`-dzsel: tekerés, letöltés). A hangot a kliens a
+         *     `/audio` végpontról játssza (a hangmotorral), a videó saját hangját némítja.
+         */
+        get: operations["file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1783,6 +1961,14 @@ export interface components {
             root?: string | null;
             /** @description A közvetlenül ebben a mappában lévő számok, fájlnév szerint. */
             tracks: components["schemas"]["Track"][];
+        };
+        /** @description Egy fejezet (koncertnél egy szám). */
+        Chapter: {
+            /** Format: int64 */
+            endMs: number;
+            /** Format: int64 */
+            startMs: number;
+            title: string;
         };
         ClaimRequest: {
             /**
@@ -2407,6 +2593,10 @@ export interface components {
             password?: string | null;
             role: components["schemas"]["Role"];
             username: string;
+        };
+        NewVideoFolder: {
+            /** @description Abszolút út a szerveren. */
+            path: string;
         };
         PairClaim: {
             code: string;
@@ -3239,6 +3429,97 @@ export interface components {
             /** @description Üres szöveggel törlődik. */
             displayName?: string | null;
             role?: components["schemas"]["Role"] | null;
+        };
+        /** @description Egy videó a listában. */
+        Video: {
+            artist?: string | null;
+            /**
+             * Format: int64
+             * @description A zenetár előadója, ha van ilyen nevű.
+             */
+            artistId?: number | null;
+            /** Format: int32 */
+            audioBits?: number | null;
+            /** Format: int32 */
+            audioChannels?: number | null;
+            audioCodec?: string | null;
+            /** Format: int32 */
+            audioRate?: number | null;
+            /** @description A hangsáv lejátszható (`/api/videos/{id}/audio`). */
+            audioReady: boolean;
+            /** Format: int64 */
+            chapterCount: number;
+            container: string;
+            /** Format: int64 */
+            durationMs: number;
+            /** Format: int64 */
+            fileSize: number;
+            /** Format: double */
+            fps?: number | null;
+            /** @description `hdr10`, `hlg`, `dolby-vision`; nincs = SDR. */
+            hdr?: string | null;
+            /** Format: int32 */
+            height?: number | null;
+            /** Format: int64 */
+            id: number;
+            /** @description `klip` vagy `koncert`. */
+            kind: string;
+            /** @description A poszter azonosítója (`/api/covers/{id}`). */
+            poster?: string | null;
+            title: string;
+            videoCodec?: string | null;
+            /** Format: int32 */
+            width?: number | null;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        /** @description Egy videó a fejezeteivel. */
+        VideoDetails: components["schemas"]["Video"] & {
+            audioError?: string | null;
+            /** @description `varakozik`, `kesz` vagy `hiba`. */
+            audioState: string;
+            chapters: components["schemas"]["Chapter"][];
+            /** @description Miért nincsenek fejezetek. */
+            chaptersError?: string | null;
+            /** @description Honnan vannak a fejezetek: `fajl`, `musicbrainz`, `kezi`. */
+            chaptersSource?: string | null;
+            path: string;
+        };
+        /** @description Egy videómappa. */
+        VideoFolder: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            lastScanAt?: string | null;
+            lastScanError?: string | null;
+            path: string;
+            /** Format: int64 */
+            videoCount: number;
+        };
+        /** @description A videó adatainak javítása. */
+        VideoPatch: {
+            /** @description Üres szöveg: nincs előadó. */
+            artist?: string | null;
+            /** @description `klip` vagy `koncert`. */
+            kind?: string | null;
+            title?: string | null;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        /** @description Hol tart a videók feldolgozása. */
+        VideoScanStatus: {
+            /** @description Az éppen feldolgozott videó. */
+            current?: string | null;
+            /** Format: int32 */
+            done: number;
+            error?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            running: boolean;
+            /** @description Mit csinál vele: `szkenneles`, `hang`, `fejezetek`. */
+            step?: string | null;
+            /** Format: int32 */
+            total: number;
         };
         /**
          * @description Miért nem kap most munkát az elemző.
@@ -6505,6 +6786,422 @@ export interface operations {
             };
             /** @description Az album egyetlen verziója */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_video_folders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoFolder"][];
+                };
+            };
+        };
+    };
+    add_folder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVideoFolder"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoFolder"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Átfedés egy már figyelt mappával */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_folder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A mappa azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Épp szkennel */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_videos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Video"][];
+                };
+            };
+        };
+    };
+    video_scan_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoScanStatus"];
+                };
+            };
+        };
+    };
+    start_video_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoScanStatus"];
+                };
+            };
+            /** @description Már fut */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nincs ffmpeg/ffprobe */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_video: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A videó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoDetails"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    audio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A videó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description FLAC */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/flac": unknown;
+                };
+            };
+            /** @description A kért bájttartomány */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A hangsáv még nincs kész, vagy nem vonható ki */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_chapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A videó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Chapter"][];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoDetails"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    detect_chapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A videó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nincs ffmpeg/ffprobe */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A videó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoDetails"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A videó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A teljes fájl */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description A kért bájttartomány */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A fájl már nincs meg */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

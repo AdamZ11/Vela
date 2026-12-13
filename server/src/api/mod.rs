@@ -28,6 +28,7 @@ pub mod pairing;
 pub mod playlists;
 pub mod recommend;
 pub mod scan;
+pub mod videos;
 pub mod server;
 pub mod settings;
 pub mod update;
@@ -83,6 +84,8 @@ pub struct AppState {
     pub connect: Arc<crate::remote::Hub>,
     /// A szerver frissítése (a webes admin Frissítés oldala).
     pub updater: Arc<crate::update::Updater>,
+    /// A videoklipek és koncertfelvételek.
+    pub videos: Arc<crate::video::VideoLibrary>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -128,6 +131,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/recommendations/feedback", post(recommend::feedback))
         .route("/api/recommendations/feedback/{id}", delete(recommend::undo_feedback))
         .route("/api/tracks/{id}/similar", get(recommend::similar))
+        .route("/api/videos", get(videos::list))
+        .route("/api/videos/{id}", get(videos::get_video))
+        .route("/api/videos/{id}/file", get(videos::file))
+        .route("/api/videos/{id}/audio", get(videos::audio))
         .route("/api/connect", get(connect::socket))
         .route("/api/connect/devices", get(connect::devices))
         .route("/api/connect/devices/{id}/command", post(connect::command))
@@ -166,6 +173,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/analysis/reanalyze", post(analysis::reanalyze))
         .route("/api/analysis/map", get(analysis::library_map))
         .route("/api/connect/sessions", get(connect::sessions))
+        .route("/api/video-folders", get(videos::list_folders).post(videos::add_folder))
+        .route("/api/video-folders/{id}", delete(videos::remove_folder))
+        .route("/api/videos/scan", get(videos::scan_status).post(videos::start_scan))
+        .route("/api/videos/{id}/edit", axum::routing::patch(videos::patch))
+        .route("/api/videos/{id}/chapters", put(videos::set_chapters))
+        .route("/api/videos/{id}/chapters/detect", post(videos::detect_chapters))
         .route_layer(middleware::from_fn(account::require_admin));
     let protected = account.merge(listener).merge(admin).route_layer(middleware::from_fn_with_state(state.clone(), account::authenticate));
     let analyzer = Router::new()
@@ -229,6 +242,8 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         automix::plan,
         connect::devices, connect::command, connect::sessions,
         media::stream, media::cover,
+        videos::list, videos::get_video, videos::file, videos::audio, videos::list_folders, videos::add_folder, videos::remove_folder,
+        videos::scan_status, videos::start_scan, videos::patch, videos::set_chapters, videos::detect_chapters,
         issues::list, issues::merge, issues::detach,
         metadata::metadata_albums, metadata::album_metadata, metadata::update_album_metadata, metadata::reset_album_metadata,
         metadata::album_matches, metadata::upload_cover, metadata::musicbrainz_release, metadata::release_cover,
@@ -249,6 +264,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         (name = "Automix", description = "DJ-szerű átmenetek a lejátszási sorhoz: ütemre igazítva, tempó- és hangnem-illesztéssel"),
         (name = "Connect", description = "Az appok látják és vezérlik egymást, átadhatják a lejátszást (a WebSocket: GET /api/connect)"),
         (name = "Lejátszás", description = "Hangfájlok (eredeti vagy átkódolt) és borítók"),
+        (name = "Videók", description = "Videoklipek és koncertfelvételek: a videó, a hangsáv (a hangmotornak) és a fejezetek"),
         (name = "Szkennelés", description = "Figyelt mappák és szkennelés (admin)"),
         (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)"),
         (name = "Metaadatok", description = "Album- és számadatok, borítók javítása; online egyeztetés a MusicBrainzzel (admin)"),
