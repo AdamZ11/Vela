@@ -22,10 +22,13 @@ use lofty::tag::{Tag, TagType};
 use serde_json::Value;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
+use vela_server::auth::{self, Role, SessionKind, Setup};
 use vela_server::covers::CoverStore;
 use vela_server::scan::Scanner;
 
-pub const TOKEN: &str = "teszt-token-0123456789";
+/// A `TestApp::new` által létrehozott admin.
+pub const ADMIN: &str = "admin";
+pub const ADMIN_PASSWORD: &str = "admin-jelszo-123";
 
 pub struct TestDb {
     admin_url: String,
@@ -80,21 +83,46 @@ pub struct TestApp {
     pub app: Router,
     pub scanner: Arc<Scanner>,
     pub covers_dir: tempfile::TempDir,
+    /// Az admin munkamenet-tokenje (a `call` ezzel hív).
+    pub token: String,
 }
 
 impl TestApp {
+    /// Alkalmazás egy admin felhasználóval (`ADMIN`) és annak egy munkamenetével.
     pub async fn new() -> Option<Self> {
+        let mut t = Self::with_setup(None).await?;
+        let id = auth::create_user(&t.db.pool, ADMIN, ADMIN_PASSWORD, Role::Admin, false).await.unwrap();
+        t.token = auth::create_session(&t.db.pool, id, SessionKind::App, "teszt", None, None).await.unwrap().1;
+        Some(t)
+    }
+
+    /// Alkalmazás felhasználó nélkül; `code`: az első admin beállítókódja.
+    pub async fn with_setup(code: Option<&str>) -> Option<Self> {
         let db = TestDb::new().await?;
         let covers_dir = tempfile::tempdir().unwrap();
         let covers = Arc::new(CoverStore::new(covers_dir.path().join("covers")).unwrap());
-        let (app, scanner) = vela_server::app(db.pool.clone(), covers, TOKEN.into(), 2);
-        Some(Self { db, app, scanner, covers_dir })
+        let setup = code.map(|c| Setup { code: c.to_owned(), file: None });
+        let (app, scanner) = vela_server::app(db.pool.clone(), covers, 2, setup);
+        Some(Self { db, app, scanner, covers_dir, token: String::new() })
     }
 
     pub async fn call(&self, method: Method, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
-        let (status, _, bytes) = self.raw(method, uri, body, &[("authorization", &format!("Bearer {TOKEN}"))]).await;
-        let json = if bytes.is_empty() { Value::Null } else { serde_json::from_slice(&bytes).unwrap_or(Value::Null) };
+        self.call_as(&self.token, method, uri, body).await
+    }
+
+    /// Hívás a megadott tokennel (üres tokennel fejléc nélkül).
+    pub async fn call_as(&self, token: &str, method: Method, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+        let auth = format!("Bearer {token}");
+        let headers: &[(&str, &str)] = if token.is_empty() { &[] } else { &[("authorization", &auth)] };
+        let (status, _, json) = self.json(method, uri, body, headers).await;
         (status, json)
+    }
+
+    /// Hívás tetszőleges fejlécekkel, JSON-válasszal.
+    pub async fn json(&self, method: Method, uri: &str, body: Option<Value>, headers: &[(&str, &str)]) -> (StatusCode, HeaderMap, Value) {
+        let (status, headers, bytes) = self.raw(method, uri, body, headers).await;
+        let json = if bytes.is_empty() { Value::Null } else { serde_json::from_slice(&bytes).unwrap_or(Value::Null) };
+        (status, headers, json)
     }
 
     pub async fn get(&self, uri: &str) -> Value {

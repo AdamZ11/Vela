@@ -64,7 +64,7 @@ pub struct LibraryIssues {
 
 /// A javításra váró tételek.
 #[utoipa::path(get, path = "/api/library/issues", tag = "Javítás",
-    responses((status = 200, body = LibraryIssues)), security(("token" = [])))]
+    responses((status = 200, body = LibraryIssues)), security(("token" = []), ("cookie" = [])))]
 pub async fn list(State(s): State<AppState>) -> ApiResult<Json<LibraryIssues>> {
     let pool = &s.pool;
 
@@ -130,7 +130,7 @@ pub struct MergeAlbums {
 #[utoipa::path(post, path = "/api/albums/{id}/merge", tag = "Javítás", request_body = MergeAlbums,
     params(("id" = i64, Path, description = "A célalbum")),
     responses((status = 200, body = AlbumDetail), (status = 400, body = ErrorBody), (status = 404, body = ErrorBody)),
-    security(("token" = [])))]
+    security(("token" = []), ("cookie" = [])))]
 pub async fn merge(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Json(body): Json<MergeAlbums>) -> ApiResult<Json<AlbumDetail>> {
     let mut others = body.album_ids.clone();
     others.sort_unstable();
@@ -157,7 +157,7 @@ pub async fn merge(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Json(bo
     params(("id" = i64, Path, description = "A verzió azonosítója")),
     responses((status = 200, body = AlbumDetail, description = "Az új album"), (status = 404, body = ErrorBody),
         (status = 409, body = ErrorBody, description = "Az album egyetlen verziója")),
-    security(("token" = [])))]
+    security(("token" = []), ("cookie" = [])))]
 pub async fn detach(State(s): State<AppState>, UrlPath(id): UrlPath<i64>) -> ApiResult<Json<AlbumDetail>> {
     let mut tx = s.pool.begin().await?;
     let row = sqlx::query!(

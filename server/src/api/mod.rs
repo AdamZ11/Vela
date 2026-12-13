@@ -1,9 +1,14 @@
 //! A HTTP API (JSON). A leírása OpenAPI formában: [`ApiDoc`], a repóban `api/openapi.json`.
 //!
-//! Hitelesítés: `Authorization: Bearer <token>`. Most egyetlen admin-token van; a
-//! felhasználók és a belépés a következő lépésben jönnek. Token nélkül csak az
-//! `/api/health` és a borítók érhetők el.
+//! Hitelesítés: bejelentkezéskor eszközönkénti munkamenet készül ([`account`]); a token az
+//! `Authorization: Bearer` fejlécben (appok) vagy a `vela_session` sütiben (webes admin) jön.
+//! Csoportok:
+//! - nyilvános: `/api/health`, a borítók, az első admin beállítása, a bejelentkezés;
+//! - saját fiók (ideiglenes jelszóval is elérhető, hogy le lehessen cserélni);
+//! - zenetár és lejátszás: bármely felhasználó;
+//! - kezelés (mappák, szkennelés, javítás, felhasználók): csak admin.
 
+pub mod account;
 pub mod error;
 pub mod folders;
 pub mod issues;
@@ -11,21 +16,20 @@ pub mod library;
 pub mod media;
 pub mod scan;
 pub mod server;
+pub mod users;
 
 use std::sync::Arc;
 use std::time::Instant;
 
 use axum::Router;
-use axum::extract::{Request, State};
-use axum::http::header::AUTHORIZATION;
-use axum::middleware::{self, Next};
-use axum::response::Response;
+use axum::middleware;
 use axum::routing::{delete, get, post};
 use sqlx::PgPool;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
-use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
+use utoipa::openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme};
 
+use crate::auth::Auth;
 use crate::covers::CoverStore;
 use crate::scan::Scanner;
 use error::ApiError;
@@ -35,55 +39,62 @@ pub struct AppState {
     pub pool: PgPool,
     pub scanner: Arc<Scanner>,
     pub covers: Arc<CoverStore>,
-    pub admin_token: Arc<str>,
+    pub auth: Arc<Auth>,
     pub started: Instant,
 }
 
 pub fn router(state: AppState) -> Router {
-    let protected = Router::new()
+    let account = Router::new()
+        .route("/api/auth/logout", post(account::logout))
+        .route("/api/me", get(account::me).patch(account::update_me))
+        .route("/api/me/password", post(account::change_password))
+        .route("/api/me/sessions", get(account::my_sessions))
+        .route("/api/me/sessions/{id}", delete(account::revoke_my_session));
+    let listener = Router::new()
         .route("/api/server", get(server::info))
-        .route("/api/folders", get(folders::list).post(folders::add))
-        .route("/api/folders/{id}", delete(folders::remove))
-        .route("/api/scan", get(scan::status).post(scan::start))
-        .route("/api/scan/stop", post(scan::stop))
         .route("/api/albums", get(library::albums))
         .route("/api/albums/{id}", get(library::album))
-        .route("/api/albums/{id}/merge", post(issues::merge))
-        .route("/api/versions/{id}/detach", post(issues::detach))
         .route("/api/artists", get(library::artists))
         .route("/api/artists/{id}", get(library::artist))
         .route("/api/tracks/{id}", get(library::track))
         .route("/api/tracks/{id}/stream", get(media::stream))
         .route("/api/search", get(library::search))
+        .route_layer(middleware::from_fn(account::require_user));
+    let admin = Router::new()
+        .route("/api/folders", get(folders::list).post(folders::add))
+        .route("/api/folders/{id}", delete(folders::remove))
+        .route("/api/scan", get(scan::status).post(scan::start))
+        .route("/api/scan/stop", post(scan::stop))
+        .route("/api/albums/{id}/merge", post(issues::merge))
+        .route("/api/versions/{id}/detach", post(issues::detach))
         .route("/api/library/issues", get(issues::list))
-        .route_layer(middleware::from_fn_with_state(state.clone(), auth));
+        .route("/api/users", get(users::list).post(users::create))
+        .route("/api/users/{id}", axum::routing::patch(users::update).delete(users::delete))
+        .route("/api/users/{id}/password", post(users::reset_password))
+        .route("/api/sessions", get(users::sessions))
+        .route("/api/sessions/{id}", delete(users::revoke_session))
+        .route_layer(middleware::from_fn(account::require_admin));
+    let protected = account.merge(listener).merge(admin).route_layer(middleware::from_fn_with_state(state.clone(), account::authenticate));
     Router::new()
         .route("/api/health", get(server::health))
         .route("/api/covers/{id}", get(media::cover))
+        .route("/api/setup", get(account::setup_status).post(account::setup))
+        .route("/api/auth/login", post(account::login))
         .merge(protected)
         .fallback(|| async { ApiError::not_found("végpont") })
+        .layer(middleware::map_response(error::json_errors))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
 
-/// Időben állandó összehasonlítás (a token ne legyen kitalálható a válaszidőből).
-fn same(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
-}
-
-async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Result<Response, ApiError> {
-    let token = req.headers().get(AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
-    match token {
-        Some(t) if same(t.trim().as_bytes(), s.admin_token.as_bytes()) => Ok(next.run(req).await),
-        _ => Err(ApiError::unauthorized()),
-    }
-}
-
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "Vela API", description = "A Vela zeneszerver API-ja: zenetár, szkennelés, lejátszás."),
+    info(title = "Vela API", description = "A Vela zeneszerver API-ja: fiókok, zenetár, szkennelés, lejátszás."),
     paths(
         server::health, server::info,
+        account::setup_status, account::setup, account::login, account::logout,
+        account::me, account::update_me, account::change_password, account::my_sessions, account::revoke_my_session,
+        users::list, users::create, users::update, users::reset_password, users::delete, users::sessions, users::revoke_session,
         folders::list, folders::add, folders::remove,
         scan::status, scan::start, scan::stop,
         library::albums, library::album, library::artists, library::artist, library::track, library::search,
@@ -92,9 +103,13 @@ async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Result<Res
     ),
     modifiers(&Security),
     tags(
-        (name = "Szerver"), (name = "Zenetár", description = "Albumok, előadók, számok, keresés"),
-        (name = "Lejátszás", description = "Hangfájlok és borítók"), (name = "Szkennelés", description = "Figyelt mappák és szkennelés"),
-        (name = "Javítás", description = "Javításra váró tételek, albumok összevonása")
+        (name = "Szerver"),
+        (name = "Fiók", description = "Első beállítás, bejelentkezés, saját fiók és eszközök"),
+        (name = "Felhasználók", description = "Felhasználók és eszközök kezelése (admin)"),
+        (name = "Zenetár", description = "Albumok, előadók, számok, keresés"),
+        (name = "Lejátszás", description = "Hangfájlok és borítók"),
+        (name = "Szkennelés", description = "Figyelt mappák és szkennelés (admin)"),
+        (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)")
     )
 )]
 pub struct ApiDoc;
@@ -104,7 +119,16 @@ struct Security;
 impl utoipa::Modify for Security {
     fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
         let components = openapi.components.get_or_insert_with(Default::default);
-        components.add_security_scheme("token", SecurityScheme::Http(HttpBuilder::new().scheme(HttpAuthScheme::Bearer).build()));
+        components.add_security_scheme(
+            "token",
+            SecurityScheme::Http(
+                HttpBuilder::new().scheme(HttpAuthScheme::Bearer).description(Some("Az appok munkamenet-tokenje (bejelentkezéskor kapják)")).build(),
+            ),
+        );
+        components.add_security_scheme(
+            "cookie",
+            SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::with_description(account::COOKIE_NAME, "A webes admin munkamenete (HttpOnly süti)"))),
+        );
     }
 }
 
@@ -113,14 +137,4 @@ pub fn openapi_json() -> String {
     let mut doc = ApiDoc::openapi();
     doc.info.version = env!("CARGO_PKG_VERSION").into();
     doc.to_pretty_json().expect("openapi") + "\n"
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn constant_time_compare() {
-        assert!(super::same(b"abc", b"abc"));
-        assert!(!super::same(b"abc", b"abd"));
-        assert!(!super::same(b"abc", b"abcd"));
-    }
 }

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Vela API",
-    "description": "A Vela zeneszerver API-ja: zenetár, szkennelés, lejátszás.",
+    "description": "A Vela zeneszerver API-ja: fiókok, zenetár, szkennelés, lejátszás.",
     "license": {
       "name": "LicenseRef-Proprietary",
       "identifier": "LicenseRef-Proprietary"
@@ -96,6 +96,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -152,6 +155,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -217,6 +223,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -287,6 +296,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -333,6 +345,98 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "Bejelentkezés. Az `app` fajta a tokent a válaszban kapja, a `web` HttpOnly sütiben.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Hibás felhasználónév vagy jelszó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A fiók le van tiltva",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Túl sok hibás próbálkozás (15 percig)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "Kilépés: ez a munkamenet megszűnik (sütinél a süti is törlődik).",
+        "operationId": "logout",
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -409,6 +513,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       },
@@ -462,6 +569,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -510,6 +620,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -555,6 +668,212 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "A bejelentkezett felhasználó és a munkamenete.",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "A saját megjelenített név módosítása.",
+        "operationId": "update_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/me/password": {
+      "post": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "Jelszócsere. A többi eszköz kilép, ez bejelentkezve marad; az ideiglenes jelszó jelzése\ntörlődik.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "Hibás jelenlegi jelszó, vagy nem megfelelő új jelszó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/me/sessions": {
+      "get": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "A saját bejelentkezett eszközök.",
+        "operationId": "my_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Session"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/me/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "Egy saját eszköz kiléptetése.",
+        "operationId": "revoke_my_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A munkamenet azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -580,6 +899,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       },
@@ -639,6 +961,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -664,6 +989,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -710,6 +1038,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -735,8 +1066,172 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
+      }
+    },
+    "/api/sessions": {
+      "get": {
+        "tags": [
+          "Felhasználók"
+        ],
+        "summary": "Minden bejelentkezett eszköz, felhasználóstul.",
+        "operationId": "sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Session"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Felhasználók"
+        ],
+        "summary": "Bármely eszköz kiléptetése.",
+        "operationId": "revoke_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A munkamenet azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/setup": {
+      "get": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "Kell-e még az első admin létrehozása.",
+        "operationId": "setup_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Fiók"
+        ],
+        "summary": "Az első admin létrehozása a beállítókóddal (csak amíg nincs felhasználó), és belépés.",
+        "operationId": "setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Létrejött és belépett (`web` fajtánál a token sütiben)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Érvénytelen felhasználónév vagy túl rövid jelszó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hibás beállítókód",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Már van felhasználó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Túl sok hibás próbálkozás",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/tracks/{id}": {
@@ -781,6 +1276,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -827,6 +1325,299 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "Felhasználók"
+        ],
+        "summary": "A felhasználók.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Felhasználók"
+        ],
+        "summary": "Új felhasználó ideiglenes jelszóval (az első belépéskor le kell cserélnie).",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedUser"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Érvénytelen név vagy jelszó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A felhasználónév foglalt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/users/{id}": {
+      "delete": {
+        "tags": [
+          "Felhasználók"
+        ],
+        "summary": "Felhasználó törlése (az eszközei is kilépnek).",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A felhasználó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Saját magát, vagy az utolsó aktív admint nem lehet törölni",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Felhasználók"
+        ],
+        "summary": "Név, szerep módosítása, letiltás vagy engedélyezés.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A felhasználó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Saját magát, vagy az utolsó aktív admint nem lehet így módosítani",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/password": {
+      "post": {
+        "tags": [
+          "Felhasználók"
+        ],
+        "summary": "Új ideiglenes jelszó (elfelejtett jelszóhoz): minden eszköze kilép, és az első belépéskor\nle kell cserélnie.",
+        "operationId": "reset_password",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A felhasználó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PasswordReset"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryPassword"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nem megfelelő jelszó",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A saját jelszó a /api/me/password-del változtatható",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -884,6 +1675,9 @@
         "security": [
           {
             "token": []
+          },
+          {
+            "cookie": []
           }
         ]
       }
@@ -1308,6 +2102,24 @@
           }
         }
       },
+      "CreatedUser": {
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "properties": {
+          "temporaryPassword": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A generált ideiglenes jelszó (csak ha a szerver generálta; csak most látszik)."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
       "DuplicateGroup": {
         "type": "object",
         "description": "Azonos című és előadójú, külön albumként szereplő kiadások (pl. CD-rip és 24/96).",
@@ -1516,6 +2328,81 @@
           }
         }
       },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az eszköz neve a listában (pl. „Nappali PC”)."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SessionKind",
+            "description": "`app` (alapból): a token a válaszban jön; `web`: HttpOnly sütiben."
+          },
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginResult": {
+        "type": "object",
+        "required": [
+          "user",
+          "session"
+        ],
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/Session"
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A munkamenet tokenje (csak `app` fajtánál; csak most látszik, az eszköz tárolja)."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "required": [
+          "user",
+          "session"
+        ],
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/Session"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "MeUpdate": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Üres szöveggel törlődik."
+          }
+        }
+      },
       "MergeAlbums": {
         "type": "object",
         "required": [
@@ -1543,6 +2430,69 @@
             "description": "Abszolút út a szerveren."
           }
         }
+      },
+      "NewUser": {
+        "type": "object",
+        "required": [
+          "username",
+          "role"
+        ],
+        "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ideiglenes jelszó; ha nincs megadva, a szerver generál egyet."
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordChange": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordReset": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Az új ideiglenes jelszó; ha nincs megadva, a szerver generál egyet."
+          }
+        }
+      },
+      "Role": {
+        "type": "string",
+        "description": "A felhasználó szerepe.",
+        "enum": [
+          "admin",
+          "listener"
+        ]
       },
       "ScanPhase": {
         "type": "string",
@@ -1773,6 +2723,119 @@
           }
         }
       },
+      "Session": {
+        "type": "object",
+        "description": "Egy bejelentkezett eszköz.",
+        "required": [
+          "id",
+          "userId",
+          "username",
+          "kind",
+          "deviceName",
+          "createdAt",
+          "lastSeenAt",
+          "current"
+        ],
+        "properties": {
+          "client": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A kliens leírása (User-Agent)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Ez a kérést küldő munkamenet."
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SessionKind"
+          },
+          "lastIp": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SessionKind": {
+        "type": "string",
+        "description": "A munkamenet fajtája.",
+        "enum": [
+          "app",
+          "web"
+        ]
+      },
+      "SetupRequest": {
+        "type": "object",
+        "required": [
+          "code",
+          "username",
+          "password"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "A beállítókód a szerver naplójából vagy az adatmappa `setup-code` fájljából."
+          },
+          "deviceName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SessionKind"
+          },
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SetupStatus": {
+        "type": "object",
+        "required": [
+          "needed"
+        ],
+        "properties": {
+          "needed": {
+            "type": "boolean",
+            "description": "Még nincs felhasználó: az első admin a beállítókóddal hozható létre."
+          }
+        }
+      },
       "StartScan": {
         "type": "object",
         "properties": {
@@ -1787,6 +2850,18 @@
           "force": {
             "type": "boolean",
             "description": "A változatlan mappákat is újraolvassa (pl. ha a szerver új adatot gyűjt)."
+          }
+        }
+      },
+      "TemporaryPassword": {
+        "type": "object",
+        "properties": {
+          "temporaryPassword": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A generált ideiglenes jelszó (csak ha a szerver generálta)."
           }
         }
       },
@@ -1951,18 +3026,109 @@
             "format": "date-time"
           }
         }
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "role",
+          "mustChangePassword",
+          "disabled",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastLoginAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "Ideiglenes jelszóval lépett be: amíg nem cseréli le, csak a saját fiókját érheti el."
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "UserUpdate": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Letiltva nem tud belépni, és minden eszköze kilép."
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Üres szöveggel törlődik."
+          },
+          "role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       }
     },
     "securitySchemes": {
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "vela_session",
+        "description": "A webes admin munkamenete (HttpOnly süti)"
+      },
       "token": {
         "type": "http",
-        "scheme": "bearer"
+        "scheme": "bearer",
+        "description": "Az appok munkamenet-tokenje (bejelentkezéskor kapják)"
       }
     }
   },
   "tags": [
     {
       "name": "Szerver"
+    },
+    {
+      "name": "Fiók",
+      "description": "Első beállítás, bejelentkezés, saját fiók és eszközök"
+    },
+    {
+      "name": "Felhasználók",
+      "description": "Felhasználók és eszközök kezelése (admin)"
     },
     {
       "name": "Zenetár",
@@ -1974,11 +3140,11 @@
     },
     {
       "name": "Szkennelés",
-      "description": "Figyelt mappák és szkennelés"
+      "description": "Figyelt mappák és szkennelés (admin)"
     },
     {
       "name": "Javítás",
-      "description": "Javításra váró tételek, albumok összevonása"
+      "description": "Javításra váró tételek, albumok összevonása (admin)"
     }
   ]
 }

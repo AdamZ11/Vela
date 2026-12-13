@@ -12,14 +12,16 @@ Debian/Ubuntu gépen, Dockerrel és a compose bővítménnyel:
 git clone https://github.com/AdamZ11/Vela.git
 cd Vela/deploy
 cp .env.example .env
-nano .env                     # zenei mappa, adatbázis-jelszó, admin token
+nano .env                     # zenei mappa, adatbázis-jelszó
 docker compose up -d --build
 ```
 
 - A szerver a `http://<gép-címe>:8080` címen érhető el (`VELA_PORT`).
 - Indulás után azonnal szkennel, utána naponta `VELA_SCAN_AT`-kor.
-- Ha nem adtál meg admin tokent, a szerver generált egyet:
-  `docker compose exec server cat /data/admin-token`.
+- **Első admin**: a szerver beállítókódot ír a naplóba. Ezzel hozható létre az első admin
+  (amíg nincs webes felület, a `POST /api/setup` végponton):
+  `docker compose exec server cat /data/setup-code`.
+- **Elfelejtett jelszó**: `docker compose exec server vela-server reset-password <név>`.
 - Állapot: `curl http://localhost:8080/api/health`, napló: `docker compose logs -f server`.
 
 ## Frissítés
@@ -35,8 +37,8 @@ Az adatbázis-séma frissítése (migráció) induláskor magától lefut.
 
 | Kötet | Tartalom |
 |---|---|
-| `db` | az adatbázis (zenetár, később felhasználók, lejátszási előzmények) |
-| `data` | borítók és bélyegképek, a generált admin token |
+| `db` | az adatbázis (zenetár, felhasználók, később lejátszási előzmények) |
+| `data` | borítók és bélyegképek, az első admin beállítókódja (amíg nincs felhasználó) |
 
 A zenei mappát a szerver csak olvassa (`:ro`), semmit nem ír bele.
 

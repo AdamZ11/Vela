@@ -2,15 +2,20 @@
 //!
 //! - `vela-server`: a szerver indítása (beállítások: környezeti változók, lásd README)
 //! - `vela-server openapi`: az API OpenAPI leírása a kimenetre
+//! - `vela-server users`: a felhasználók listája
+//! - `vela-server reset-password <felhasználónév>`: új ideiglenes jelszó (elfelejtett jelszóhoz)
 
+use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use anyhow::Context;
 use tracing_subscriber::EnvFilter;
-use vela_server::config::{self, Config};
+use vela_server::config::Config;
 use vela_server::covers::CoverStore;
-use vela_server::{api, connect, scan};
+use vela_server::{api, auth, connect, scan};
+
+const USAGE: &str = "Használat: vela-server [openapi | users | reset-password <felhasználónév>]";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -19,23 +24,51 @@ async fn main() -> ExitCode {
             EnvFilter::try_from_env("VELA_LOG").unwrap_or_else(|_| EnvFilter::new("info,tower_http=info,sqlx=warn,lofty=error,symphonia_core=off,symphonia=off")),
         )
         .init();
-    match std::env::args().nth(1).as_deref() {
-        Some("openapi") => {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        [] => run().await,
+        ["openapi"] => {
             print!("{}", api::openapi_json());
-            ExitCode::SUCCESS
+            Ok(())
         }
-        None => match run().await {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                tracing::error!("{e:#}");
-                ExitCode::FAILURE
-            }
-        },
-        Some(other) => {
-            eprintln!("Ismeretlen parancs: {other}. Használat: vela-server [openapi]");
-            ExitCode::from(2)
+        ["users"] => list_users().await,
+        ["reset-password", username] => reset_password(username).await,
+        _ => {
+            eprintln!("Ismeretlen parancs. {USAGE}");
+            return ExitCode::from(2);
+        }
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            tracing::error!("{e:#}");
+            ExitCode::FAILURE
         }
     }
+}
+
+/// `vela-server users`
+async fn list_users() -> anyhow::Result<()> {
+    let pool = connect(&Config::from_env()?.database_url).await?;
+    let users = api::account::load_users(&pool, None).await?;
+    if users.is_empty() {
+        println!("Még nincs felhasználó (az első admin a beállítókóddal hozható létre).");
+    }
+    for u in users {
+        let role = if u.role == auth::Role::Admin { "admin" } else { "hallgató" };
+        let state = if u.disabled { ", letiltva" } else { "" };
+        println!("{} ({role}{state})", u.username);
+    }
+    Ok(())
+}
+
+/// `vela-server reset-password <név>`: új ideiglenes jelszó; minden eszköze kilép.
+async fn reset_password(username: &str) -> anyhow::Result<()> {
+    let pool = connect(&Config::from_env()?.database_url).await?;
+    let password = auth::reset_password(&pool, username).await?;
+    println!("Új ideiglenes jelszó ({}): {password}", username.trim());
+    println!("Az első belépéskor le kell cserélni; a felhasználó minden eszköze kilépett.");
+    Ok(())
 }
 
 async fn run() -> anyhow::Result<()> {
@@ -44,8 +77,15 @@ async fn run() -> anyhow::Result<()> {
     let pool = connect(&config.database_url).await?;
     api::folders::ensure(&pool, &config.library).await?;
     let covers = Arc::new(CoverStore::new(config.data_dir.join("covers")).context("a borítómappa nem hozható létre")?);
-    let token = config::admin_token(&config)?;
-    let (app, scanner) = vela_server::app(pool, covers, token, config.scan_threads);
+    if std::env::var("VELA_ADMIN_TOKEN").is_ok_and(|v| !v.trim().is_empty()) {
+        tracing::warn!("a VELA_ADMIN_TOKEN megszűnt, a szerver figyelmen kívül hagyja: felhasználói fiókkal kell belépni");
+    }
+    let old_token = config.data_dir.join("admin-token");
+    if old_token.exists() && std::fs::remove_file(&old_token).is_ok() {
+        tracing::info!("a régi admin-token törölve: {}", old_token.display());
+    }
+    let setup = auth::prepare_setup(&pool, &config.data_dir).await?;
+    let (app, scanner) = vela_server::app(pool, covers, config.scan_threads, setup);
 
     if config.scan_on_start
         && let Err(e) = scanner.start(None, false).await
@@ -59,7 +99,7 @@ async fn run() -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(config.listen).await.with_context(|| format!("a {} cím foglalt", config.listen))?;
     tracing::info!("figyel: http://{}", config.listen);
-    axum::serve(listener, app).with_graceful_shutdown(shutdown(scanner)).await?;
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown(scanner)).await?;
     tracing::info!("leállt");
     Ok(())
 }

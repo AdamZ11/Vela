@@ -14,3 +14,11 @@ unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# A jelszó-hash (Argon2) optimalizálatlanul nagyon lassú: fejlesztéskor és teszteléskor is
+# optimalizálva fordul.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sessions WHERE last_seen_at < now() - CASE kind WHEN 'web' THEN interval '30 days' ELSE interval '365 days' END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "add9eae1bd24740aadce70b5a2c732709e0ea0700aa8c6cb3eea05a79653830a"
+}

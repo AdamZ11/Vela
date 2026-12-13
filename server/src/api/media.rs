@@ -43,7 +43,7 @@ async fn serve(path: impl AsRef<std::path::Path>, mime: &'static str, req: Reque
         (status = 200, description = "A teljes fájl", content_type = "application/octet-stream"),
         (status = 206, description = "A kért bájttartomány"),
         (status = 404, body = ErrorBody)),
-    security(("token" = [])))]
+    security(("token" = []), ("cookie" = [])))]
 pub async fn stream(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, req: Request) -> ApiResult<Response> {
     let path = sqlx::query_scalar!("SELECT path FROM tracks WHERE id = $1", id)
         .fetch_optional(&s.pool)

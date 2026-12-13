@@ -44,7 +44,7 @@ pub struct ServerInfo {
 
 /// A szerver adatai és a zenetár számai (az admin áttekintő oldalához).
 #[utoipa::path(get, path = "/api/server", tag = "Szerver",
-    responses((status = 200, body = ServerInfo)), security(("token" = [])))]
+    responses((status = 200, body = ServerInfo)), security(("token" = []), ("cookie" = [])))]
 pub async fn info(State(s): State<AppState>) -> ApiResult<Json<ServerInfo>> {
     let r = sqlx::query!(
         r#"SELECT (SELECT count(DISTINCT artist_id) FROM album_versions) AS "artists!",

@@ -1,12 +1,14 @@
 //! # Vela-szerver
 //!
 //! - [`config`] – beállítások környezeti változókból
+//! - [`auth`] – felhasználók, jelszavak, munkamenetek
 //! - [`scan`] – a zenetár szkennelése: mappák bejárása, címkék, borítók, albumverziók
 //! - [`covers`] – borítóképek és bélyegképek
 //! - [`api`] – a HTTP API (axum) és az OpenAPI leírása
 //! - [`text`] – normalizálás (ékezetfüggetlen keresés) és formátumfeliratok
 
 pub mod api;
+pub mod auth;
 pub mod config;
 pub mod covers;
 pub mod scan;
@@ -39,9 +41,10 @@ pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
     Ok(pool)
 }
 
-/// Az alkalmazás összerakása: állapot és útvonalak.
-pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, admin_token: String, scan_threads: usize) -> (axum::Router, Arc<scan::Scanner>) {
+/// Az alkalmazás összerakása: állapot és útvonalak. `setup`: az első admin beállítókódja, ha még
+/// nincs felhasználó ([`auth::prepare_setup`]).
+pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, scan_threads: usize, setup: Option<auth::Setup>) -> (axum::Router, Arc<scan::Scanner>) {
     let scanner = scan::Scanner::new(pool.clone(), covers.clone(), scan_threads);
-    let state = api::AppState { pool, scanner: scanner.clone(), covers, admin_token: admin_token.into(), started: Instant::now() };
+    let state = api::AppState { pool, scanner: scanner.clone(), covers, auth: Arc::new(auth::Auth::new(setup)), started: Instant::now() };
     (api::router(state), scanner)
 }

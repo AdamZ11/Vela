@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 anyhow = "1.0.105"
+argon2 = "0.6.0"
 axum = "0.8.9"
 blake3 = "1.8.9"
 chrono = { version = "0.4.46", features = ["serde"] }
