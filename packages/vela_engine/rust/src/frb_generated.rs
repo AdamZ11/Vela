@@ -1224,11 +1224,13 @@ impl SseDecode for crate::api::library::AudioDevice {
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_isDefault = <bool>::sse_decode(deserializer);
         let mut var_asio = <bool>::sse_decode(deserializer);
+        let mut var_note = <Option<String>>::sse_decode(deserializer);
         return crate::api::library::AudioDevice {
             id: var_id,
             name: var_name,
             is_default: var_isDefault,
             asio: var_asio,
+            note: var_note,
         };
     }
 }
@@ -1733,6 +1735,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::AudioDevice {
             self.name.into_into_dart().into_dart(),
             self.is_default.into_into_dart().into_dart(),
             self.asio.into_into_dart().into_dart(),
+            self.note.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2054,6 +2057,7 @@ impl SseEncode for crate::api::library::AudioDevice {
         <String>::sse_encode(self.name, serializer);
         <bool>::sse_encode(self.is_default, serializer);
         <bool>::sse_encode(self.asio, serializer);
+        <Option<String>>::sse_encode(self.note, serializer);
     }
 }
 

@@ -30,21 +30,25 @@ class TrackPanel extends ConsumerWidget {
     final album = view.album == null ? null : (year == null ? view.album! : '${view.album!} ($year)');
     final subtitle = [view.artist, album].whereType<String>().join(' · ');
     // Az Automix sávjának is kell hely a vezérlők alatt.
-    final reserve = ref.watch(automixSettingsProvider.select((a) => a.on)) ? 370 : 300;
+    final remote = ref.watch(playerProvider.select((s) => s.remote));
+    final reserve = ref.watch(automixSettingsProvider.select((a) => a.on)) || remote != null ? 370 : 300;
     return LayoutBuilder(builder: (context, box) {
       final byHeight = box.maxHeight.isFinite ? box.maxHeight - reserve : 470.0;
-      final size = math.max(150.0, math.min(470.0, math.min(byHeight, (box.maxWidth - 40) / 1.5)));
+      // Kinagyított ablakban a borító, a cím és a vezérlősáv is nő (legfeljebb másfélszeresére).
+      final size = math.max(150.0, math.min(700.0, math.min(byHeight, (box.maxWidth - 40) / 1.5)));
+      final scale = (size / 470).clamp(1.0, 1.5);
       return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Record(item: item, cover: view.cover, size: size),
         const SizedBox(height: 20),
-        Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.hero.copyWith(fontSize: 44, color: c.textPrimary)),
+        Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.hero.copyWith(fontSize: 44 * (1 + (scale - 1) / 2), color: c.textPrimary)),
         if (subtitle.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.bodyLg.copyWith(fontSize: 17, color: const Color(0xFFE4E4E7))),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: VelaTypography.bodyLg.copyWith(fontSize: 17 * (1 + (scale - 1) / 2), color: const Color(0xFFE4E4E7))),
         ],
         const SizedBox(height: 22),
-        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: _ControlBar(item: item)),
+        ConstrainedBox(constraints: BoxConstraints(maxWidth: 820 * scale), child: _ControlBar(item: item)),
         const AutomixStrip(),
+        if (remote != null) _RemoteStrip(remote: remote),
       ]);
     });
   }
@@ -252,7 +256,7 @@ class _ControlBar extends ConsumerWidget {
           const SizedBox(width: 18),
           VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 48, iconSize: 24, onPressed: player.previous),
           const SizedBox(width: 18),
-          VelaPlayButton(playing: s.playing, size: 58, onPressed: player.togglePlay),
+          VelaPlayButton(playing: s.playing, size: 58, loading: s.loading, onPressed: player.togglePlay),
           const SizedBox(width: 18),
           VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 48, iconSize: 24, onPressed: player.next),
           const SizedBox(width: 18),
@@ -262,12 +266,11 @@ class _ControlBar extends ConsumerWidget {
               alignment: Alignment.centerRight,
               child: track == null
                   ? const SizedBox()
-                  : VelaIconButton(
-                      icon: fav ? VelaIcons.heartFilled : VelaIcons.heart,
+                  : VelaIconButton.heart(
+                      filled: fav,
                       label: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
                       size: 40,
                       iconSize: 20,
-                      active: fav,
                       onPressed: () => ref.read(favoritesProvider.notifier).toggleTrack(track.id).catchError((Object _) {}),
                     ),
             ),
@@ -280,6 +283,36 @@ class _ControlBar extends ConsumerWidget {
 
 /// Az Automix a vezérlősáv alatt: mikor úsztat át a következőbe, átmenet közben a két
 /// borító, a haladás és az „Átmenet kihagyása”.
+/// Távvezérléskor: hol szól, milyen kimenetre, milyen jelúton.
+class _RemoteStrip extends StatelessWidget {
+  const _RemoteStrip({required this.remote});
+  final RemotePlayback remote;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final details = [?remote.output, ?remote.format].join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(top: VelaSpace.s3),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: const Color(0x8C0F0F12),
+        border: Border.all(color: c.brandAmber.withValues(alpha: 0.3)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const ConnectGlyph(size: 18),
+        const SizedBox(width: 8),
+        Text('Most itt szól: ${remote.name}', style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: c.brandAmber)),
+        if (details.isNotEmpty) ...[
+          const SizedBox(width: VelaSpace.s3),
+          Flexible(child: Text(details, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(fontFamily: 'JetBrains Mono', color: c.textSecondary))),
+        ],
+      ]),
+    );
+  }
+}
+
 class AutomixStrip extends ConsumerWidget {
   const AutomixStrip({super.key});
 

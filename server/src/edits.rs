@@ -39,6 +39,9 @@ pub struct AlbumEdit {
     pub catalog_number: Edit<String>,
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub musicbrainz_release_id: Edit<String>,
+    /// album | live | ep | single
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover: Option<CoverEdit>,
 }
@@ -65,6 +68,7 @@ impl AlbumEdit {
             ("label", self.label.is_some()),
             ("catalogNumber", self.catalog_number.is_some()),
             ("musicbrainzReleaseId", self.musicbrainz_release_id.is_some()),
+            ("releaseType", self.release_type.is_some()),
             ("cover", self.cover.is_some()),
         ]
         .into_iter()
@@ -112,7 +116,7 @@ pub async fn apply_album(conn: &mut PgConnection, artists: &mut HashMap<String, 
         return Ok(());
     }
     let versions = sqlx::query!(
-        r#"SELECT v.id, v.title, ar.name AS artist, v.year, v.genre, v.label, v.catalog_number, v.musicbrainz_release_id
+        r#"SELECT v.id, v.title, ar.name AS artist, v.year, v.genre, v.label, v.catalog_number, v.musicbrainz_release_id, v.release_type
            FROM album_versions v JOIN artists ar ON ar.id = v.artist_id WHERE v.album_id = $1"#,
         album_id
     )
@@ -124,7 +128,7 @@ pub async fn apply_album(conn: &mut PgConnection, artists: &mut HashMap<String, 
         let artist_id = store::artist_id(conn, artists, &artist).await?;
         sqlx::query!(
             "UPDATE album_versions SET title = $2, title_key = $3, artist_id = $4, year = $5, genre = $6, label = $7,
-                 catalog_number = $8, musicbrainz_release_id = $9, search_key = $10
+                 catalog_number = $8, musicbrainz_release_id = $9, search_key = $10, release_type = $11
              WHERE id = $1",
             v.id,
             title,
@@ -136,6 +140,7 @@ pub async fn apply_album(conn: &mut PgConnection, artists: &mut HashMap<String, 
             pick(&edit.catalog_number, v.catalog_number),
             pick(&edit.musicbrainz_release_id, v.musicbrainz_release_id),
             key(&format!("{title} {artist}")),
+            edit.release_type.clone().unwrap_or(v.release_type),
         )
         .execute(&mut *conn)
         .await?;

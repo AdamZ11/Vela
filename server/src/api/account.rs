@@ -33,6 +33,8 @@ pub struct CurrentUser {
     pub username: String,
     pub role: Role,
     pub session_id: i64,
+    /// A munkamenet fajtája (az app eszközként csatlakozhat a Connecthez).
+    pub session_kind: SessionKind,
     pub must_change_password: bool,
 }
 
@@ -217,6 +219,7 @@ pub async fn authenticate(State(s): State<AppState>, mut req: Request, next: Nex
         username: found.username,
         role: found.role,
         session_id: found.session_id,
+        session_kind: found.kind,
         must_change_password: found.must_change_password,
     });
     let mut res = next.run(req).await;
@@ -428,6 +431,7 @@ pub async fn login(State(s): State<AppState>, info: ClientInfo, Json(body): Json
     responses((status = 204), (status = 401, body = ErrorBody)), security(("token" = []), ("cookie" = [])))]
 pub async fn logout(State(s): State<AppState>, Extension(me): Extension<CurrentUser>, info: ClientInfo) -> ApiResult<Response> {
     sqlx::query!("DELETE FROM sessions WHERE id = $1", me.session_id).execute(&s.pool).await?;
+    s.connect.kick(me.session_id);
     let mut res = StatusCode::NO_CONTENT.into_response();
     res.headers_mut().insert(SET_COOKIE, clear_cookie(info.secure));
     Ok(res)
@@ -500,6 +504,7 @@ pub async fn revoke_my_session(State(s): State<AppState>, Extension(me): Extensi
     if deleted == 0 {
         return Err(ApiError::not_found("munkamenet"));
     }
+    s.connect.kick(id);
     Ok(StatusCode::NO_CONTENT)
 }
 

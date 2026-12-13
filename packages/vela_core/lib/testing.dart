@@ -159,6 +159,34 @@ class QuietMonitor extends ConnectionMonitor {
   ConnectionStatus build() => const ConnectionStatus();
 }
 
+/// Hamis Connect-kapcsolat: a küldött üzeneteket feljegyzi, a szerver üzeneteit a teszt adja.
+class FakeConnectChannel implements api.ConnectChannel {
+  final sent = <Map<String, Object?>>[];
+  final _messages = StreamController<api.ConnectMessage>.broadcast();
+  bool closed = false;
+
+  void receive(Map<String, Object?> json) {
+    final m = api.ConnectMessage.fromJson(json);
+    if (m != null) _messages.add(m);
+  }
+
+  /// A küldött üzenetek fajtái sorban.
+  List<String> get kinds => [for (final m in sent) m['type'] as String];
+
+  /// Az utolsó adott fajtájú üzenet.
+  Map<String, Object?>? last(String type) => sent.lastWhere((m) => m['type'] == type, orElse: () => const {});
+
+  @override
+  Stream<api.ConnectMessage> get messages => _messages.stream;
+  @override
+  void send(Map<String, Object?> message) => sent.add(message);
+  @override
+  Future<void> close() async {
+    closed = true;
+    await _messages.close();
+  }
+}
+
 /// Álszerver: útvonal → JSON (vagy egy függvény, ami a kérésből válaszol). A kéréseket
 /// feljegyzi.
 class FakeServer {

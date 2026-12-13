@@ -169,11 +169,30 @@ pub(super) fn run(
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         };
-        if let Some(cmd) = cmd {
+        if let Some(mut cmd) = cmd {
             if matches!(cmd, Cmd::Quit) {
                 return;
             }
+            // Egymás utáni tekerésekből (gyors kattintások, miközben a letöltés várat) csak az
+            // utolsó számít: a többi fölösleges újranyitás és letöltés lenne.
+            let mut after = None;
+            while matches!(cmd, Cmd::Seek(_)) {
+                match cmds.try_recv() {
+                    Ok(Cmd::Seek(secs)) => cmd = Cmd::Seek(secs),
+                    Ok(other) => {
+                        after = Some(other);
+                        break;
+                    }
+                    Err(_) => break,
+                }
+            }
             d.handle(cmd);
+            if let Some(c) = after {
+                if matches!(c, Cmd::Quit) {
+                    return;
+                }
+                d.handle(c);
+            }
             continue;
         }
         if d.shared.quit.load(Ordering::Acquire) {
@@ -198,6 +217,12 @@ impl Decoder {
             Cmd::Http(options) => self.http = options,
             Cmd::Transitions(t) => self.transitions = t,
             Cmd::Load { items, start } => {
+                // A dekódolás alatt álló szám csak akkor maradhat, ha az új sorban ugyanott
+                // ugyanaz a fájl áll. Különben egy másik album azonos sorszámú száma helyett a
+                // régi szólna újra az elejéről (a felületen már az új címével).
+                if !matches!(&self.current, Some((i, _)) if *i == start && self.queue.get(*i) == items.get(start)) {
+                    self.current = None;
+                }
                 self.queue = items;
                 self.spare = None;
                 // Új sor: akkor is új szám, ha az indexe egyezik a régivel.

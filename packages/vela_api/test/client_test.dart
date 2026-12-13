@@ -82,15 +82,18 @@ void main() {
       seen = r;
       return _json({'items': [_album(1)], 'total': 41});
     }));
-    final page = await c.albums(quality: Quality.hires, sort: 'added', limit: 20);
+    final page = await c.albums(quality: Quality.hires, release: ReleaseGroup.eps, sort: 'added', limit: 20);
     expect(seen.headers['authorization'], 'Bearer tok');
-    expect(seen.url.queryParameters, {'quality': 'hires', 'sort': 'added', 'limit': '20', 'offset': '0'});
+    expect(seen.url.queryParameters, {'quality': 'hires', 'release': 'ep', 'sort': 'added', 'limit': '20', 'offset': '0'});
     expect(page.total, 41);
     final a = page.items.single;
     expect(a.artist.name, 'Kovács Trió');
     expect(a.codecLabel, 'FLAC');
     expect(a.resolution, '24/96');
     expect(a.quality, Quality.hires);
+    expect(a.releaseType, ReleaseType.album, reason: 'régi szervernél is album');
+    final ep = AlbumSummary.fromJson({..._album(2), 'releaseType': 'single'});
+    expect((ep.releaseType, ep.releaseType.label, ep.releaseType.group.title), (ReleaseType.single, 'Kislemez', 'EP-k és kislemezek'));
   });
 
   test('a szerver hibája magyar üzenettel jön vissza', () async {

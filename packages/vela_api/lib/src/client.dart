@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'connect.dart';
 import 'models.dart';
 
 /// A szerver hibája (`{"error": {"code", "message"}}`), vagy hálózati hiba.
@@ -178,9 +179,9 @@ class VelaClient {
 
   Future<Home> home({int? limit}) async => Home.fromJson(await _json('GET', '/api/home', query: {'limit': limit}));
 
-  Future<Page<AlbumSummary>> albums({String? q, Quality? quality, String? sort, int? artistId, int limit = 50, int offset = 0}) async {
+  Future<Page<AlbumSummary>> albums({String? q, Quality? quality, ReleaseGroup? release, String? sort, int? artistId, int limit = 50, int offset = 0}) async {
     final j = await _json('GET', '/api/albums',
-        query: {'q': q, 'quality': quality?.name, 'sort': sort, 'artistId': artistId, 'limit': limit, 'offset': offset});
+        query: {'q': q, 'quality': quality?.name, 'release': release?.apiName, 'sort': sort, 'artistId': artistId, 'limit': limit, 'offset': offset});
     return Page([for (final a in j['items'] as List) AlbumSummary.fromJson(a as Json)], (j['total'] as num).toInt());
   }
 
@@ -286,6 +287,16 @@ class VelaClient {
   /// Automix: az átmenetek a sor egymást követő számai között (a lejátszás sorrendjében).
   Future<AutomixPlan> automixPlan(List<int> tracks, {double? length}) async =>
       AutomixPlan.fromJson(await _json('POST', '/api/automix/plan', body: {'tracks': tracks, 'length': length}));
+
+  /// A saját eszközeim a Connect listában, és be van-e kapcsolva a Connect.
+  Future<ConnectDevices> connectDevices() async => ConnectDevices.fromJson(await _json('GET', '/api/connect/devices'));
+
+  /// Parancs egy csatlakozott eszköznek.
+  Future<void> connectCommand(int device, ConnectCommand command) =>
+      _empty('POST', '/api/connect/devices/$device/command', body: command.toJson());
+
+  /// A Connect WebSocket-kapcsolata (csak bejelentkezve).
+  Future<ConnectChannel> openConnect({String? userAgent}) => WebSocketConnectChannel.open(baseUrl, token ?? '', userAgent: userAgent);
 
   /// Az elején átugrott javaslat (enyhe negatív jel).
   Future<void> reportSkip(int trackId) => _empty('POST', '/api/recommendations/feedback', body: {'trackId': trackId, 'kind': 'skip'});

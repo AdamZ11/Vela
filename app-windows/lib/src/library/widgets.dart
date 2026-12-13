@@ -17,6 +17,12 @@ const qualityFilters = <(Quality?, String)>[
   (Quality.lossy, 'Veszteséges'),
 ];
 
+/// A kiadás típusa szerinti szűrő (albumok).
+final releaseFilters = <(ReleaseGroup?, String)>[
+  (null, 'Minden kiadás'),
+  for (final g in ReleaseGroup.values) (g, g.title),
+];
+
 /// A formátumcímke szövege: `DSF · DSD128`, `FLAC · 24/96`.
 String formatTagText(AudioFormat f) => f.codecLabel == f.resolution ? f.format : '${f.codecLabel} · ${f.resolution}';
 

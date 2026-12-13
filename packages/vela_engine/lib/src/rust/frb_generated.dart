@@ -1001,13 +1001,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AudioDevice dco_decode_audio_device(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return AudioDevice(
       id: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
       isDefault: dco_decode_bool(arr[2]),
       asio: dco_decode_bool(arr[3]),
+      note: dco_decode_opt_String(arr[4]),
     );
   }
 
@@ -1389,11 +1390,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_name = sse_decode_String(deserializer);
     var var_isDefault = sse_decode_bool(deserializer);
     var var_asio = sse_decode_bool(deserializer);
+    var var_note = sse_decode_opt_String(deserializer);
     return AudioDevice(
       id: var_id,
       name: var_name,
       isDefault: var_isDefault,
       asio: var_asio,
+      note: var_note,
     );
   }
 
@@ -1903,6 +1906,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.name, serializer);
     sse_encode_bool(self.isDefault, serializer);
     sse_encode_bool(self.asio, serializer);
+    sse_encode_opt_String(self.note, serializer);
   }
 
   @protected

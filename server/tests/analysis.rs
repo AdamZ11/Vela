@@ -1,5 +1,5 @@
 //! Zeneelemzés: munka kiosztása az elemzőnek, a hangfájl, az eredmények ellenőrzése és mentése,
-//! az állapot, a zenetár térképe, a szüneteltetés és a lejátszás közbeni várakozás.
+//! az állapot, a zenetár térképe, a szüneteltetés és a lejátszás közbeni lassítás.
 
 mod common;
 
@@ -159,7 +159,7 @@ async fn analyzer_claims_and_submits_results() {
 }
 
 #[tokio::test]
-async fn analyzer_waits_when_paused_or_during_playback() {
+async fn analyzer_waits_when_paused_and_slows_during_playback() {
     let Some((app, _lib)) = app_with_library(&["Hazaút"]).await else {
         return;
     };
@@ -174,12 +174,16 @@ async fn analyzer_waits_when_paused_or_during_playback() {
     assert_eq!((st["state"].as_str(), st["waiting"].as_str(), st["workers"][0]["waiting"].as_str()), (Some("waiting"), Some("paused"), Some("paused")), "{st}");
     app.call(Method::PATCH, "/api/settings", Some(json!({ "analysisPaused": false }))).await;
 
-    // Lejátszás közben alapból vár.
+    // Lejátszás közben alapból nem áll meg, csak lassít: egyszerre egy számot kap.
     let (status, _, _) = app.raw(Method::GET, &format!("/api/tracks/{id}/stream"), None, &[("authorization", &format!("Bearer {}", app.token))]).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(claim(&app, 1).await["waiting"], "playback");
+    let body = claim(&app, 4).await;
+    assert_eq!((jobs(&body).len(), body["waiting"].as_str(), body["limit"].as_u64()), (1, Some("playback"), Some(1)), "{body}");
+    let st = app.get("/api/analysis").await;
+    assert_eq!((st["state"].as_str(), st["waiting"].as_str()), (Some("running"), Some("playback")), "{st}");
     let (_, body) = app.call(Method::PATCH, "/api/settings", Some(json!({ "analysisDuringPlayback": true }))).await;
     assert_eq!(body["analysisDuringPlayback"], true);
-    assert_eq!(jobs(&claim(&app, 1).await).len(), 1);
+    let body = claim(&app, 4).await;
+    assert_eq!((body["waiting"].as_str(), body["limit"].as_u64()), (None, None), "{body}");
     app.drop().await;
 }

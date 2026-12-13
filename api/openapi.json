@@ -60,6 +60,21 @@
             }
           },
           {
+            "name": "release",
+            "in": "query",
+            "description": "Csak ilyen típusú kiadások.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "A kiadás típusa a szűrőben: `album`, `live` (koncertalbumok), `ep` (EP-k és kislemezek).",
+              "enum": [
+                "album",
+                "live",
+                "ep"
+              ]
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -369,7 +384,7 @@
         "tags": [
           "Elemző"
         ],
-        "summary": "Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, lejátszás közben, vagy\nminden kész), üres listát kap, és hogy mikor jelentkezzen újra.",
+        "summary": "Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, vagy minden kész), üres\nlistát kap, és hogy mikor jelentkezzen újra. Lejátszás közben egyszerre csak egy számot kap.",
         "operationId": "claim",
         "requestBody": {
           "content": {
@@ -995,6 +1010,143 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/connect/devices": {
+      "get": {
+        "tags": [
+          "Connect"
+        ],
+        "summary": "A saját eszközeim: az app munkamenetei, a csatlakozottak lejátszási állapotával.",
+        "operationId": "connect_devices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectDevices"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/connect/devices/{id}/command": {
+      "post": {
+        "tags": [
+          "Connect"
+        ],
+        "summary": "Parancs egy csatlakozott eszköznek (szünet, folytatás, léptetés, tekerés, új sor…). A saját\neszközeidnek küldhetsz; az admin bárkiének.",
+        "operationId": "connect_command",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az eszköz (az app munkamenete)",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/connect/sessions": {
+      "get": {
+        "tags": [
+          "Connect"
+        ],
+        "summary": "Minden most csatlakozott eszköz, felhasználónként.",
+        "operationId": "connect_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActiveDevice"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -4719,6 +4871,68 @@
   },
   "components": {
     "schemas": {
+      "ActiveDevice": {
+        "type": "object",
+        "description": "Egy csatlakozott eszköz az admin listájában.",
+        "required": [
+          "id",
+          "userId",
+          "username",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Platform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlayerState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "track": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Track"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "AlbumDetail": {
         "type": "object",
         "required": [
@@ -4777,6 +4991,7 @@
           "id",
           "title",
           "artist",
+          "releaseType",
           "dir",
           "fileCount",
           "totalBytes",
@@ -4845,7 +5060,7 @@
             "items": {
               "type": "string"
             },
-            "description": "A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, cover."
+            "description": "A javított mezők: title, artist, year, genre, label, catalogNumber, musicbrainzReleaseId, releaseType, cover."
           },
           "fileCount": {
             "type": "integer",
@@ -4878,6 +5093,10 @@
               "string",
               "null"
             ]
+          },
+          "releaseType": {
+            "type": "string",
+            "description": "album | live (koncertalbum) | ep | single (kislemez)"
           },
           "title": {
             "type": "string"
@@ -4959,6 +5178,13 @@
               "null"
             ]
           },
+          "releaseType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "album | live | ep | single; ha nincs megadva, marad."
+          },
           "title": {
             "type": "string"
           },
@@ -5012,7 +5238,8 @@
           "trackCount",
           "durationMs",
           "versionCount",
-          "addedAt"
+          "addedAt",
+          "releaseType"
         ],
         "properties": {
           "addedAt": {
@@ -5066,6 +5293,10 @@
           "quality": {
             "type": "string",
             "description": "dsd | hires | cd"
+          },
+          "releaseType": {
+            "type": "string",
+            "description": "album | live (koncertalbum) | ep | single (kislemez)"
           },
           "sampleRate": {
             "type": "integer",
@@ -5546,6 +5777,15 @@
               "$ref": "#/components/schemas/Job"
             }
           },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Ha meg van adva: egyszerre legfeljebb ennyi elemzés fusson (lejátszás közben 1).",
+            "minimum": 0
+          },
           "retryAfter": {
             "type": [
               "integer",
@@ -5559,12 +5799,335 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Wait",
-                "description": "Ha most nem kaphat munkát: miért."
+                "description": "Ha most nem kaphat munkát, vagy csak lassabban: miért."
               },
               {
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "Command": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "play"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "pause"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "stop"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "next"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "previous"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "index",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "jump"
+                ]
+              },
+              "index": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "positionMs",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "seek"
+                ]
+              },
+              "positionMs": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Új sor ezekből a számokból, a `start`-adiktól.",
+            "required": [
+              "tracks",
+              "start",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "load"
+                ]
+              },
+              "start": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "tracks": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A sor végére.",
+            "required": [
+              "tracks",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "append"
+                ]
+              },
+              "tracks": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A szóló szám után.",
+            "required": [
+              "tracks",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "playNext"
+                ]
+              },
+              "tracks": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "move"
+                ]
+              },
+              "from": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "to": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "index",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "remove"
+                ]
+              },
+              "index": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A „Következik” ürítése (a szóló szám szól tovább).",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "clear"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "on",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "shuffle"
+                ]
+              },
+              "on": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Automix be/ki; a `length` az átmenet hossza másodpercben (2–16).",
+            "required": [
+              "on",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "automix"
+                ]
+              },
+              "length": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "float"
+              },
+              "on": {
+                "type": "boolean"
+              }
+            }
+          }
+        ],
+        "description": "Parancs egy lejátszó eszköznek. A `move` helyei a „Következik” listán belül értendők (0: a\nszóló szám utáni első), a `remove` helye a sorban."
+      },
+      "ConnectDevices": {
+        "type": "object",
+        "description": "A felhasználó eszközei.",
+        "required": [
+          "enabled",
+          "devices"
+        ],
+        "properties": {
+          "active": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "A most szóló (legutóbb lejátszást kezdő) eszköz."
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Device"
+            }
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Be van-e kapcsolva a Connect a szerveren."
           }
         }
       },
@@ -5653,6 +6216,71 @@
           },
           "user": {
             "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "Device": {
+        "type": "object",
+        "description": "Egy eszköz a Connect listában. Az azonosítója az app munkamenetéé.",
+        "required": [
+          "id",
+          "name",
+          "online",
+          "lastSeenAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A kimenet, amire szól (az app jelenti)."
+          },
+          "platform": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Platform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlayerState",
+                "description": "A lejátszás állapota, ha az eszköz csatlakozva van és van sora."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "track": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Track",
+                "description": "A szóló szám (a szerver számainál)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -7068,6 +7696,14 @@
           }
         }
       },
+      "Platform": {
+        "type": "string",
+        "description": "Az app fajtája.",
+        "enum": [
+          "windows",
+          "android"
+        ]
+      },
       "Play": {
         "type": "object",
         "required": [
@@ -7115,6 +7751,59 @@
           "trackId": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PlayerState": {
+        "type": "object",
+        "description": "Egy eszköz lejátszási állapota, ahogy a lejátszó app jelenti.",
+        "required": [
+          "revision",
+          "positionMs",
+          "playing"
+        ],
+        "properties": {
+          "automix": {
+            "type": "boolean"
+          },
+          "automixLength": {
+            "type": "number",
+            "format": "float",
+            "description": "Az Automix átmenetének hossza másodpercben."
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A szóló szám formátuma és a jelút röviden, ahogy a lejátszó mutatja."
+          },
+          "index": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A szóló szám helye a sorban.",
+            "minimum": 0
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "positionMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A pozíció a jelentés pillanatában (a listákban a szerver előre számolja, ha szól).",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Melyik sorhoz tartozik (a `queue` üzenet `revision` mezője).",
+            "minimum": 0
+          },
+          "shuffle": {
+            "type": "boolean"
           }
         }
       },
@@ -7407,6 +8096,13 @@
               "null"
             ]
           },
+          "releaseType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "album | live | ep | single, ha a MusicBrainz tudja."
+          },
           "score": {
             "type": "integer",
             "format": "int32",
@@ -7472,6 +8168,13 @@
               "null"
             ],
             "description": "A kiadáscsoport (az album összes kiadása); a borítónál tartalék."
+          },
+          "releaseType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "album | live | ep | single, ha a MusicBrainz tudja."
           },
           "title": {
             "type": "string"
@@ -7898,6 +8601,11 @@
             "description": "Automix: a bejövő szám tempója az átmenet alatt legfeljebb 6%-kal a kimenőéhez igazodik\n(hangmagasság-tartó nyújtással), így az ütemek együtt maradnak. Alapból bekapcsolva.",
             "default": true
           },
+          "connectEnabled": {
+            "type": "boolean",
+            "description": "Vela Connect: a felhasználó appjai látják és vezérlik egymást, és átadhatják egymásnak a\nlejátszást. Alapból bekapcsolva.",
+            "default": true
+          },
           "onlineLyrics": {
             "type": "boolean",
             "description": "Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott\nszöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.\nAlapból ki van kapcsolva.",
@@ -7969,6 +8677,12 @@
             ]
           },
           "automixTempoMatch": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "connectEnabled": {
             "type": [
               "boolean",
               "null"
@@ -8851,6 +9565,10 @@
     {
       "name": "Automix",
       "description": "DJ-szerű átmenetek a lejátszási sorhoz: ütemre igazítva, tempó- és hangnem-illesztéssel"
+    },
+    {
+      "name": "Connect",
+      "description": "Az appok látják és vezérlik egymást, átadhatják a lejátszást (a WebSocket: GET /api/connect)"
     },
     {
       "name": "Lejátszás",

@@ -125,8 +125,12 @@ type Form = {
   label: string;
   catalogNumber: string;
   musicbrainzReleaseId: string;
+  releaseType: string;
   tracks: Record<number, TrackForm>;
 };
+
+/** A kiadás típusai, ahogy a szerver várja; a felirat a fordításban. */
+const RELEASE_TYPES = ['album', 'live', 'ep', 'single'];
 type NewCover = { kind: 'upload'; id: string; width?: number | null; height?: number | null } | { kind: 'musicbrainz'; releaseId: string; releaseGroupId?: string | null };
 
 const formOf = (a: AlbumMetadata): Form => ({
@@ -137,6 +141,7 @@ const formOf = (a: AlbumMetadata): Form => ({
   label: a.label ?? '',
   catalogNumber: a.catalogNumber ?? '',
   musicbrainzReleaseId: a.musicbrainzReleaseId ?? '',
+  releaseType: a.releaseType,
   tracks: Object.fromEntries(a.tracks.map((tr) => [tr.id, { title: tr.title, artist: tr.artist ?? '' }])),
 });
 
@@ -171,6 +176,7 @@ function updateOf(a: AlbumMetadata, f: Form, cover: NewCover | null): AlbumMetad
     label: opt(f.label),
     catalogNumber: opt(f.catalogNumber),
     musicbrainzReleaseId: opt(f.musicbrainzReleaseId),
+    releaseType: f.releaseType,
     coverUpload: cover?.kind === 'upload' ? cover.id : null,
     coverMusicbrainz: cover?.kind === 'musicbrainz' ? { releaseId: cover.releaseId, releaseGroupId: cover.releaseGroupId ?? null } : null,
     tracks,
@@ -188,6 +194,7 @@ function fillFrom(a: AlbumMetadata, f: Form, d: ReleaseDetails): { form: Form; t
     label: d.label ?? f.label,
     catalogNumber: d.catalogNumber ?? f.catalogNumber,
     musicbrainzReleaseId: d.id,
+    releaseType: d.releaseType ?? f.releaseType,
     tracks: { ...f.tracks },
   };
   const tracksFilled = d.tracks.length === a.tracks.length;
@@ -320,7 +327,9 @@ function MatchDialog({ album, form, onPick, onClose }: { album: AlbumMetadata; f
                   <span className="grow">
                     <b className="ell">{c.title}</b>
                     <span className="ell t2">{c.artist}</span>
-                    <span className="m mt ell">{[c.date, c.country, c.format, c.label, c.catalogNumber].filter(Boolean).join(' · ')}</span>
+                    <span className="m mt ell">
+                      {[c.releaseType ? t.metadata.releaseTypes[c.releaseType] : null, c.date, c.country, c.format, c.label, c.catalogNumber].filter(Boolean).join(' · ')}
+                    </span>
                   </span>
                   <span title={c.trackCount === album.tracks.length ? t.metadata.match.sameTracks : undefined}>
                     <Tag tone={c.trackCount === album.tracks.length ? 'ok' : 'mute'}>{t.metadata.match.tracks(c.trackCount)}</Tag>
@@ -540,6 +549,23 @@ function EditorForm({ album }: { album: AlbumMetadata }) {
           <Field label={t.metadata.catalog}>
             <input className="in" value={form.catalogNumber} placeholder={t.metadata.catalogPh} onChange={set('catalogNumber')} />
           </Field>
+          <div className="fl" role="radiogroup" aria-label={t.metadata.releaseType}>
+            <span>{t.metadata.releaseType}</span>
+            <div className="chips">
+              {RELEASE_TYPES.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.releaseType === r}
+                  className={form.releaseType === r ? 'chip on' : 'chip'}
+                  onClick={() => setForm((f) => ({ ...f, releaseType: r }))}
+                >
+                  {t.metadata.releaseTypes[r]}
+                </button>
+              ))}
+            </div>
+          </div>
           {form.musicbrainzReleaseId && (
             <div className="md-mb">
               <span>{t.metadata.musicbrainz}</span>

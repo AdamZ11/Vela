@@ -8,6 +8,8 @@ import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../now/connect_sheet.dart';
+import '../now/signal_sheet.dart' show outputChoiceLabel, showOutputSheet;
 import '../platform.dart';
 import '../start/qr_page.dart';
 import 'automix_page.dart';
@@ -34,6 +36,7 @@ class SettingsPage extends ConsumerWidget {
     final info = ref.watch(serverInfoProvider).value;
     final supported = sdk >= bitPerfectMinSdk;
     final automix = ref.watch(automixSettingsProvider);
+    final connect = ref.watch(connectProvider);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: PageGlow(
@@ -57,6 +60,13 @@ class SettingsPage extends ConsumerWidget {
                   onChanged: supported ? (on) => ref.read(outputSettingsProvider.notifier).setDevice(on ? null : mixerDeviceId) : null,
                 ),
               ),
+              _Row(
+                icon: VelaIcons.speaker,
+                title: 'Kimenet',
+                subtitle: 'USB DAC, vezetékes, Bluetooth vagy a telefon hangszórója.',
+                value: outputChoiceLabel(output.deviceId),
+                onTap: () => showOutputSheet(context),
+              ),
               const _Row(icon: VelaIcons.dac, title: 'Hangerő a DAC-on', subtitle: 'A jel érintetlen marad.', value: 'Mindig'),
               const _Row(icon: VelaIcons.music, title: 'Hézagmentes lejátszás', subtitle: 'Élő albumok, klasszikus tételek szünet nélkül.', value: 'Mindig'),
               _Row(
@@ -73,6 +83,15 @@ class SettingsPage extends ConsumerWidget {
                 value: automix.on ? 'Be' : 'Ki',
                 onTap: () => openAutomixPage(context),
               ),
+              if (connect.status != ConnectStatus.offline)
+                _Row(
+                  icon: VelaIcons.speaker,
+                  leading: ConnectGlyph(size: 22, muted: !connect.online),
+                  title: 'Vela Connect',
+                  subtitle: connect.online ? 'Lejátszás itt: ${playingOnLabel(connect) ?? ''}' : 'Ki van kapcsolva a szerveren',
+                  value: connect.online ? '${connect.othersOnline} másik eszköz' : null,
+                  onTap: connect.online ? () => showConnectSheet(context) : null,
+                ),
             ]),
             const _Header('Minőség'),
             _Group(children: [

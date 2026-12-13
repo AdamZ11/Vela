@@ -48,6 +48,9 @@ pub struct Settings {
     /// Automix: egy album egymást követő számai között nincs átmenet, az album eredeti,
     /// hézagmentes átmeneteivel szól. Alapból bekapcsolva.
     pub automix_skip_albums: bool,
+    /// Vela Connect: a felhasználó appjai látják és vezérlik egymást, és átadhatják egymásnak a
+    /// lejátszást. Alapból bekapcsolva.
+    pub connect_enabled: bool,
 }
 
 impl Default for Settings {
@@ -64,6 +67,7 @@ impl Default for Settings {
             automix_tempo_match: true,
             automix_key_match: true,
             automix_skip_albums: true,
+            connect_enabled: true,
         }
     }
 }

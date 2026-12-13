@@ -21,6 +21,7 @@ import '../lyrics/lyrics_page.dart';
 import '../now_playing/cover_background.dart';
 import '../now_playing/now_playing_page.dart';
 import 'automix_pill.dart';
+import 'connect_pill.dart';
 import 'nav.dart';
 import 'player_bar.dart';
 import 'queue_panel.dart';
@@ -36,9 +37,9 @@ class Shell extends ConsumerWidget {
     final current = ref.watch(playerProvider.select((s) => s.current));
     final color = ref.watch(queueItemColorProvider(current));
     final dest = ref.watch(navProvider.select((n) => n.current));
-    final nowOpen = ref.watch(nowPlayingOpenProvider);
     final nav = ref.read(navProvider.notifier);
     final player = ref.read(playerProvider.notifier);
+    listenConnect(ref);
 
     return CallbackShortcuts(
       bindings: {
@@ -103,31 +104,11 @@ class Shell extends ConsumerWidget {
                       ]),
                     ),
                     const SizedBox(height: VelaSpace.s3),
+                    const RemoteBanner(),
                     const PlayerBar(),
                   ]),
                 ),
-                // A Most szól alulról csúszik be, és lefelé (vagy Esc-re) tűnik el.
-                IgnorePointer(
-                  ignoring: !nowOpen,
-                  child: ExcludeFocus(
-                    excluding: !nowOpen,
-                    child: TickerMode(
-                      enabled: nowOpen,
-                      child: AnimatedSlide(
-                    duration: VelaMotion.page,
-                    curve: nowOpen ? VelaMotion.enter : VelaMotion.exit,
-                    offset: Offset(0, nowOpen ? 0 : 1),
-                    child: AnimatedOpacity(
-                      duration: VelaMotion.page,
-                      opacity: nowOpen ? 1 : 0,
-                      child: nowOpen || current != null
-                          ? NowPlayingPage(onClose: ref.read(nowPlayingOpenProvider.notifier).close)
-                          : const SizedBox(),
-                    ),
-                  ),
-                    ),
-                  ),
-                ),
+                const _NowPlayingLayer(),
                 const _QueueHost(),
               ],
             ),
@@ -152,6 +133,52 @@ class Shell extends ConsumerWidget {
         SettingsDest(:final section) => SettingsPage(section: section),
         LyricsDest() => const LyricsPage(),
       };
+}
+
+/// A Most szól alulról csúszik be, és lefelé (vagy Esc-re) tűnik el. A saját animációi (forgó
+/// lemez, jelút) csak addig futnak, amíg látszik: a kiúszás végéig. A be- és kiúszást magát nem
+/// szabad leállítani, különben bezáráskor állóképként a zenetár fölött marad.
+class _NowPlayingLayer extends ConsumerStatefulWidget {
+  const _NowPlayingLayer();
+
+  @override
+  ConsumerState<_NowPlayingLayer> createState() => _NowPlayingLayerState();
+}
+
+class _NowPlayingLayerState extends ConsumerState<_NowPlayingLayer> {
+  /// Épp lecsúszik: az animációi még futnak.
+  var _closing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = ref.watch(nowPlayingOpenProvider);
+    final hasTrack = ref.watch(playerProvider.select((s) => s.current != null));
+    ref.listen(nowPlayingOpenProvider, (was, now) {
+      if (was == true && !now) setState(() => _closing = true);
+    });
+    return IgnorePointer(
+      ignoring: !open,
+      child: ExcludeFocus(
+        excluding: !open,
+        child: AnimatedSlide(
+          duration: VelaMotion.page,
+          curve: open ? VelaMotion.enter : VelaMotion.exit,
+          offset: Offset(0, open ? 0 : 1),
+          onEnd: () {
+            if (mounted && _closing) setState(() => _closing = false);
+          },
+          child: AnimatedOpacity(
+            duration: VelaMotion.page,
+            opacity: open ? 1 : 0,
+            child: TickerMode(
+              enabled: open || _closing,
+              child: open || hasTrack ? NowPlayingPage(onClose: ref.read(nowPlayingOpenProvider.notifier).close) : const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A lejátszási sor panelje jobbra, a lejátszósáv fölött (a Most szól fölött is).

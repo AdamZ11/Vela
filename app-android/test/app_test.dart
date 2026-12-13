@@ -53,11 +53,20 @@ FakeServer library() => FakeServer({
             ],
             'tracks': tracks,
           },
-      '/api/albums': (_) => {'items': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió')], 'total': 2},
+      '/api/albums': (r) => r.url.queryParameters['release'] == 'ep'
+          ? {
+              'items': [
+                {...albumJson(3, title: 'Só és szél'), 'releaseType': 'single'},
+              ],
+              'total': 1,
+            }
+          : {'items': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió')], 'total': 2},
       '/api/favorites': (_) => {'tracks': [], 'albums': []},
+      'PUT /api/favorites/tracks/11': (_) => null,
       '/api/playlists': (_) => [listJson(5, 'Esti válogatás')],
       '/api/server': (_) => {'name': 'vela-01', 'version': '0.1.0', 'library': {'artists': 2, 'albums': 2, 'tracks': 4, 'totalBytes': 1}, 'transcoding': ['flac']},
       'POST /api/plays': (_) => null,
+      '/api/connect/devices': (_) => {'enabled': connectOn, 'devices': [], 'active': null},
       '/api/tracks/11/lyrics': (_) => {
             'source': 'lrclib',
             'synced': true,
@@ -71,6 +80,10 @@ FakeServer library() => FakeServer({
 
 late ProviderContainer container;
 late List<FakeEngine> engines;
+
+/// A Connect: be van-e kapcsolva a szerveren (alapból nem), és a hamis kapcsolat.
+var connectOn = false;
+late FakeConnectChannel channel;
 
 Future<void> setPhone(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1170, 2532);
@@ -97,10 +110,18 @@ Future<void> pumpShell(WidgetTester tester, {String? wifiQuality}) async {
   final p = await prefs(tester);
   engines = [];
   final server = library();
+  channel = FakeConnectChannel();
   final client = server.connect(serverUrl, token: 'tok-1');
   container = ProviderContainer(overrides: [
     preferencesProvider.overrideWithValue(p),
+    connectChannelProvider.overrideWithValue((_) async => channel),
+    connectPlatformProvider.overrideWithValue(api.DevicePlatform.android),
     outputSettingsProvider.overrideWith(MemorySettings.new),
+    devicesProvider.overrideWith((ref) async => const [
+          AudioDevice(id: 'android:speaker', name: 'A telefon hangszórója', isDefault: false, asio: false, note: 'A rendszer keverőjén át.'),
+          AudioDevice(id: 'android:usb', name: 'Partvonal DAC', isDefault: false, asio: false, note: 'Bit-perfect: 44,1–384 kHz, 16/24/32 bit'),
+          AudioDevice(id: 'android:bluetooth', name: 'Só és szél fülhallgató', isDefault: false, asio: false, note: 'A rendszer újrakódolja: bit-perfect nem lehet.'),
+        ]),
     sessionProvider.overrideWith(() => FixedSession(LoggedIn(client: client, user: user, serverName: 'vela-01', sessionId: 7))),
     connectionProvider.overrideWith(QuietMonitor.new),
     coverCacheDirProvider.overrideWith((ref) async => null),
@@ -210,6 +231,34 @@ void main() {
     expect(find.text('KÖVETKEZIK'), findsOneWidget);
   });
 
+  testWidgets('kimenet: a jelút lapján választható (USB DAC, Bluetooth), a beállításokban is látszik', (tester) async {
+    await pumpShell(tester);
+    await tester.tap(find.byTooltip('Kimenet és jelút'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatikus'), findsOneWidget);
+    expect(find.text('Most: Partvonal DAC, bit-perfect, ha lehet.'), findsOneWidget);
+    expect(find.text('Bit-perfect: 44,1–384 kHz, 16/24/32 bit'), findsOneWidget);
+    await tester.tap(find.text('Só és szél fülhallgató'));
+    await tester.pumpAndSettle();
+    expect(container.read(outputSettingsProvider).deviceId, 'android:bluetooth');
+    expect(engines.last.deviceId, 'android:bluetooth', reason: 'a lejátszó az új kimenettel nyílik újra');
+    await tester.tap(find.text('Partvonal DAC'));
+    await tester.pumpAndSettle();
+    expect(engines.last.deviceId, 'android:usb');
+    Navigator.of(tester.element(find.text('Automatikus'))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Beállítások'));
+    await tester.pumpAndSettle();
+    expect(find.text('USB DAC'), findsOneWidget);
+    await tester.tap(find.text('Kimenet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automatikus'));
+    await tester.pumpAndSettle();
+    expect(container.read(outputSettingsProvider).deviceId, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('dalszöveg: a Most szólból nyílik; késleltetés a beállításokban', (tester) async {
     await pumpShell(tester);
     container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
@@ -236,7 +285,20 @@ void main() {
     await pumpShell(tester);
     await tester.tap(find.text('Zenetár'));
     await tester.pumpAndSettle();
-    expect(find.text('Albumok'), findsOneWidget);
+    expect(find.text('Albumok'), findsNWidgets(2), reason: 'a fül és a kiadástípus szűrője');
+    expect(find.text('2 album'), findsOneWidget);
+
+    // A kiadás típusa szerinti szűrő: EP-k és kislemezek.
+    await tester.ensureVisible(find.text('EP-k és kislemezek'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('EP-k és kislemezek'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 kiadás'), findsOneWidget);
+    expect(find.text('Só és szél'), findsOneWidget);
+    await tester.ensureVisible(find.text('Minden kiadás'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minden kiadás'));
+    await tester.pumpAndSettle();
     expect(find.text('2 album'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Listák'));
@@ -272,6 +334,52 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Hibás felhasználónév vagy jelszó.'), findsOneWidget);
+  });
+
+  testWidgets('Most szól: ujjal húzva nyílik és zárul, a borító lapozható, a szív dobban', (tester) async {
+    await pumpShell(tester);
+    container.read(playerProvider.notifier).playTracks([for (final t in tracks) api.Track.fromJson(t)]);
+    const output = OutputFormat(rate: 48000, channels: 2, containerBits: 32, validBits: 24, dop: false, nativeDsd: false, shared: false);
+    engines.single.emit(const TrackStarted(index: 0, path: 'x', source: flac2496, output: output, verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: [])));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Lassan felfelé húzva a lejátszósávot: a Most szól az ujjat követi, elengedve kinyílik.
+    final up = await tester.startGesture(tester.getCenter(find.byType(MiniPlayer)));
+    for (var i = 0; i < 10; i++) {
+      await up.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(NowPlayingPage), findsOneWidget);
+    final top = tester.getTopLeft(find.byType(NowPlayingPage)).dy;
+    expect(top, inExclusiveRange(100, 700), reason: 'félúton jár, az ujjal együtt');
+    await up.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(NowPlayingPage)).dy, 0);
+
+    // A szív dobban (nagyobb lesz), aztán visszaáll.
+    await tester.tap(find.byType(HeartIcon));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final heart = tester.widget<Transform>(find.descendant(of: find.byType(HeartIcon), matching: find.byType(Transform)));
+    expect(heart.transform.getMaxScaleOnAxis(), greaterThan(1.05));
+    await tester.pumpAndSettle();
+    expect(container.read(favoritesProvider).value?.tracks, contains(11));
+
+    // A borítót balra húzva a következő szám jön.
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(engines.single.calls, contains('next'));
+
+    // Lassan lefelé húzva bezárul.
+    final down = await tester.startGesture(tester.getCenter(find.text('LEJÁTSZÁS INNEN')));
+    for (var i = 0; i < 12; i++) {
+      await down.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    await down.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(NowPlayingPage), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Automix: gomb a Most szólban, kártya és átmenet a sorban, átúsztatás, beállítások', (tester) async {
@@ -312,6 +420,50 @@ void main() {
     expect(find.byType(AutomixPage), findsOneWidget);
     expect(find.text('Tempóillesztés'), findsOneWidget);
     expect(find.textContaining('Automix · PCM', findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Connect: a PC távirányítója, eszközválasztó lap, átvétel a telefonra', (tester) async {
+    connectOn = true;
+    addTearDown(() => connectOn = false);
+    await pumpShell(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    Map<String, Object?> dev(int id, String name, String platform) =>
+        {'id': id, 'name': name, 'platform': platform, 'online': true, 'output': id == 9 ? 'Topping G5 · USB' : null, 'lastSeenAt': '2026-12-12T10:00:00Z'};
+    channel.receive({'type': 'welcome', 'device': 7, 'active': 9, 'devices': [dev(7, 'Anna telefonja', 'android'), dev(9, 'Nappali PC', 'windows')]});
+    channel.receive({'type': 'queue', 'device': 9, 'revision': 1, 'items': [for (final t in tracks) {'track': t}]});
+    channel.receive({'type': 'state', 'device': 9, 'state': {'revision': 1, 'index': 1, 'positionMs': 2000, 'playing': true, 'format': 'DSF DSD128 · Bit-perfect'}});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(channel.sent.first, {'type': 'hello', 'platform': 'android', 'output': null});
+
+    // Itt nem szól semmi: a mini lejátszó a PC-n szóló számot mutatja.
+    expect(find.text('Itt szól: Nappali PC'), findsOneWidget);
+    await tester.tap(find.byType(MiniPlayer));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Nappali PC · DSF DSD128 · Bit-perfect'), findsOneWidget);
+    await tester.tap(find.byType(VelaPlayButton).last);
+    await tester.pump();
+    final command = channel.last('command')!;
+    expect((command['target'], (command['command'] as Map)['action']), (9, 'pause'));
+
+    // Eszközválasztó: a telefonra veszi át.
+    await tester.tap(find.text('Nappali PC'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Lejátszás itt'), findsOneWidget);
+    expect(find.text('Vela Windows · Topping G5 · USB · DSF DSD128'), findsOneWidget);
+    await tester.tap(find.text('Ez a telefon'));
+    await tester.pump();
+    expect(channel.last('transfer'), {'type': 'transfer', 'from': 9, 'to': 7});
+    channel.receive({'type': 'takeover', 'from': 9, 'tracks': tracks, 'index': 1, 'positionMs': 2500, 'playing': true, 'automix': false});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(engines.last.calls, containsAllInOrder(['load 2 1', 'seek 2']));
+    expect(container.read(playerProvider).remote, isNull);
+    expect(container.read(toastProvider)?.text, 'Most ezen az eszközön szól.');
     expect(tester.takeException(), isNull);
   });
 }

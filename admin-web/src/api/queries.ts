@@ -6,10 +6,12 @@ import { useCallback } from 'react';
 
 import { ApiError, api } from './client';
 import type {
+  ActiveDevice,
   AlbumDetail,
   AlbumMetadata,
   AlbumMetadataUpdate,
   AnalysisStatus,
+  ConnectCommand,
   CreatedUser,
   Folder,
   Health,
@@ -47,6 +49,7 @@ export const keys = {
   settings: ['settings'] as const,
   metadata: ['metadata'] as const,
   analysis: ['analysis'] as const,
+  connect: ['connect'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -101,6 +104,17 @@ export const useUsers = () => useQuery({ queryKey: keys.users, queryFn: get<User
 export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: get<Session[]>('/api/sessions'), refetchInterval: 60_000 });
 export const useMySessions = () => useQuery({ queryKey: keys.mySessions, queryFn: get<Session[]>('/api/me/sessions') });
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: get<Settings>('/api/settings') });
+
+// Connect
+export const useConnectSessions = (live: boolean) =>
+  useQuery({ queryKey: keys.connect, queryFn: get<ActiveDevice[]>('/api/connect/sessions'), refetchInterval: live ? 5_000 : false });
+export function useConnectCommand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ device, command }: { device: number; command: ConnectCommand }) => api<void>('POST', `/api/connect/devices/${device}/command`, command),
+    onSuccess: () => setTimeout(() => void qc.invalidateQueries({ queryKey: keys.connect }), 400),
+  });
+}
 
 // Metaadatok
 export const useMetadataAlbums = (filter: MetadataFilter, q: string, limit: number) => {

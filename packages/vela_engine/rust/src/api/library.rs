@@ -105,6 +105,8 @@ pub struct AudioDevice {
     pub is_default: bool,
     /// ASIO-meghajtó (azonosítója `asio:`-szal kezdődik); egyébként WASAPI-eszköz.
     pub asio: bool,
+    /// Androidon megjegyzés a kimenetről (pl. az USB DAC bit-perfect állapota).
+    pub note: Option<String>,
 }
 
 /// Befordult-e az ASIO ebbe a buildbe (az ASIO SDK-val készült-e).
@@ -119,17 +121,31 @@ pub fn list_devices() -> anyhow::Result<Vec<AudioDevice>> {
     {
         let wasapi = vela_engine::output::wasapi::list_devices()?
             .into_iter()
-            .map(|d| AudioDevice { id: d.id, name: d.name, is_default: d.is_default, asio: false });
+            .map(|d| AudioDevice { id: d.id, name: d.name, is_default: d.is_default, asio: false, note: None });
         // Ha az ASIO-meghajtók listája nem olvasható, attól még a WASAPI-eszközök kellenek.
         let asio = vela_engine::output::asio::list_devices().unwrap_or_else(|e| {
             log::warn!("ASIO-meghajtók: {e}");
             Vec::new()
         });
         Ok(wasapi
-            .chain(asio.into_iter().map(|d| AudioDevice { id: d.id, name: d.name, is_default: false, asio: true }))
+            .chain(asio.into_iter().map(|d| AudioDevice { id: d.id, name: d.name, is_default: false, asio: true, note: None }))
             .collect())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    {
+        use vela_engine::output::aaudio;
+        Ok(aaudio::outputs()
+            .into_iter()
+            .map(|o| AudioDevice {
+                id: format!("{}{}", aaudio::DEVICE_PREFIX, o.kind),
+                name: o.name,
+                is_default: false,
+                asio: false,
+                note: (!o.note.is_empty()).then_some(o.note),
+            })
+            .collect())
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
     {
         Ok(Vec::new())
     }

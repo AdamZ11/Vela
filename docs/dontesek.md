@@ -281,3 +281,34 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | ReplayGain | az átmenetben még nincs szintkiegyenlítés | a hangerő-kiegyenlítés külön lépés lesz |
 | Illesztési kapcsolók | a tempó- és a hangnem-illesztés és az albumon belüli kikapcsolás a szerver beállítása (webes admin), az appokban csak megjelenik | a terv is az admin oldalra tette, és így minden eszközön ugyanúgy működik |
 | „Átmenet kihagyása” | tekerés a pillanatnyi pozícióra: a kimenő szám elhallgat, a bejövő onnan szól tovább, újra bit-perfect | egyszerű, és pontosan azt csinálja, amit a gomb ígér |
+
+## 2026. december 12. – Connect
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Kapcsolat | minden app egy WebSocketen (`/api/connect`) kapcsolódik a szerverhez; az eszközlista és a vezérlés a szerveren át megy, az appok nem keresik egymást a hálózaton (nincs mDNS) | a felhasználó telefonja mobilneten is eléri a nappali gépét, és nem kell hozzá helyi hálózati jogosultság |
+| Ki mit lát | az appokban mindenki csak a saját eszközeit; az admin a webes felületen mindenkiét, és szüneteltetheti a lejátszást | a családtagok egymás zenéjét ne vezéreljék véletlenül, de a szerver gazdája lássa, mi szól |
+| Hol szól a zene | mindig a lejátszó eszközön, közvetlenül a szerverről; a vezérlő csak parancsot küld, és a szerver által továbbított állapotot mutatja | a jelút a lejátszó eszközön bit-perfect marad, a távirányító nem nyúl a hanghoz |
+| Hangerő | nincs távoli hangerő (eltérés a tervtől: a telefonos lapról kimaradt a csúszka) | a hangerőt a DAC kezeli; szoftveres hangerő a bit-perfect utat törné meg |
+| Átadás | a sor, a pozíció, a keverés és az Automix átkerül; a helyi fájlok nem (a szerver kihagyja őket, csak helyi fájlokból álló sornál hibát ad) | a másik eszköz a helyi fájlt nem éri el |
+| Melyik eszköz aktív | amelyik elindítja a lejátszást, vagy ha még nincs ilyen, az első, amelyiknek sora van; a tétlen app magától a szóló eszköz távirányítója lesz | megnyitva rögtön a szóló zene látszik, és nincs külön „kapcsolódás” lépés |
+| Állapot | a lejátszó változáskor és 5 mp-enként jelent, a vezérlő a pozíciót maga számolja tovább | kevés forgalom, mégis folyamatos tekerősáv |
+| Kikapcsolás | az admin Beállításokban kapcsolható (alapból be); kikapcsolva a meglévő kapcsolatok bezárulnak, az appok 5 percenként újra megnézik | aki nem kéri, annál ne legyen nyitott kapcsolat |
+| A Windows-gomb (eltérés a tervtől) | helyi lejátszáskor csak a Connect-jel látszik a lejátszósávon, a név csak távvezérléskor (borostyán) | a jelút-chip mellett kevés a hely, és a név akkor fontos, ha nem ez a gép szól |
+
+## 2026. december 12. – Javítások az első valódi teszt után
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Elemzés lejátszás közben | nem áll meg, csak lassít: egyszerre egy szám (a szerver `limit: 1`-et ad); az admin kapcsolója „Lejátszás közben lassítson” | a teljes megállás miatt hallgatás közben az elemzés „elakadtnak” látszott; egy szál `nice 10`-zel a lejátszást nem zavarja |
+| Elemzés sebessége | folyamatos adagolás (amint egy szám kész, jön a következő), és alapból a magok fele, legfeljebb 8 (eddig 4) | a csoportos kérésnél a leglassabb szám feltartotta a többit; egy 16 magos gépen a 4 szál kevés |
+| Kiadás típusa | album, koncertalbum, EP, kislemez; a címke (Picard: `RELEASETYPE`), a cím vége, végül a hossz dönt (fél óra fölött album, legfeljebb 3 rövid szám kislemez, legfeljebb 6 szám EP); az admin javíthatja, a MusicBrainz-egyeztetés átveszi. Az előadó oldalán külön szakasz („Albumok”, „Koncertalbumok”, „EP-k és kislemezek”), az albumoknál szűrő | a felhasználó kérte, hogy az EP-k, kislemezek és koncertalbumok ne keveredjenek az albumokkal; a legtöbb fájlban nincs típuscímke, ezért kell a becslés |
+| Teljes újraolvasás a frissítéskor | a 0009-es migráció a meglévő albumoknak SQL-lel becsül típust, és minden verzió ujjlenyomatát törli, így a következő szkennelés a címkékből is újraolvassa | a típuscímke eddig nem került az adatbázisba |
+| Hallható pozíció | a motor azt a pozíciót jelenti, ami épp szól, nem amit a kimenet pufferébe már beírt: a kiírt darabokat követi, és levonja a kimenet késleltetését (WASAPI/ASIO: a puffer tartalma; Androidon az AAudio időbélyege, benne a keverő és a Bluetooth késése) | Androidon a puffer (≈250 ms), a keverő és a Bluetooth miatt fél másodpercet is sietett a dalszöveg és az idősáv |
+| Dalszöveg az LRCLIB-ről | a szabad keresés találatai közül (időzítettek előnyben) a hosszban legközelebbi felvétel szövege | más felvételhez (rádióváltozat, remaster) időzített szöveg siet vagy késik |
+| „Folytasd” frissülése | a meghallgatás jelentése után (30 mp) a kezdőlap magától újratölt; közben a régi tartalom látszik | eddig csak kézi frissítésre változott |
+| Tekerés lassú kapcsolaton | a sáv a kért helyen marad, amíg a motor meg nem erősíti (a régi helyről jövő pozíciót 15 mp-ig nem mutatja); a sorban álló tekerésekből csak az utolsó fut le; a letöltés csak annyit vár a sorban érkező adatra, amennyi a mért sebességgel 0,75 mp alatt megjön, különben a kért helyre ugrik | eddig a sáv visszaugrott, ezért többször kellett kattintani, és minden kattintás újabb letöltést indított |
+| Új sor betöltése | a dekódolás alatt álló szám csak akkor marad, ha az új sorban ugyanott ugyanaz a fájl áll | hiba volt: másik album azonos sorszámú számára váltva (pl. mindkettő az első) a régi szám szólt újra az elejéről, a felületen már az új címével |
+| Kimenet választása Androidon | a jelút lapján és a beállításokban: Automatikus (USB DAC-ra bit-perfect, ha lehet, különben ahová a rendszer küldi), vagy a csatlakoztatott hangszóró, vezetékes fejhallgató, USB DAC, Bluetooth; az AAudio a választott eszközre nyit; az USB DAC sora megmutatja, milyen formátumokban ad a telefon bit-perfect módot, és ha egyikben sem, a logcatbe kiírja a DAC összes keverő-beállítását | eddig nem lehetett választani, és nem látszott, miért szól a keverőn át a DAC; Bluetooth-on bit-perfect nem lehet (a rendszer újrakódol), ezt a lap meg is mondja |
+| Töltés jelzése | ugrás, tekerés vagy betöltés után, amíg a pozíció nem lép, és ha lejátszás közben 1,2 mp-ig nem lép: a lejátszógomb forgó ívet mutat, és nem nyomható | a hallgató lássa, hogy tölt, és ne kattintson közbe |
+| MusicBrainz | megszakadt kapcsolatnál és időtúllépésnél is újrapróbál; a válaszok és az előnézeti borítók egy óráig a memóriában maradnak (legfeljebb 256 elem); a Cover Art Archive időkorlátja 15/20/30 mp | a MusicBrainz terheléskor bontja a kapcsolatot, az archive.org pedig gyakran 8 mp-nél lassabb |

@@ -55,6 +55,11 @@ async fn mock_search(State(m): State<Arc<Mock>>, Query(q): Query<HashMap<String,
     match q.get("track_name").map(String::as_str) {
         // Más hosszú felvétel: a szerver nem fogadhatja el.
         Some("Mélyvíz") => Json(json!([{ "id": 3, "trackName": "Mélyvíz", "duration": 245.0, "instrumental": false, "plainLyrics": "más", "syncedLyrics": null }])),
+        // Két időzített felvétel: a hosszban közelebbi kell (a másikhoz időzített szöveg csúszna).
+        Some("Apály") => Json(json!([
+            { "id": 4, "trackName": "Apály", "duration": 3.5, "instrumental": false, "plainLyrics": "rádió", "syncedLyrics": "[00:02.00]rádió" },
+            { "id": 5, "trackName": "Apály", "duration": 1.2, "instrumental": false, "plainLyrics": "album", "syncedLyrics": "[00:00.40]album" }
+        ])),
         _ => Json(json!([])),
     }
 }
@@ -90,6 +95,7 @@ fn library(root: &Path) {
     write_track(&dir.join("03.wav"), 44_100, 16, 1.0, t("Világítótorony", 3));
     write_track(&dir.join("04.wav"), 44_100, 16, 1.0, t("Mélyvíz", 4));
     write_track(&dir.join("05.wav"), 44_100, 16, 1.0, t("Hazaút", 5));
+    write_track(&dir.join("07.wav"), 44_100, 16, 1.0, t("Apály", 7));
     // Címke nélkül: a cím a fájlnévből jön, az előadó ismeretlen.
     write_track(&root.join("Válogatás").join("06 Hullámtörő.wav"), 44_100, 16, 1.0, T::default());
 }
@@ -115,7 +121,7 @@ async fn lyrics_from_files_and_lrclib() {
     let lyrics = |title: &str| format!("/api/tracks/{}/lyrics", id(title));
 
     // Alapból csak a helyi szövegek.
-    assert_eq!(t.get("/api/settings").await, json!({ "onlineLyrics": false, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70, "automixTempoMatch": true, "automixKeyMatch": true, "automixSkipAlbums": true }));
+    assert_eq!(t.get("/api/settings").await, json!({ "onlineLyrics": false, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70, "automixTempoMatch": true, "automixKeyMatch": true, "automixSkipAlbums": true, "connectEnabled": true }));
     let l = t.get(&lyrics("Partvonal")).await;
     assert_eq!((l["source"].as_str(), l["synced"].as_bool(), l["instrumental"].as_bool()), (Some("file"), Some(true), Some(false)));
     assert_eq!(lines(&l), [(json!(200), "Lassan süllyed a város"), (json!(600), "a hullámok alatt")]);
@@ -133,9 +139,9 @@ async fn lyrics_from_files_and_lrclib() {
     let (status, _) = t.call_as(&listener, Method::PATCH, "/api/settings", Some(json!({ "onlineLyrics": true }))).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     let (status, body) = t.call(Method::PATCH, "/api/settings", Some(json!({ "onlineLyrics": true }))).await;
-    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70, "automixTempoMatch": true, "automixKeyMatch": true, "automixSkipAlbums": true })));
+    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70, "automixTempoMatch": true, "automixKeyMatch": true, "automixSkipAlbums": true, "connectEnabled": true })));
     let (status, body) = t.call(Method::PATCH, "/api/settings", Some(json!({}))).await;
-    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70, "automixTempoMatch": true, "automixKeyMatch": true, "automixSkipAlbums": true })), "a hiányzó mező marad");
+    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": true, "onlineMetadata": false, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false, "recommendDiscovery": 40, "recommendStrictness": 60, "recommendArtistSpacing": 70, "automixTempoMatch": true, "automixKeyMatch": true, "automixSkipAlbums": true, "connectEnabled": true })), "a hiányzó mező marad");
 
     // Online: időzített szöveg, és másodszor már a megjegyzett eredmény.
     let (status, l) = t.call_as(&listener, Method::GET, &lyrics("Világítótorony"), None).await;
@@ -161,6 +167,9 @@ async fn lyrics_from_files_and_lrclib() {
     let (status, body) = t.call(Method::GET, &lyrics("Hullámtörő"), None).await;
     assert_eq!((status, body["error"]["code"].as_str()), (StatusCode::NOT_FOUND, Some("no_lyrics")));
     assert_eq!((mock.gets.load(Ordering::SeqCst), mock.searches.load(Ordering::SeqCst)), asked);
+
+    let l = t.get(&lyrics("Apály")).await;
+    assert_eq!(lines(&l), [(json!(400), "album")], "a hosszban legközelebbi felvétel szövege");
 
     // A helyi szöveg bekapcsolt online forrás mellett is előbb jön.
     assert_eq!(t.get(&lyrics("Partvonal")).await["source"], "file");

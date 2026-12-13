@@ -79,12 +79,14 @@ pub struct ClaimResponse {
     pub jobs: Vec<Job>,
     /// Ha nincs munka: ennyi másodperc múlva jelentkezzen újra.
     pub retry_after: Option<u64>,
-    /// Ha most nem kaphat munkát: miért.
+    /// Ha most nem kaphat munkát, vagy csak lassabban: miért.
     pub waiting: Option<Wait>,
+    /// Ha meg van adva: egyszerre legfeljebb ennyi elemzés fusson (lejátszás közben 1).
+    pub limit: Option<u32>,
 }
 
-/// Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, lejátszás közben, vagy
-/// minden kész), üres listát kap, és hogy mikor jelentkezzen újra.
+/// Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, vagy minden kész), üres
+/// listát kap, és hogy mikor jelentkezzen újra. Lejátszás közben egyszerre csak egy számot kap.
 #[utoipa::path(post, path = "/api/analyzer/claim", tag = "Elemző", request_body = ClaimRequest,
     responses((status = 200, body = ClaimResponse), (status = 400, body = ErrorBody), (status = 401, body = ErrorBody)),
     security(("analyzer" = [])))]
@@ -94,14 +96,17 @@ pub async fn claim(State(s): State<AppState>, Json(req): Json<ClaimRequest>) -> 
         return Err(ApiError::bad_request("invalid_claim", "Az elemző neve és a szakaszok verziója (≥ 1) kötelező."));
     }
     let settings = settings::load(&s.pool).await?;
-    let waiting = s.analyzer.wait(&settings, Utc::now(), Local::now().time());
-    s.analyzer.seen(name, &req.version, req.threads, waiting.map(|w| w.0));
+    let now = Utc::now();
+    let waiting = s.analyzer.wait(&settings, Local::now().time());
+    let slowed = waiting.is_none() && s.analyzer.slowed(&settings, now);
+    s.analyzer.seen(name, &req.version, req.threads, waiting.map(|w| w.0).or(slowed.then_some(Wait::Playback)));
     if let Some((wait, retry)) = waiting {
-        return Ok(Json(ClaimResponse { jobs: Vec::new(), retry_after: Some(retry), waiting: Some(wait) }));
+        return Ok(Json(ClaimResponse { jobs: Vec::new(), retry_after: Some(retry), waiting: Some(wait), limit: None }));
     }
-    let jobs = analysis::claim(&s.pool, name, &req.version, req.max.clamp(1, 32)).await?;
+    let max = if slowed { 1 } else { req.max.clamp(1, 32) };
+    let jobs = analysis::claim(&s.pool, name, &req.version, max).await?;
     let retry_after = jobs.is_empty().then_some(120);
-    Ok(Json(ClaimResponse { jobs, retry_after, waiting: None }))
+    Ok(Json(ClaimResponse { jobs, retry_after, waiting: slowed.then_some(Wait::Playback), limit: slowed.then_some(1) }))
 }
 
 /// A szám hangfájlja az eredeti formájában (`Range` támogatással), az elemzőnek.

@@ -29,6 +29,56 @@ enum Quality {
       };
 }
 
+/// A kiadás típusa: album, koncertalbum, EP vagy kislemez.
+enum ReleaseType {
+  album,
+  live,
+  ep,
+  single;
+
+  static ReleaseType parse(String? s) => switch (s) {
+        'live' => ReleaseType.live,
+        'ep' => ReleaseType.ep,
+        'single' => ReleaseType.single,
+        _ => ReleaseType.album,
+      };
+
+  /// Az album fejlécén: „Album”, „Koncertalbum”, „EP”, „Kislemez”.
+  String get label => switch (this) {
+        ReleaseType.album => 'Album',
+        ReleaseType.live => 'Koncertalbum',
+        ReleaseType.ep => 'EP',
+        ReleaseType.single => 'Kislemez',
+      };
+
+  /// A csoport, ahova az előadó oldalán és a szűrőben kerül.
+  ReleaseGroup get group => switch (this) {
+        ReleaseType.album => ReleaseGroup.albums,
+        ReleaseType.live => ReleaseGroup.live,
+        ReleaseType.ep || ReleaseType.single => ReleaseGroup.eps,
+      };
+}
+
+/// Az előadó oldalán a szakaszok és a szűrő: albumok, koncertalbumok, EP-k és kislemezek.
+enum ReleaseGroup {
+  albums,
+  live,
+  eps;
+
+  String get title => switch (this) {
+        ReleaseGroup.albums => 'Albumok',
+        ReleaseGroup.live => 'Koncertalbumok',
+        ReleaseGroup.eps => 'EP-k és kislemezek',
+      };
+
+  /// A szerver szűrőjének értéke (`/api/albums?release=`).
+  String get apiName => switch (this) {
+        ReleaseGroup.albums => 'album',
+        ReleaseGroup.live => 'live',
+        ReleaseGroup.eps => 'ep',
+      };
+}
+
 enum Role { admin, listener }
 
 final class Health {
@@ -137,6 +187,7 @@ final class AlbumSummary with AudioFormat {
     required this.durationMs,
     required this.versionCount,
     this.addedAt,
+    this.releaseType = ReleaseType.album,
   });
   factory AlbumSummary.fromJson(Json j) => AlbumSummary(
         id: _int(j['id'])!,
@@ -155,6 +206,7 @@ final class AlbumSummary with AudioFormat {
         durationMs: _int(j['durationMs']) ?? 0,
         versionCount: _int(j['versionCount']) ?? 1,
         addedAt: _date(j['addedAt']),
+        releaseType: ReleaseType.parse(j['releaseType'] as String?),
       );
   final int id;
   final String title;
@@ -177,6 +229,7 @@ final class AlbumSummary with AudioFormat {
   final int durationMs;
   final int versionCount;
   final DateTime? addedAt;
+  final ReleaseType releaseType;
 }
 
 final class AlbumVersion with AudioFormat {

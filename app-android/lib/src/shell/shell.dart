@@ -13,6 +13,7 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../home/home_page.dart';
 import '../library/library_page.dart';
+import '../now/connect_sheet.dart';
 import '../now/now_playing.dart';
 import '../search/search_page.dart';
 import '../widgets.dart';
@@ -27,6 +28,8 @@ class Shell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(shellTabProvider);
     final hasQueue = ref.watch(playerProvider.select((s) => s.hasQueue));
+    // A Connect kapcsolata az app életéig él (az értesítései a lejátszó üzenetei között jönnek).
+    ref.listen(connectProvider, (_, _) {});
     ref.listen(playerProvider.select((s) => s.notice), (_, n) {
       if (n != null) ref.read(toastProvider.notifier).show(n.text, tone: ToastTone.info);
     });
@@ -144,11 +147,9 @@ class MiniPlayer extends ConsumerWidget {
     final format = miniFormat(s, view);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
-      child: GestureDetector(
+      child: NowPlayingDragArea(
+        opening: true,
         onTap: () => openNowPlaying(context),
-        onVerticalDragEnd: (d) {
-          if ((d.primaryVelocity ?? 0) < -300) openNowPlaying(context);
-        },
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: BackdropFilter(
@@ -163,6 +164,7 @@ class MiniPlayer extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Hero(
                         tag: 'now-cover',
+                        transitionOnUserGestures: true,
                         child: t != null ? Cover(t.cover, size: 48, radius: 9) : CoverBox(image: view.cover, size: 48, radius: 9),
                       ),
                       const SizedBox(width: 12),
@@ -179,15 +181,19 @@ class MiniPlayer extends ConsumerWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              [if (view.artist != null) view.artist!, if (format.isNotEmpty) format].join(' · '),
+                              s.remote != null
+                                  ? 'Itt szól: ${s.remote!.name}'
+                                  : [if (view.artist != null) view.artist!, if (format.isNotEmpty) format].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: VelaTypography.bodySm.copyWith(color: c.textSecondary),
+                              style: VelaTypography.bodySm.copyWith(color: s.remote != null ? c.brandAmber : c.textSecondary),
                             ),
                           ],
                         ),
                       ),
-                      if (usb)
+                      if (s.remote != null)
+                        const ConnectButton(size: 20)
+                      else if (usb)
                         Tooltip(
                           message: 'Bit-perfect USB DAC',
                           child: Padding(
@@ -196,9 +202,11 @@ class MiniPlayer extends ConsumerWidget {
                           ),
                         ),
                       IconButton(
-                        tooltip: s.playing ? 'Szünet' : 'Lejátszás',
-                        onPressed: ref.read(playerProvider.notifier).togglePlay,
-                        icon: VelaSvgIcon(s.playing ? VelaIcons.pause : VelaIcons.play, size: 26, color: c.textPrimary),
+                        tooltip: s.loading ? 'Töltés…' : (s.playing ? 'Szünet' : 'Lejátszás'),
+                        onPressed: s.loading ? null : ref.read(playerProvider.notifier).togglePlay,
+                        icon: s.loading
+                            ? LoadingArc(size: 22, color: c.textPrimary)
+                            : VelaSvgIcon(s.playing ? VelaIcons.pause : VelaIcons.play, size: 26, color: c.textPrimary),
                       ),
                       const SizedBox(width: 4),
                     ],

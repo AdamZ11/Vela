@@ -144,9 +144,12 @@ class _Albums extends ConsumerStatefulWidget {
 }
 
 class _AlbumsState extends ConsumerState<_Albums> with _Paged<AlbumSummary, _Albums> {
+  /// A kiadás típusa szerinti szűrő; üresen minden kiadás.
+  ReleaseGroup? _release;
+
   @override
   Future<Page<AlbumSummary>> fetch(VelaClient api, int offset, int limit) =>
-      api.albums(sort: ref.read(albumPrefsProvider).sort.name, limit: limit, offset: offset);
+      api.albums(sort: ref.read(albumPrefsProvider).sort.name, release: _release, limit: limit, offset: offset);
 
   Future<void> _sortSheet() async {
     final current = ref.read(albumPrefsProvider).sort;
@@ -176,13 +179,27 @@ class _AlbumsState extends ConsumerState<_Albums> with _Paged<AlbumSummary, _Alb
     final c = context.vela;
     final prefs = ref.watch(albumPrefsProvider);
     ref.listen(libraryEpochProvider, (_, _) => reload());
-    if (list.isEmpty) return const _EmptyLibrary();
+    if (list.isEmpty && _release == null) return const _EmptyLibrary();
     return NotificationListener<ScrollNotification>(
       onNotification: onScroll,
       child: RefreshIndicator(
         onRefresh: () async => reload(),
         child: CustomScrollView(
           slivers: [
+            SliverToBoxAdapter(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(pageMargin, 2, pageMargin, 0),
+                child: FilterChips<ReleaseGroup?>(
+                  options: [(null, 'Minden kiadás'), for (final g in ReleaseGroup.values) (g, g.title)],
+                  selected: _release,
+                  onSelected: (g) {
+                    _release = g;
+                    reload();
+                  },
+                ),
+              ),
+            ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(pageMargin, 6, 10, 8),
@@ -209,7 +226,7 @@ class _AlbumsState extends ConsumerState<_Albums> with _Paged<AlbumSummary, _Alb
                       ),
                     ),
                     const SizedBox(width: 12),
-                    if (list.total != null) Text('${list.total} album', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
+                    if (list.total != null) Text('${list.total} ${_release == ReleaseGroup.eps ? 'kiadás' : 'album'}', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
                     TopIcon(
                       prefs.view == AlbumView.grid ? VelaIcons.list : VelaIcons.grid,
                       tooltip: prefs.view == AlbumView.grid ? 'Listanézet' : 'Rácsnézet',
@@ -220,7 +237,9 @@ class _AlbumsState extends ConsumerState<_Albums> with _Paged<AlbumSummary, _Alb
                 ),
               ),
             ),
-            if (prefs.view == AlbumView.grid)
+            if (list.isEmpty)
+              const SliverToBoxAdapter(child: EmptyNote(title: 'Nincs ilyen kiadás', text: 'Ebből a fajtából nincs a zenetárban. Válassz másikat.'))
+            else if (prefs.view == AlbumView.grid)
               AlbumGridSliver(albums: list.items)
             else
               SliverList.builder(

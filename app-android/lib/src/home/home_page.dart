@@ -76,7 +76,8 @@ class HomePage extends ConsumerWidget {
                 ),
               ),
               ...switch (async) {
-                AsyncData(:final value) => _content(context, ref, value),
+                // Frissítés közben a régi tartalom marad (nem villan be a töltés).
+                AsyncValue(:final value?) => _content(context, ref, value),
                 AsyncError(:final error) => [
                     SliverFillRemaining(hasScrollBody: false, child: LoadError(error: error, onRetry: () => ref.invalidate(homeProvider))),
                   ],

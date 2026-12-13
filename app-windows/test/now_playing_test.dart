@@ -145,7 +145,11 @@ void main() {
     await tester.tap(hajnal);
     await tester.pump(kDoubleTapMinTime);
     await tester.tap(hajnal);
+    await tester.pump();
+    expect(find.byTooltip('Töltés…'), findsWidgets, reason: 'ugrás után tölt, amíg meg nem szólal');
+    engine.emit(const PositionChanged(index: 0, secs: 122));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('Töltés…'), findsNothing);
     expect(engine.calls.skip(1), ['togglePause', 'next', 'previous', 'jump 2']);
   });
 
@@ -233,6 +237,7 @@ void main() {
       verdict: PathVerdict(bitPerfect: true, chipText: 'Bit-perfect', reasons: []),
     ));
     engine.emit(const StateChanged(PlaybackState.playing));
+    engine.emit(const PositionChanged(index: 0, secs: 0.5));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bit-perfect'));
     await tester.pumpAndSettle();

@@ -61,10 +61,9 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
     return CustomScrollView(slivers: [
       SliverToBoxAdapter(
         child: BackRow(actions: [
-          TopIcon(
-            fav ? VelaIcons.heartFilled : VelaIcons.heart,
+          IconButton(
             tooltip: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
-            color: fav ? c.brandPink : null,
+            icon: HeartIcon(filled: fav, size: 22),
             onPressed: () {
               final container = ProviderScope.containerOf(context, listen: false);
               container.read(favoritesProvider.notifier).toggleAlbum(a.id).catchError((Object e) => showErrorIn(container, 'A kedvenc nem változott', e));
@@ -91,7 +90,7 @@ class _AlbumPageState extends ConsumerState<AlbumPage> {
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
             QualityTag(v ?? a, full: true),
-            Text('${d.tracks.length} szám · ${longDuration(duration)}', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
+            Text('${a.releaseType.label} · ${d.tracks.length} szám · ${longDuration(duration)}', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
           ]),
           if (d.versions.length > 1)
             Padding(

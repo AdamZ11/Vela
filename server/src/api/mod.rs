@@ -14,6 +14,7 @@ pub mod account;
 pub mod analysis;
 pub mod automix;
 pub mod browse;
+pub mod connect;
 pub mod error;
 pub mod favorites;
 pub mod folders;
@@ -77,6 +78,8 @@ pub struct AppState {
     pub analyzer: Arc<crate::analysis::Analyzer>,
     /// A napi mixek felhasználónként (egy napig).
     pub mixes: Arc<crate::recommend::MixCache>,
+    /// A Vela Connect kapcsolatai.
+    pub connect: Arc<crate::remote::Hub>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -122,6 +125,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/recommendations/feedback", post(recommend::feedback))
         .route("/api/recommendations/feedback/{id}", delete(recommend::undo_feedback))
         .route("/api/tracks/{id}/similar", get(recommend::similar))
+        .route("/api/connect", get(connect::socket))
+        .route("/api/connect/devices", get(connect::devices))
+        .route("/api/connect/devices/{id}/command", post(connect::command))
         .route("/api/pair/grants", post(pairing::create_grant))
         .route("/api/pair/grants/{code}", get(pairing::grant_status))
         .route("/api/pair/requests/{code}", get(pairing::request_info))
@@ -154,6 +160,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/analysis", get(analysis::analysis_status))
         .route("/api/analysis/reanalyze", post(analysis::reanalyze))
         .route("/api/analysis/map", get(analysis::library_map))
+        .route("/api/connect/sessions", get(connect::sessions))
         .route_layer(middleware::from_fn(account::require_admin));
     let protected = account.merge(listener).merge(admin).route_layer(middleware::from_fn_with_state(state.clone(), account::authenticate));
     let analyzer = Router::new()
@@ -214,6 +221,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         recommend::discover, recommend::daily_mix, recommend::mood_mix, recommend::radio, recommend::continue_queue,
         recommend::similar, recommend::feedback, recommend::undo_feedback,
         automix::plan,
+        connect::devices, connect::command, connect::sessions,
         media::stream, media::cover,
         issues::list, issues::merge, issues::detach,
         metadata::metadata_albums, metadata::album_metadata, metadata::update_album_metadata, metadata::reset_album_metadata,
@@ -233,6 +241,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         (name = "Előzmények", description = "Lejátszási előzmények és a kezdőlap"),
         (name = "Ajánló", description = "Napi mixek, végtelen rádió, automatikus folytatás, hasonló számok, hangulat-mix"),
         (name = "Automix", description = "DJ-szerű átmenetek a lejátszási sorhoz: ütemre igazítva, tempó- és hangnem-illesztéssel"),
+        (name = "Connect", description = "Az appok látják és vezérlik egymást, átadhatják a lejátszást (a WebSocket: GET /api/connect)"),
         (name = "Lejátszás", description = "Hangfájlok (eredeti vagy átkódolt) és borítók"),
         (name = "Szkennelés", description = "Figyelt mappák és szkennelés (admin)"),
         (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)"),

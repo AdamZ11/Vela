@@ -240,6 +240,43 @@ fn seek_jumps_exactly_and_discards_read_ahead() {
 }
 
 #[test]
+fn rapid_seeks_end_at_the_last_one() {
+    let rate = 48_000;
+    let s = noise(2 * 5 * rate, 24, 9);
+    let file = wav_file("gyors", rate as u32, 24, &s);
+    let mut h = Harness::new(Some(10.0), HoldPolicy::default());
+    h.player.load(vec![file], 0);
+    h.wait_track(0);
+    // Gyors egymásutánban: a sorban álló tekerésekből csak az utolsó számít.
+    h.player.seek(1.0);
+    h.player.seek(2.0);
+    h.player.seek(3.0);
+    h.wait_state(PlayState::Ended);
+    let got = pack::unpack(&h.mem.bytes(), 24, F32);
+    let tail = &s[2 * 3 * rate..];
+    assert_eq!(h.seeks().last(), Some(&(0, 3.0)));
+    assert!(h.seeks().len() <= 3);
+    assert_eq!(&got[got.len() - tail.len()..], tail, "a végén a 3. másodperctől szól");
+}
+
+#[test]
+fn loading_another_queue_plays_the_new_track_at_the_same_index() {
+    let rate = 48_000;
+    let a = noise(2 * 3 * rate, 16, 21);
+    let b = noise(2 * rate / 2, 16, 22);
+    let mut h = Harness::new(Some(5.0), HoldPolicy::default());
+    h.player.load(vec![wav_file("uj-sor-a", rate as u32, 16, &a)], 0);
+    h.wait_track(0);
+    // Másik album első száma (ugyanaz a sorszám, más fájl): ennek kell szólnia.
+    h.player.load(vec![wav_file("uj-sor-b", rate as u32, 16, &b)], 0);
+    h.wait_state(PlayState::Ended);
+    let got = pack::unpack(&h.mem.bytes(), 16, F32);
+    assert!(got.len() >= b.len());
+    assert_eq!(&got[got.len() - b.len()..], &b[..], "a végén az új sor száma szól, nem a régi");
+    assert_eq!(h.started().last(), Some(&0));
+}
+
+#[test]
 fn next_skips_to_following_track() {
     let rate = 48_000;
     let a = noise(2 * 2 * rate, 16, 9);

@@ -169,6 +169,49 @@ describe('beállítások', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ onlineLyrics: true });
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
   });
+
+  it('Vela Connect: a csatlakozott eszközök, szünet egy kattintással, kikapcsolás', async () => {
+    let connectEnabled = true;
+    const track = { id: 11, title: 'Partvonal', artist: 'Lidia Mare', album: 'Fekete tenger', durationSecs: 241, quality: 'hires', format: 'FLAC 24/96', cover: null };
+    const calls = mockApi({
+      ...emptyServer,
+      'GET /api/setup': { needed: false },
+      'GET /api/me': { user: user(), session: session() },
+      'GET /api/settings': () => ({ onlineLyrics: false, onlineMetadata: false, connectEnabled }),
+      'PATCH /api/settings': (body: { connectEnabled?: boolean }) => {
+        connectEnabled = body.connectEnabled ?? connectEnabled;
+        return { onlineLyrics: false, onlineMetadata: false, connectEnabled };
+      },
+      'GET /api/connect/sessions': () =>
+        connectEnabled
+          ? [
+              {
+                id: 9,
+                name: 'Nappali PC',
+                platform: 'windows',
+                output: 'Topping G5 · USB',
+                userId: 1,
+                username: 'adam',
+                track,
+                state: { revision: 1, index: 0, positionMs: 3000, playing: true, format: 'FLAC 24/96 · Bit-perfect' },
+              },
+            ]
+          : [],
+      'POST /api/connect/devices/9/command': null,
+    });
+    history.replaceState(null, '', '/beallitasok');
+    renderApp();
+    expect(await screen.findByText('Nappali PC')).toBeInTheDocument();
+    expect(screen.getByText('Partvonal · Lidia Mare · Topping G5 · USB · FLAC 24/96 · Bit-perfect')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Szünet' }));
+    expect(await screen.findByText('Szünet: Nappali PC.')).toBeInTheDocument();
+    expect(calls.find((c) => c.path === '/api/connect/devices/9/command')?.body).toEqual({ action: 'pause' });
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Eszközök közti vezérlés és átadás' }));
+    expect(await screen.findByText('A Vela Connect kikapcsolva. Az appok kapcsolatai bezárultak.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ connectEnabled: false });
+    await waitFor(() => expect(screen.queryByText('Nappali PC')).not.toBeInTheDocument());
+  });
 });
 
 describe('metaadatok', () => {
@@ -215,6 +258,7 @@ describe('metaadatok', () => {
     label: null,
     catalogNumber: null,
     musicbrainzReleaseId: null,
+    releaseType: 'album',
     cover: null,
     coverWidth: null,
     coverHeight: null,
@@ -257,6 +301,8 @@ describe('metaadatok', () => {
     await userEvent.clear(screen.getByLabelText('Év'));
     await userEvent.type(screen.getByLabelText('Év'), '2021');
     await userEvent.type(screen.getByLabelText('Műfaj'), 'Jazz');
+    expect(screen.getByRole('radio', { name: 'Album' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Koncertalbum' }));
     await userEvent.click(screen.getByRole('button', { name: 'Mentés' }));
     expect(await screen.findByText('Elmentve.')).toBeInTheDocument();
     expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
@@ -267,6 +313,7 @@ describe('metaadatok', () => {
       label: null,
       catalogNumber: null,
       musicbrainzReleaseId: null,
+      releaseType: 'live',
       coverUpload: null,
       coverMusicbrainz: null,
       tracks: [],
@@ -277,7 +324,7 @@ describe('metaadatok', () => {
     const calls = mockApi({
       ...routes(true),
       'GET /api/metadata/albums/5/matches?title=Fekete+tenger&artist=Lidia+Mare': [
-        { id: RELEASE, title: 'Fekete tenger', artist: 'Lidia Mare', date: '2021-03-05', year: 2021, country: 'HU', label: 'Mélytenger Records', catalogNumber: 'MT-021', format: 'CD', trackCount: 2, score: 100 },
+        { id: RELEASE, title: 'Fekete tenger', artist: 'Lidia Mare', date: '2021-03-05', year: 2021, country: 'HU', label: 'Mélytenger Records', catalogNumber: 'MT-021', format: 'CD', trackCount: 2, score: 100, releaseType: 'ep' },
       ],
       [`GET /api/metadata/releases/${RELEASE}`]: {
         id: RELEASE,
@@ -288,6 +335,7 @@ describe('metaadatok', () => {
         genre: 'Jazz, Ambient',
         label: 'Mélytenger Records',
         catalogNumber: 'MT-021',
+        releaseType: 'ep',
         tracks: [
           { disc: 1, number: 1, title: 'Partvonal', artist: 'Lidia Mare', lengthMs: 298000 },
           { disc: 1, number: 2, title: 'Só és szél', artist: 'Lidia Mare', lengthMs: 241000 },
@@ -297,7 +345,7 @@ describe('metaadatok', () => {
     history.replaceState(null, '', '/metaadatok/5');
     renderApp();
     await userEvent.click(await screen.findByRole('button', { name: 'Online egyeztetés' }));
-    expect(await screen.findByText(/HU · CD · Mélytenger Records/)).toBeInTheDocument();
+    expect(await screen.findByText(/EP · 2021-03-05 · HU · CD · Mélytenger Records/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Kiválasztás' }));
     expect(await screen.findByText('Kitöltve a MusicBrainz alapján.')).toBeInTheDocument();
     expect(screen.getByLabelText('Műfaj')).toHaveValue('Jazz, Ambient');
@@ -313,6 +361,7 @@ describe('metaadatok', () => {
       label: 'Mélytenger Records',
       catalogNumber: 'MT-021',
       musicbrainzReleaseId: RELEASE,
+      releaseType: 'ep',
       coverMusicbrainz: { releaseId: RELEASE, releaseGroupId: GROUP },
       tracks: [{ id: 52, title: 'Só és szél', artist: 'Lidia Mare' }],
     });

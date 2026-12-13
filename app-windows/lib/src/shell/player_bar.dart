@@ -7,6 +7,7 @@ import 'package:vela_ui/vela_ui.dart';
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/signal_popup.dart';
 import 'automix_pill.dart';
+import 'connect_pill.dart';
 import 'nav.dart';
 import 'queue_panel.dart';
 
@@ -37,7 +38,8 @@ class _Idle extends StatelessWidget {
     return Row(children: [
       CoverBox(image: null, size: 48),
       const SizedBox(width: VelaSpace.s3),
-      Text('Válassz egy albumot vagy dalt a lejátszáshoz.', style: VelaTypography.bodySm.copyWith(color: c.textMuted)),
+      Expanded(child: Text('Válassz egy albumot vagy dalt a lejátszáshoz.', style: VelaTypography.bodySm.copyWith(color: c.textMuted))),
+      const ConnectPill(),
     ]);
   }
 }
@@ -68,14 +70,17 @@ class _Playing extends ConsumerWidget {
     final (dot, verdictText) = switch ((s.outputError, verdict)) {
       (final String _, _) => (c.statusWarning, 'Kimeneti hiba'),
       (null, final PathVerdict v) => (v.bitPerfect ? c.statusSuccess : c.statusWarning, v.chipText),
-      _ => (c.textMuted, s.playing ? 'Megnyitás…' : ''),
+      _ => (c.textMuted, s.playing && s.remote == null ? 'Megnyitás…' : ''),
     };
 
-    return Row(
+    // Széles (kinagyított) ablakban a két szél is szélesebb, hogy kevesebb szöveg vágódjon le.
+    return LayoutBuilder(builder: (context, box) {
+      final side = (box.maxWidth * 0.22).clamp(300.0, 440.0);
+      return Row(
       children: [
         // Balra: a szám (kattintásra a Most szól).
         SizedBox(
-          width: 300,
+          width: side,
           child: Row(children: [
             Semantics(
               button: true,
@@ -104,21 +109,22 @@ class _Playing extends ConsumerWidget {
               ),
             ),
             if (track != null)
-              VelaIconButton(
-                icon: fav ? VelaIcons.heartFilled : VelaIcons.heart,
+              VelaIconButton.heart(
+                filled: fav,
                 label: fav ? 'Eltávolítás a kedvencek közül' : 'Kedvencekhez',
                 size: 36,
                 iconSize: 18,
-                active: fav,
                 onPressed: () => ref.read(favoritesProvider.notifier).toggleTrack(track.id).catchError((Object _) {}),
               ),
           ]),
         ),
         const SizedBox(width: VelaSpace.s4),
-        // Középen: vezérlők és idősáv.
+        // Középen: vezérlők és idősáv. A Center kell: az Expanded szoros korlátja mellett a
+        // maxWidth nem hatna, és kinagyítva az idősáv az egész képernyőn átnyúlna.
         Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
+          child: Center(
+            child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -136,7 +142,7 @@ class _Playing extends ConsumerWidget {
                     const SizedBox(width: VelaSpace.s2),
                     VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 36, iconSize: 18, onPressed: player.previous),
                     const SizedBox(width: VelaSpace.s2),
-                    VelaPlayButton(playing: s.playing, size: 40, onPressed: player.togglePlay),
+                    VelaPlayButton(playing: s.playing, size: 40, loading: s.loading, onPressed: player.togglePlay),
                     const SizedBox(width: VelaSpace.s2),
                     VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 36, iconSize: 18, onPressed: player.next),
                     const SizedBox(width: VelaSpace.s2),
@@ -163,20 +169,23 @@ class _Playing extends ConsumerWidget {
               ],
             ),
           ),
+          ),
         ),
         const SizedBox(width: VelaSpace.s4),
-        // Jobbra: minőség, jelút, sor.
+        // Jobbra: minőség, jelút, eszköz, sor (távvezérléskor a szóló eszköz neve is).
         SizedBox(
-          width: 300,
+          width: s.remote == null ? side : side + 60,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               if (chip.isNotEmpty) FormatTag(chip, tone: tone),
-              if (verdictText.isNotEmpty) ...[
+              if (verdictText.isNotEmpty || s.remote?.format != null) ...[
                 const SizedBox(width: VelaSpace.s2),
                 const Flexible(child: VerdictChip()),
               ],
               const SizedBox(width: VelaSpace.s2),
+              const ConnectPill(),
+              const SizedBox(width: VelaSpace.s1),
               VelaIconButton(
                 icon: VelaIcons.lyrics,
                 label: 'Dalszöveg',
@@ -198,6 +207,7 @@ class _Playing extends ConsumerWidget {
         ),
       ],
     );
+    });
   }
 
   static TagTone toneOf(SourceFormat f) => switch (qualityOf(f)) {

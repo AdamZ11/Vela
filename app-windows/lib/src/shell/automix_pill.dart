@@ -9,9 +9,9 @@ import 'nav.dart';
 
 /// Ki- és bekapcsolja az Automixot, visszajelzéssel (gomb, Ctrl+A, menü).
 void toggleAutomix(WidgetRef ref) {
-  final notifier = ref.read(automixSettingsProvider.notifier);
-  final on = !ref.read(automixSettingsProvider).on;
-  notifier.setOn(on);
+  final remote = ref.read(playerProvider).remote;
+  final on = !(remote?.automix ?? ref.read(automixSettingsProvider).on);
+  ref.read(playerProvider.notifier).setAutomix(on: on);
   ref.read(toastProvider.notifier).show(
         on ? 'Automix bekapcsolva' : 'Automix kikapcsolva',
         detail: on ? 'Az átmeneteknél keveredik, máshol bit-perfect marad' : 'Minden váltás bit-perfect és hézagmentes',
@@ -36,7 +36,10 @@ class _AutomixPillState extends ConsumerState<AutomixPill> {
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
-    final settings = ref.watch(automixSettingsProvider);
+    final local = ref.watch(automixSettingsProvider);
+    // Távvezérléskor a lejátszó eszköz Automixa.
+    final remote = ref.watch(playerProvider.select((s) => s.remote));
+    final settings = remote == null ? local : AutomixSettings(on: remote.automix, length: remote.automixLength.round());
     final active = ref.watch(playerProvider.select((s) => s.automix.active));
     final position = ref.watch(playerProvider.select((s) => s.position));
     final progress = active == null ? null : transitionProgress(active, position);
@@ -86,7 +89,7 @@ class _AutomixPillState extends ConsumerState<AutomixPill> {
               MenuItemButton(
                 style: style,
                 leadingIcon: check(settings.length == l),
-                onPressed: () => ref.read(automixSettingsProvider.notifier).setLength(l),
+                onPressed: () => ref.read(playerProvider.notifier).setAutomix(length: l),
                 child: Text('$l mp'),
               ),
           ],

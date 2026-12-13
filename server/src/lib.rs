@@ -26,6 +26,7 @@ pub mod mdns;
 pub mod metadata;
 pub mod pair;
 pub mod recommend;
+pub mod remote;
 pub mod scan;
 pub mod settings;
 pub mod text;
@@ -117,6 +118,7 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         musicbrainz: Arc::new(metadata::MusicBrainz::new(&opts.musicbrainz_url, &opts.coverart_url)),
         analyzer: Arc::new(analysis::Analyzer::new(opts.analyzer_token)),
         mixes: Arc::new(recommend::MixCache::default()),
+        connect: Arc::new(remote::Hub::default()),
     };
     (api::router(state), scanner)
 }

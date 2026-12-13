@@ -4,4 +4,5 @@
 library;
 
 export 'src/client.dart';
+export 'src/connect.dart';
 export 'src/models.dart';

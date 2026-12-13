@@ -34,7 +34,8 @@ function Progress({ st }: { st: AnalysisStatus }) {
   const live = st.state === 'running';
   const details: string[] = [];
   if (st.tracks > 0) details.push(t.analysis.counts(num(st.model.done), num(st.tracks)));
-  if (st.state === 'waiting' && st.waiting) details.push(t.analysis.waits[st.waiting]);
+  // Lejátszás közben nem áll meg, csak lassít: futás közben is látszik az oka.
+  if (st.waiting && (st.state === 'waiting' || st.waiting === 'playback')) details.push(t.analysis.waits[st.waiting]);
   if (live && st.etaSeconds != null) details.push(st.etaSeconds < 60 ? t.analysis.almostDone : t.analysis.eta(duration(st.etaSeconds)));
   if (threads > 0) details.push(t.analysis.threads(threads));
   const failed = Math.max(st.signal.failed, st.model.failed);
