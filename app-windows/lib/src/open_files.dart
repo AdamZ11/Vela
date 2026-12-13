@@ -1,7 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'player_controller.dart';
+import 'package:vela_core/vela_core.dart';
 
 const _audioTypes = XTypeGroup(
   label: 'Hangfájlok',
@@ -20,18 +19,4 @@ Future<void> pickFolder(WidgetRef ref, {bool append = false}) async {
   final dir = await getDirectoryPath(confirmButtonText: 'Megnyitás');
   if (dir == null) return;
   await ref.read(playerProvider.notifier).openPaths([dir], append: append);
-}
-
-/// A szám címe: a címkéből, vagy ha nincs, a fájlnévből (kiterjesztés nélkül).
-String trackTitle(String path, String? tagTitle) {
-  if (tagTitle != null && tagTitle.isNotEmpty) return tagTitle;
-  final name = path.split(RegExp(r'[\\/]')).last;
-  final dot = name.lastIndexOf('.');
-  return dot > 0 ? name.substring(0, dot) : name;
-}
-
-/// A szám mappájának neve.
-String folderName(String path) {
-  final parts = path.split(RegExp(r'[\\/]'));
-  return parts.length >= 2 ? parts[parts.length - 2] : '';
 }

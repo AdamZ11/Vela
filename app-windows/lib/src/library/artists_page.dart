@@ -3,15 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import '../player_controller.dart';
-import '../server/connection.dart';
-import '../server/covers.dart';
-import '../server/session.dart';
 import '../shell/nav.dart';
-import '../ui/widgets.dart';
-import 'data.dart';
 import 'home_page.dart' show playAlbum;
 import 'track_menu.dart';
 import 'widgets.dart';

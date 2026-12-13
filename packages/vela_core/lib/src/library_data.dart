@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vela_api/vela_api.dart';
 
-import '../login/splash.dart';
-import '../server/connection.dart';
-import '../server/session.dart';
-import '../settings.dart';
+import 'connection.dart';
+import 'session.dart';
+import 'settings.dart';
+import 'splash_covers.dart';
 
 /// Egy zenetár-kérés: a hálózati hibát és a 401-et a kapcsolatfigyelő is megtudja.
 Future<T> load<T>(Ref ref, Future<T> Function(VelaClient api) f) async {

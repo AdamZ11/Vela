@@ -1,12 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 
 import 'src/app.dart';
-import 'src/server/session.dart';
-import 'src/server/token_store.dart';
-import 'src/settings.dart';
+import 'src/server/dpapi_token_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vela_api/vela_api.dart' as api;
 import 'package:vela_engine/vela_engine.dart';
 
-import 'server/session.dart';
+import 'session.dart';
 import 'settings.dart';
 
 /// Új lejátszó a megadott eszközön (tesztben helyettesíthető). [nativeDsd]: ASIO-n a DSD

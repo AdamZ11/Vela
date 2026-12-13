@@ -3,8 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela/src/login/login_page.dart';
 import 'package:vela/src/login/pair_page.dart';
-import 'package:vela/src/server/session.dart';
-import 'package:vela/src/ui/widgets.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 

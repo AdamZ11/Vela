@@ -19,7 +19,7 @@ zenetárhoz (FLAC, ALAC, AIFF, MKA, DSF/DFF) és videoklipekhez.
 | [`admin-web/`](admin-web/) | webes admin felület | React, Vite, TypeScript |
 | [`app-windows/`](app-windows/) | Windows lejátszó app | Flutter |
 | [`app-android/`](app-android/) | Android lejátszó app | Flutter |
-| [`packages/`](packages/) | a két app közös Flutter-csomagjai (felület, API-kliens) | Flutter / Dart |
+| [`packages/`](packages/) | a két app közös Flutter-csomagjai (felület, API-kliens, hangmotor-kötés, közös mag) | Flutter / Dart |
 | [`engine/`](engine/) | közös hangmotor: dekódolás, DSP, bit-perfect kimenet | Rust |
 | [`api/`](api/) | az API leírása (OpenAPI) | |
 | [`deploy/`](deploy/) | docker-compose, példa konfiguráció | Docker |

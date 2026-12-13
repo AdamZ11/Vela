@@ -6,9 +6,9 @@ import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import 'cover_color.dart';
-import 'open_files.dart';
+import 'covers.dart';
+import 'paths.dart';
 import 'player_controller.dart';
-import 'server/covers.dart';
 
 /// A szerver minőségi osztályának színe a címkéken.
 TagTone toneOfServer(api.Quality q) => switch (q) {

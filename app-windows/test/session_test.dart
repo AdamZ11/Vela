@@ -4,9 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:vela/src/server/session.dart';
-import 'package:vela/src/server/token_store.dart';
-import 'package:vela/src/settings.dart';
+import 'package:vela_core/vela_core.dart';
 
 import 'fakes.dart';
 

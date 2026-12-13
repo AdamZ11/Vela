@@ -2,16 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vela_api/vela_api.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../now_playing/empty_state.dart' show PillButton;
-import '../player_controller.dart';
-import '../server/covers.dart';
-import '../server/session.dart';
 import '../shell/nav.dart';
-import '../track_view.dart';
-import '../ui/widgets.dart';
-import 'data.dart';
 import 'widgets.dart';
 
 /// Az album összes számának lejátszása (a [start]-adiktól).

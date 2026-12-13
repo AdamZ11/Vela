@@ -18,9 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela/src/now_playing/now_playing_page.dart';
-import 'package:vela/src/player_controller.dart';
-import 'package:vela/src/server/session.dart';
-import 'package:vela/src/settings.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 

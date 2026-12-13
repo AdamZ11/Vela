@@ -193,3 +193,12 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | DSD a keverőn át | saját DSD → PCM: két lépcsős, Kaiser-ablakos FIR decimálás (≈100 dB), 88,2 / 96 kHz, 24 bit, a teljes kitérés a teljes skálára (a szabványos DSD-szint így ≈ −6 dBFS) | a DoP a keverőn át zajjá válna; a 88,2 kHz elég a hallható sávhoz, és nincs túlvezérlés |
 | A felület a fájlt látja | átalakításnál is a fájl eredeti formátuma megy a felületnek (`original_info`), a jelút „DSD → PCM”-et mond | a minőségjelzés a fájlról szól, az átalakítás a jelútban látszik |
 | Ellenőrzés | gazdagépen egységtesztek (szinusz amplitúdója és zaja, csend, túlvezérlés, tekerés, ditheres bitcsökkentés, a lejátszó megosztott kimenettel); az emulátoron hang nélkül (`-no-audio`) csend-fájlokkal egy eldobható próba-app | a projekt szabálya: nincs hallható teszt; a bit-perfect USB-t a telefonnal a mérföldkőnél próbáljuk |
+
+## 2026. december 12. – Közös Dart-mag
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Közös kód | új csomag: `packages/vela_core` (munkamenet, kapcsolat, borítók, zenetár-adatok, lejátszásvezérlő, beállítások); a felület appokként külön marad | a Windows és az Android app ugyanazt a logikát használja, a felületük (oldalsáv vs. alsó menü) viszont más |
+| Platformfüggő részek | a token tárolója felület (`TokenStore`), az app adja meg (Windows: DPAPI, Android: a rendszer kulcstárolója); az eszköz neve felülírható provider | a mag ne függjön Windows-API-tól |
+| Teszt-segédek | `package:vela_core/testing.dart` (hamis motor, szerver, munkamenet) | mindkét app widget-tesztjei ezeket használják |
+| Közös felületi elemek | az üvegpanel, a mező és az elnémuló hullám, a gombok, chipek, a sziget-üzenet és a húzható lista a `vela_ui`-ba került (a `vela_ui` így a Riverpodot is használja) | az Android-app ugyanazt a kinézetet és ugyanazokat az üzeneteket kapja |

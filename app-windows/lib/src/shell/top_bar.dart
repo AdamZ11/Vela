@@ -4,14 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import '../library/data.dart';
-import '../player_controller.dart';
-import '../server/covers.dart';
-import '../server/session.dart';
-import '../track_view.dart';
-import '../ui/widgets.dart';
 import 'nav.dart';
 
 /// A kereső mezője (a Ctrl+F és a Ctrl+K ide visz).

@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:vela_ui/vela_ui.dart';
+
+import '../icons.dart';
+import '../theme.dart';
+import '../vela_tokens.g.dart';
 
 /// Húzással rendezhető sorok: a fogantyúval megfogott sor helyét borostyánszínű vonal jelzi.
 /// A sorokat az [itemBuilder] adja; a fogantyút a kapott widgettel kell a sorba tenni.

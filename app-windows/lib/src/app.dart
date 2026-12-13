@@ -1,15 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import 'library/data.dart';
 import 'login/login_page.dart';
 import 'login/password_page.dart';
 import 'login/splash.dart';
-import 'server/session.dart';
 import 'shell/nav.dart';
 import 'shell/shell.dart';
-import 'ui/widgets.dart';
 
 class VelaApp extends ConsumerWidget {
   const VelaApp({super.key});

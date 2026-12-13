@@ -4,7 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vela_ui/vela_ui.dart';
+
+import '../icons.dart';
+import '../theme.dart';
+import '../vela_tokens.g.dart';
 
 /// Üvegkártya: áttetsző, elmosott háttér, finom keret (B – Borítófény).
 class GlassPanel extends StatelessWidget {

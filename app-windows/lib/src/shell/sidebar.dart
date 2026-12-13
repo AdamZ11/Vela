@@ -2,13 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-import '../library/data.dart';
 import '../library/playlist_widgets.dart';
-import '../server/connection.dart';
-import '../server/session.dart';
-import '../ui/widgets.dart';
 import 'nav.dart';
 
 /// Az oldalsáv (N1): jel, oldalak, a szerver állapota, Beállítások.

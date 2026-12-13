@@ -1,15 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../library/track_menu.dart';
 import '../library/widgets.dart';
-import '../player_controller.dart';
-import '../track_view.dart';
-import '../ui/reorder_list.dart';
-import '../ui/widgets.dart';
 
 /// A lejátszási sor panelje nyitva van-e (a lejátszósáv és a Most szól „Sor” gombja).
 final queuePanelOpenProvider = NotifierProvider<QueuePanelOpen, bool>(QueuePanelOpen.new);
