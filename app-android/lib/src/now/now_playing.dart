@@ -61,16 +61,13 @@ class NowPlayingRoute extends PageRoute<void> {
           final t = animation.value;
           final v = linear ? t : (animation.status == AnimationStatus.reverse ? Curves.easeInCubic : Curves.easeOutCubic).transform(t);
           if (!linear) return FractionalTranslation(translation: Offset(0, 1 - v), child: child);
-          // Z3 · Lap rugóval: húzás közben lapként követi az ujjat: a sarkai lekerekednek, kicsit
-          // összébb húzódik; a rugós visszaugrás túllőhet (v > 1), ezt a lap nem mutatja.
+          // Z3 · Lap rugóval: húzás közben lapként követi az ujjat, a sarkai lekerekednek; nem
+          // kicsinyedik (a borító éles marad). A rugós visszaugrás túllőhet (v > 1), ezt a lap
+          // nem mutatja.
           final pulled = (1 - v).clamp(0.0, 1.0);
           return FractionalTranslation(
             translation: Offset(0, 1 - v.clamp(0.0, 1.0)),
-            child: Transform.scale(
-              scale: 1 - 0.06 * (pulled * 4).clamp(0.0, 1.0),
-              alignment: Alignment.topCenter,
-              child: ClipRRect(borderRadius: BorderRadius.vertical(top: Radius.circular(32 * (pulled * 6).clamp(0.0, 1.0))), child: child),
-            ),
+            child: ClipRRect(borderRadius: BorderRadius.vertical(top: Radius.circular(32 * (pulled * 6).clamp(0.0, 1.0))), child: child),
           );
         },
       );
@@ -291,8 +288,8 @@ class NowPlayingPage extends ConsumerWidget {
     void close() => Navigator.of(context).maybePop();
 
     final size = MediaQuery.sizeOf(context);
-    // D · Teljes kép: a borító a képernyő felső részét kitölti, a cím az alján úszik.
-    final coverHeight = (width * 1.1).clamp(260.0, size.height * 0.56);
+    // Borítófény+: nagy borító középen, mögötte a saját színeinek fénye.
+    final coverSize = (width - 2 * 28).clamp(180.0, size.height * 0.42).clamp(180.0, 360.0);
     final peaks = track == null ? null : ref.watch(waveformProvider(track.id)).value;
     // J4: a formátum címkéje, mellette az állapot (bit-perfect, átkódolva, átúsztatás, Connect).
     final format = remote == null ? view.chips.firstOrNull : null;
@@ -317,26 +314,6 @@ class NowPlayingPage extends ConsumerWidget {
         opening: false,
         child: Stack(fit: StackFit.expand, children: [
           NowBackground(item: item),
-          // A borító, teljes szélességben; alul a háttérbe olvad.
-          Positioned(left: 0, right: 0, top: 0, height: coverHeight, child: _CoverPager(height: coverHeight)),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: coverHeight + 1,
-            child: const IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x8C060609), Color(0x00060609), Color(0x00060609), Color(0xB3060609), Color(0xFF060609)],
-                    stops: [0, 0.22, 0.5, 0.82, 1],
-                  ),
-                ),
-              ),
-            ),
-          ),
           SafeArea(
             child: Column(children: [
               SizedBox(
@@ -368,16 +345,18 @@ class NowPlayingPage extends ConsumerWidget {
                   const SizedBox(width: 6),
                 ]),
               ),
-              const Spacer(),
+              const Spacer(flex: 2),
+              _CoverPager(size: coverSize),
+              const Spacer(flex: 2),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(view.title,
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: VelaTypography.h1.copyWith(fontSize: 30, height: 1.12, letterSpacing: -0.6, color: c.textPrimary)),
+                          style: VelaTypography.h2.copyWith(fontSize: 26, letterSpacing: -0.4, color: c.textPrimary)),
                       const SizedBox(height: 4),
                       GestureDetector(
                         onTap: track?.artistId == null
@@ -515,8 +494,8 @@ class _DockOutput extends StatelessWidget {
 /// A nagy borító: jobbra-balra húzva az előző / következő szám a sorból (a szomszédos borító
 /// már húzás közben látszik). A sor léptetésekor magától odalapoz.
 class _CoverPager extends ConsumerStatefulWidget {
-  const _CoverPager({required this.height});
-  final double height;
+  const _CoverPager({required this.size});
+  final double size;
 
   @override
   ConsumerState<_CoverPager> createState() => _CoverPagerState();
@@ -563,22 +542,22 @@ class _CoverPagerState extends ConsumerState<_CoverPager> {
       }
     });
     return SizedBox(
-      height: widget.height,
+      height: widget.size,
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: PageView.builder(
           controller: _pages,
-          clipBehavior: Clip.hardEdge,
+          clipBehavior: Clip.none,
           itemCount: s.queue.length,
           itemBuilder: (context, i) => AnimatedBuilder(
             animation: _pages,
             builder: (context, child) {
-              // A szomszédos borító halványabb, ahogy beúszik.
+              // A szomszédos borító kicsit kisebb és halványabb, ahogy beúszik.
               final at = _pages.hasClients && _pages.position.haveDimensions ? (_pages.page ?? index.toDouble()) : index.toDouble();
               final d = (at - i).abs().clamp(0.0, 1.0);
-              return Opacity(opacity: 1 - 0.45 * d, child: child);
+              return Opacity(opacity: 1 - 0.35 * d, child: Transform.scale(scale: 1 - 0.1 * d, child: child));
             },
-            child: _BigCover(item: s.queue[i], height: widget.height, hero: i == index),
+            child: Center(child: _BigCover(item: s.queue[i], size: widget.size, hero: i == index)),
           ),
         ),
       ),
@@ -586,10 +565,11 @@ class _CoverPagerState extends ConsumerState<_CoverPager> {
   }
 }
 
+/// A nagy borító, mögötte a saját fénye: a borító elmosott, nagyított másolata (Borítófény).
 class _BigCover extends ConsumerWidget {
-  const _BigCover({required this.item, required this.height, required this.hero});
+  const _BigCover({required this.item, required this.size, required this.hero});
   final QueueItem item;
-  final double height;
+  final double size;
   final bool hero;
 
   @override
@@ -597,19 +577,32 @@ class _BigCover extends ConsumerWidget {
     final view = ref.watch(trackViewProvider(item));
     final track = item.track;
     final image = track?.cover == null ? view.cover : ref.watch(coverImageProvider((track!.cover, 1024)));
-    final cover = SizedBox(
-      height: height,
-      width: double.infinity,
-      child: image == null
-          ? DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1F2430), Color(0xFF0F1117)]),
-              ),
-              child: Center(child: VelaSvgIcon(VelaIcons.disc, size: height * 0.22, color: context.vela.textMuted.withValues(alpha: 0.5))),
-            )
-          : Image(image: image, fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium),
+    final cover = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 40, offset: Offset(0, 20))],
+      ),
+      child: CoverBox(image: image, size: size, radius: 22),
     );
-    return hero ? Hero(tag: 'now-cover', transitionOnUserGestures: true, child: cover) : cover;
+    return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+      if (image != null)
+        Positioned(
+          left: -size * 0.18,
+          right: -size * 0.18,
+          top: -size * 0.1,
+          bottom: -size * 0.26,
+          child: IgnorePointer(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48, tileMode: TileMode.decal),
+              child: Opacity(opacity: 0.7, child: Image(image: image, fit: BoxFit.cover, gaplessPlayback: true)),
+            ),
+          ),
+        ),
+      // A borító lehúzáskor a lappal együtt mozog (nem repül át a mini lejátszóba húzás közben).
+      if (hero) Hero(tag: 'now-cover', child: cover) else cover,
+    ]);
   }
 }
 

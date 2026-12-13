@@ -166,6 +166,12 @@ class _WavePainter extends CustomPainter {
     final idle = Paint()..color = rest;
     final mixed = Paint()..color = highlightColor;
     final x = size.width * fraction;
+    // Kontraszt: a mai, erősen tömörített felvételek hangereje alig változik, ezért a szám saját
+    // tartományát (a halk tized és a csúcs között) nyújtjuk ki, és a különbséget erősítjük.
+    final sorted = [...peaks]..sort();
+    final lo = sorted[(sorted.length * 0.1).floor()].toDouble();
+    final hi = sorted.last.toDouble();
+    final span = hi - lo < 8 ? 8.0 : hi - lo;
     for (var i = 0; i < n; i++) {
       // A sáv a hozzá tartozó szakasz legnagyobb értéke.
       final from = i * peaks.length ~/ n;
@@ -174,7 +180,8 @@ class _WavePainter extends CustomPainter {
       for (var j = from; j < to; j++) {
         if (peaks[j] > v) v = peaks[j];
       }
-      final h = (0.12 + 0.88 * v / 255) * size.height;
+      final level = ((v - lo) / span).clamp(0.0, 1.0);
+      final h = (0.1 + 0.9 * level * level) * size.height;
       final cx = step * (i + 0.5);
       final t = cx / size.width;
       final inMix = highlight != null && t >= highlight!.$1 && t <= highlight!.$2;
