@@ -34,6 +34,9 @@ pub struct Feeder {
     rate: u32,
     /// A bitmélység-csökkentés ditherének véletlenszám-állapota.
     dither: u32,
+    /// Lekeverés a kimenet ennyi csatornájára (a forrásnál kevesebb), lásd
+    /// [`OpenFormat::downmix_from`].
+    downmix: Option<usize>,
 }
 
 impl Feeder {
@@ -87,6 +90,7 @@ impl Feeder {
             position: 0,
             rate,
             dither: 0x9E37_79B9,
+            downmix: None,
         }
     }
 
@@ -98,6 +102,11 @@ impl Feeder {
         }
         if out.native_dsd {
             return Self::native(source, None);
+        }
+        if out.downmix_from.is_some() {
+            let mut feeder = Self::with_reduce(source, out.format, None, true)?;
+            feeder.downmix = Some(usize::from(out.channels));
+            return Ok(feeder);
         }
         Self::with_reduce(source, out.format, None, out.shared)
     }
@@ -129,8 +138,9 @@ impl Feeder {
         }
     }
 
+    /// A kimenet csatornái (lekeverésnél kevesebb, mint a forrásé).
     pub fn channels(&self) -> usize {
-        usize::from(self.spec.channels)
+        self.downmix.unwrap_or(usize::from(self.spec.channels))
     }
 
     pub fn transport(&self) -> Transport {
@@ -239,6 +249,21 @@ impl Feeder {
                     return Err(Error::Decode("PCM adat DSD forrásból".into()));
                 }
                 self.scratch.extend_from_slice(samples);
+                if let Some(out) = self.downmix {
+                    let target = u32::from(self.format.valid_bits);
+                    pack::downmix(&mut self.scratch, usize::from(self.spec.channels), out, self.spec.bits, target, &mut self.dither);
+                    if let Some(left) = &mut self.frames_left {
+                        let frames = (self.scratch.len() / out) as u64;
+                        if frames >= *left {
+                            self.scratch.truncate(*left as usize * out);
+                            *left = 0;
+                        } else {
+                            *left -= frames;
+                        }
+                    }
+                    pack::pack(&self.scratch, target, self.format, &mut self.pending)?;
+                    return Ok(true);
+                }
             }
             Some(Chunk::Dsd(bytes)) => match &mut self.mode {
                 Mode::Dop(enc) => enc.encode(bytes, &mut self.scratch),
@@ -361,6 +386,40 @@ pub(crate) mod tests {
         v.extend_from_slice(&(rate * u32::from(block)).to_le_bytes());
         v.extend_from_slice(&block.to_le_bytes());
         v.extend_from_slice(&bits.to_le_bytes());
+        v.extend_from_slice(b"data");
+        v.extend_from_slice(&(data_len as u32).to_le_bytes());
+        for s in samples {
+            v.extend_from_slice(&s.to_le_bytes()[..width]);
+        }
+        v
+    }
+
+    /// Többcsatornás WAV (WAVE_FORMAT_EXTENSIBLE, a szokásos csatornamaszkkal, pl. 5.1).
+    pub(crate) fn wav_multi(rate: u32, bits: u16, channels: u16, samples: &[i32]) -> Vec<u8> {
+        let width = usize::from(bits / 8);
+        let data_len = samples.len() * width;
+        let block = channels * bits / 8;
+        let mask: u32 = match channels {
+            6 => 0x3F,
+            8 => 0x63F,
+            n => (1u32 << n) - 1,
+        };
+        let mut v = Vec::new();
+        v.extend_from_slice(b"RIFF");
+        v.extend_from_slice(&((60 + data_len) as u32).to_le_bytes());
+        v.extend_from_slice(b"WAVEfmt ");
+        v.extend_from_slice(&40u32.to_le_bytes());
+        v.extend_from_slice(&0xFFFEu16.to_le_bytes());
+        v.extend_from_slice(&channels.to_le_bytes());
+        v.extend_from_slice(&rate.to_le_bytes());
+        v.extend_from_slice(&(rate * u32::from(block)).to_le_bytes());
+        v.extend_from_slice(&block.to_le_bytes());
+        v.extend_from_slice(&bits.to_le_bytes());
+        v.extend_from_slice(&22u16.to_le_bytes());
+        v.extend_from_slice(&bits.to_le_bytes());
+        v.extend_from_slice(&mask.to_le_bytes());
+        // KSDATAFORMAT_SUBTYPE_PCM
+        v.extend_from_slice(&[0x01, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]);
         v.extend_from_slice(b"data");
         v.extend_from_slice(&(data_len as u32).to_le_bytes());
         for s in samples {

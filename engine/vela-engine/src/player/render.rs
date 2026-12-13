@@ -661,6 +661,7 @@ fn path_verdict(track: &TrackInfo, format: &OpenFormat, automix: bool) -> Verdic
         eq_active: false,
         replaygain_active: false,
         automix_transition: automix,
+        downmix: format.downmix_from.map(|from| (from, format.channels)),
     })
 }
 

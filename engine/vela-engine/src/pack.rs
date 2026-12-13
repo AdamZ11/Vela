@@ -113,6 +113,71 @@ pub fn reduce(samples: &mut [i32], from: u32, to: u32, state: &mut u32) {
     }
 }
 
+/// Többcsatornás minták lekeverése `out` csatornára (a gyakorlatban sztereóra), az ITU-R
+/// BS.775 szerinti együtthatókkal: a középső és a hátsó/oldalsó csatornák −3 dB-lel kerülnek a
+/// bal és jobb oldalra, az LFE kimarad. A szokásos csatornasorrendet feltételezi (WAV/FLAC:
+/// FL FR FC LFE BL BR SL SR). Hogy ne torzuljon, a kimenet a legrosszabb esethez van
+/// normálva (≈ −7,7 dB 5.1-nél). `from_bits` bites mintákból `to_bits` biteset ad, TPDF
+/// ditherrel. **Veszteséges**: a jelútban „Lekeverés” jelzi.
+pub fn downmix(samples: &mut Vec<i32>, channels: usize, out: usize, from_bits: u32, to_bits: u32, state: &mut u32) {
+    if channels <= out || channels == 0 || out == 0 {
+        return;
+    }
+    const H: f64 = std::f64::consts::FRAC_1_SQRT_2;
+    // (bal, jobb) együttható csatornánként.
+    let coef: Vec<(f64, f64)> = (0..channels)
+        .map(|c| match (channels, c) {
+            (_, 0) => (1.0, 0.0),
+            (_, 1) => (0.0, 1.0),
+            // 3: FL FR FC
+            (3, 2) => (H, H),
+            // 4: FL FR BL BR (kvadro)
+            (4, 2) => (H, 0.0),
+            (4, 3) => (0.0, H),
+            // 5: FL FR FC BL BR
+            (5, 2) => (H, H),
+            (5, 3) => (H, 0.0),
+            (5, 4) => (0.0, H),
+            // 6 (5.1) és több: FL FR FC LFE BL BR [SL SR]
+            (_, 2) => (H, H),
+            (_, 3) => (0.0, 0.0),
+            (_, c) if c % 2 == 0 => (H, 0.0),
+            _ => (0.0, H),
+        })
+        .collect();
+    let norm = coef.iter().map(|c| c.0).sum::<f64>().max(coef.iter().map(|c| c.1).sum::<f64>()).max(1.0);
+    let scale = 2f64.powi(to_bits as i32 - from_bits as i32) / norm;
+    let max = f64::from(((1i64 << (to_bits - 1)) - 1) as i32);
+    let mut rnd = || {
+        *state ^= *state << 13;
+        *state ^= *state >> 17;
+        *state ^= *state << 5;
+        f64::from(*state) / f64::from(u32::MAX) - 0.5
+    };
+    let frames = samples.len() / channels;
+    let mut w = 0;
+    for f in 0..frames {
+        let frame = &samples[f * channels..(f + 1) * channels];
+        let (mut l, mut r) = (0.0, 0.0);
+        for (s, (cl, cr)) in frame.iter().zip(&coef) {
+            l += f64::from(*s) * cl;
+            r += f64::from(*s) * cr;
+        }
+        let mixed = [l, r];
+        for &m in mixed.iter().take(out) {
+            let v = (m * scale + rnd() + rnd()).round().clamp(-max - 1.0, max);
+            samples[w] = v as i32;
+            w += 1;
+        }
+        // 2-nél több kimeneti csatornánál (nem fordul elő) a többi csend.
+        for _ in 2..out {
+            samples[w] = 0;
+            w += 1;
+        }
+    }
+    samples.truncate(w);
+}
+
 /// A [`pack`] fordítottja (tesztekhez és ellenőrzéshez).
 pub fn unpack(bytes: &[u8], source_bits: u32, fmt: DeviceFormat) -> Vec<i32> {
     let width = fmt.bytes_per_sample();
@@ -132,6 +197,28 @@ pub fn unpack(bytes: &[u8], source_bits: u32, fmt: DeviceFormat) -> Vec<i32> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn lekeveres_51_rol_sztereora() {
+        // Egy 5.1-es keret: csak a bal első szól, teljes 16 bites kitéréssel → bal oldalon
+        // normálva (1 / 2,414), a jobb néma (±1 LSB dither).
+        let mut s = vec![20000, 0, 0, 30000, 0, 0];
+        let mut st = 1;
+        downmix(&mut s, 6, 2, 16, 16, &mut st);
+        assert_eq!(s.len(), 2);
+        assert!((s[0] - 8284).abs() <= 1, "{s:?}");
+        assert!(s[1].abs() <= 1, "az LFE kimarad: {s:?}");
+        // A középső mindkét oldalra −3 dB-lel; 16 → 24 bit.
+        let mut s = vec![0, 0, 10000, 0, 0, 0, 0, 0, 10000, 0, 0, 0];
+        downmix(&mut s, 6, 2, 16, 24, &mut st);
+        assert_eq!(s.len(), 4);
+        let want = (10000.0 * 256.0 * std::f64::consts::FRAC_1_SQRT_2 / (1.0 + 2.0 * std::f64::consts::FRAC_1_SQRT_2)).round() as i32;
+        assert!(s.iter().all(|v| (v - want).abs() <= 1), "{s:?} != {want}");
+        // Teljes kitérés minden csatornán sem csordul túl.
+        let mut s = vec![32767; 6];
+        downmix(&mut s, 6, 2, 16, 16, &mut st);
+        assert!(s.iter().all(|v| *v <= 32767 && *v > 32000), "{s:?}");
+    }
 
     #[test]
     fn reduce_ditherrel_csokkent_es_nem_csordul_tul() {

@@ -30,6 +30,8 @@ pub struct MemoryBackend {
     /// Megosztott módú kimenet ezzel a formátummal (mint az Android keverője): a DSD-t PCM-mé
     /// kell alakítani, a nagyobb bitmélység ditherrel csökken.
     pub shared: Option<pack::DeviceFormat>,
+    /// Legfeljebb ennyi csatornát fogad (mint egy sztereó DAC); a többit a motor keveri le.
+    pub max_channels: Option<u16>,
 }
 
 impl MemoryBackend {
@@ -74,6 +76,13 @@ impl OutputBackend for MemoryBackend {
                 return Err(Error::FormatNotSupported("a keverőn át csak PCM mehet".into()));
             }
             return Ok(OpenFormat::pcm(spec.rate, spec.channels, f, false).into_shared());
+        }
+        if let Some(max) = self.max_channels
+            && spec.channels > max
+            && !spec.dop
+        {
+            let f = pack::candidates(16)[0];
+            return Ok(OpenFormat::pcm(spec.rate, max, f, false).into_downmix(spec.channels));
         }
         let format = pack::candidates(spec.bits)
             .into_iter()
