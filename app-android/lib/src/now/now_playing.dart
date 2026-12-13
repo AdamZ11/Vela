@@ -522,6 +522,8 @@ class _CoverPagerState extends ConsumerState<_CoverPager> {
         final player = ref.read(playerProvider.notifier);
         // Előre a „következő” (a javaslatok átugrását is jelzi), vissza a sor előző száma.
         page == now + 1 ? player.next() : player.jump(page);
+        // Lapozás szünetben is elindítja a választott számot.
+        if (s.state == PlaybackState.paused) player.play();
       }
     }
     return false;

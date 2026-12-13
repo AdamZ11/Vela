@@ -365,10 +365,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(favoritesProvider).value?.tracks, contains(11));
 
-    // A borítót balra húzva a következő szám jön.
+    // A borítót balra húzva a következő szám jön; szünetben is elindul.
+    engines.single.emit(const StateChanged(PlaybackState.paused));
+    await tester.pump();
+    engines.single.calls.clear();
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(engines.single.calls, contains('next'));
+    expect(engines.single.calls.first, 'next');
+    expect(engines.single.calls.skip(1), anyElement(anyOf('play', 'togglePause')));
 
     // Kicsit lehúzva (a képernyő negyedénél kevésbé) rugósan visszaugrik (Z3).
     final small = await tester.startGesture(tester.getCenter(find.text('LEJÁTSZÁS INNEN')));
