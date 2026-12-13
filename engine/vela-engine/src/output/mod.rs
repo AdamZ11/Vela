@@ -26,6 +26,8 @@ pub mod fade;
 pub mod feeder;
 pub mod memory;
 pub mod ring;
+/// Saját USB-meghajtó (Android): a leírók és az ütemezés mindenhol fordul (teszt).
+pub mod usb;
 #[cfg(windows)]
 pub mod wasapi;
 

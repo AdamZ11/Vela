@@ -39,6 +39,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- USB DAC csatlakoztatásakor a Vela felajánlható („Mindig ezzel”): ilyenkor a
+                 saját USB-meghajtó nem kér külön engedélyt. -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_audio" />
         </activity>
 
         <service android:name="com.ryanheise.audioservice.AudioService"

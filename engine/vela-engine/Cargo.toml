@@ -20,6 +20,10 @@ ureq = { version = "3.6.0", default-features = false }
 [lints]
 workspace = true
 
+[target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]
+# A saját USB-meghajtó: usbfs ioctl-ok.
+libc = "0.2"
+
 [target."cfg(windows)".dependencies]
 wasapi = "0.28"
 # A DAC hardveres hangereje (IAudioEndpointVolume); ugyanaz a változat, amit a wasapi is használ.

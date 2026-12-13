@@ -9,6 +9,8 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../platform.dart';
+
 import '../settings/settings_page.dart' show mixerDeviceId;
 import '../widgets.dart';
 
@@ -104,9 +106,22 @@ class OutputPicker extends ConsumerWidget {
           ),
         ),
       Padding(
+        padding: const EdgeInsets.fromLTRB(6, 6, 0, 0),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Saját USB-meghajtó', style: VelaTypography.body.copyWith(color: c.textPrimary)),
+              Text('Az USB DAC-ot a Vela közvetlenül hajtja meg: bit-perfect minden telefonon.',
+                  style: VelaTypography.bodySm.copyWith(color: c.textMuted, height: 1.4)),
+            ]),
+          ),
+          Switch(value: ref.watch(usbDirectProvider), onChanged: ref.read(usbDirectProvider.notifier).set),
+        ]),
+      ),
+      Padding(
         padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
         child: Text(
-          'Bit-perfect csak USB DAC-on lehet (Android 14-től, ha a telefon engedi). Bluetooth-on a rendszer mindig újrakódolja a jelet.',
+          'Bit-perfect USB DAC-on lehet: a saját meghajtóval mindig, nélküle Android 14-től, ha a telefon engedi. Bluetooth-on a rendszer mindig újrakódolja a jelet.',
           style: VelaTypography.bodySm.copyWith(color: c.textMuted, height: 1.45),
         ),
       ),

@@ -115,6 +115,14 @@ pub fn asio_available() -> bool {
     vela_engine::output::asio::AVAILABLE
 }
 
+/// A saját USB-meghajtó (Android) be- vagy kikapcsolása. Bekapcsolva az USB DAC-ot a Vela
+/// közvetlenül hajtja meg (bit-perfect, a rendszer keverője nélkül); kikapcsolva a rendszer
+/// útján szól. A következő megnyitott számtól érvényes.
+#[frb(sync)]
+pub fn set_usb_direct(enabled: bool) {
+    vela_engine::output::usb::set_enabled(enabled);
+}
+
 /// A kimeneti eszköz hardveres hangereje (0,0–1,0), ha a DAC felkínálja; `None`: a hangerő a
 /// DAC gombjával állítható (ASIO-meghajtónál és Androidon mindig). [device]: az eszköz
 /// azonosítója vagy neve; `None` az alapértelmezett.

@@ -24,6 +24,12 @@ bool isAudioFile({required String path}) =>
 /// Befordult-e az ASIO ebbe a buildbe (az ASIO SDK-val készült-e).
 bool asioAvailable() => RustLib.instance.api.crateApiLibraryAsioAvailable();
 
+/// A saját USB-meghajtó (Android) be- vagy kikapcsolása. Bekapcsolva az USB DAC-ot a Vela
+/// közvetlenül hajtja meg (bit-perfect, a rendszer keverője nélkül); kikapcsolva a rendszer
+/// útján szól. A következő megnyitott számtól érvényes.
+void setUsbDirect({required bool enabled}) =>
+    RustLib.instance.api.crateApiLibrarySetUsbDirect(enabled: enabled);
+
 /// A kimeneti eszköz hardveres hangereje (0,0–1,0), ha a DAC felkínálja; `None`: a hangerő a
 /// DAC gombjával állítható (ASIO-meghajtónál és Androidon mindig). [device]: az eszköz
 /// azonosítója vagy neve; `None` az alapértelmezett.

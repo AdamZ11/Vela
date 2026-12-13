@@ -68,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -55216113;
+  int get rustContentHash => 963991636;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -178,6 +178,8 @@ abstract class RustLibApi extends BaseApi {
     String? device,
     required double level,
   });
+
+  void crateApiLibrarySetUsbDirect({required bool enabled});
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_VelaPlayer;
@@ -1041,6 +1043,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         debugName: "set_device_volume",
         argNames: ["device", "level"],
       );
+
+  @override
+  void crateApiLibrarySetUsbDirect({required bool enabled}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(enabled, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiLibrarySetUsbDirectConstMeta,
+        argValues: [enabled],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibrarySetUsbDirectConstMeta =>
+      const TaskConstMeta(debugName: "set_usb_direct", argNames: ["enabled"]);
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_VelaPlayer => wire

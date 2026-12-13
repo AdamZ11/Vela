@@ -1,5 +1,7 @@
 //! Android kimenet: AAudio.
 //!
+//! - **Saját USB-meghajtó** ([`super::usb`]): ha be van kapcsolva és a felhasználó engedélyezte,
+//!   a DAC-ot közvetlenül hajtja meg, bármely Androidon bit-perfect. Ha nem megy, jön a többi.
 //! - **Bit-perfect USB DAC (Android 14-től):** ha a DAC az adott formátumot bit-perfect módon
 //!   fogadja, a rendszer erre a formátumra állítja (`setPreferredMixerAttributes`, a Java-oldal
 //!   teszi, lásd [`UsbBitPerfect`]), és a folyam pontosan a fájl formátumában megy az USB-eszközre.
@@ -14,6 +16,7 @@ use std::ffi::{CStr, c_char, c_long, c_void};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+use super::usb::UsbBackend;
 use super::{DeviceInfo, OpenFormat, OutputBackend, OutputStream, StreamSpec};
 use crate::pack::{self, DeviceFormat};
 use crate::{Error, Result};
@@ -65,7 +68,26 @@ pub trait UsbBitPerfect: Send + Sync {
 
 /// A csatlakoztatott, választható kimenetek (üres, ha a rendszeroldali rész nincs beállítva).
 pub fn outputs() -> Vec<OutputChoice> {
-    usb().map(|u| u.outputs()).unwrap_or_default()
+    let mut list = usb().map(|u| u.outputs()).unwrap_or_default();
+    // A saját USB-meghajtó: a DAC akkor is a listán, ha épp a Vela foglalja (a rendszer
+    // ilyenkor nem látja), és a megjegyzés ezt mondja.
+    if super::usb::enabled()
+        && let Some(h) = super::usb::host()
+    {
+        let note = match h.state() {
+            super::usb::HostState::Ready => Some("Saját USB-meghajtó: bit-perfect, a rendszer keverője nélkül."),
+            super::usb::HostState::NeedsPermission => Some("Saját USB-meghajtó: lejátszáskor egyszer engedélyt kér."),
+            super::usb::HostState::None => None,
+        };
+        if let Some(note) = note {
+            let name = h.name();
+            match list.iter_mut().find(|o| o.kind == "usb") {
+                Some(o) => o.note = note.to_owned(),
+                None => list.push(OutputChoice { kind: "usb".into(), name, note: note.to_owned() }),
+            }
+        }
+    }
+    list
 }
 
 static USB: OnceLock<Box<dyn UsbBitPerfect>> = OnceLock::new();
@@ -84,6 +106,8 @@ pub struct AAudioBackend {
     allow_bit_perfect: bool,
     /// A választott kimenet fajtája; `None`: ahová a rendszer küldi.
     route: Option<String>,
+    /// A saját USB-meghajtó (USB-re vagy automatikus kimenetre).
+    direct: Option<UsbBackend>,
 }
 
 impl AAudioBackend {
@@ -92,12 +116,13 @@ impl AAudioBackend {
     /// bit-perfect, ha lehet).
     pub fn new(device: Option<&str>) -> Self {
         match device {
-            Some(DEVICE_MIXER) => Self { allow_bit_perfect: false, route: None },
+            Some(DEVICE_MIXER) => Self { allow_bit_perfect: false, route: None, direct: None },
             Some(d) if d.starts_with(DEVICE_PREFIX) => {
                 let kind = &d[DEVICE_PREFIX.len()..];
-                Self { allow_bit_perfect: kind == "usb", route: Some(kind.to_owned()) }
+                let usb = kind == "usb";
+                Self { allow_bit_perfect: usb, route: Some(kind.to_owned()), direct: usb.then(UsbBackend::new) }
             }
-            _ => Self { allow_bit_perfect: true, route: None },
+            _ => Self { allow_bit_perfect: true, route: None, direct: Some(UsbBackend::new()) },
         }
     }
 
@@ -107,6 +132,15 @@ impl AAudioBackend {
         let id = usb()?.device_id(kind)?;
         let name = outputs().into_iter().find(|o| o.kind == kind).map_or_else(|| kind.to_owned(), |o| o.name);
         Some((id, name))
+    }
+
+    /// A saját meghajtón megy-e (be van kapcsolva, van engedélyezett DAC, és fogadja).
+    fn direct_format(&self, spec: &StreamSpec) -> Option<OpenFormat> {
+        let d = self.direct.as_ref()?;
+        if !UsbBackend::available() {
+            return None;
+        }
+        d.negotiate(spec)
     }
 
     /// Az első eszközformátum, amelyben az USB DAC bit-perfect módon fogadja a számot.
@@ -123,6 +157,9 @@ impl AAudioBackend {
 
 impl OutputBackend for AAudioBackend {
     fn negotiate(&self, spec: &StreamSpec) -> Result<OpenFormat> {
+        if let Some(f) = self.direct_format(spec) {
+            return Ok(f);
+        }
         if let Some(f) = self.bit_perfect_format(spec) {
             return Ok(OpenFormat::pcm(spec.rate, spec.channels, f, spec.dop));
         }
@@ -139,6 +176,11 @@ impl OutputBackend for AAudioBackend {
     }
 
     fn open(&self, format: &OpenFormat) -> Result<(Box<dyn OutputStream>, DeviceInfo)> {
+        if let Some(d) = &self.direct
+            && d.can_open(format)
+        {
+            return d.open(format);
+        }
         if !format.shared {
             let usb = usb().ok_or_else(|| Error::Output("nincs USB-kimenet".into()))?;
             let dev = usb
@@ -169,7 +211,7 @@ impl OutputBackend for AAudioBackend {
     }
 
     fn convert_dsd(&self, spec: &StreamSpec) -> bool {
-        spec.dop && self.bit_perfect_format(spec).is_none()
+        spec.dop && self.direct_format(spec).is_none() && self.bit_perfect_format(spec).is_none()
     }
 }
 

@@ -4,11 +4,13 @@
 //! a [`nativeInit`]-et; innen a motor a `VelaUsbAudio` statikus metódusait hívja (Android 14+
 //! `AudioManager.setPreferredMixerAttributes`, bit-perfect viselkedéssel).
 
-use jni::objects::{GlobalRef, JClass, JString, JValue};
+use jni::objects::{GlobalRef, JByteArray, JClass, JString, JValue};
 use jni::{JNIEnv, JavaVM};
 use vela_engine::output::aaudio::{OutputChoice, UsbBitPerfect, UsbDevice, set_usb_bit_perfect};
+use vela_engine::output::usb::{HostState, UsbHost, set_host};
 
 const CLASS: &str = "hu/vela/vela_engine/VelaUsbAudio";
+const DIRECT_CLASS: &str = "hu/vela/vela_engine/VelaUsbDirect";
 
 struct JavaUsb {
     vm: JavaVM,
@@ -84,6 +86,56 @@ impl UsbBitPerfect for JavaUsb {
     }
 }
 
+/// A saját USB-meghajtó rendszeroldali része (`VelaUsbDirect`).
+struct JavaUsbDirect {
+    inner: JavaUsb,
+}
+
+impl UsbHost for JavaUsbDirect {
+    fn state(&self) -> HostState {
+        match self.inner.with_env(|env, class| env.call_static_method(class, "state", "()I", &[])?.i()) {
+            Some(2) => HostState::Ready,
+            Some(1) => HostState::NeedsPermission,
+            _ => HostState::None,
+        }
+    }
+
+    fn name(&self) -> String {
+        self.inner
+            .with_env(|env, class| {
+                let s = env.call_static_method(class, "name", "()Ljava/lang/String;", &[])?.l()?;
+                let s: String = env.get_string(&JString::from(s))?.into();
+                Ok(s)
+            })
+            .unwrap_or_else(|| "USB DAC".into())
+    }
+
+    fn request_permission(&self) {
+        self.inner.with_env(|env, class| env.call_static_method(class, "requestPermission", "()V", &[]).map(|_| ()));
+    }
+
+    fn open(&self) -> Option<(i32, Vec<u8>)> {
+        self.inner
+            .with_env(|env, class| {
+                let fd = env.call_static_method(class, "open", "()I", &[])?.i()?;
+                if fd < 0 {
+                    return Ok(None);
+                }
+                let arr = env.call_static_method(class, "descriptors", "()[B", &[])?.l()?;
+                if arr.is_null() {
+                    return Ok(None);
+                }
+                let raw = env.convert_byte_array(JByteArray::from(arr))?;
+                Ok(Some((fd, raw)))
+            })
+            .flatten()
+    }
+
+    fn close(&self) {
+        self.inner.with_env(|env, class| env.call_static_method(class, "close", "()V", &[]).map(|_| ()));
+    }
+}
+
 /// `VelaEnginePlugin.nativeInit()`: a JavaVM és a segédosztály megjegyzése (Java-szálon fut,
 /// így az app osztálybetöltője megtalálja az osztályt).
 #[unsafe(no_mangle)]
@@ -99,6 +151,19 @@ pub extern "system" fn Java_hu_vela_vela_1engine_VelaEnginePlugin_nativeInit(mut
         Err(e) => {
             let _ = env.exception_clear();
             log::warn!("bit-perfect USB: {e}");
+        }
+    }
+    let mut direct = || -> jni::errors::Result<JavaUsbDirect> {
+        let vm = env.get_java_vm()?;
+        let class = env.find_class(DIRECT_CLASS)?;
+        let class = env.new_global_ref(class)?;
+        Ok(JavaUsbDirect { inner: JavaUsb { vm, class } })
+    };
+    match direct() {
+        Ok(host) => set_host(Box::new(host)),
+        Err(e) => {
+            let _ = env.exception_clear();
+            log::warn!("USB-meghajtó: {e}");
         }
     }
 }
