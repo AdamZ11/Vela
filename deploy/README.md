@@ -45,6 +45,28 @@ csak az appokban a szerver címét kézzel kell megadni (`http://<gép-címe>:80
 A kép tartalmazza az ffmpeget (Debian-csomag): mobilneten az appok kérhetnek FLAC 16 bites vagy
 Opus változatot. Otthoni hálózaton mindig az eredeti fájl megy.
 
+## Zeneelemzés
+
+Az `analyzer` konténer (Essentia) minden számot elemez: tempó és ütemek, hangnem (Camelot),
+hangosság (EBU R128), intro és outro, energia, hangulat, táncolhatóság, műfaj, valamint egy
+hasonlósági ujjlenyomat az ajánlásokhoz. Két szakaszban dolgozik: előbb a gyors jelfeldolgozás
+fut végig a zenetáron, utána a lassabb gépi tanulás. Egy szám elemzése egy magon néhány
+másodperc; az állapotot, a becsült hátralévő időt és a zenetár térképét a webes admin
+**Zeneelemzés** oldala mutatja.
+
+- Alacsony prioritással fut, és alapból vár, amíg valaki zenét hallgat. Az adminban
+  szüneteltethető, vagy korlátozható éjszakára (01–06 óra).
+- Párhuzamosan a magok felén (legfeljebb 4 számon) dolgozik; ezt a `VELA_ANALYZER_THREADS`
+  állítja. Egy elemzés kb. 0,5–1 GB memóriát használ.
+- A zenei mappát nem látja: a fájlokat a szerver API-ján kéri el, a saját tokenjével, amelyet a
+  szerver az adatmappájába ír (`analyzer-token`); más gépen futtatva ezt a `VELA_ANALYZER_TOKEN`
+  változóban kell megadni.
+- Csak x86-64 (amd64) gépen fut. Ha nem kell, indítás után: `docker compose stop analyzer`.
+
+Az Essentia az AGPL-3.0 licenc alatt áll, a modellek (MTG – Universitat Pompeu Fabra) a
+CC BY-NC-SA 4.0 alatt: nem kereskedelmi célra használhatók. A modellek nincsenek a képfájlban,
+első induláskor tölti le őket (kb. 45 MB) a `models` kötetbe.
+
 ## Frissítés
 
 ```sh
@@ -59,7 +81,8 @@ Az adatbázis-séma frissítése (migráció) induláskor magától lefut.
 | Kötet | Tartalom |
 |---|---|
 | `db` | az adatbázis (zenetár, felhasználók, listák, kedvencek, lejátszási előzmények) |
-| `data` | borítók és bélyegképek, az első admin beállítókódja (amíg nincs felhasználó) |
+| `data` | borítók és bélyegképek, az első admin beállítókódja (amíg nincs felhasználó), az elemző tokenje |
+| `models` | a zeneelemzés modelljei (újra letölthetők) |
 
 A zenei mappát a szerver csak olvassa (`:ro`), semmit nem ír bele.
 

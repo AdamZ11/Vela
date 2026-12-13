@@ -5,6 +5,7 @@ import type { components } from './schema';
 type S = components['schemas'];
 
 export type AlbumDetail = S['AlbumDetail'];
+export type AnalysisStatus = S['AnalysisStatus'];
 export type AlbumMetadata = S['AlbumMetadata'];
 export type AlbumMetadataUpdate = S['AlbumMetadataUpdate'];
 export type CreatedUser = S['CreatedUser'];
@@ -13,6 +14,7 @@ export type Folder = S['Folder'];
 export type Health = S['Health'];
 export type IssueAlbum = S['IssueAlbum'];
 export type LibraryIssues = S['LibraryIssues'];
+export type LibraryMap = S['LibraryMap'];
 export type LoginResult = S['LoginResult'];
 export type Me = S['Me'];
 export type MetadataAlbum = S['MetadataAlbum'];

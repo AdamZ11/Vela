@@ -41,6 +41,9 @@ pub struct Config {
     pub musicbrainz_url: String,
     /// `VELA_COVERART_URL`: a borítók forrása, alapból a coverartarchive.org.
     pub coverart_url: String,
+    /// `VELA_ANALYZER_TOKEN`: az elemző tokenje. Ha nincs megadva, a szerver az adatmappában
+    /// lévő `analyzer-token` fájlt használja (és létrehozza).
+    pub analyzer_token: Option<String>,
 }
 
 pub const DEFAULT_LRCLIB_URL: &str = "https://lrclib.net";
@@ -104,6 +107,7 @@ impl Config {
             lrclib_url: get("VELA_LRCLIB_URL").map_or_else(|| DEFAULT_LRCLIB_URL.to_owned(), |u| u.trim().to_owned()),
             musicbrainz_url: get("VELA_MUSICBRAINZ_URL").map_or_else(|| DEFAULT_MUSICBRAINZ_URL.to_owned(), |u| u.trim().to_owned()),
             coverart_url: get("VELA_COVERART_URL").map_or_else(|| DEFAULT_COVERART_URL.to_owned(), |u| u.trim().to_owned()),
+            analyzer_token: get("VELA_ANALYZER_TOKEN"),
         })
     }
 }

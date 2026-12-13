@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE track_analysis SET signal_version = 0, model_version = 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "23ff0e8478d346315925497d42c6fdb2aaca01519fc73770b771893ff276f09c"
+}

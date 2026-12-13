@@ -58,6 +58,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A zeneelemzés állása: szakaszonként, jellemzőnként, a becsült hátralévő idővel és az elérhető
+         *     elemzőkkel.
+         */
+        get: operations["analysis_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analysis/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A zenetár térképe: vízszintesen az energia, függőlegesen a hangulat. */
+        get: operations["library_map"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analysis/reanalyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Teljes újraelemzés: minden szám újra sorra kerül. A régi eredmények addig használhatók. */
+        post: operations["reanalyze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analyzer/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Munka kérése (az elemzőnek). Ha most nem kaphat (szünet, csak éjszaka, lejátszás közben, vagy
+         *     minden kész), üres listát kap, és hogy mikor jelentkezzen újra.
+         */
+        post: operations["claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analyzer/tracks/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A szám hangfájlja az eredeti formájában (`Range` támogatással), az elemzőnek. */
+        get: operations["track_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analyzer/tracks/{id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * A gépi tanulás eredménye (energia, hangulat, műfaj, hasonlósági ujjlenyomat). 409: a fájl
+         *     azóta megváltozott, az eredmény elavult.
+         */
+        put: operations["submit_model"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analyzer/tracks/{id}/signal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** A jelfeldolgozás eredménye (tempó, ütemek, hangnem, hangosság, intro és outro). */
+        put: operations["submit_signal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artists": {
         parameters: {
             query?: never;
@@ -1285,6 +1413,27 @@ export interface components {
             /** Format: int32 */
             year?: number | null;
         };
+        /**
+         * @description Mit csinál most az elemzés.
+         * @enum {string}
+         */
+        AnalysisState: "no_worker" | "running" | "waiting" | "done";
+        /** @description A zeneelemzés állapota. */
+        AnalysisStatus: {
+            /**
+             * Format: int64
+             * @description A hátralévő idő becslése (másodperc), ha van mire alapozni.
+             */
+            etaSeconds?: number | null;
+            features: components["schemas"]["FeatureCounts"];
+            model: components["schemas"]["StageProgress"];
+            signal: components["schemas"]["StageProgress"];
+            state: components["schemas"]["AnalysisState"];
+            /** Format: int64 */
+            tracks: number;
+            waiting?: components["schemas"]["Wait"] | null;
+            workers: components["schemas"]["WorkerInfo"][];
+        };
         ArtistDetail: {
             /** @description Albumelőadóként, év szerint. */
             albums: components["schemas"]["AlbumSummary"][];
@@ -1343,6 +1492,30 @@ export interface components {
             /** @description A közvetlenül ebben a mappában lévő számok, fájlnév szerint. */
             tracks: components["schemas"]["Track"][];
         };
+        ClaimRequest: {
+            /**
+             * Format: int64
+             * @description Legfeljebb ennyi munkát kér (1–32).
+             */
+            max: number;
+            /**
+             * Format: int32
+             * @description Párhuzamosan elemzett számok.
+             */
+            threads: number;
+            version: components["schemas"]["WorkerVersion"];
+            /** @description Az elemző neve (pl. a konténer gépneve). */
+            worker: string;
+        };
+        ClaimResponse: {
+            jobs: components["schemas"]["Job"][];
+            /**
+             * Format: int64
+             * @description Ha nincs munka: ennyi másodperc múlva jelentkezzen újra.
+             */
+            retryAfter?: number | null;
+            waiting?: components["schemas"]["Wait"] | null;
+        };
         /** @description Hol tart a felhasználó: a legutóbb szólt szám és az albuma. */
         ContinueListening: {
             album: components["schemas"]["AlbumSummary"];
@@ -1383,6 +1556,21 @@ export interface components {
         FavoriteIds: {
             albums: number[];
             tracks: number[];
+        };
+        /** @description Az egyes jellemzőkből ennyi szám adata van meg. */
+        FeatureCounts: {
+            /** Format: int64 */
+            genre: number;
+            /** Format: int64 */
+            key: number;
+            /** Format: int64 */
+            loudness: number;
+            /** Format: int64 */
+            mood: number;
+            /** Format: int64 */
+            similarity: number;
+            /** Format: int64 */
+            tempo: number;
         };
         FileIssues: {
             /** Format: int64 */
@@ -1435,6 +1623,11 @@ export interface components {
              */
             trackCount: number;
         };
+        GenreCount: {
+            /** Format: int64 */
+            count: number;
+            genre: string;
+        };
         Health: {
             /** @description A szerver neve (`VELA_NAME`), a belépőképernyőkhöz. */
             name: string;
@@ -1465,6 +1658,24 @@ export interface components {
             /** @description Az album verzióinak azonosítói (az összevonás visszavonásához). */
             versionIds: number[];
         };
+        /** @description Egy kiosztott munka. */
+        Job: {
+            /** Format: int64 */
+            durationMs?: number | null;
+            /** @description A fájl neve (a naplóhoz); a tartalom a `/api/analyzer/tracks/{id}/file` címen. */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description A fájl állapota: az eredménnyel együtt vissza kell küldeni.
+             */
+            fileSize: number;
+            /** Format: date-time */
+            modifiedAt: string;
+            /** @description `signal` vagy `model`. */
+            stage: string;
+            /** Format: int64 */
+            trackId: number;
+        };
         LibraryIssues: {
             /** @description Valószínűleg ugyanaz az album több példányban: összevonhatók. */
             duplicates: components["schemas"]["DuplicateGroup"][];
@@ -1476,6 +1687,18 @@ export interface components {
             unreadable: components["schemas"]["FileIssues"];
             /** @description Albumok, amelyekben címke nélküli fájl van (pl. DFF). */
             untagged: components["schemas"]["AlbumIssues"];
+        };
+        /** @description A zenetár térképe: energia és hangulat szerint. */
+        LibraryMap: {
+            /** @description A leggyakoribb műfajok az összes elemzett szám alapján. */
+            genres: components["schemas"]["GenreCount"][];
+            /** @description Legfeljebb `limit` pont, mindig ugyanaz a minta (a térkép nem ugrál). */
+            points: components["schemas"]["MapPoint"][];
+            /**
+             * Format: int64
+             * @description Hány számnak van helye a térképen.
+             */
+            total: number;
         };
         LibraryStats: {
             /** Format: int64 */
@@ -1536,6 +1759,23 @@ export interface components {
          * @enum {string}
          */
         LyricsSource: "file" | "embedded" | "lrclib";
+        /** @description Egy pont a zenetár térképén. */
+        MapPoint: {
+            /**
+             * Format: float
+             * @description 0–1: nyugodt → pörgős.
+             */
+            energy: number;
+            /** @description A legvalószínűbb Discogs-műfaj (pl. `Electronic`), ha van. */
+            genre?: string | null;
+            /** Format: int64 */
+            trackId: number;
+            /**
+             * Format: float
+             * @description 0–1: borongós → derűs.
+             */
+            valence: number;
+        };
         Me: {
             session: components["schemas"]["Session"];
             user: components["schemas"]["User"];
@@ -1611,6 +1851,65 @@ export interface components {
          * @enum {string}
          */
         MissingField: "cover" | "artist" | "year" | "genre";
+        /** @description A gépi tanulás eredménye. */
+        ModelResult: {
+            /**
+             * Format: float
+             * @default null
+             */
+            danceability: number | null;
+            /**
+             * @description Hasonlósági ujjlenyomat: 512 szám.
+             * @default []
+             */
+            embedding: number[];
+            /**
+             * Format: float
+             * @description 0–1: nyugodt → pörgős.
+             * @default null
+             */
+            energy: number | null;
+            /** @default null */
+            error: string | null;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            fileSize: number;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            modifiedAt: string | null;
+            /**
+             * @description Hangulatok 0–1 között: `happy`, `sad`, `relaxed`, `aggressive`, `party`.
+             * @default {}
+             */
+            moods: {
+                [key: string]: number;
+            };
+            /**
+             * Format: float
+             * @default null
+             */
+            seconds: number | null;
+            /**
+             * @description A legvalószínűbb Discogs-stílusok (pl. `Electronic---House`), csökkenő sorrendben.
+             * @default []
+             */
+            styles: components["schemas"]["StyleScore"][];
+            /**
+             * Format: float
+             * @description 0–1: borongós → derűs.
+             * @default null
+             */
+            valence: number | null;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            version: number;
+        };
         /** @description Borító a Cover Art Archive-ból. */
         MusicbrainzCover: {
             /** @description Ha a kiadásnak nincs borítója, a kiadáscsoporté. */
@@ -1952,6 +2251,22 @@ export interface components {
         /** @description A szerver beállításai. */
         Settings: {
             /**
+             * @description A zeneelemzés lejátszás közben is fusson. Alapból szünetel, amíg valaki zenét hallgat
+             *     (az utolsó hangfájl-kérés után 10 percig), hogy a szerver ne lassuljon.
+             * @default false
+             */
+            analysisDuringPlayback: boolean;
+            /**
+             * @description A zeneelemzés csak éjszaka fusson (01:00 és 06:00 között).
+             * @default false
+             */
+            analysisNightOnly: boolean;
+            /**
+             * @description A zeneelemzés szüneteltetve (az admin „Szüneteltetés” gombja).
+             * @default false
+             */
+            analysisPaused: boolean;
+            /**
              * @description Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott
              *     szöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.
              *     Alapból ki van kapcsolva.
@@ -1968,6 +2283,9 @@ export interface components {
         };
         /** @description A módosítandó beállítások; ami hiányzik, az marad. */
         SettingsPatch: {
+            analysisDuringPlayback?: boolean | null;
+            analysisNightOnly?: boolean | null;
+            analysisPaused?: boolean | null;
             onlineLyrics?: boolean | null;
             onlineMetadata?: boolean | null;
         };
@@ -1984,6 +2302,116 @@ export interface components {
             /** @description Még nincs felhasználó: az első admin a beállítókóddal hozható létre. */
             needed: boolean;
         };
+        /** @description A jelfeldolgozás eredménye. */
+        SignalResult: {
+            /**
+             * @description Az ütemek ideje másodpercben.
+             * @default []
+             */
+            beats: number[];
+            /**
+             * Format: float
+             * @default null
+             */
+            bpm: number | null;
+            /**
+             * Format: float
+             * @default null
+             */
+            bpmConfidence: number | null;
+            /**
+             * @description Ha az elemzés nem sikerült: miért (a többi mező ilyenkor üres).
+             * @default null
+             */
+            error: string | null;
+            /**
+             * Format: int64
+             * @description A munkával kapott fájlállapot.
+             * @default 0
+             */
+            fileSize: number;
+            /**
+             * Format: int32
+             * @default null
+             */
+            introEndMs: number | null;
+            /**
+             * @description `major` vagy `minor`.
+             * @default null
+             */
+            keyScale: string | null;
+            /**
+             * Format: float
+             * @default null
+             */
+            keyStrength: number | null;
+            /**
+             * @description Pl. `A`, `F#`, `Bb`.
+             * @default null
+             */
+            keyTonic: string | null;
+            /**
+             * Format: float
+             * @default null
+             */
+            loudnessLufs: number | null;
+            /**
+             * Format: float
+             * @default null
+             */
+            loudnessRange: number | null;
+            /**
+             * Format: date-time
+             * @default null
+             */
+            modifiedAt: string | null;
+            /**
+             * Format: int32
+             * @default null
+             */
+            outroStartMs: number | null;
+            /**
+             * @description Csak az első 20 percet elemezte.
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Format: float
+             * @description Az elemzés ideje (másodperc).
+             * @default null
+             */
+            seconds: number | null;
+            /**
+             * Format: float
+             * @default null
+             */
+            truePeakDb: number | null;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            version: number;
+        };
+        /** @description Egy szakasz állása. */
+        StageProgress: {
+            /**
+             * Format: int64
+             * @description Elkészült (a legújabb verzióval, a fájl mostani állapotára).
+             */
+            done: number;
+            /**
+             * Format: int64
+             * @description Nem sikerült (pl. olvashatatlan fájl); újraelemzésig nem kerül sorra.
+             */
+            failed: number;
+            /** Format: int64 */
+            pending: number;
+            /**
+             * Format: float
+             * @description Átlagos idő számonként (másodperc), az utóbbi elemzések alapján.
+             */
+            secondsPerTrack?: number | null;
+        };
         StartScan: {
             /**
              * Format: int64
@@ -1992,6 +2420,11 @@ export interface components {
             folderId?: number | null;
             /** @description A változatlan mappákat is újraolvassa (pl. ha a szerver új adatot gyűjt). */
             force?: boolean;
+        };
+        StyleScore: {
+            label: string;
+            /** Format: float */
+            score: number;
         };
         TemporaryPassword: {
             /** @description A generált ideiglenes jelszó (csak ha a szerver generálta). */
@@ -2089,6 +2522,39 @@ export interface components {
             /** @description Üres szöveggel törlődik. */
             displayName?: string | null;
             role?: components["schemas"]["Role"] | null;
+        };
+        /**
+         * @description Miért nem kap most munkát az elemző.
+         * @enum {string}
+         */
+        Wait: "paused" | "night" | "playback";
+        /** @description Egy elemző, ahogy legutóbb jelentkezett. */
+        WorkerInfo: {
+            /** Format: date-time */
+            lastSeenAt: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Párhuzamosan elemzett számok.
+             */
+            threads: number;
+            version: string;
+            waiting?: components["schemas"]["Wait"] | null;
+        };
+        /** @description Az elemző verziói: a szakaszok verziója dönti el, mi kerül újra sorra. */
+        WorkerVersion: {
+            /** @description Kiírható változat, pl. `1.0 (Essentia 2.1b6)`. */
+            label: string;
+            /**
+             * Format: int32
+             * @description A gépi tanulás verziója (≥ 1).
+             */
+            model: number;
+            /**
+             * Format: int32
+             * @description A jelfeldolgozás verziója (≥ 1).
+             */
+            signal: number;
         };
     };
     responses: never;
@@ -2188,6 +2654,276 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    analysis_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisStatus"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    library_map: {
+        parameters: {
+            query?: {
+                /** @description Legfeljebb ennyi pont (alapból 1500, legfeljebb 5000). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryMap"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reanalyze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisStatus"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    claim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    track_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A fájl */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description A kért bájttartomány */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    submit_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelResult"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    submit_signal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignalResult"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

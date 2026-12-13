@@ -115,6 +115,7 @@ export function Shell({ me, onLogout, children }: { me: Me; onLogout: () => void
           <div className="sh">{t.nav.content}</div>
           <NavItem to="/zenetar" icon="folder" label={t.nav.library} active={section === '/zenetar'} />
           <NavItem to="/metaadatok" icon="pencil" label={t.nav.metadata} active={section === '/metaadatok'} />
+          <NavItem to="/elemzes" icon="wave" label={t.nav.analysis} active={section === '/elemzes'} />
           <NavItem to="/javitas" icon="alert" label={t.nav.issues} badge={pending} active={section === '/javitas'} />
           <div className="sh">{t.nav.system}</div>
           <NavItem to="/felhasznalok" icon="users" label={t.nav.users} active={section === '/felhasznalok'} />

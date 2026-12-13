@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.track_id, a.energy AS \"energy!\", a.valence AS \"valence!\", a.genres -> 0 ->> 'genre' AS genre\n           FROM track_analysis a JOIN tracks t ON t.id = a.track_id\n           WHERE a.energy IS NOT NULL AND a.valence IS NOT NULL\n           ORDER BY md5(a.track_id::text)\n           LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "track_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "energy!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 2,
+        "name": "valence!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 3,
+        "name": "genre",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "feff0edfc8a45943d314ed5416ad2acf0974ede557936e39c7a087b13fc8cf4f"
+}

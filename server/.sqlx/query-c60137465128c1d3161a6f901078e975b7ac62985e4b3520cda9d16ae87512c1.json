@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT genres -> 0 ->> 'genre' AS \"genre!\", count(*) AS \"count!\" FROM track_analysis\n           WHERE energy IS NOT NULL AND genres -> 0 ->> 'genre' IS NOT NULL\n           GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "genre!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "c60137465128c1d3161a6f901078e975b7ac62985e4b3520cda9d16ae87512c1"
+}

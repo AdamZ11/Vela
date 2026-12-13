@@ -20,6 +20,13 @@ pub struct Settings {
     /// „Online egyeztetés” gombra a szerver elküldi az album címét, előadóját és a számok számát.
     /// Alapból ki van kapcsolva.
     pub online_metadata: bool,
+    /// A zeneelemzés szüneteltetve (az admin „Szüneteltetés” gombja).
+    pub analysis_paused: bool,
+    /// A zeneelemzés csak éjszaka fusson (01:00 és 06:00 között).
+    pub analysis_night_only: bool,
+    /// A zeneelemzés lejátszás közben is fusson. Alapból szünetel, amíg valaki zenét hallgat
+    /// (az utolsó hangfájl-kérés után 10 percig), hogy a szerver ne lassuljon.
+    pub analysis_during_playback: bool,
 }
 
 pub async fn load(pool: &PgPool) -> sqlx::Result<Settings> {

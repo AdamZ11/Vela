@@ -141,7 +141,7 @@ async fn metadata_edits_survive_rescans() {
     assert_eq!((status, body["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("online_disabled")));
     assert_eq!(mock.requests.load(Ordering::SeqCst), 0);
     let (status, body) = t.call(Method::PATCH, "/api/settings", Some(json!({ "onlineMetadata": true }))).await;
-    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": false, "onlineMetadata": true })));
+    assert_eq!((status, body), (StatusCode::OK, json!({ "onlineLyrics": false, "onlineMetadata": true, "analysisPaused": false, "analysisNightOnly": false, "analysisDuringPlayback": false })));
 
     // Találatok: elöl az, amelyikben ugyanannyi szám van.
     let found = t.get(&format!("/api/metadata/albums/{album}/matches")).await;

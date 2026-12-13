@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n               (SELECT avg(s)::real FROM (SELECT signal_seconds AS s FROM track_analysis WHERE signal_seconds IS NOT NULL ORDER BY signal_at DESC LIMIT 200) x) AS signal,\n               (SELECT avg(s)::real FROM (SELECT model_seconds AS s FROM track_analysis WHERE model_seconds IS NOT NULL ORDER BY model_at DESC LIMIT 200) y) AS model",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "signal",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 1,
+        "name": "model",
+        "type_info": "Float4"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "e9abe83586bec1ab85e7b735c51194c413ecb09145d85b92ed026bd981e7a979"
+}

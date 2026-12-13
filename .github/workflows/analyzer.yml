@@ -1,0 +1,38 @@
+name: Zeneelemző
+
+on:
+  pull_request:
+    paths:
+      - "analyzer/**"
+      - ".github/workflows/analyzer.yml"
+  push:
+    branches: [main]
+    paths:
+      - "analyzer/**"
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      # A tiszta számítások tesztjeihez csak a numpy kell, az Essentia nem.
+      - name: Tesztek
+        working-directory: analyzer
+        run: |
+          pip install numpy
+          python -m unittest discover -s tests -v
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: A kép elkészül, és benne is lefutnak a tesztek
+        run: |
+          docker build -t vela-analyzer:ci analyzer
+          docker run --rm --entrypoint python vela-analyzer:ci -m unittest discover -s tests
+          docker run --rm --entrypoint python vela-analyzer:ci -c "import essentia.standard as es; es.TensorflowPredictEffnetDiscogs; print('essentia', __import__('essentia').__version__)"

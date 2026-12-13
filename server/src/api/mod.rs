@@ -7,9 +7,11 @@
 //!   párosítás új eszköz felőli lépései;
 //! - saját fiók (ideiglenes jelszóval is elérhető, hogy le lehessen cserélni);
 //! - zenetár, lejátszás, listák, kedvencek, előzmények, párosítás: bármely felhasználó;
-//! - kezelés (mappák, szkennelés, javítás, felhasználók, beállítások): csak admin.
+//! - kezelés (mappák, szkennelés, javítás, felhasználók, beállítások): csak admin;
+//! - az elemző konténer végpontjai (`/api/analyzer/…`): az elemző saját tokenjével.
 
 pub mod account;
+pub mod analysis;
 pub mod browse;
 pub mod error;
 pub mod favorites;
@@ -69,6 +71,8 @@ pub struct AppState {
     pub lrclib: Arc<crate::lyrics::Lrclib>,
     /// Az online metaadatok forrása (csak az admin kérésére, ha be van kapcsolva).
     pub musicbrainz: Arc<crate::metadata::MusicBrainz>,
+    /// A zeneelemzés: az elemző tokenje, az elemzők és a lejátszás figyelése.
+    pub analyzer: Arc<crate::analysis::Analyzer>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -134,8 +138,17 @@ pub fn router(state: AppState) -> Router {
         .route("/api/metadata/covers", post(metadata::upload_cover).layer(DefaultBodyLimit::max(metadata::MAX_COVER_UPLOAD)))
         .route("/api/metadata/releases/{mbid}", get(metadata::musicbrainz_release))
         .route("/api/metadata/releases/{mbid}/cover", get(metadata::release_cover))
+        .route("/api/analysis", get(analysis::analysis_status))
+        .route("/api/analysis/reanalyze", post(analysis::reanalyze))
+        .route("/api/analysis/map", get(analysis::library_map))
         .route_layer(middleware::from_fn(account::require_admin));
     let protected = account.merge(listener).merge(admin).route_layer(middleware::from_fn_with_state(state.clone(), account::authenticate));
+    let analyzer = Router::new()
+        .route("/api/analyzer/claim", post(analysis::claim))
+        .route("/api/analyzer/tracks/{id}/file", get(analysis::track_file))
+        .route("/api/analyzer/tracks/{id}/signal", put(analysis::submit_signal))
+        .route("/api/analyzer/tracks/{id}/model", put(analysis::submit_model))
+        .route_layer(middleware::from_fn_with_state(state.clone(), analysis::require_analyzer));
     Router::new()
         .route("/api/health", get(server::health))
         .route("/api/covers/{id}", get(media::cover))
@@ -145,6 +158,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/pair/requests", post(pairing::create_request))
         .route("/api/pair/requests/claim", post(pairing::claim))
         .merge(protected)
+        .merge(analyzer)
         .fallback(fallback)
         .layer(middleware::map_response(error::json_errors))
         .layer(TraceLayer::new_for_http())
@@ -188,6 +202,8 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         issues::list, issues::merge, issues::detach,
         metadata::metadata_albums, metadata::album_metadata, metadata::update_album_metadata, metadata::reset_album_metadata,
         metadata::album_matches, metadata::upload_cover, metadata::musicbrainz_release, metadata::release_cover,
+        analysis::analysis_status, analysis::reanalyze, analysis::library_map,
+        analysis::claim, analysis::track_file, analysis::submit_signal, analysis::submit_model,
     ),
     modifiers(&Security),
     tags(
@@ -202,7 +218,9 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         (name = "Lejátszás", description = "Hangfájlok (eredeti vagy átkódolt) és borítók"),
         (name = "Szkennelés", description = "Figyelt mappák és szkennelés (admin)"),
         (name = "Javítás", description = "Javításra váró tételek, albumok összevonása (admin)"),
-        (name = "Metaadatok", description = "Album- és számadatok, borítók javítása; online egyeztetés a MusicBrainzzel (admin)")
+        (name = "Metaadatok", description = "Album- és számadatok, borítók javítása; online egyeztetés a MusicBrainzzel (admin)"),
+        (name = "Zeneelemzés", description = "A zeneelemzés állása, újraelemzés, a zenetár térképe (admin)"),
+        (name = "Elemző", description = "Az elemző konténer végpontjai: munka, hangfájl, eredmény (az elemző tokenjével)")
     )
 )]
 pub struct ApiDoc;
@@ -221,6 +239,15 @@ impl utoipa::Modify for Security {
         components.add_security_scheme(
             "cookie",
             SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::with_description(account::COOKIE_NAME, "A webes admin munkamenete (HttpOnly süti)"))),
+        );
+        components.add_security_scheme(
+            "analyzer",
+            SecurityScheme::Http(
+                HttpBuilder::new()
+                    .scheme(HttpAuthScheme::Bearer)
+                    .description(Some("Az elemző tokenje (VELA_ANALYZER_TOKEN, vagy a szerver adatmappájában az analyzer-token fájl)"))
+                    .build(),
+            ),
         );
     }
 }

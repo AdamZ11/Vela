@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE track_analysis SET model_version = $4, model_at = now(), model_error = $5, model_seconds = $6, energy = $7,\n             valence = $8, danceability = $9, moods = $10, genres = $11, embedding = $12::text::vector\n         WHERE track_id = $1 AND file_size = $2 AND modified_at = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Timestamptz",
+        "Int4",
+        "Text",
+        "Float4",
+        "Float4",
+        "Float4",
+        "Float4",
+        "Jsonb",
+        "Jsonb",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "055f67a04f40c87b17998d154f9c69b9013296f9a1549e6696ba7e25600532fe"
+}

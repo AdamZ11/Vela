@@ -49,6 +49,25 @@ services:
     ports:
       - "${VELA_PORT:-8080}:8080"
 
+  # Zeneelemzés (Essentia): tempó, hangnem, hangosság, hangulat, műfaj, hasonlóság. A szerver
+  # API-ján kér munkát, a zenei mappát nem látja. A tokenjét a szerver adatmappájából olvassa.
+  # Első induláskor letölti a modelleket (~45 MB) a models kötetbe. Csak x86-64 (amd64) gépen fut.
+  analyzer:
+    build:
+      context: ../analyzer
+    image: vela-analyzer:local
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      VELA_URL: http://server:8080
+      VELA_ANALYZER_THREADS: ${VELA_ANALYZER_THREADS:-}
+      TZ: ${TZ:-Europe/Budapest}
+    volumes:
+      - data:/data:ro
+      - models:/models
+
 volumes:
   db:
   data:
+  models:

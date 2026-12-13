@@ -1,4 +1,4 @@
-import { bytes, bytesParts, elapsed, hours, num, percent, uptime, when } from './format';
+import { bytes, bytesParts, duration, elapsed, hours, num, percent, uptime, when } from './format';
 
 const nbsp = (s: string) => s.replace(/\u00a0/g, ' ');
 
@@ -18,6 +18,11 @@ describe('formázás', () => {
     expect(elapsed('2026-12-11T04:00:00Z', '2026-12-11T05:05:00Z')).toBe('1 óra 5 perc');
     expect(uptime(23 * 86_400 + 5)).toBe('23 napja');
     expect(uptime(30)).toBe('1 perce');
+    expect(duration(40)).toBe('kevesebb mint egy perc');
+    expect(duration(12 * 60 + 10)).toBe('12 perc');
+    expect(duration(3 * 3600 + 20 * 60)).toBe('3 óra 20 perc');
+    expect(duration(2 * 3600)).toBe('2 óra');
+    expect(duration(53 * 3600)).toBe('2 nap 5 óra');
     expect(percent(61, 100)).toBe(61);
     expect(percent(1, 0)).toBe(0);
   });

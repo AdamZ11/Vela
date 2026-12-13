@@ -285,6 +285,28 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: rou
 .progress .what .m { margin-top: 4px; }
 .progress .pct { font-size: 22px; font-weight: 600; }
 
+/* ---------- Zeneelemzés ---------- */
+.an-sub { display: flex; gap: 16px; flex-wrap: wrap; margin-top: -4px; }
+.an-bad { color: var(--badt); }
+.an-feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.an-feat { padding: 14px; border-radius: 10px; background: var(--bg); border: 1px solid rgba(255, 255, 255, .06); min-width: 0; }
+.an-fh { display: flex; justify-content: space-between; gap: 8px; }
+.an-fh b { font-size: 14px; font-weight: 600; }
+.an-full { color: var(--okt); }
+.an-part { color: var(--amber); }
+.an-fs { font-size: 12px; color: var(--t2); margin-top: 4px; }
+.an-workers { display: flex; flex-direction: column; gap: 4px; }
+.an-workers .dot { margin-right: 8px; vertical-align: 0; }
+.an-map { display: block; width: 100%; height: auto; }
+.an-frame { fill: var(--bg); stroke: rgba(255, 255, 255, .06); }
+.an-cross { stroke: rgba(255, 255, 255, .07); stroke-width: 1; fill: none; }
+.an-ax { fill: var(--t3); font: 500 10px var(--mono); }
+.an-map circle { transition: cx calc(var(--k) * 600ms) var(--ease), cy calc(var(--k) * 600ms) var(--ease); }
+.an-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--t2); align-items: center; }
+.an-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.an-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.an-legend .an-count { margin-left: auto; }
+
 /* ---------- Párbeszédablak, fiók, értesítés ---------- */
 .ovl {
   position: fixed; inset: 0; background: rgba(5, 5, 7, .66); display: flex; align-items: flex-start; justify-content: center;

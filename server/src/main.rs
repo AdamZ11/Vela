@@ -14,7 +14,7 @@ use tracing_subscriber::EnvFilter;
 use vela_server::config::Config;
 use vela_server::covers::CoverStore;
 use vela_server::transcode::Transcoder;
-use vela_server::{api, auth, connect, mdns, scan};
+use vela_server::{analysis, api, auth, connect, mdns, scan};
 
 const USAGE: &str = "Használat: vela-server [openapi | users | reset-password <felhasználónév>]";
 
@@ -104,6 +104,7 @@ async fn run() -> anyhow::Result<()> {
             }
         },
     };
+    let analyzer_token = analysis::prepare_token(&config.data_dir, config.analyzer_token.clone()).context("az elemző tokenje nem készíthető el")?;
     let opts = vela_server::Options {
         name: config.name.clone(),
         scan_threads: config.scan_threads,
@@ -114,6 +115,7 @@ async fn run() -> anyhow::Result<()> {
         lrclib_url: config.lrclib_url.clone(),
         musicbrainz_url: config.musicbrainz_url.clone(),
         coverart_url: config.coverart_url.clone(),
+        analyzer_token: Some(analyzer_token),
     };
     let (app, scanner) = vela_server::app(pool, covers, opts);
     let advert = if config.mdns {

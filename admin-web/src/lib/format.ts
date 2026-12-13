@@ -78,5 +78,16 @@ export function uptime(secs: number): string {
   return `${Math.max(1, Math.floor(secs / 60))} perce`;
 }
 
+/** Időtartam röviden: `kevesebb mint egy perc`, `12 perc`, `3 óra 20 perc`, `2 nap 5 óra`. */
+export function duration(secs: number): string {
+  if (secs < 60) return 'kevesebb mint egy perc';
+  const mins = Math.round(secs / 60);
+  if (mins < 60) return `${mins} perc`;
+  const h = Math.floor(mins / 60);
+  if (h < 48) return mins % 60 ? `${h} óra ${mins % 60} perc` : `${h} óra`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d} nap ${h % 24} óra` : `${d} nap`;
+}
+
 /** Százalék egészre kerekítve, 0–100 között. */
 export const percent = (part: number, total: number): number => (total > 0 ? Math.min(100, Math.max(0, Math.round((part / total) * 100))) : 0);

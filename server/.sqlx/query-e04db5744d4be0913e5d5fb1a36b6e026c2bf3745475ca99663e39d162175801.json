@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM analysis_claims WHERE track_id = $1 AND stage = 'signal'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e04db5744d4be0913e5d5fb1a36b6e026c2bf3745475ca99663e39d162175801"
+}

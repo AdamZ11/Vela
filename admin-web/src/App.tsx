@@ -11,6 +11,7 @@ import { ToastProvider } from './components/toast';
 import { motionOk, ms } from './lib/motion';
 import { navigate, usePath } from './lib/router';
 import { Account } from './pages/Account';
+import { Analysis } from './pages/Analysis';
 import { ChangeTempPasswordPage, ListenerPage, Loading, LoginPage, ServerDownPage, SetupPage } from './pages/Auth';
 import { Issues } from './pages/Issues';
 import { Library } from './pages/Library';
@@ -31,6 +32,8 @@ function Page({ path, me, firstRun, onLogout }: { path: string; me: Me; firstRun
       return <Library />;
     case 'metaadatok':
       return <Metadata id={sub} />;
+    case 'elemzes':
+      return <Analysis />;
     case 'javitas':
       return <Issues tab={sub} />;
     case 'felhasznalok':

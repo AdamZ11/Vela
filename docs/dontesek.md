@@ -239,3 +239,15 @@ Fejlesztőknek): a Flutter a bővítményeket szimbolikus linkekkel köti be.
 | Rátakorlát | legfeljebb 1 kérés másodpercenként; 503-nál 1,5, 3 és 5 s várakozással újrapróbál (vagy a `Retry-After` szerint) | a MusicBrainz ezt kéri, és a közös rátakorlátja kifogyásakor rövid ideig mindenkinek 503-at ad |
 | Egyeztetés | a találatok közül elöl az, amelyikben ugyanannyi szám van; a kiválasztott kiadás kitölti az adatokat, a számok címét csak azonos számú számnál; mentés előtt minden átírható | egy albumnak sokféle kiadása van; az azonos számú a legvalószínűbb, de a döntés az adminé |
 | Borító | a Cover Art Archive 1200 px-es előlapja (ha a kiadásnak nincs, a kiadáscsoporté); feltöltés JPEG/PNG, legfeljebb 20 MB; mindkettő a borítótárba kerül | elég nagy a nagy felbontású nézetekhez, de nem foglal feleslegesen helyet |
+
+## 2026. december 12. – Zeneelemzés
+
+| Téma | Döntés | Indoklás |
+|---|---|---|
+| Hol fut | külön Python-konténer (Essentia), amely csak a szerver API-ján dolgozik: munkát kér, letölti a fájlt, visszaküldi az eredményt | a szerver Rust-kódjába nem kerül AGPL-es kód; az elemző a zenei mappát nem látja, és akár másik gépen is futhat |
+| Modellek | első induláskor tölti le őket a `models` kötetbe (SHA-256 ellenőrzéssel), nincsenek a képben | a modellek CC BY-NC-SA licencűek: így a kiadott kép nem terjeszti őket |
+| Két szakasz | előbb a gyors jelfeldolgozás (tempó, ütemek, hangnem, hangosság, intro és outro) fut végig, utána a gépi tanulás; külön verzióval | az Automix és a hangerő-kiegyenlítés hamar használható, a lassabb gépi tanulás ráér |
+| Erőforrások | a magok fele (legfeljebb 4) párhuzamosan, `nice 10`; alapból vár, ha az utolsó 10 percben valaki zenét hallgatott; szüneteltethető, és korlátozható 01–06 órára | a lejátszás és a szerver ne lassuljon |
+| Hasonlóság | a Discogs-EffNet 512 elemű számszintű ujjlenyomata, normálva, pgvectorban (HNSW, koszinusz) | erre épül az ajánló, a rádió és a duplikátumkeresés |
+| Energia és hangulat | a DEAM valencia–arousal (1–9 skála, 0–1-re vetítve); mellette hangulatcímkék (vidám, szomorú, nyugodt, agresszív, buli) és táncolhatóság | a térkép két tengelye így folytonos, a címkék a szűrésekhez kellenek |
+| Az admin oldal (eltérés a tervtől) | saját menüpont (Tartalom → Zeneelemzés), nem a Beállítások alatt; a „Hangosság” csak számszintű (LUFS és valódi csúcs), albumszintű ReplayGain még nincs; nincs „Hardveres gyorsítás”; az ajánló és az Automix kártyája a saját lépésükkel érkezik | az elemzés állapotát gyakran nézik, a GPU-t az Essentia-kép nem használja, és csak olyan kapcsoló legyen, ami mögött már van funkció |

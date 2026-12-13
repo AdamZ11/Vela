@@ -9,10 +9,12 @@ import type {
   AlbumDetail,
   AlbumMetadata,
   AlbumMetadataUpdate,
+  AnalysisStatus,
   CreatedUser,
   Folder,
   Health,
   LibraryIssues,
+  LibraryMap,
   Me,
   MetadataAlbumPage,
   MetadataFilter,
@@ -44,6 +46,7 @@ export const keys = {
   sessions: ['sessions'] as const,
   settings: ['settings'] as const,
   metadata: ['metadata'] as const,
+  analysis: ['analysis'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -122,6 +125,29 @@ export const useMatches = (id: number, search: { title: string; artist: string }
   });
 export const fetchRelease = (mbid: string) => api<ReleaseDetails>('GET', `/api/metadata/releases/${encodeURIComponent(mbid)}`);
 
+// Zeneelemzés
+export const useAnalysis = () =>
+  useQuery({
+    queryKey: keys.analysis,
+    queryFn: get<AnalysisStatus>('/api/analysis'),
+    // Amíg fut, gyakran; különben ritkábban (az elemző bármikor jelentkezhet).
+    refetchInterval: (q) => (q.state.data?.state === 'running' ? 4_000 : 15_000),
+  });
+export const useLibraryMap = (live: boolean) =>
+  useQuery({
+    queryKey: [...keys.analysis, 'map'],
+    queryFn: get<LibraryMap>('/api/analysis/map?limit=1500'),
+    refetchInterval: live ? 30_000 : false,
+    placeholderData: keepPreviousData,
+  });
+export function useReanalyze() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<AnalysisStatus>('POST', '/api/analysis/reanalyze'),
+    onSuccess: (st) => qc.setQueryData(keys.analysis, st),
+  });
+}
+
 /** A javítandó tételek száma (a menüben is látszik). */
 export function issueCount(i: LibraryIssues | undefined): number {
   if (!i) return 0;
@@ -146,7 +172,7 @@ function useAction<A, R>(fn: (a: A) => Promise<R>, invalidate: readonly (readonl
 }
 
 // Beállítások
-export const useUpdateSettings = () => useAction((patch: SettingsPatch) => api<Settings>('PATCH', '/api/settings', patch), [keys.settings]);
+export const useUpdateSettings = () => useAction((patch: SettingsPatch) => api<Settings>('PATCH', '/api/settings', patch), [keys.settings, keys.analysis]);
 
 // Zenetár és szkennelés
 export const useStartScan = () => useAction((folderId?: number) => api('POST', '/api/scan', folderId ? { folderId } : {}), [keys.scan, keys.folders]);
