@@ -485,6 +485,7 @@ pub async fn change_password(State(s): State<AppState>, Extension(me): Extension
         .await?;
     sqlx::query!("DELETE FROM sessions WHERE user_id = $1 AND id <> $2", me.id, me.session_id).execute(&mut *tx).await?;
     tx.commit().await?;
+    s.connect.kick_user(me.id, Some(me.session_id));
     Ok(StatusCode::NO_CONTENT)
 }
 

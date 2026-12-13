@@ -208,3 +208,42 @@ async fn connect_between_devices() {
 
     app.drop().await;
 }
+
+/// Jelszócserekor, új ideiglenes jelszónál és letiltáskor a megszűnt munkamenetek
+/// Connect-kapcsolata azonnal bezárul (nem csak a következő időszakos ellenőrzéskor).
+#[tokio::test]
+async fn revoked_sessions_lose_connect_at_once() {
+    let Some(app) = TestApp::new().await else { return };
+    let (lidia, _) = app.user("lidia", Role::Listener).await;
+    let (_, pc_token) = session(&app, lidia, "Lidia gépe").await;
+    let (_, phone_token) = session(&app, lidia, "Lidia telefonja").await;
+    let (kovacs, kovacs_token) = app.user("kovacs", Role::Listener).await;
+    let addr = serve(&app).await;
+
+    let mut pc = open(addr, &pc_token).await.unwrap();
+    expect(&mut pc, "welcome").await;
+    let mut phone = open(addr, &phone_token).await.unwrap();
+    expect(&mut phone, "welcome").await;
+    let mut kovacs_ws = open(addr, &kovacs_token).await.unwrap();
+    expect(&mut kovacs_ws, "welcome").await;
+
+    // Lidia a gépéről jelszót cserél: a telefon kapcsolata bezárul, a gépé marad.
+    let body = json!({ "currentPassword": "lidia-jelszava-1", "newPassword": "Hosszabb-uj-jelszo-77" });
+    let (status, b) = app.call_as(&pc_token, Method::POST, "/api/me/password", Some(body)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{b}");
+    assert!(closed(&mut phone).await, "a jelszócsere után a többi kapcsolat bezárul");
+    let d = expect(&mut pc, "devices").await;
+    assert!(d["devices"].as_array().unwrap().iter().all(|x| x["name"] != "Lidia telefonja" || x["online"] == false), "{d}");
+
+    // Az admin új ideiglenes jelszót ad Kovácsnak: a kapcsolata bezárul.
+    let (status, b) = app.call(Method::POST, &format!("/api/users/{kovacs}/password"), None).await;
+    assert_eq!(status, StatusCode::OK, "{b}");
+    assert!(closed(&mut kovacs_ws).await);
+
+    // Letiltáskor a gép kapcsolata is bezárul.
+    let (status, b) = app.call(Method::PATCH, &format!("/api/users/{lidia}"), Some(json!({ "disabled": true }))).await;
+    assert_eq!(status, StatusCode::OK, "{b}");
+    assert!(closed(&mut pc).await);
+
+    app.drop().await;
+}

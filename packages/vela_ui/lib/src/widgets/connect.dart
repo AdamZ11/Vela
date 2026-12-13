@@ -55,12 +55,17 @@ class _ConnectGlyphState extends State<ConnectGlyph> with SingleTickerProviderSt
           sail: widget.muted ? c.textMuted : c.textPrimary,
           arcs: widget.muted ? [c.textMuted, c.textMuted, c.textMuted] : [c.brandAmber, c.brandPink, c.brandViolet],
           // Kapcsolódáskor egyszerre egy ív világít, a vitorlától kifelé haladva.
-          lit: widget.pulse ? (_anim.value * 4).floor() : null,
+          lit: widget.pulse ? connectPulseArc(_anim.value) : null,
         ),
       ),
     );
   }
 }
+
+/// Kapcsolódáskor melyik ív világít az animáció [t] (0–1) pontján: 0, 1, 2 sorban, mindig
+/// pontosan egy.
+@visibleForTesting
+int connectPulseArc(double t) => (t * 3).floor().clamp(0, 2);
 
 class _ConnectPainter extends CustomPainter {
   _ConnectPainter({required this.sail, required this.arcs, this.lit});

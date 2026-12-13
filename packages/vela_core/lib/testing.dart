@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vela_api/vela_api.dart' as api;
@@ -162,6 +163,9 @@ class FixedSession extends SessionController {
 
   @override
   Future<SessionState> build() async => initial;
+
+  /// Új munkamenet-állapot (pl. kijelentkezés) a tesztben.
+  void emit(SessionState next) => state = AsyncData(next);
 }
 
 /// Kapcsolatfigyelő időzítők nélkül.
@@ -175,6 +179,9 @@ class FakeConnectChannel implements api.ConnectChannel {
   final sent = <Map<String, Object?>>[];
   final _messages = StreamController<api.ConnectMessage>.broadcast();
   bool closed = false;
+
+  /// Nyitott-e a kapcsolat: ha nem, a küldés nem megy ki (`send` → `false`).
+  bool open = true;
 
   void receive(Map<String, Object?> json) {
     final m = api.ConnectMessage.fromJson(json);
@@ -190,7 +197,11 @@ class FakeConnectChannel implements api.ConnectChannel {
   @override
   Stream<api.ConnectMessage> get messages => _messages.stream;
   @override
-  void send(Map<String, Object?> message) => sent.add(message);
+  bool send(Map<String, Object?> message) {
+    if (!open) return false;
+    sent.add(message);
+    return true;
+  }
   @override
   Future<void> close() async {
     closed = true;

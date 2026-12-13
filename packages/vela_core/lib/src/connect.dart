@@ -156,22 +156,34 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
     }
   }
 
+  /// A kapcsolódás közben kijelentkezett, offline lett vagy másik fiókra váltott-e.
+  bool _stale(LoggedIn session) {
+    if (_disposed) return true;
+    final now = ref.read(sessionProvider).value;
+    return now is! LoggedIn || now.offline || now.token != session.token;
+  }
+
   Future<void> _connect() async {
     final session = ref.read(sessionProvider).value;
     if (session is! LoggedIn || session.offline || _disposed) return;
     _connecting = true;
     _retry?.cancel();
+    var stale = false;
     try {
       final info = await session.client.connectDevices();
-      if (_disposed) return;
+      if (_stale(session)) {
+        stale = true;
+        return;
+      }
       if (!info.enabled) {
         state = state.copyWith(status: ConnectStatus.disabled, devices: const [], target: () => null);
         _schedule(const Duration(minutes: 5));
         return;
       }
       final channel = await ref.read(connectChannelProvider)(session);
-      if (_disposed) {
-        unawaited(channel.close());
+      if (_stale(session)) {
+        stale = true;
+        unawaited(channel.close().catchError((_) {}));
         return;
       }
       _channel = channel;
@@ -179,7 +191,10 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
       _backoff = const Duration(seconds: 2);
       _failures = 0;
     } on api.ApiException catch (e) {
-      if (_disposed) return;
+      if (_stale(session)) {
+        stale = true;
+        return;
+      }
       if (e.status == 404) {
         // Régebbi szerver: nincs Connect.
         state = state.copyWith(status: ConnectStatus.disabled);
@@ -187,9 +202,15 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
       }
       _onFailed();
     } catch (_) {
-      if (!_disposed) _onFailed();
+      if (_stale(session)) {
+        stale = true;
+      } else {
+        _onFailed();
+      }
     } finally {
       _connecting = false;
+      // Közben másik fiókkal lépett be: annak a munkamenetével újra.
+      if (stale && !_disposed) _onSession(ref.read(sessionProvider).value);
     }
   }
 
@@ -251,7 +272,7 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
     _closeChannel();
   }
 
-  void _send(Map<String, Object?> message) => _channel?.send(message);
+  bool _send(Map<String, Object?> message) => _channel?.send(message) ?? false;
 
   // ---- Üzenetek ----
 
@@ -445,7 +466,10 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
   void send(api.ConnectCommand command) {
     final target = state.target;
     if (target == null) return;
-    _send({'type': 'command', 'target': target, 'command': command.toJson()});
+    if (!_send({'type': 'command', 'target': target, 'command': command.toJson()})) {
+      // A kapcsolat épp megszakadt: a parancs nem ment át, ezt jelezzük.
+      _player.announce('${state.device(target)?.name ?? 'Az eszköz'} nem érhető el.');
+    }
   }
 
   @override
@@ -467,7 +491,7 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
     final self = s.self;
     final local = ref.read(playerProvider);
     // Ahol most a lejátszás van: a vezérelt eszköz, vagy ez, ha itt van sor.
-    final source = s.target ?? (local.remote == null && local.hasQueue && local.state != PlaybackState.stopped ? self : null);
+    final source = s.target ?? (local.remote == null && !_localIdle() ? self : null);
     if (id == self) {
       if (s.target == null) return;
       if (!_queues.containsKey(s.target)) {

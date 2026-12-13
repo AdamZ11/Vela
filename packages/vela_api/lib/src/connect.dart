@@ -321,7 +321,9 @@ final class ConnectFailure extends ConnectMessage {
 abstract interface class ConnectChannel {
   /// A szerver üzenetei; a kapcsolat bontásakor lezárul.
   Stream<ConnectMessage> get messages;
-  void send(Json message);
+
+  /// Elküldi az üzenetet; `false`, ha a kapcsolat már nem nyitott (az üzenet nem ment ki).
+  bool send(Json message);
   Future<void> close();
 }
 
@@ -333,10 +335,18 @@ final class WebSocketConnectChannel implements ConnectChannel {
 
   static Future<WebSocketConnectChannel> open(Uri baseUrl, String token, {String? userAgent}) async {
     final url = baseUrl.replace(scheme: baseUrl.scheme == 'https' ? 'wss' : 'ws', path: '/api/connect');
-    final socket = await WebSocket.connect(url.toString(), headers: {
+    final pending = WebSocket.connect(url.toString(), headers: {
       'authorization': 'Bearer $token',
       'user-agent': ?userAgent,
-    }).timeout(const Duration(seconds: 10));
+    });
+    final WebSocket socket;
+    try {
+      socket = await pending.timeout(const Duration(seconds: 10));
+    } on TimeoutException {
+      // Az időtúllépés nem állítja le a kapcsolódást: ha később mégis megnyílik, bezárjuk.
+      unawaited(pending.then<void>((s) => s.close(), onError: (Object _) {}));
+      rethrow;
+    }
     socket.pingInterval = const Duration(seconds: 20);
     return WebSocketConnectChannel._(socket);
   }
@@ -356,8 +366,10 @@ final class WebSocketConnectChannel implements ConnectChannel {
       .asBroadcastStream();
 
   @override
-  void send(Json message) {
-    if (_socket.readyState == WebSocket.open) _socket.add(jsonEncode(message));
+  bool send(Json message) {
+    if (_socket.readyState != WebSocket.open) return false;
+    _socket.add(jsonEncode(message));
+    return true;
   }
 
   @override

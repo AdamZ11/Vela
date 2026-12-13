@@ -79,8 +79,15 @@ class _NowDrag {
 
   /// Elengedéskor: a sebesség (lefelé pozitív, px/s) és a helyzet dönt, nyitva marad-e.
   void end(double velocity) {
+    if (!route.isActive) {
+      // Közben máshová navigáltak, az útvonal már nincs a navigátorban: nincs mit bezárni.
+      route.linear = false;
+      if (navigator.mounted) navigator.didStopUserGesture();
+      return;
+    }
     final c = route.drag;
-    final open = !(velocity > 500 || (velocity >= -500 && c.value < 0.7));
+    // Ha közben más került fölé, nem zárunk (a pop azt a másikat zárná be): visszaáll.
+    final open = !route.isCurrent || !(velocity > 500 || (velocity >= -500 && c.value < 0.7));
     final from = c.value;
     if (open) {
       c.animateTo(1, duration: Duration(milliseconds: (340 * (1 - from)).clamp(120, 340).round()), curve: Curves.easeOutCubic);

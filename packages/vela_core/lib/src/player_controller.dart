@@ -1146,7 +1146,7 @@ class PlayerController extends Notifier<PlayerViewState> {
   void setAutomix({bool? on, int? length}) {
     final r = state.remote;
     if (r != null) {
-      _toRemote(api.ConnectCommand.automix(on ?? r.automix, length: (length ?? r.automixLength.round()).toDouble()));
+      _toRemote(api.ConnectCommand.automix(on ?? r.automix, length: length?.toDouble() ?? r.automixLength));
       return;
     }
     _setAutomixLocal(on, length?.toDouble());
