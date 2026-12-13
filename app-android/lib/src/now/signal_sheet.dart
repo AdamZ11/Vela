@@ -97,6 +97,7 @@ class OutputPicker extends ConsumerWidget {
             onTap: d.id == chosen ? null : () => settings.setDevice(d.id),
           ),
         ),
+      const DacVolume(),
       if (missing)
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
@@ -126,6 +127,64 @@ class OutputPicker extends ConsumerWidget {
         ),
       ),
     ]);
+  }
+}
+
+/// A DAC hardveres hangereje, amíg a saját USB-meghajtón szól (a lejátszás változásakor újra
+/// lekérdezi: a DAC-ot csak lejátszás közben és utána a tartási időben fogja a Vela).
+final _dacVolumeProvider = FutureProvider.autoDispose<double?>((ref) {
+  ref.watch(playerProvider.select((s) => (s.current, s.verdict?.bitPerfect, s.outputError)));
+  final id = ref.watch(outputSettingsProvider.select((o) => o.deviceId));
+  return ref.watch(mediaLibraryProvider).deviceVolume(id);
+});
+
+/// Hangerő-csúszka a DAC-hoz: a DAC saját hangerejét állítja, a jel bit-perfect marad. Csak
+/// akkor látszik, ha a DAC felkínálja, és épp a Velánál van.
+class DacVolume extends ConsumerStatefulWidget {
+  const DacVolume({super.key});
+
+  @override
+  ConsumerState<DacVolume> createState() => _DacVolumeState();
+}
+
+class _DacVolumeState extends ConsumerState<DacVolume> {
+  double? _dragging;
+
+  void _set(double v) {
+    setState(() => _dragging = v);
+    final id = ref.read(outputSettingsProvider).deviceId;
+    ref.read(mediaLibraryProvider).setDeviceVolume(id, v).catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final volume = ref.watch(_dacVolumeProvider).value;
+    if (volume == null) return const SizedBox.shrink();
+    final value = (_dragging ?? volume).clamp(0.0, 1.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('A DAC hangereje', style: VelaTypography.body.copyWith(color: c.textPrimary)),
+          const Spacer(),
+          Text('${(value * 100).round()}%', style: VelaTypography.mono.copyWith(fontSize: 12, color: c.textSecondary)),
+        ]),
+        Semantics(
+          label: 'A DAC hangereje',
+          child: Slider(
+            value: value,
+            onChanged: _set,
+            onChangeEnd: (_) {
+              setState(() => _dragging = null);
+              ref.invalidate(_dacVolumeProvider);
+            },
+          ),
+        ),
+        Text('A DAC-ban állítja: a jel bit-perfect marad.',
+            style: VelaTypography.bodySm.copyWith(color: c.textMuted, height: 1.4)),
+      ]),
+    );
   }
 }
 

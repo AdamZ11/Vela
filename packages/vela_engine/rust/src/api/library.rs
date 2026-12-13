@@ -124,8 +124,9 @@ pub fn set_usb_direct(enabled: bool) {
 }
 
 /// A kimeneti eszköz hardveres hangereje (0,0–1,0), ha a DAC felkínálja; `None`: a hangerő a
-/// DAC gombjával állítható (ASIO-meghajtónál és Androidon mindig). [device]: az eszköz
-/// azonosítója vagy neve; `None` az alapértelmezett.
+/// DAC gombjával állítható (ASIO-meghajtónál mindig). Androidon a saját USB-meghajtó adja,
+/// amíg a Vela használja a DAC-ot. [device]: az eszköz azonosítója vagy neve; `None` az
+/// alapértelmezett.
 pub fn device_volume(device: Option<String>) -> anyhow::Result<Option<f32>> {
     #[cfg(windows)]
     {
@@ -134,11 +135,24 @@ pub fn device_volume(device: Option<String>) -> anyhow::Result<Option<f32>> {
         }
         Ok(vela_engine::output::wasapi::hardware_volume(device.as_deref())?)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    {
+        if !android_usb_route(device.as_deref()) {
+            return Ok(None);
+        }
+        Ok(vela_engine::output::usb::volume())
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
     {
         let _ = device;
         Ok(None)
     }
+}
+
+/// Androidon a kimenet a saját USB-meghajtón mehet-e (automatikus vagy USB kimenet).
+#[cfg(target_os = "android")]
+fn android_usb_route(device: Option<&str>) -> bool {
+    matches!(device, None | Some("android:usb"))
 }
 
 /// Egy kimenet adatai a választóhoz (a felismert DAC jelöléséhez).
@@ -188,7 +202,14 @@ pub fn set_device_volume(device: Option<String>, level: f32) -> anyhow::Result<(
     {
         Ok(vela_engine::output::wasapi::set_hardware_volume(device.as_deref(), level)?)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    {
+        if !android_usb_route(device.as_deref()) {
+            anyhow::bail!("ezen a kimeneten a hangerő a telefonon állítható");
+        }
+        Ok(vela_engine::output::usb::set_volume(level)?)
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
     {
         let _ = (device, level);
         anyhow::bail!("ezen a rendszeren a hangerő a DAC-on állítható")

@@ -84,9 +84,89 @@ pub(crate) struct Session {
     ranges: HashMap<u8, Vec<(u32, u32, u32)>>,
     /// Szól-e rajta folyam (ilyenkor nem zárható le).
     streaming: bool,
+    /// A hangerő tartománya 1/256 dB-ben (min, max, lépés), ha a DAC felkínálja.
+    volume_range: Option<(i16, i16, i16)>,
 }
 
 pub(crate) type SharedSession = Arc<Mutex<Option<Session>>>;
+
+/// Egyszerre egy DAC-ot foglal a Vela: a munkamenet közös (a hangerő is ezt éri el).
+fn shared() -> SharedSession {
+    static SESSION: OnceLock<SharedSession> = OnceLock::new();
+    SESSION.get_or_init(|| Arc::new(Mutex::new(None))).clone()
+}
+
+/// A hasznos hangerő-tartomány a csúszkán (a DAC maximumától lefelé).
+const VOLUME_SPAN: i32 = 60 * 256;
+
+/// A csúszka (0,0–1,0) a DAC hangerejére (1/256 dB): a felső 60 dB lineárisan dB-ben, a 0 a
+/// DAC minimuma.
+pub fn level_to_db(level: f32, (min, max, res): (i16, i16, i16)) -> i16 {
+    if level <= 0.0 {
+        return min;
+    }
+    let lo = i32::from(min).max(i32::from(max) - VOLUME_SPAN);
+    let db = lo + ((i32::from(max) - lo) as f32 * level.min(1.0)).round() as i32;
+    let res = i32::from(res).max(1);
+    let snapped = lo + ((db - lo) / res) * res;
+    snapped.clamp(i32::from(min), i32::from(max)) as i16
+}
+
+/// A DAC hangereje (1/256 dB) a csúszkára.
+pub fn db_to_level(db: i16, (min, max, _): (i16, i16, i16)) -> f32 {
+    let lo = i32::from(min).max(i32::from(max) - VOLUME_SPAN);
+    if i32::from(db) <= i32::from(min) || max as i32 <= lo {
+        return 0.0;
+    }
+    ((i32::from(db) - lo) as f32 / (i32::from(max) - lo) as f32).clamp(0.0, 1.0)
+}
+
+/// A most használt DAC hardveres hangereje (0,0–1,0). `None`: nincs nálunk DAC, vagy nem
+/// kínál hangerőt.
+pub fn volume() -> Option<f32> {
+    let session = shared();
+    let mut guard = session.lock().ok()?;
+    let s = guard.as_mut()?;
+    let range = volume_range(s)?;
+    let ctl = s.device.volume.clone()?;
+    let db = get_volume(s, ctl.unit, ctl.channels[0])?;
+    Some(db_to_level(db, range))
+}
+
+/// Az utoljára beállított hangerő: a DAC újranyitásakor visszaállítja (számváltáskor a
+/// rendszer egy pillanatra visszakapja a DAC-ot, és maximumra állíthatja).
+static LAST_VOLUME: Mutex<Option<f32>> = Mutex::new(None);
+
+/// A hardveres hangerő beállítása (0,0–1,0) minden csatornán; a jel bit-perfect marad.
+pub fn set_volume(level: f32) -> Result<()> {
+    let session = shared();
+    let mut guard = session.lock().map_err(|_| Error::Output("USB-meghajtó: zár".into()))?;
+    let s = guard.as_mut().ok_or_else(|| Error::Output("a DAC most nincs a Velánál".into()))?;
+    apply_volume(s, level)?;
+    if let Ok(mut last) = LAST_VOLUME.lock() {
+        *last = Some(level);
+    }
+    Ok(())
+}
+
+fn apply_volume(s: &mut Session, level: f32) -> Result<()> {
+    let range = volume_range(s).ok_or_else(|| Error::Output("a DAC-on nem állítható a hangerő".into()))?;
+    let ctl = s.device.volume.clone().expect("van tartomány");
+    let db = level_to_db(level, range);
+    for ch in ctl.channels {
+        set_volume_db(s, ctl.unit, ch, db)?;
+    }
+    Ok(())
+}
+
+fn volume_range(s: &mut Session) -> Option<(i16, i16, i16)> {
+    if s.volume_range.is_none() {
+        let ctl = s.device.volume.clone()?;
+        s.volume_range = get_volume_range(s, ctl.unit, ctl.channels[0]);
+        log::info!("USB-meghajtó: hangerő a(z) {}. egységen, tartomány (1/256 dB): {:?}", ctl.unit, s.volume_range);
+    }
+    s.volume_range.filter(|(min, max, _)| min < max)
+}
 
 pub(crate) fn close_session(session: &SharedSession) {
     if let Ok(mut s) = session.lock()
@@ -103,6 +183,71 @@ pub struct UsbBackend {
     asked: AtomicBool,
 }
 
+/// A hangerő-vezérlő értéke: `wValue` (vezérlő 2 = hangerő, csatorna) és `wIndex` (egység,
+/// AudioControl interfész).
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn volume_address(s: &Session, unit: u8, ch: u8) -> (u16, u16) {
+    (0x0200 | u16::from(ch), (u16::from(unit) << 8) | u16::from(s.device.control_interface))
+}
+
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn get_volume_range(s: &Session, unit: u8, ch: u8) -> Option<(i16, i16, i16)> {
+    let (value, index) = volume_address(s, unit, ch);
+    let get = |req: u8| -> Option<i16> {
+        let mut b = [0u8; 2];
+        usbfs::control(s.fd, 0xA1, req, value, index, &mut b).ok()?;
+        Some(i16::from_le_bytes(b))
+    };
+    match s.device.uac {
+        Uac::V2 => {
+            // GET RANGE: wNumSubRanges, majd (min, max, lépés); az első és az utolsó sor.
+            let mut b = [0u8; 2 + 6 * 8];
+            let n = usbfs::control(s.fd, 0xA1, 0x02, value, index, &mut b).ok()?;
+            let count = usize::from(u16::from_le_bytes([b[0], b[1]])).min((n.saturating_sub(2)) / 6);
+            if count == 0 {
+                return None;
+            }
+            let w = |o: usize| i16::from_le_bytes([b[o], b[o + 1]]);
+            let last = 2 + 6 * (count - 1);
+            Some((w(2), w(last + 2), w(4).max(1)))
+        }
+        Uac::V1 => Some((get(0x82)?, get(0x83)?, get(0x84).unwrap_or(1).max(1))),
+    }
+}
+
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn get_volume(s: &Session, unit: u8, ch: u8) -> Option<i16> {
+    let (value, index) = volume_address(s, unit, ch);
+    let req = if s.device.uac == Uac::V2 { 0x01 } else { 0x81 };
+    let mut b = [0u8; 2];
+    usbfs::control(s.fd, 0xA1, req, value, index, &mut b).ok()?;
+    Some(i16::from_le_bytes(b))
+}
+
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn set_volume_db(s: &Session, unit: u8, ch: u8, db: i16) -> Result<()> {
+    let (value, index) = volume_address(s, unit, ch);
+    let mut b = db.to_le_bytes();
+    usbfs::control(s.fd, 0x21, 0x01, value, index, &mut b)
+        .map(|_| ())
+        .map_err(|e| Error::Output(format!("USB DAC hangerő: {e}")))
+}
+
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+fn get_volume_range(_s: &Session, _unit: u8, _ch: u8) -> Option<(i16, i16, i16)> {
+    None
+}
+
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+fn get_volume(_s: &Session, _unit: u8, _ch: u8) -> Option<i16> {
+    None
+}
+
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+fn set_volume_db(_s: &Session, _unit: u8, _ch: u8, _db: i16) -> Result<()> {
+    Err(Error::Output("a saját USB-meghajtó csak Androidon működik".into()))
+}
+
 impl Default for UsbBackend {
     fn default() -> Self {
         Self::new()
@@ -111,7 +256,7 @@ impl Default for UsbBackend {
 
 impl UsbBackend {
     pub fn new() -> Self {
-        Self { session: Arc::new(Mutex::new(None)), asked: AtomicBool::new(false) }
+        Self { session: shared(), asked: AtomicBool::new(false) }
     }
 
     /// Használható-e egyáltalán (van rendszeroldal, be van kapcsolva, van DAC).
@@ -146,7 +291,13 @@ impl UsbBackend {
             return false;
         };
         log::info!("USB-meghajtó: {device}");
-        *s = Some(Session { fd, device, speed: speed(fd), ranges: HashMap::new(), streaming: false });
+        let mut session = Session { fd, device, speed: speed(fd), ranges: HashMap::new(), streaming: false, volume_range: None };
+        if let Some(level) = LAST_VOLUME.lock().ok().and_then(|l| *l)
+            && let Err(e) = apply_volume(&mut session, level)
+        {
+            log::warn!("USB-meghajtó: a hangerő nem állítható vissza: {e}");
+        }
+        *s = Some(session);
         true
     }
 
@@ -303,7 +454,7 @@ mod tests {
     use super::*;
 
     fn session(raw: Vec<u8>, speed: Speed) -> Session {
-        let mut s = Session { fd: -1, device: desc::parse(&raw).unwrap(), speed, ranges: HashMap::new(), streaming: false };
+        let mut s = Session { fd: -1, device: desc::parse(&raw).unwrap(), speed, ranges: HashMap::new(), streaming: false, volume_range: None };
         // Az órajel tartományai (a valóságban GET RANGE): 44,1–768 kHz mindkét sorban.
         s.ranges.insert(0x29, vec![(44_100, 705_600, 44_100), (48_000, 768_000, 48_000)]);
         s
@@ -331,6 +482,25 @@ mod tests {
         let mut fs = session(desc::tests::uac2_dac(), Speed::Full);
         assert!(choose(&mut fs, &spec(768_000, 24, false)).is_none());
         assert!(choose(&mut fs, &spec(44_100, 16, false)).is_some());
+    }
+
+    #[test]
+    fn maps_slider_to_decibels() {
+        // -127 … 0 dB, 1/256 dB lépés (tipikus FiiO): a csúszka a felső 60 dB.
+        let r = (-127 * 256, 0, 1);
+        assert_eq!(level_to_db(1.0, r), 0);
+        assert_eq!(level_to_db(0.0, r), -127 * 256, "0: a DAC minimuma");
+        assert_eq!(level_to_db(0.5, r), -30 * 256);
+        assert!((db_to_level(-30 * 256, r) - 0.5).abs() < 0.001);
+        assert_eq!(db_to_level(-127 * 256, r), 0.0);
+        assert_eq!(db_to_level(-90 * 256, r), 0.0, "a csúszka alja alatt");
+        // 1 dB-es lépés: kerekít a lépésre.
+        let r = (-60 * 256, 0, 256);
+        assert_eq!(level_to_db(0.51, r) % 256, 0);
+        // Szűk tartomány (-20 … +6 dB): az egész tartomány a csúszkán.
+        let r = (-20 * 256, 6 * 256, 1);
+        assert_eq!(level_to_db(1.0, r), 6 * 256);
+        assert!((db_to_level(-7 * 256, r) - 0.5).abs() < 0.001);
     }
 
     #[test]

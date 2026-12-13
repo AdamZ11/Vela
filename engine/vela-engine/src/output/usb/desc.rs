@@ -73,6 +73,14 @@ impl AltSetting {
     }
 }
 
+/// A DAC hardveres hangereje (Feature Unit): ezen a vezérlőn állítható, bit-perfect marad.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VolumeControl {
+    pub unit: u8,
+    /// A csatornák, amelyeken állítani kell: `[0]` a fő hangerő, különben 1, 2, …
+    pub channels: Vec<u8>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioDevice {
     pub uac: Uac,
@@ -83,6 +91,8 @@ pub struct AudioDevice {
     /// Az összes AudioStreaming interfész (ezeket kell lefoglalni).
     pub streaming_interfaces: Vec<u8>,
     pub alts: Vec<AltSetting>,
+    /// A hardveres hangerő, ha a DAC felkínálja.
+    pub volume: Option<VolumeControl>,
 }
 
 impl fmt::Display for AudioDevice {
@@ -96,6 +106,7 @@ impl fmt::Display for AudioDevice {
 }
 
 const DT_DEVICE: u8 = 1;
+const DT_CONFIG: u8 = 2;
 const DT_INTERFACE: u8 = 4;
 const DT_ENDPOINT: u8 = 5;
 const DT_CS_INTERFACE: u8 = 0x24;
@@ -132,6 +143,11 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
     let mut clock_sources: Vec<u8> = Vec::new();
     let mut selectors: HashMap<u8, Vec<u8>> = HashMap::new();
     let mut multipliers: HashMap<u8, u8> = HashMap::new();
+    // Feature Unit-ok: (azonosító, forrás, írható hangerő csatornánként), és az USB-ről
+    // érkező (streaming) bemeneti terminálok.
+    let mut features: Vec<(u8, u8, Vec<bool>)> = Vec::new();
+    let mut streaming_terminals: Vec<u8> = Vec::new();
+    let mut configs = 0;
 
     let mut partials: Vec<Partial> = Vec::new();
     // A most olvasott interfész: (osztály, alosztály, protokoll)
@@ -151,6 +167,13 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
             DT_DEVICE if len >= 12 => {
                 vendor = u16::from_le_bytes([d[8], d[9]]);
                 product = u16::from_le_bytes([d[10], d[11]]);
+            }
+            // Az Android a konfigurációt néha kétszer adja: csak az elsőt olvassa.
+            DT_CONFIG => {
+                configs += 1;
+                if configs > 1 {
+                    break;
+                }
             }
             DT_INTERFACE if len >= 9 => {
                 let (num, alt, class, sub, proto) = (d[2], d[3], d[5], d[6], d[7]);
@@ -177,6 +200,33 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
                     // UAC2 bemeneti terminál: bCSourceID a 7. bájt.
                     (Uac::V2, 0x02) if len >= 8 => {
                         terminal_clock.insert(d[3], d[7]);
+                        if u16::from_le_bytes([d[4], d[5]]) == 0x0101 {
+                            streaming_terminals.push(d[3]);
+                        }
+                    }
+                    (Uac::V1, 0x02) if len >= 6 => {
+                        if u16::from_le_bytes([d[4], d[5]]) == 0x0101 {
+                            streaming_terminals.push(d[3]);
+                        }
+                    }
+                    // Feature Unit. UAC2: 4 bájt csatornánként, a hangerő a 2–3. bit (11: írható).
+                    (Uac::V2, 0x06) if len >= 10 => {
+                        let n = (len - 6) / 4;
+                        let vol = (0..n)
+                            .map(|c| {
+                                let o = 5 + 4 * c;
+                                let m = u32::from_le_bytes([d[o], d[o + 1], d[o + 2], d[o + 3]]);
+                                (m >> 2) & 0x03 == 0x03
+                            })
+                            .collect();
+                        features.push((d[3], d[4], vol));
+                    }
+                    // UAC1: bControlSize bájt csatornánként, a hangerő az 1. bit.
+                    (Uac::V1, 0x06) if len >= 8 && d[5] > 0 => {
+                        let size = usize::from(d[5]);
+                        let n = (len - 7) / size;
+                        let vol = (0..n).map(|c| d[6 + size * c] & 0x02 != 0).collect();
+                        features.push((d[3], d[4], vol));
                     }
                     (Uac::V2, 0x0A) if len >= 4 => clock_sources.push(d[3]),
                     (Uac::V2, 0x0B) if len >= 5 => {
@@ -309,7 +359,21 @@ pub fn parse(raw: &[u8]) -> Option<AudioDevice> {
     if alts.is_empty() {
         return None;
     }
-    Some(AudioDevice { uac, vendor, product, control_interface, streaming_interfaces: streaming, alts })
+    // Az a Feature Unit, amelyik közvetlenül az USB-ről érkező jelet kapja (ha nincs ilyen, az
+    // első, amelyiken állítható a hangerő).
+    let volume = features
+        .iter()
+        .filter(|(_, _, v)| v.iter().any(|&b| b))
+        .max_by_key(|(_, src, _)| streaming_terminals.contains(src))
+        .map(|(unit, _, v)| VolumeControl {
+            unit: *unit,
+            channels: if v[0] {
+                vec![0]
+            } else {
+                (1..v.len()).filter(|&c| v[c]).map(|c| c as u8).collect()
+            },
+        });
+    Some(AudioDevice { uac, vendor, product, control_interface, streaming_interfaces: streaming, alts, volume })
 }
 
 /// UAC2 GET RANGE válasza (mintavétel): `wNumSubRanges`, majd (min, max, lépés) hármasok.
@@ -361,6 +425,8 @@ pub(crate) mod tests {
         r.extend([8, DT_CS_INTERFACE, 0x0B, 0x28, 0x01, 0x29, 0x03, 0x00]); // választó 0x28 ← 0x29
         // bemeneti terminál 0x02 (USB streaming), órája a választó
         r.extend([17, DT_CS_INTERFACE, 0x02, 0x02, 0x01, 0x01, 0x00, 0x28, 0x02, 0x03, 0, 0, 0, 0, 0, 0, 0]);
+        // Feature Unit 0x0A a terminál után: fő hangerő nincs, a két csatornán írható (0x0C).
+        r.extend([18, DT_CS_INTERFACE, 0x06, 0x0A, 0x02, 0, 0, 0, 0, 0x0C, 0, 0, 0, 0x0C, 0, 0, 0, 0]);
         r.extend(iface(1, 0, 0, SUBCLASS_STREAMING, PROTOCOL_UAC2));
         for (alt, subslot, bits) in [(1u8, 2u8, 16u8), (2, 4, 32)] {
             r.extend(iface(1, alt, 2, SUBCLASS_STREAMING, PROTOCOL_UAC2));
@@ -390,6 +456,11 @@ pub(crate) mod tests {
         assert_eq!(a.endpoint, Endpoint { address: 0x01, max_packet: 1024, interval: 1, sync: Sync::Async });
         assert_eq!(a.feedback.map(|f| f.address), Some(0x81));
         assert_eq!(a.frame_bytes(), 8);
+        assert_eq!(d.volume, Some(VolumeControl { unit: 0x0A, channels: vec![1, 2] }));
+        // Ha az Android a konfigurációt kétszer adja, a formátumok nem duplázódnak.
+        let mut twice = uac2_dac();
+        twice.extend_from_slice(&uac2_dac()[18..]);
+        assert_eq!(parse(&twice).unwrap().alts.len(), 2);
     }
 
     #[test]
@@ -418,6 +489,7 @@ pub(crate) mod tests {
         assert!(a.feedback.is_none());
         assert!(a.uac1_rate_control);
         assert_eq!(a.clock, None);
+        assert_eq!(d.volume, None);
     }
 
     #[test]
