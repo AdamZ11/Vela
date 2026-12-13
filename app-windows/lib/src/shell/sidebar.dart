@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../library/playlist_widgets.dart';
+import '../library/track_menu.dart' show addToPlaylistWithUndo;
 import 'nav.dart';
 
 /// Az oldalsáv (N1): jel, oldalak, a szerver állapota, Beállítások.
@@ -105,11 +107,23 @@ class _Lists extends ConsumerWidget {
         onTap: () => go(const PlaylistDest()),
       ),
       for (final p in lists)
-        _Item(
-          leading: CoverMosaic(covers: p.covers, size: 22, radius: 4),
-          label: p.name,
-          selected: current == PlaylistDest(p.id),
-          onTap: () => go(PlaylistDest(p.id)),
+        // Számot ide húzva a listához adja.
+        DragTarget<Track>(
+          onAcceptWithDetails: (d) => addToPlaylistWithUndo(ref, p, [d.data]).catchError((Object e) {
+            ref.read(toastProvider.notifier).show('Nem sikerült hozzáadni', detail: e is ApiException ? e.message : '$e', tone: ToastTone.error);
+          }),
+          builder: (context, candidates, _) => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(VelaRadius.control),
+              border: Border.all(color: candidates.isEmpty ? const Color(0x00000000) : context.vela.actionAccent, width: 1.5),
+            ),
+            child: _Item(
+              leading: CoverMosaic(covers: p.covers, size: 22, radius: 4),
+              label: p.name,
+              selected: current == PlaylistDest(p.id),
+              onTap: () => go(PlaylistDest(p.id)),
+            ),
+          ),
         ),
       _Item(
         icon: VelaIcons.plus,

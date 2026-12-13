@@ -237,6 +237,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artists/{id}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hasonló előadók a zenetárból: az előadó számainak átlagos hangzása (az elemzés
+         *     beágyazása) alapján a legközelebbiek. Üres, ha az előadó számai még nincsenek elemezve.
+         */
+        get: operations["similar_artists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -1387,6 +1407,27 @@ export interface paths {
          *     `X-Vela-Duration-Ms` pedig a hátralévő hosszt (a folyamból ez előre nem derül ki).
          */
         get: operations["stream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tracks/{id}/waveform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A szám hullámformája ([`crate::waveform::BARS`] sáv).
+         * @description Első kéréskor a szerver kiszámolja (ffmpeg), utána megjegyzi. 503 `waveform_unavailable`, ha a
+         *     szerveren nincs ffmpeg: ilyenkor az appok sima idősávot mutatnak.
+         */
+        get: operations["waveform"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2772,7 +2813,7 @@ export interface components {
         PlaylistSummary: {
             /** @description Szerepel-e rajta a `containsTrack` paraméterben kért szám (csak akkor van megadva). */
             containsTrack?: boolean | null;
-            /** @description Az első (legfeljebb) négy különböző borító a mozaikhoz. */
+            /** @description Az első (legfeljebb) 32 különböző borító a mozaikhoz (a lista sorrendjében). */
             covers: string[];
             /** Format: date-time */
             createdAt: string;
@@ -3264,6 +3305,13 @@ export interface components {
             artistId?: number | null;
             /** Format: int32 */
             bits?: number | null;
+            /**
+             * Format: float
+             * @description Az elemzés szerinti tempó (BPM); `None`, amíg nincs elemezve.
+             */
+            bpm?: number | null;
+            /** @description A hangnem Camelot-kódja („8A”). */
+            camelot?: string | null;
             /** Format: int32 */
             channels: number;
             codec: string;
@@ -3281,6 +3329,15 @@ export interface components {
             format: string;
             /** Format: int64 */
             id: number;
+            /** @description `major` vagy `minor`. */
+            keyScale?: string | null;
+            /** @description A hangnem alaphangja angol jelöléssel („C”, „F#”), az elemzés szerint. */
+            keyTonic?: string | null;
+            /**
+             * Format: float
+             * @description Az integrált hangosság (LUFS, azaz dB a hallott hangerő szerint).
+             */
+            loudness?: number | null;
             /** @description MQA-fájl (címke vagy a jel alapján). */
             mqa: boolean;
             /**
@@ -3526,6 +3583,11 @@ export interface components {
          * @enum {string}
          */
         Wait: "paused" | "night" | "playback";
+        /** @description Egy szám hullámformája az idősávhoz. */
+        Waveform: {
+            /** @description A sávok magassága (0–255) egyenletesen a szám hosszán: a szakasz hangereje. */
+            peaks: number[];
+        };
         /** @description Egy elemző, ahogy legutóbb jelentkezett. */
         WorkerInfo: {
             /** Format: date-time */
@@ -4015,6 +4077,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    similar_artists: {
+        parameters: {
+            query?: {
+                /** @description 1–30, alapból 12. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Az előadó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistSummary"][];
                 };
             };
         };
@@ -6279,6 +6366,13 @@ export interface operations {
                 /** @description Csak ennek az előadónak a számai (a szám előadójaként vagy albumelőadóként). */
                 artistId?: number;
                 sort?: "added" | "title" | "artist" | "album" | "year" | "duration";
+                /**
+                 * @description Oszlop szerinti rendezés (a számlista oszlopfejéről); ha meg van adva, a `sort` helyett
+                 *     ez számít. A hiányzó értékek (pl. nem elemzett szám) mindkét irányban a végén.
+                 */
+                by?: "title" | "album" | "bpm" | "key" | "loudness" | "format" | "duration";
+                /** @description Csökkenő sorrend a `by` szerint. */
+                desc?: boolean;
                 /** @description 1–500, alapból 50. */
                 limit?: number;
                 offset?: number;
@@ -6463,6 +6557,46 @@ export interface operations {
                 };
             };
             /** @description Az átkódolás nem érhető el, vagy épp foglalt */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    waveform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A szám azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Waveform"];
+                };
+            };
+            /** @description Nincs ilyen szám */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nincs ffmpeg a szerveren (`waveform_unavailable`) */
             503: {
                 headers: {
                     [name: string]: unknown;

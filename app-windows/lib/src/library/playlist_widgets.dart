@@ -1,11 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
-
-/// Lista borítója: négy album borítója 2 × 2-ben (kevesebbnél az első egészben).
+/// Lista borítója: a számai borítóiból mozaik (4, 8, 16 vagy 32 borító, a lista méretétől
+/// függően; négynél kevesebbnél az első egészben).
 class CoverMosaic extends ConsumerWidget {
   const CoverMosaic({super.key, required this.covers, required this.size, this.radius = VelaRadius.card, this.shadow = false});
   final List<String> covers;
@@ -15,18 +17,26 @@ class CoverMosaic extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (covers.length < 4) {
+    final (cols, rows) = mosaicGrid(covers.length, size);
+    if (cols == 1) {
       return CoverBox(image: ref.watch(coverImageProvider((covers.firstOrNull, size > 120 ? 512 : 128))), size: size, radius: radius, shadow: shadow);
     }
-    final px = size > 120 ? 256 : 64;
-    final half = size / 2;
+    final cw = size / cols, ch = size / rows;
+    final px = math.max(cw, ch) > 100 ? 256 : (math.max(cw, ch) > 40 ? 128 : 64);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), boxShadow: shadow ? VelaElevation.floating : null),
       clipBehavior: Clip.antiAlias,
       child: Wrap(children: [
-        for (final c in covers.take(4)) CoverBox(image: ref.watch(coverImageProvider((c, px))), size: half, radius: 0),
+        for (final c in covers.take(cols * rows))
+          SizedBox(
+            width: cw,
+            height: ch,
+            child: ClipRect(
+              child: FittedBox(fit: BoxFit.cover, child: CoverBox(image: ref.watch(coverImageProvider((c, px))), size: math.max(cw, ch), radius: 0)),
+            ),
+          ),
       ]),
     );
   }

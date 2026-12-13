@@ -7,6 +7,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../shell/nav.dart';
+import 'discover_page.dart' show startRadio;
 import 'home_page.dart' show playAlbum;
 import 'track_menu.dart';
 import 'widgets.dart';
@@ -292,13 +293,15 @@ class _Artist extends ConsumerStatefulWidget {
   ConsumerState<_Artist> createState() => _ArtistState();
 }
 
+/// Az előadó oldala (E1 · Borítófény): kerek kép a borító fényével, név, műfajok, összesítő,
+/// gombok; az összes szám rendezhetően (S2); a diszkográfia típusonként vízszintes sávokban
+/// (D3); végül a hasonló előadók (K1).
 class _ArtistState extends ConsumerState<_Artist> {
-  bool _all = false;
-
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
     final a = widget.detail.artist;
+    final albums = widget.detail.albums;
     final tracks = ref.watch(artistTracksProvider(a.id));
     final list = tracks.value ?? const <Track>[];
     final totalMs = list.fold<int>(0, (s, t) => s + (t.durationMs ?? 0));
@@ -306,101 +309,229 @@ class _ArtistState extends ConsumerState<_Artist> {
     final from = PlayingFrom(a.name, 'előadó');
     void play({int start = 0, bool shuffle = false}) => ref.read(playerProvider.notifier).playTracks(list, start: start, from: from, shuffle: shuffle);
 
+    final genres = <String>{
+      for (final al in albums)
+        if (al.genre case final g? when g.trim().isNotEmpty) g.trim(),
+    }.take(3).toList();
+    final years = [for (final al in albums) ?al.year];
+    final span = years.isEmpty
+        ? null
+        : (years.reduce(math.min) == years.reduce(math.max) ? '${years.first}' : '${years.reduce(math.min)}–${years.reduce(math.max)}');
+
+    Widget stat(String value, String label) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value, style: VelaTypography.title.copyWith(color: c.textPrimary)),
+          Text(label.toUpperCase(), style: VelaTypography.labelCaps.copyWith(color: c.textMuted, fontSize: 10)),
+        ]);
+
     final header = LayoutBuilder(builder: (context, box) {
-      final size = box.maxWidth >= 900 ? 210.0 : 150.0;
-      return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: (glow ?? Colors.black).withValues(alpha: 0.65), blurRadius: 70, offset: const Offset(0, 30), spreadRadius: -16)],
-          ),
-          child: CoverBox(image: ref.watch(coverImageProvider((a.cover, 512))), size: size, radius: size / 2),
-        ),
-        const SizedBox(width: 36),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ELŐADÓ', style: VelaTypography.labelCaps.copyWith(color: const Color(0xFFD4D4D8))),
-            const SizedBox(height: VelaSpace.s2),
-            Text(a.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.hero.copyWith(color: c.textPrimary, fontSize: box.maxWidth >= 900 ? 64 : 44)),
-            const SizedBox(height: VelaSpace.s2),
-            Text(
-              [
-                '${a.albumCount} album',
-                '${tracks.hasValue ? list.length : a.trackCount} szám',
-                if (totalMs > 0) formatLongDuration(totalMs),
-              ].join(' · '),
-              style: VelaTypography.bodyLg.copyWith(color: const Color(0xFFD4D4D8)),
+      final wide = box.maxWidth >= 900;
+      final size = wide ? 200.0 : 150.0;
+      return Stack(clipBehavior: Clip.none, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              // Borítófény: a kép mögött a legújabb borító színének fénye (nem doboz, hogy a lista
+              // széle ne vágja el).
+              boxShadow: [
+                BoxShadow(color: (glow ?? Colors.black).withValues(alpha: 0.65), blurRadius: 70, offset: const Offset(0, 30), spreadRadius: -16),
+                if (glow != null) BoxShadow(color: glow.withValues(alpha: 0.4), blurRadius: 110, spreadRadius: 6),
+              ],
             ),
-            const SizedBox(height: VelaSpace.s5),
-            Row(children: [
-              VelaPlayButton(playing: false, size: 56, onPressed: list.isEmpty ? null : play),
-              const SizedBox(width: 14),
-              VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverve', size: 46, onPressed: list.isEmpty ? null : () => play(shuffle: true)),
+            child: CoverBox(image: ref.watch(coverImageProvider((a.cover, 512))), size: size, radius: size / 2),
+          ),
+          const SizedBox(width: 36),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('ELŐADÓ', style: VelaTypography.labelCaps.copyWith(color: const Color(0xFFD4D4D8))),
+              const SizedBox(height: VelaSpace.s2),
+              Text(a.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.hero.copyWith(color: c.textPrimary, fontSize: wide ? 58 : 42)),
+              if (genres.isNotEmpty) ...[
+                const SizedBox(height: VelaSpace.s3),
+                Wrap(spacing: 6, runSpacing: 6, children: [for (final g in genres) _Pill(g)]),
+              ],
+              const SizedBox(height: VelaSpace.s4),
+              Wrap(spacing: VelaSpace.s6, runSpacing: VelaSpace.s3, children: [
+                stat('${a.albumCount}', 'album'),
+                stat('${tracks.hasValue ? list.length : a.trackCount}', 'szám'),
+                if (totalMs > 0) stat(formatLongDuration(totalMs), 'hossz'),
+                if (span != null) stat(span, 'évek'),
+              ]),
             ]),
-          ]),
-        ),
+          ),
+        ]),
       ]);
     });
 
-    final shown = _all ? list : list.take(5).toList();
+    final actions = Row(children: [
+      VelaPlayButton(playing: false, size: 56, onPressed: list.isEmpty ? null : play),
+      const SizedBox(width: 14),
+      VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverve', size: 46, onPressed: list.isEmpty ? null : () => play(shuffle: true)),
+      const SizedBox(width: 10),
+      _PillButton(label: 'Rádió', onPressed: () => startRadio(ref, artistId: a.id, name: a.name)),
+    ]);
+
     final songs = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Számok', style: VelaTypography.title.copyWith(color: c.textPrimary)),
+      _SectionTitle('Dalok', trailing: tracks.hasValue ? '${list.length} szám' : null),
       const SizedBox(height: VelaSpace.s2),
       switch (tracks) {
         AsyncError(:final error) => LoadError(error: error, onRetry: () => ref.invalidate(artistTracksProvider(a.id))),
+        AsyncValue(hasValue: true) when list.isEmpty => const EmptyNote(title: 'Nincs száma', text: 'Ennek az előadónak még nincs száma a zenetárban.'),
         AsyncValue(hasValue: true) => GlassPanel(
             padding: const EdgeInsets.all(VelaSpace.s2),
-            child: Column(children: [
-              for (final (i, t) in shown.indexed) TrackRow(track: t, number: i + 1, onPlay: () => play(start: i)),
-              if (list.length > 5)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: VelaSpace.s2),
-                  child: TextButton(
-                    onPressed: () => setState(() => _all = !_all),
-                    style: TextButton.styleFrom(foregroundColor: c.textSecondary),
-                    child: Text(_all ? 'Kevesebb' : 'Mind a ${list.length} szám'),
-                  ),
-                ),
-            ]),
+            child: SortableTracks(tracks: list, onPlay: (ordered, start) => ref.read(playerProvider.notifier).playTracks(ordered, start: start, from: from)),
           ),
         _ => const Padding(padding: EdgeInsets.all(VelaSpace.s6), child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)))),
       },
     ]);
 
-    Widget albumsOf(String title, List<AlbumSummary> albums) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: VelaTypography.title.copyWith(color: c.textPrimary)),
-          const SizedBox(height: VelaSpace.s3),
-          Wrap(spacing: VelaSpace.s5, runSpacing: VelaSpace.s5, children: [
-            for (final al in albums)
-              SizedBox(
-                width: 140,
-                child: AlbumCard(album: al, onOpen: () => ref.read(navProvider.notifier).go(AlbumDest(al.id)), onPlay: () => playAlbum(ref, al.id)),
-              ),
-          ]),
-        ]);
-    // Külön szakaszban az albumok, a koncertalbumok, az EP-k és kislemezek, végül amin közreműködik.
-    final sections = [
+    // D3: típusonként egy-egy vízszintes sáv, a legújabb elöl.
+    final rows = <Widget>[
       for (final g in ReleaseGroup.values)
-        if (widget.detail.albums.where((a) => a.releaseType.group == g).toList() case final list when list.isNotEmpty) albumsOf(g.title, list),
-      if (widget.detail.appearsOn.isNotEmpty) albumsOf('Közreműködik', widget.detail.appearsOn),
+        if ([...albums.where((al) => al.releaseType.group == g)]..sort((x, y) => (y.year ?? 0).compareTo(x.year ?? 0)) case final l when l.isNotEmpty)
+          _AlbumShelf(title: g.title, albums: l),
+      if (widget.detail.appearsOn.isNotEmpty) _AlbumShelf(title: 'Közreműködik', albums: widget.detail.appearsOn),
     ];
-    final albums = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, s) in sections.indexed) ...[if (i > 0) const SizedBox(height: VelaSpace.s6), s],
-    ]);
 
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 1100;
-      return ListView(padding: const EdgeInsets.only(bottom: VelaSpace.s8), children: [
-        header,
+    final similar = ref.watch(similarArtistsProvider(a.id)).value ?? const <ArtistSummary>[];
+
+    return ListView(padding: const EdgeInsets.only(bottom: VelaSpace.s8), children: [
+      const SizedBox(height: VelaSpace.s4),
+      header,
+      const SizedBox(height: VelaSpace.s6),
+      actions,
+      const SizedBox(height: VelaSpace.s8),
+      songs,
+      for (final r in rows) ...[const SizedBox(height: VelaSpace.s8), r],
+      if (similar.isNotEmpty) ...[
         const SizedBox(height: VelaSpace.s8),
-        if (wide)
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: songs),
-            const SizedBox(width: VelaSpace.s8),
-            SizedBox(width: 468, child: albums),
-          ])
-        else ...[songs, const SizedBox(height: VelaSpace.s8), albums],
-      ]);
-    });
+        const _SectionTitle('Hasonló előadók a zenetáradban'),
+        const SizedBox(height: VelaSpace.s4),
+        _Shelf(height: 204, children: [for (final s in similar) SizedBox(width: 140, child: ArtistCard(artist: s, image: 140))]),
+      ],
+    ]);
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.trailing, this.onTrailing});
+  final String text;
+  final String? trailing;
+  final VoidCallback? onTrailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final t = trailing;
+    return Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+      Expanded(child: Text(text, style: VelaTypography.title.copyWith(color: c.textPrimary))),
+      if (t != null)
+        onTrailing == null
+            ? Text(t, style: VelaTypography.meta.copyWith(color: c.textMuted))
+            : TextButton(onPressed: onTrailing, style: TextButton.styleFrom(foregroundColor: c.textSecondary), child: Text(t)),
+    ]);
+  }
+}
+
+/// Vízszintesen görgethető sáv (egérgörgővel is).
+class _Shelf extends StatefulWidget {
+  const _Shelf({required this.height, required this.children});
+  final double height;
+  final List<Widget> children;
+
+  @override
+  State<_Shelf> createState() => _ShelfState();
+}
+
+class _ShelfState extends State<_Shelf> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: widget.height,
+        child: ListView.separated(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          itemCount: widget.children.length,
+          separatorBuilder: (_, _) => const SizedBox(width: VelaSpace.s5),
+          itemBuilder: (_, i) => Align(alignment: Alignment.topLeft, child: widget.children[i]),
+        ),
+      );
+}
+
+/// Egy kiadástípus albumai egy vízszintes sávban; az „Összes” rácsba nyitja ki.
+class _AlbumShelf extends ConsumerStatefulWidget {
+  const _AlbumShelf({required this.title, required this.albums});
+  final String title;
+  final List<AlbumSummary> albums;
+
+  @override
+  ConsumerState<_AlbumShelf> createState() => _AlbumShelfState();
+}
+
+class _AlbumShelfState extends ConsumerState<_AlbumShelf> {
+  bool _all = false;
+  static const _w = 160.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = ref.read(navProvider.notifier);
+    Widget card(AlbumSummary al) => SizedBox(
+          width: _w,
+          child: AlbumCard(album: al, onOpen: () => nav.go(AlbumDest(al.id)), onPlay: () => playAlbum(ref, al.id)),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _SectionTitle(
+        widget.title,
+        trailing: widget.albums.length > 4 ? (_all ? 'Kevesebb' : 'Összes (${widget.albums.length}) ›') : '${widget.albums.length}',
+        onTrailing: widget.albums.length > 4 ? () => setState(() => _all = !_all) : null,
+      ),
+      const SizedBox(height: VelaSpace.s3),
+      if (_all)
+        Wrap(spacing: VelaSpace.s5, runSpacing: VelaSpace.s5, children: [for (final al in widget.albums) card(al)])
+      else
+        _Shelf(height: _w + 88, children: [for (final al in widget.albums) card(al)]),
+    ]);
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(VelaRadius.pill)),
+        child: Text(text, style: VelaTypography.meta.copyWith(color: const Color(0xFFD4D4D8))),
+      );
+}
+
+class _PillButton extends StatelessWidget {
+  const _PillButton({required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: c.textPrimary,
+        side: BorderSide(color: c.borderSubtle),
+        backgroundColor: const Color(0x14FFFFFF),
+        shape: const StadiumBorder(),
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s5),
+      ),
+      child: Text(label, style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600)),
+    );
   }
 }

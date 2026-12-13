@@ -795,6 +795,62 @@
         ]
       }
     },
+    "/api/artists/{id}/similar": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Hasonló előadók a zenetárból: az előadó számainak átlagos hangzása (az elemzés\nbeágyazása) alapján a legközelebbiek. Üres, ha az előadó számai még nincsenek elemezve.",
+        "operationId": "similar_artists",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az előadó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–30, alapból 12.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtistSummary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -4213,6 +4269,34 @@
             }
           },
           {
+            "name": "by",
+            "in": "query",
+            "description": "Oszlop szerinti rendezés (a számlista oszlopfejéről); ha meg van adva, a `sort` helyett\nez számít. A hiányzó értékek (pl. nem elemzett szám) mindkét irányban a végén.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "A számlista oszlopai, amelyek szerint rendezni lehet.",
+              "enum": [
+                "title",
+                "album",
+                "bpm",
+                "key",
+                "loudness",
+                "format",
+                "duration"
+              ]
+            }
+          },
+          {
+            "name": "desc",
+            "in": "query",
+            "description": "Csökkenő sorrend a `by` szerint.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "1–500, alapból 50.",
@@ -4501,6 +4585,67 @@
           },
           "503": {
             "description": "Az átkódolás nem érhető el, vagy épp foglalt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/tracks/{id}/waveform": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "A szám hullámformája ([`crate::waveform::BARS`] sáv).",
+        "description": "Első kéréskor a szerver kiszámolja (ffmpeg), utána megjegyzi. 503 `waveform_unavailable`, ha a\nszerveren nincs ffmpeg: ilyenkor az appok sima idősávot mutatnak.",
+        "operationId": "waveform",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A szám azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waveform"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nincs ilyen szám",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nincs ffmpeg a szerveren (`waveform_unavailable`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8765,7 +8910,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Az első (legfeljebb) négy különböző borító a mozaikhoz."
+            "description": "Az első (legfeljebb) 32 különböző borító a mozaikhoz (a lista sorrendjében)."
           },
           "createdAt": {
             "type": "string",
@@ -9924,6 +10069,21 @@
             "format": "int32",
             "minimum": 0
           },
+          "bpm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Az elemzés szerinti tempó (BPM); `None`, amíg nincs elemezve."
+          },
+          "camelot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A hangnem Camelot-kódja („8A”)."
+          },
           "channels": {
             "type": "integer",
             "format": "int32",
@@ -9973,6 +10133,28 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "keyScale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`major` vagy `minor`."
+          },
+          "keyTonic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A hangnem alaphangja angol jelöléssel („C”, „F#”), az elemzés szerint."
+          },
+          "loudness": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Az integrált hangosság (LUFS, azaz dB a hallott hangerő szerint)."
           },
           "mqa": {
             "type": "boolean",
@@ -10717,6 +10899,24 @@
           "night",
           "playback"
         ]
+      },
+      "Waveform": {
+        "type": "object",
+        "description": "Egy szám hullámformája az idősávhoz.",
+        "required": [
+          "peaks"
+        ],
+        "properties": {
+          "peaks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "A sávok magassága (0–255) egyenletesen a szám hosszán: a szakasz hangereje."
+          }
+        }
       },
       "WorkerInfo": {
         "type": "object",

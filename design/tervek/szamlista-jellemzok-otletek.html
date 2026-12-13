@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8"><title>Számlista: tempó, hangnem, hangosság</title>
+<style>
+body{margin:0;background:#08080A;color:#F4F4F5;font:14px/1.4 "Segoe UI",system-ui,sans-serif;padding:32px 40px 60px}
+h1{font-size:26px;margin:0 0 6px}p.lead{color:#A1A1AA;margin:0 0 28px;max-width:860px}
+h2{font-size:18px;margin:38px 0 4px}h2 b{color:#F5906B}.sub{color:#A1A1AA;margin:0 0 12px;max-width:900px}
+.card{background:#111114;border:1px solid #1F1F24;border-radius:16px;padding:6px 14px 8px}
+.row{display:grid;align-items:center;height:49px;border-bottom:1px solid #16161A;gap:14px}
+.row:last-child{border:0}.hd{height:34px;color:#71717A;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}
+.n{color:#71717A;font-size:11px;text-align:center}.cov{width:36px;height:36px;border-radius:6px}
+.t b{display:block;font-weight:600;font-size:13.5px}.t span{color:#A1A1AA;font-size:11.5px}
+.alb{color:#D4D4D8;font-size:12.5px}.mono{font:12px Consolas,monospace;color:#D4D4D8}
+.tag{font:11px Consolas,monospace;border:1px solid #3F3F46;border-radius:5px;padding:2px 7px;color:#D4D4D8}
+.tag.hi{border-color:#7A5A1E;color:#F0C46A}.r{text-align:right}.mut{color:#71717A}
+.cam{display:inline-block;min-width:26px;text-align:center;border-radius:5px;padding:1px 5px;font:600 11px Consolas,monospace;color:#08080A}
+.chips{display:flex;gap:6px}.chip{font:11px Consolas,monospace;color:#D4D4D8;background:#1A1A1F;border-radius:999px;padding:2px 9px}
+.meter{display:flex;align-items:center;gap:8px}.bar{width:54px;height:5px;border-radius:3px;background:#222228;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#F0C46A,#F5906B,#EC6F9B)}
+.sort{color:#F4F4F5}.sort:after{content:" ↓";color:#F5906B}
+.menu{display:inline-block;margin-top:12px;background:#16161A;border:1px solid #26262C;border-radius:12px;padding:8px 0;font-size:13px;min-width:230px}
+.menu div{padding:6px 14px;display:flex;justify-content:space-between}.menu .on:before{content:"✓ ";color:#F5906B}.menu .off{color:#A1A1AA}.menu .off:before{content:"   ";white-space:pre}
+.note{color:#A1A1AA;font-size:12.5px;margin-top:10px;max-width:900px}
+</style></head><body>
+<h1>Számlista: tempó, hangnem, hangosság</h1>
+<p class="lead">A Windows-app számlistáiban (album, lista, sor, keresés) az elemzés három adata: tempó (BPM), hangnem és hangosság (dB-ben). Mindhárom változatban: az oszlopfejre kattintva rendez, jobb klikkel az oszlopfejen ki-be kapcsolható; ha a szám még nincs elemezve, halvány „–” áll a helyén. A nevek kitaláltak.</p>
+<div id="out"></div>
+<script>
+const T=[["Hajnali kikötő","Nordlicht Kvartett","Tengerpart","16/44,1",98.3,"E","minor","9A",-17.8,"4:01",["#2b4a6e","#a8c7e8"]],
+["Üvegváros","Délibáb","Szélcsend (Studio Edition)","24/48",127.9,"D","major","10B",-15.3,"2:42",["#5a4632","#d9b98a"]],
+["Rozsdás fények","Délibáb","Szélcsend (Studio Edition)","24/48",128.7,"E","minor","9A",-7.3,"3:17",["#5a4632","#d9b98a"]],
+["Hullámtörés","Délibáb","Szélcsend (Studio Edition)","24/48",123.5,"C","major","8B",-7.1,"3:34",["#5a4632","#d9b98a"]],
+["Nem hátrálok","Vörös Hold","A nép hangja","24/44,1",136.7,"G","major","9B",-7.7,"3:29",["#8a2c1c","#f08a4b"]],
+["Fekete lyuk","Vörös Hold","Csillagközi","24/96",null,null,null,null,null,"3:28",["#2a3d8a","#e0603c"]]];
+const HU={C:"C",D:"D",E:"E",F:"F",G:"G",A:"A",B:"H"};
+const key=(t,s)=>t?(s==="minor"?HU[t].toLowerCase()+"-moll":HU[t]+"-dúr"):null;
+// Camelot-kerék színei (12 óra)
+const camColor=c=>{const h=((parseInt(c)-1)*30+20)%360;return `hsl(${h} 70% ${c.endsWith("B")?72:62}%)`};
+const bpm=v=>v==null?'<span class="mut">–</span>':Math.round(v);
+const lufs=v=>v==null?'<span class="mut">–</span>':(v.toFixed(1).replace(".",",").replace("-","−"));
+const cov=c=>`<div class="cov" style="background:linear-gradient(135deg,${c[0]},${c[1]})"></div>`;
+const tag=f=>`<span class="tag ${f.startsWith("24")?"hi":""}">${f}</span>`;
+function table(cols,cells,head){let h=`<div class="card"><div class="row hd" style="grid-template-columns:${cols}">${head}</div>`;
+ T.forEach((t,i)=>h+=`<div class="row" style="grid-template-columns:${cols}"><div class="n">${i+1}</div>${cov(t[10])}<div class="t"><b>${t[0]}</b><span>${t[1]}</span></div><div class="alb">${t[2]}</div>${cells(t)}</div>`);return h+"</div>"}
+const base='<div class="n">#</div><div></div><div>Cím</div><div>Album</div>';
+let o="";
+o+=`<h2><b>J1</b> · Három külön oszlop</h2><p class="sub">Tempó, hangnem (magyarul, mellette a DJ-k Camelot-kódja színes jelvényen), hangosság dB-ben. A legtöbb adat, a legtöbb hely.</p>`;
+o+=table("28px 36px 2.2fr 1.6fr 64px 130px 96px 84px 52px",t=>`<div class="mono r">${bpm(t[4])}</div><div>${t[5]?`<span class="cam" style="background:${camColor(t[7])}">${t[7]}</span> <span class="mono">${key(t[5],t[6])}</span>`:'<span class="mut">–</span>'}</div><div class="mono r">${t[8]==null?lufs(null):lufs(t[8])+" dB"}</div><div>${tag(t[3])}</div><div class="mono r">${t[9]}</div>`,
+ base+'<div class="r sort">BPM</div><div>Hangnem</div><div class="r">Hangosság</div><div>Formátum</div><div class="r">Idő</div>');
+o+=`<h2><b>J2</b> · Egy oszlop, címkékkel</h2><p class="sub">A három adat egy „Jellemzők” oszlopban, kis címkéken; a hangnem csak Camelot-kóddal (rövid). Tömör, de nem rendezhető külön mindhárom (a fejre kattintva választható, mi szerint).</p>`;
+o+=table("28px 36px 2.2fr 1.6fr 240px 84px 52px",t=>`<div class="chips">${t[4]==null?'<span class="mut">még nincs elemezve</span>':`<span class="chip">${Math.round(t[4])} BPM</span><span class="chip" style="color:${camColor(t[7])}">${t[7]}</span><span class="chip">${lufs(t[8])} dB</span>`}</div><div>${tag(t[3])}</div><div class="mono r">${t[9]}</div>`,
+ base+'<div>Jellemzők</div><div>Formátum</div><div class="r">Idő</div>');
+o+=`<h2><b>J3</b> · Külön oszlopok, hangerő-sávval</h2><p class="sub">Mint J1, de a hangosság kis sávként is látszik (−24…−5 dB), így egy pillantással látszik, melyik felvétel halk (régi, dinamikus) és melyik hangos (mai, tömörített). A hangnem magyarul, Camelot nélkül.</p>`;
+o+=table("28px 36px 2.2fr 1.6fr 64px 84px 120px 84px 52px",t=>{const w=t[8]==null?0:Math.max(0,Math.min(1,(t[8]+24)/19))*100;return `<div class="mono r">${bpm(t[4])}</div><div class="mono">${key(t[5],t[6])??'<span class="mut">–</span>'}</div><div class="meter">${t[8]==null?'<span class="mut">–</span>':`<div class="bar"><i style="width:${w}%"></i></div><span class="mono">${lufs(t[8])} dB</span>`}</div><div>${tag(t[3])}</div><div class="mono r">${t[9]}</div>`},
+ base+'<div class="r sort">BPM</div><div>Hangnem</div><div>Hangosság</div><div>Formátum</div><div class="r">Idő</div>');
+o+=`<h2>Oszlopok ki-be (mindegyik változatban)</h2><p class="sub">Jobb klikk az oszlopfejen; a választás listánként megmarad. Alapból: be.</p><div class="menu"><div class="on">Album</div><div class="on">Tempó (BPM)</div><div class="on">Hangnem</div><div class="on">Hangosság</div><div class="on">Formátum</div><div class="off">Év</div></div>
+<p class="note">Szűk ablakban előbb az Album, aztán a Hangosság, majd a Hangnem tűnik el (a tempó és a formátum marad a legtovább).</p>`;
+document.getElementById("out").innerHTML=o;
+</script></body></html>

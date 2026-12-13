@@ -36,6 +36,7 @@ pub mod text;
 pub mod transcode;
 pub mod update;
 pub mod video;
+pub mod waveform;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -140,6 +141,7 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         mixes: Arc::new(recommend::MixCache::default()),
         connect: Arc::new(remote::Hub::default()),
         updater: opts.updater,
+        waveforms: Arc::new(waveform::Waveforms::new(opts.ffmpeg.clone(), &opts.data_dir)),
         videos: video::VideoLibrary::new(pool.clone(), covers.clone(), musicbrainz.clone(), opts.ffmpeg, opts.ffprobe, &opts.data_dir),
     };
     if opts.video_scan_on_start && state.videos.available().is_ok() {

@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – Előadó oldal és Lejátszási listák (ötletek)</title>
+<style>
+/* Színek és betűk: design/tokens/vela.tokens.json; kinézet: B „Borítófény” (kinezet-valasztas.md) */
+:root{
+  --bg:#0A0A0C;--card:#111114;--pop:#1B1B1F;--elev:#2A2A2F;
+  --t1:#F4F4F5;--t2:#A1A1AA;--t3:#8A8A93;--t4:#52525B;
+  --b1:rgba(255,255,255,.06);--b2:rgba(255,255,255,.08);--b3:rgba(255,255,255,.16);
+  --amber:#F0C46A;--coral:#F5906B;--pink:#EC6F9B;--violet:#A78BFA;--dsd:#C4B5FD;--ok:#4ADE80;
+  --spec:linear-gradient(90deg,#F0C46A 0%,#F5906B 35%,#EC6F9B 70%,#A78BFA 100%);
+  --ui:'Inter','Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;--mono:'JetBrains Mono',Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:#050506;color:var(--t1);font:14px/1.5 var(--ui);-webkit-font-smoothing:antialiased}
+.top{position:sticky;top:0;z-index:50;background:rgba(5,5,6,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--b2)}
+.top .in{max-width:1380px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:22px}
+.top b{font-size:14px;white-space:nowrap}
+.top nav{display:flex;gap:4px;overflow:auto}
+.top nav a{padding:6px 12px;border-radius:999px;color:var(--t2);font-size:13px;white-space:nowrap;text-decoration:none}
+.top nav a:hover{background:#141418;color:var(--t1)}
+.page{max-width:1380px;margin:0 auto;padding:28px 24px 100px}
+h1{margin:0;font-size:30px;letter-spacing:-.8px}
+.lead{color:var(--t2);margin:8px 0 0;max-width:960px}
+.sec{margin-top:64px}
+.sec>h2{margin:0;font-size:24px;letter-spacing:-.5px;display:flex;align-items:baseline;gap:12px}
+.sec>h2 .n{font:600 13px var(--mono);color:var(--amber)}
+.sec>p{color:var(--t2);margin:6px 0 0;max-width:960px}
+.part{margin-top:40px;padding-top:28px;border-top:1px solid var(--b1)}
+.part h3{margin:0;font-size:19px;letter-spacing:-.3px;display:flex;align-items:baseline;gap:10px}
+.part h3 .n{font:600 12px var(--mono);color:var(--t3)}
+.part>p{color:var(--t2);margin:6px 0 16px;max-width:960px;font-size:13.5px}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.pick{text-align:left;background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.pick:hover{border-color:var(--b3)}
+.pick.on{border-color:rgba(244,244,245,.75);background:#141418}
+.pick .tp{display:flex;align-items:center;gap:8px}
+.pick .let{font:600 12px var(--mono);min-width:26px;height:22px;padding:0 5px;border-radius:6px;display:grid;place-items:center;background:var(--pop);color:var(--t2)}
+.pick.on .let{background:var(--t1);color:#0A0A0C}
+.pick b{font-size:14.5px}
+.pick span.w{font-size:12px;color:var(--t3);line-height:1.4}
+.stage{display:flex;gap:28px;align-items:flex-start;margin-top:18px;flex-wrap:wrap}
+.cap{font:600 11px var(--mono);color:var(--t3);letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
+/* Windows-ablak */
+.win{width:1000px;height:640px;border-radius:12px;overflow:hidden;border:1px solid var(--b3);background:#08080A;position:relative;display:flex;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.side{width:200px;flex:none;background:rgba(10,10,12,.85);border-right:1px solid var(--b1);padding:14px 10px;display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--t2);position:relative;z-index:2}
+.side .lg{font-weight:800;color:var(--t1);font-size:15px;padding:2px 10px 12px;letter-spacing:-.3px}
+.side a{padding:6px 10px;border-radius:7px}
+.side a.on{background:rgba(255,255,255,.08);color:var(--t1)}
+.side .h{font:600 10px var(--mono);color:var(--t4);letter-spacing:.14em;padding:12px 10px 4px}
+.main{flex:1;position:relative;overflow:hidden}
+.scroll{position:absolute;inset:0;overflow:hidden;padding:0 28px 80px}
+.mini{position:absolute;left:0;right:0;bottom:0;height:58px;background:rgba(14,14,17,.92);border-top:1px solid var(--b2);display:flex;align-items:center;gap:12px;padding:0 16px;font-size:12px;z-index:5}
+/* telefon */
+.phone{width:300px;height:640px;border-radius:38px;border:8px solid #1a1a1e;background:#08080A;overflow:hidden;position:relative;box-shadow:0 30px 80px rgba(0,0,0,.5);flex:none}
+.phone .scroll{padding:0 16px 120px}
+.phone .sb{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:600 11px var(--ui);color:var(--t2);position:relative;z-index:3}
+.dock{position:absolute;left:10px;right:10px;bottom:10px;height:58px;border-radius:18px;background:rgba(22,22,26,.92);border:1px solid var(--b2);display:flex;justify-content:space-around;align-items:center;font-size:10px;color:var(--t3);z-index:5}
+.dock span{display:flex;flex-direction:column;align-items:center;gap:3px}
+.dock span.on{color:var(--t1)}
+.dock i{width:18px;height:18px;border-radius:5px;border:1.6px solid currentColor;display:block}
+.pmini{position:absolute;left:10px;right:10px;bottom:74px;height:50px;border-radius:14px;background:rgba(30,30,36,.95);display:flex;align-items:center;gap:10px;padding:0 10px;font-size:11.5px;z-index:5}
+/* közös elemek */
+.cov{border-radius:8px;flex:none;position:relative;overflow:hidden}
+.round{border-radius:50%}
+.btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:999px;background:var(--pop);border:1px solid var(--b2);font-size:12.5px;font-weight:600}
+.btn.pr{background:var(--t1);color:#0A0A0C;border:0}
+.play{width:48px;height:48px;border-radius:50%;background:var(--t1);display:grid;place-items:center;flex:none}
+.play:after{content:"";border-left:13px solid #0A0A0C;border-top:8px solid transparent;border-bottom:8px solid transparent;margin-left:3px}
+.tag{font:500 10px var(--mono);border:1px solid #3F3F46;border-radius:5px;padding:1px 6px;color:#D4D4D8;white-space:nowrap}
+.tag.hi{border-color:#7A5A1E;color:var(--amber)}.tag.dsd{border-color:#4C3F7A;color:var(--dsd)}
+.chip{font:11px var(--mono);color:#D4D4D8;background:#1A1A1F;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.mut{color:var(--t3)}.mono{font-family:var(--mono)}
+.h2{font-size:17px;font-weight:700;letter-spacing:-.3px;margin:22px 0 10px;display:flex;align-items:baseline;gap:10px}
+.h2 small{font-size:11.5px;color:var(--t3);font-weight:500;margin-left:auto}
+.tr{display:grid;align-items:center;height:44px;gap:12px;font-size:12.5px;border-radius:7px;padding:0 8px}
+.tr:hover{background:rgba(255,255,255,.04)}
+.tr b{font-weight:600;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr .s{color:var(--t2);font-size:11.5px}
+.grid{display:grid;gap:16px}
+.al b{display:block;font-size:12.5px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.al small{color:var(--t2);font-size:11px;display:flex;gap:6px;align-items:center;margin-top:2px}
+.seg{display:inline-flex;gap:4px;background:#111114;border:1px solid var(--b2);border-radius:999px;padding:3px}
+.seg span{padding:4px 12px;border-radius:999px;font-size:11.5px;color:var(--t2)}
+.seg span.on{background:var(--elev);color:var(--t1)}
+.panel{background:rgba(17,17,20,.7);border:1px solid var(--b2);border-radius:14px;padding:14px}
+.glow{position:absolute;pointer-events:none;filter:blur(60px);opacity:.55}
+.note{background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:14px 16px;color:var(--t2);font-size:13px;line-height:1.6;margin-top:16px;max-width:1300px}
+.note b{color:var(--t1)}
+.bar{height:5px;border-radius:3px;background:#222228;overflow:hidden}.bar i{display:block;height:100%;background:var(--spec)}
+.mosaic{display:grid;grid-template-columns:1fr 1fr;overflow:hidden;flex:none}
+.mosaic div{width:100%;height:100%}
+.kv{display:flex;flex-direction:column;gap:2px}.kv b{font-size:18px;letter-spacing:-.3px}.kv span{font-size:10.5px;color:var(--t3);text-transform:uppercase;letter-spacing:.1em}
+.tl{position:relative;padding-left:22px}
+.tl:before{content:"";position:absolute;left:6px;top:4px;bottom:4px;width:2px;background:linear-gradient(var(--amber),var(--violet));border-radius:2px;opacity:.5}
+.tl .y{font:600 11px var(--mono);color:var(--amber);margin:12px 0 6px;position:relative}
+.tl .y:before{content:"";position:absolute;left:-20px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--amber)}
+.ctx{position:absolute;background:#16161A;border:1px solid #26262C;border-radius:10px;padding:6px 0;font-size:12px;min-width:190px;z-index:8;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.ctx div{padding:5px 12px}.ctx div.sep{height:1px;background:var(--b2);padding:0;margin:4px 0}
+.badge{font:600 9.5px var(--mono);padding:2px 6px;border-radius:5px;background:rgba(167,139,250,.16);color:var(--violet);letter-spacing:.06em}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><b>Vela · Előadó és Listák</b><nav>
+<a href="#eloado">1 · Előadó oldal</a><a href="#eloado-reszek">1.x · Részek</a><a href="#listak">2 · Lejátszási listák</a><a href="#lista">2.x · Egy lista</a><a href="#allapotok">3 · Állapotok</a>
+</nav></div></div>
+<div class="page">
+<h1>Előadó oldal és Lejátszási listák</h1>
+<p class="lead">Két oldal új kinézete a Windows- és az Android-appban (ugyanaz a választás mindkettőre, a telefonon egy oszlopban). Minden irány a B „Borítófény” kinézetet követi. Kattints a kártyákra a változatok váltásához. A nevek és címek kitaláltak.</p>
+
+<section class="sec" id="eloado"><h2><span class="n">1</span>Előadó oldal – irányok</h2>
+<p>Mi legyen a fejléc, és milyen sorrendben jöjjenek a részek.</p>
+<div class="picks" data-group="E"></div>
+<div class="stage" id="E-stage"></div>
+<div class="note" id="E-note"></div>
+</section>
+
+<section class="sec" id="eloado-reszek"><h2><span class="n">1.x</span>Előadó oldal – részek</h2>
+<div class="part"><h3><span class="n">1.1</span>Diszkográfia</h3><p>Hogyan jelenjenek meg az előadó albumai.</p>
+<div class="picks" data-group="D"></div><div class="stage" id="D-stage"></div></div>
+<div class="part"><h3><span class="n">1.2</span>Dalok</h3><p>Az előadó számai az oldalon.</p>
+<div class="picks" data-group="S"></div><div class="stage" id="S-stage"></div></div>
+<div class="part"><h3><span class="n">1.3</span>Hangzás-összegzés</h3><p>Az elemzésből: milyen tempójú, hangnemű, hangosságú és hangulatú az előadó zenéje.</p>
+<div class="picks" data-group="H"></div><div class="stage" id="H-stage"></div></div>
+<div class="part"><h3><span class="n">1.4</span>Kapcsolódó előadók</h3><p>Hasonló előadók a zenetárból (az elemzés hasonlósága és a közös műfajok alapján).</p>
+<div class="picks" data-group="K"></div><div class="stage" id="K-stage"></div></div>
+</section>
+
+<section class="sec" id="listak"><h2><span class="n">2</span>Lejátszási listák oldal – irányok</h2>
+<p>A „Listák” oldal: a saját listák, a kedvencek és az automatikus mixek (napi mixek, végtelen rádió) egy helyen.</p>
+<div class="picks" data-group="L"></div>
+<div class="stage" id="L-stage"></div>
+<div class="note" id="L-note"></div>
+</section>
+
+<section class="sec" id="lista"><h2><span class="n">2.x</span>Egy lista megnyitva</h2>
+<div class="part"><h3><span class="n">2.1</span>A lista fejléce</h3><p>A lista borítója: a számok borítóiból mozaik, vagy saját kép.</p>
+<div class="picks" data-group="F"></div><div class="stage" id="F-stage"></div></div>
+<div class="part"><h3><span class="n">2.2</span>Új lista és hozzáadás</h3><p>Hogyan kerül szám a listába.</p>
+<div class="picks" data-group="U"></div><div class="stage" id="U-stage"></div></div>
+</section>
+
+<section class="sec" id="allapotok"><h2><span class="n">3</span>Állapotok</h2>
+<p>Üres állapotok, betöltés, offline – mindegyik irányban ugyanígy.</p>
+<div class="stage" id="Z-stage"></div>
+</section>
+</div>
+
+<script>
+// ---------- adatok (kitalált) ----------
+const G = (a, b, c) => `linear-gradient(135deg,${a},${b}${c ? ',' + c : ''})`;
+const COV = [G('#2b4a6e', '#a8c7e8'), G('#5a4632', '#d9b98a'), G('#8a2c1c', '#f08a4b'), G('#2a3d8a', '#e0603c'), G('#1f5c4a', '#9fe0c0'), G('#4b1f5c', '#e07ad0'), G('#5c561f', '#e0d07a'), G('#1f2f5c', '#7aa0e0', '#e0e0ff'), G('#3a1010', '#c04040'), G('#103a3a', '#40c0b0')];
+const ART = { name: 'Délibáb', albums: 7, tracks: 84, hours: '5 óra 41 perc', genres: ['indie rock', 'alternatív', 'post-punk'], since: '2009' };
+const ALB = [
+  ['Szélcsend', 2023, 'Album', 'hi', '24/96', 1], ['Rozsdás fények', 2020, 'Album', 'hi', '24/48', 2], ['Üvegváros', 2017, 'Album', 'cd', '16/44,1', 0],
+  ['Hullámtörés', 2014, 'Album', 'dsd', 'DSD64', 3], ['Partvonal', 2011, 'Album', 'cd', '16/44,1', 4], ['Éjféli kikötő', 2022, 'EP', 'hi', '24/48', 5],
+  ['Lámpafény (élő)', 2019, 'Élő', 'hi', '24/48', 6], ['Messzi part', 2021, 'Kislemez', 'cd', '16/44,1', 7],
+];
+const TR = [
+  ['Rozsdás fények', 'Rozsdás fények', 2, 129, '9A', 'e-moll', -7.3, '3:17', 41],
+  ['Üvegváros', 'Üvegváros', 0, 128, '10B', 'D-dúr', -9.1, '2:42', 37],
+  ['Hullámtörés', 'Hullámtörés', 3, 124, '8B', 'C-dúr', -11.4, '3:34', 30],
+  ['Szélcsend', 'Szélcsend', 1, 98, '9A', 'e-moll', -12.8, '4:01', 26],
+  ['Lila hajnal', 'Szélcsend', 1, 137, '9B', 'G-dúr', -7.7, '3:29', 19],
+  ['Partvonal', 'Partvonal', 4, 112, '4A', 'f-moll', -10.2, '3:48', 15],
+  ['Kék óra', 'Üvegváros', 0, 104, '6A', 'g-moll', -9.6, '4:12', 11],
+];
+const REL = [['Nordlicht Kvartett', 8, '92%'], ['Vörös Hold', 3, '88%'], ['Lidia Mare', 0, '81%'], ['Kódex', 9, '77%'], ['Ezüstfenyő', 4, '74%'], ['Pára', 5, '70%']];
+const LISTS = [
+  ['Esti futás', 24, '1 óra 32 perc', [2, 3, 8, 5], 'saját', 'tegnap'], ['Vasárnap reggel', 41, '2 óra 50 perc', [0, 4, 7, 1], 'saját', '3 napja'],
+  ['Hi-Res válogatás', 63, '4 óra 12 perc', [1, 3, 5, 9], 'saját', 'múlt héten'], ['Autóba', 18, '1 óra 05 perc', [6, 2, 0, 8], 'saját', 'okt. 2.'],
+  ['Koncentrálás', 52, '3 óra 40 perc', [7, 9, 4, 0], 'saját', 'szept. 18.'], ['Régi kedvencek', 33, '2 óra 11 perc', [8, 6, 3, 1], 'saját', 'aug. 30.'],
+];
+const MIX = [['1. napi mix', 'Délibáb, Vörös Hold és még', [2, 1]], ['2. napi mix', 'Nordlicht Kvartett, Pára', [0, 7]], ['3. napi mix', 'Kódex, Lidia Mare', [9, 5]], ['Végtelen rádió', 'a legutóbbi szám alapján', [3, 4]]];
+const qt = q => q === 'hi' ? 'hi' : q === 'dsd' ? 'dsd' : '';
+const cv = (i, s, r = 8, cls = '') => `<div class="cov ${cls}" style="width:${s}px;height:${s}px;border-radius:${cls === 'round' ? '50%' : r + 'px'};background:${COV[i % COV.length]}"></div>`;
+const mos = (ids, s, r = 8) => `<div class="mosaic" style="width:${s}px;height:${s}px;border-radius:${r}px">${ids.map(i => `<div style="background:${COV[i]}"></div>`).join('')}</div>`;
+const camC = c => { const n = parseInt(c); return `hsl(${((n - 1) * 30 + 20) % 360} 70% ${c.endsWith('B') ? 72 : 64}%)`; };
+const db = v => v.toFixed(1).replace('.', ',').replace('-', '−');
+
+// ---------- keretek ----------
+const SIDE = act => `<div class="side"><div class="lg">vela</div>${['Kezdőlap', 'Keresés'].map(t => `<a>${t}</a>`).join('')}<div class="h">ZENETÁR</div>${['Albumok', 'Előadók', 'Dalok', 'Listák', 'Mappák', 'Videók'].map(t => `<a class="${t === act ? 'on' : ''}">${t}</a>`).join('')}<div class="h">LISTÁK</div>${LISTS.slice(0, 4).map(l => `<a>${l[0]}</a>`).join('')}</div>`;
+const MINI = `<div class="mini">${cv(2, 38, 5)}<div><b style="font-size:12.5px">Rozsdás fények</b><div class="mut" style="font-size:11px">Délibáb</div></div><div style="margin:0 auto;display:flex;gap:16px;align-items:center"><span class="mut">⏮</span><div class="play" style="width:32px;height:32px"></div><span class="mut">⏭</span></div><span class="tag hi">24/48</span></div>`;
+const win = (act, body, extra = '') => `<div><div class="cap">Windows</div><div class="win">${SIDE(act)}<div class="main">${extra}<div class="scroll">${body}</div>${MINI}</div></div></div>`;
+const DOCK = act => `<div class="dock">${['Kezdőlap', 'Zenetár', 'Keresés', 'Listák'].map(t => `<span class="${t === act ? 'on' : ''}"><i></i>${t}</span>`).join('')}</div><div class="pmini">${cv(2, 32, 6)}<div style="flex:1"><b>Rozsdás fények</b><div class="mut" style="font-size:10.5px">Délibáb</div></div><div class="play" style="width:30px;height:30px"></div></div>`;
+const phone = (act, body, extra = '') => `<div><div class="cap">Android</div><div class="phone">${extra}<div class="sb"><span>9:41</span><span>▮▮▮ 88%</span></div><div class="scroll" style="top:26px">${body}</div>${DOCK(act)}</div></div>`;
+
+// ---------- előadó: közös részek ----------
+const stats = small => `<div style="display:flex;gap:${small ? 14 : 22}px;margin-top:${small ? 10 : 14}px">${[[ART.albums, 'album'], [ART.tracks, 'szám'], [ART.hours.split(' ')[0] + ' ó', 'hossz'], ['2009–2023', 'évek']].map(([v, k]) => `<div class="kv"><b style="${small ? 'font-size:14px' : ''}">${v}</b><span>${k}</span></div>`).join('')}</div>`;
+const genres = () => `<div style="display:flex;gap:6px;margin-top:10px">${ART.genres.map(g => `<span class="chip">${g}</span>`).join('')}</div>`;
+const actions = small => `<div style="display:flex;gap:10px;align-items:center;margin-top:${small ? 14 : 18}px"><div class="play" style="${small ? 'width:44px;height:44px' : ''}"></div><span class="btn">Keverve</span><span class="btn">Rádió</span>${small ? '' : '<span class="btn" style="padding:0 12px">♡</span><span class="btn" style="padding:0 12px">⋯</span>'}</div>`;
+const topTracks = (n, cols = '22px 34px 1.6fr 1.1fr 70px 46px') => TR.slice(0, n).map((t, i) => `<div class="tr" style="grid-template-columns:${cols}"><span class="mut mono">${i + 1}</span>${cv(t[2], 34, 5)}<div><b>${t[0]}</b><span class="s">${t[8]} lejátszás</span></div><span class="s">${t[1]}</span><span class="tag ${qt(ALB[t[2]][3])}">${ALB[t[2]][4]}</span><span class="mono mut" style="text-align:right">${t[7]}</span></div>`).join('');
+const albumGrid = (n, size, cols) => `<div class="grid" style="grid-template-columns:repeat(${cols},1fr)">${ALB.slice(0, n).map(a => `<div class="al">${cv(a[5], size)}<b>${a[0]}</b><small>${a[1]} · ${a[2]} <span class="tag ${qt(a[3])}">${a[4]}</span></small></div>`).join('')}</div>`;
+
+const E = {
+  E1: { t: 'Borítófény', w: 'Kerek előadókép középen-balra, mögötte a saját színeinek fénye; alatta számok, albumok.', note: '<b>E1 · Borítófény:</b> a kinézet többi oldalához (Most szól, album) illik: a háttér az előadó legújabb borítójának fénye. A fejléc alacsony, így hamar látszanak a dalok. Telefonon a kép középre kerül, a gombok alá.',
+    win: () => win('Előadók', `<div style="display:flex;gap:26px;align-items:flex-end;padding-top:34px;position:relative">${cv(1, 168, 0, 'round')}<div><div class="mut" style="font:600 10.5px var(--mono);letter-spacing:.14em">ELŐADÓ</div><div style="font-size:46px;font-weight:800;letter-spacing:-1.6px;line-height:1.05">${ART.name}</div>${genres()}${stats()}</div></div>${actions()}<div class="h2">Legtöbbet hallgatott <small>Összes dal (84) ›</small></div>${topTracks(5)}<div class="h2">Albumok</div>${albumGrid(5, 120, 5)}`,
+      `<div class="glow" style="left:-60px;top:-80px;width:520px;height:360px;background:${COV[1]}"></div><div class="glow" style="right:-80px;top:-60px;width:380px;height:300px;background:${COV[2]};opacity:.35"></div>`),
+    ph: () => phone('Zenetár', `<div style="text-align:center;padding-top:18px">${'<div style="display:flex;justify-content:center">' + cv(1, 132, 0, 'round') + '</div>'}<div style="font-size:30px;font-weight:800;letter-spacing:-1px;margin-top:12px">${ART.name}</div><div class="mut" style="font-size:11.5px">7 album · 84 szám · indie rock</div></div><div style="display:flex;justify-content:center">${actions(true)}</div><div class="h2" style="font-size:15px">Legtöbbet hallgatott</div>${topTracks(4, '16px 34px 1fr 40px').replace(/<span class="s">[^<]*<\/span><span class="tag[^>]*>[^<]*<\/span>/g, '')}<div class="h2" style="font-size:15px">Albumok</div>${albumGrid(4, 124, 2)}`,
+      `<div class="glow" style="left:-40px;top:-40px;width:360px;height:300px;background:${COV[1]}"></div>`) },
+  E2: { t: 'Teljes kép', w: 'Széles, kifutó fejléckép (az előadó képe vagy a borítók), rajta nagy név; mint a telefonos Most szól.', note: '<b>E2 · Teljes kép:</b> a fejléc kitölti a szélességet és a háttérbe olvad, a név rajta. Látványos, mint a telefonos „D · Teljes kép” lejátszó; ha nincs előadókép, a legújabb borító nagyítva, elmosva. Görgetéskor a fejléc összecsúszik egy sávvá a névvel és a lejátszás gombbal.',
+    win: () => win('Előadók', `<div style="height:250px;margin:0 -28px;position:relative;background:${COV[1]};"><div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,0) 30%,#08080A 100%)"></div><div style="position:absolute;left:28px;bottom:18px"><div class="mut" style="font:600 10.5px var(--mono);letter-spacing:.14em;color:#ddd">ELŐADÓ · 7 ALBUM · 84 SZÁM</div><div style="font-size:64px;font-weight:800;letter-spacing:-2.4px;line-height:1">${ART.name}</div></div></div>${actions()}<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:26px"><div><div class="h2">Legtöbbet hallgatott</div>${topTracks(5, '22px 34px 1fr 60px 40px').replace(/<span class="s">(?!\d)[^<]*<\/span>/g, '')}</div><div><div class="h2">Legújabb</div><div class="panel" style="display:flex;gap:14px;align-items:center">${cv(1, 96)}<div><span class="badge">2023 · ALBUM</span><b style="display:block;font-size:16px;margin-top:6px">Szélcsend</b><div class="mut" style="font-size:11.5px">11 szám · 42 perc</div><span class="tag hi" style="display:inline-block;margin-top:6px">24/96</span></div></div></div></div>`),
+    ph: () => phone('Zenetár', `<div style="height:300px;margin:-26px -16px 0;position:relative;background:${COV[1]}"><div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,10,0) 35%,#08080A 100%)"></div><div style="position:absolute;left:16px;bottom:12px"><div style="font-size:36px;font-weight:800;letter-spacing:-1.2px">${ART.name}</div><div style="font-size:11.5px;color:#ddd">7 album · 84 szám</div></div></div>${actions(true)}<div class="h2" style="font-size:15px">Legtöbbet hallgatott</div>${topTracks(4, '16px 34px 1fr 40px').replace(/<span class="s">[^<]*<\/span><span class="tag[^>]*>[^<]*<\/span>/g, '')}`) },
+  E3: { t: 'Két hasáb', w: 'Balra állandó névjegy (kép, adatok, hangzás), jobbra görgethető tartalom; Windowsra széles képernyőn.', note: '<b>E3 · Két hasáb:</b> a bal hasáb nem görög el: kép, név, gombok, számok, a hangzás-összegzés. Jobbra a dalok és a diszkográfia. A széles Windows-ablakot jól kihasználja; telefonon (és keskeny ablakban) egymás alá kerül, mint az E1.',
+    win: () => win('Előadók', `<div style="display:grid;grid-template-columns:250px 1fr;gap:26px;padding-top:24px"><div class="panel" style="padding:18px;align-self:start">${cv(1, 212, 0, 'round')}<div style="font-size:30px;font-weight:800;letter-spacing:-1px;margin-top:12px">${ART.name}</div>${genres()}${stats(true)}<div style="display:flex;gap:8px;margin-top:14px"><div class="play" style="width:40px;height:40px"></div><span class="btn" style="height:40px">Keverve</span><span class="btn" style="height:40px">Rádió</span></div><div style="margin-top:16px;font-size:11.5px" class="mut">Tempó <b style="color:var(--t1)">98–137</b> · Hangnem <b style="color:${camC('9A')}">9A</b> · <b style="color:var(--t1)">−9,4 dB</b></div></div><div><div class="h2" style="margin-top:0">Legtöbbet hallgatott</div>${topTracks(4, '22px 34px 1fr 1fr 60px 40px')}<div class="h2">Albumok</div>${albumGrid(4, 118, 4)}</div></div>`,
+      `<div class="glow" style="left:-60px;top:-40px;width:420px;height:420px;background:${COV[1]};opacity:.4"></div>`),
+    ph: () => E.E1.ph() },
+};
+const D = {
+  D1: { t: 'Rács típusonként', w: 'Albumok, EP-k, kislemezek, élő felvételek külön sorban, szűrő csíkkal.',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div style="display:flex;gap:10px;align-items:center"><div class="h2" style="margin:0">Diszkográfia</div><div class="seg" style="margin-left:14px"><span class="on">Albumok 5</span><span>EP 1</span><span>Kislemezek 1</span><span>Élő 1</span></div><span class="mut" style="margin-left:auto;font-size:11.5px">Legújabb elöl ▾</span></div><div style="margin-top:14px">${albumGrid(5, 128, 5)}</div><div class="h2">EP-k és kislemezek</div>${`<div class="grid" style="grid-template-columns:repeat(5,1fr)">${ALB.slice(5).map(a => `<div class="al">${cv(a[5], 128)}<b>${a[0]}</b><small>${a[1]} · ${a[2]}</small></div>`).join('')}</div>`}</div>`),
+    ph: () => phone('Zenetár', `<div class="h2" style="font-size:15px;margin-top:8px">Diszkográfia</div><div class="seg" style="font-size:10px"><span class="on">Albumok</span><span>EP</span><span>Kislemez</span><span>Élő</span></div><div style="margin-top:12px">${albumGrid(6, 124, 2)}</div>`) },
+  D2: { t: 'Idővonal', w: 'Évek szerint egy függőleges idővonalon, a kiadás típusával és minőségével.',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div class="h2" style="margin-top:0">Diszkográfia <small>2009 – 2023</small></div><div class="tl">${[...ALB].sort((a, b) => b[1] - a[1]).slice(0, 6).map(a => `<div class="y">${a[1]}</div><div style="display:flex;gap:14px;align-items:center">${cv(a[5], 64)}<div><b style="font-size:14px">${a[0]}</b><div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span class="badge">${a[2].toUpperCase()}</span><span class="tag ${qt(a[3])}">${a[4]}</span><span class="mut" style="font-size:11px">${8 + a[5]} szám</span></div></div></div>`).join('')}</div></div>`),
+    ph: () => phone('Zenetár', `<div class="h2" style="font-size:15px;margin-top:8px">Diszkográfia</div><div class="tl">${[...ALB].sort((a, b) => b[1] - a[1]).slice(0, 5).map(a => `<div class="y">${a[1]}</div><div style="display:flex;gap:10px;align-items:center">${cv(a[5], 52)}<div><b style="font-size:13px">${a[0]}</b><div style="display:flex;gap:5px;margin-top:3px"><span class="badge">${a[2].toUpperCase()}</span><span class="tag ${qt(a[3])}">${a[4]}</span></div></div></div>`).join('')}</div>`) },
+  D3: { t: 'Vízszintes sávok', w: 'Típusonként egy-egy vízszintesen görgethető sáv (mint a Kezdőlapon).',
+    win: () => win('Előadók', `<div style="padding-top:20px">${[['Albumok', ALB.slice(0, 5)], ['EP-k és kislemezek', ALB.slice(5, 8).concat(ALB.slice(0, 2))], ['Élő felvételek', [ALB[6]]]].map(([h, l]) => `<div class="h2">${h} <small>Összes ›</small></div><div style="display:flex;gap:16px;overflow:hidden">${l.map(a => `<div class="al" style="width:140px;flex:none">${cv(a[5], 140)}<b>${a[0]}</b><small>${a[1]}</small></div>`).join('')}</div>`).join('')}</div>`),
+    ph: () => phone('Zenetár', `${[['Albumok', ALB.slice(0, 4)], ['EP-k és kislemezek', ALB.slice(5, 8)], ['Élő', [ALB[6]]]].map(([h, l]) => `<div class="h2" style="font-size:15px">${h}</div><div style="display:flex;gap:12px;overflow:hidden">${l.map(a => `<div class="al" style="width:120px;flex:none">${cv(a[5], 120)}<b>${a[0]}</b><small>${a[1]}</small></div>`).join('')}</div>`).join('')}`) },
+};
+const trFull = (rows, ph) => rows.map((t, i) => ph ? `<div class="tr" style="grid-template-columns:34px 1fr auto"><div>${cv(t[2], 34, 5)}</div><div><b>${t[0]}</b><span class="s">${t[1]} · ${t[3]} BPM · ${t[5]}</span></div><span class="mono mut">${t[7]}</span></div>` :
+  `<div class="tr" style="grid-template-columns:22px 34px 1.5fr 1fr 76px 104px 82px 66px 40px"><span class="mut mono">${i + 1}</span>${cv(t[2], 34, 5)}<div><b>${t[0]}</b></div><span class="s">${t[1]}</span><span class="chip">${t[3]} BPM</span><span class="chip"><b style="display:inline;color:${camC(t[4])};font-size:11px">${t[4]}</b> ${t[5]}</span><span class="chip">${db(t[6])} dB</span><span class="tag ${qt(ALB[t[2]][3])}">${ALB[t[2]][4]}</span><span class="mono mut" style="text-align:right">${t[7]}</span></div>`).join('');
+const S = {
+  S1: { t: 'Top 5 + „Összes dal”', w: 'Az 5 legtöbbet hallgatott szám; egy gombbal kinyílik az összes (a rendezhető számlistával).',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div class="h2" style="margin-top:0">Legtöbbet hallgatott</div>${topTracks(5)}<div style="margin-top:10px"><span class="btn">Mind a 84 dal ›</span></div></div>`),
+    ph: () => phone('Zenetár', `<div class="h2" style="font-size:15px;margin-top:8px">Legtöbbet hallgatott</div>${trFull(TR.slice(0, 5), 1)}<div style="margin-top:10px"><span class="btn">Mind a 84 dal ›</span></div>`) },
+  S2: { t: 'Összes dal, rendezhetően', w: 'Az előadó minden száma a számlistában (BPM, hangnem, hangosság oszlopokkal, rendezhető fejjel).',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div class="h2" style="margin-top:0">Dalok <small>84 szám</small></div><div class="tr" style="grid-template-columns:22px 34px 1.5fr 1fr 76px 104px 82px 66px 40px;height:30px;font:600 9.5px var(--mono);letter-spacing:.12em;color:var(--t3)"><span>#</span><span></span><span>CÍM</span><span>ALBUM</span><span style="color:var(--t1)">BPM <b style="color:var(--coral)">↓</b></span><span>HANGNEM</span><span>HANGOSSÁG</span><span>FORMÁTUM</span><span>IDŐ</span></div>${trFull([...TR].sort((a, b) => b[3] - a[3]))}</div>`),
+    ph: () => phone('Zenetár', `<div class="h2" style="font-size:15px;margin-top:8px">Dalok <small>Rendezés: BPM ↓</small></div>${trFull([...TR].sort((a, b) => b[3] - a[3]), 1)}`) },
+  S3: { t: 'Fülek', w: 'Fülek az oldal tetején: Áttekintés · Dalok · Albumok · Hangzás; a „Dalok” fül a teljes rendezhető lista.',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div style="display:flex;gap:22px;border-bottom:1px solid var(--b2);font-size:13px">${['Áttekintés', 'Dalok', 'Albumok', 'Hangzás'].map((t, i) => `<span style="padding:8px 0;${i === 1 ? 'border-bottom:2px solid var(--coral);color:var(--t1)' : 'color:var(--t2)'}">${t}</span>`).join('')}</div><div style="margin-top:12px">${trFull(TR)}</div></div>`),
+    ph: () => phone('Zenetár', `<div style="display:flex;gap:16px;border-bottom:1px solid var(--b2);font-size:12px;margin-top:6px">${['Áttekintés', 'Dalok', 'Albumok', 'Hangzás'].map((t, i) => `<span style="padding:7px 0;${i === 1 ? 'border-bottom:2px solid var(--coral);color:var(--t1)' : 'color:var(--t2)'}">${t}</span>`).join('')}</div>${trFull(TR, 1)}`) },
+};
+const sound = ph => `<div class="panel" style="display:grid;grid-template-columns:${ph ? '1fr 1fr' : 'repeat(4,1fr)'};gap:16px"><div><div class="kv"><span>Tempó</span><b>98–137 BPM</b></div><div style="display:flex;gap:2px;align-items:flex-end;height:34px;margin-top:8px">${[3, 5, 9, 14, 11, 7, 4, 2].map(h => `<i style="flex:1;height:${h * 2.3}px;background:var(--spec);border-radius:2px;opacity:.85"></i>`).join('')}</div></div><div><div class="kv"><span>Leggyakoribb hangnem</span><b><span style="color:${camC('9A')}">9A</span> e-moll</b></div><div style="display:flex;gap:4px;margin-top:10px">${['9A', '10B', '8B', '4A'].map(k => `<span class="chip" style="color:${camC(k)}">${k}</span>`).join('')}</div></div><div><div class="kv"><span>Hangosság</span><b>−9,4 dB</b></div><div class="bar" style="margin-top:12px"><i style="width:68%"></i></div><div class="mut" style="font-size:10.5px;margin-top:4px">halkabb ← → hangosabb</div></div><div><div class="kv"><span>Hangulat</span><b>energikus</b></div><div style="display:flex;gap:4px;margin-top:10px;flex-wrap:wrap"><span class="chip">borongós</span><span class="chip">táncolható</span></div></div></div>`;
+const H = {
+  H1: { t: 'Hangzás-kártya', w: 'Egy panel négy adattal (tempó-eloszlás, hangnemek, hangosság, hangulat).',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div class="h2" style="margin-top:0">Hangzás <small>84 elemzett szám alapján</small></div>${sound()}<div class="h2">Albumok</div>${albumGrid(5, 110, 5)}</div>`),
+    ph: () => phone('Zenetár', `<div class="h2" style="font-size:15px;margin-top:8px">Hangzás</div>${sound(1)}`) },
+  H2: { t: 'Csak címkék', w: 'A fejlécben, a név alatt egy sor: „98–137 BPM · 9A e-moll · −9,4 dB · energikus”.',
+    win: () => win('Előadók', `<div style="padding-top:34px;display:flex;gap:22px;align-items:flex-end">${cv(1, 130, 0, 'round')}<div><div style="font-size:42px;font-weight:800;letter-spacing:-1.4px">${ART.name}</div><div style="display:flex;gap:6px;margin-top:8px"><span class="chip">98–137 BPM</span><span class="chip"><b style="color:${camC('9A')}">9A</b> e-moll</span><span class="chip">−9,4 dB</span><span class="chip">energikus</span></div></div></div>`),
+    ph: () => phone('Zenetár', `<div style="text-align:center;padding-top:20px"><div style="display:flex;justify-content:center">${cv(1, 120, 0, 'round')}</div><div style="font-size:28px;font-weight:800;margin-top:10px">${ART.name}</div><div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:8px"><span class="chip">98–137 BPM</span><span class="chip">9A e-moll</span><span class="chip">−9,4 dB</span></div></div>`) },
+  H3: { t: 'Nincs', w: 'Az előadó oldalon nem jelenik meg; az elemzés adatai csak a számoknál.',
+    win: () => win('Előadók', `<div style="padding:60px 0;color:var(--t3);text-align:center">Nincs hangzás-rész – az elemzés csak a számlista oszlopaiban látszik.</div>`), ph: () => '' },
+};
+const K = {
+  K1: { t: 'Kerek képek sávja', w: 'Az oldal alján hasonló előadók kerek képpel, egymás mellett.',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div class="h2" style="margin-top:0">Hasonló előadók a zenetáradban</div><div style="display:flex;gap:22px">${REL.map(r => `<div style="width:112px;text-align:center">${cv(r[1], 112, 0, 'round')}<b style="display:block;font-size:12.5px;margin-top:8px">${r[0]}</b><small class="mut">${r[2]} egyezés</small></div>`).join('')}</div></div>`),
+    ph: () => phone('Zenetár', `<div class="h2" style="font-size:15px;margin-top:8px">Hasonló előadók</div><div style="display:flex;gap:14px;overflow:hidden">${REL.map(r => `<div style="width:84px;flex:none;text-align:center">${cv(r[1], 84, 0, 'round')}<b style="display:block;font-size:11px;margin-top:6px">${r[0]}</b></div>`).join('')}</div>`) },
+  K2: { t: 'Lista az okkal', w: 'Sorokban, mellettük miért hasonló („közös műfaj: post-punk”, „hasonló tempó”), és egy rádió gomb.',
+    win: () => win('Előadók', `<div style="padding-top:20px"><div class="h2" style="margin-top:0">Hasonló előadók</div>${REL.slice(0, 5).map(r => `<div class="tr" style="grid-template-columns:40px 1fr 1fr 90px;height:52px">${cv(r[1], 40, 0, 'round')}<b>${r[0]}</b><span class="s">közös műfaj: post-punk · hasonló tempó</span><span class="btn" style="height:28px;font-size:11px">Rádió</span></div>`).join('')}</div>`),
+    ph: () => phone('Zenetár', `<div class="h2" style="font-size:15px;margin-top:8px">Hasonló előadók</div>${REL.slice(0, 5).map(r => `<div class="tr" style="grid-template-columns:40px 1fr;height:52px">${cv(r[1], 40, 0, 'round')}<div><b>${r[0]}</b><span class="s">közös műfaj · ${r[2]}</span></div></div>`).join('')}`) },
+  K3: { t: 'Nincs', w: 'Nem kell; a „Rádió” gomb úgyis hasonló zenét játszik.', win: () => win('Előadók', `<div style="padding:60px 0;color:var(--t3);text-align:center">Nincs kapcsolódó előadók rész.</div>`), ph: () => '' },
+};
+
+// ---------- listák ----------
+const listCard = (l, s) => `<div class="al">${mos(l[3], s)}<b>${l[0]}</b><small>${l[1]} szám · ${l[2].replace(/ perc/, ' p')}</small></div>`;
+const mixCard = (m, s) => `<div class="al"><div style="width:${s}px;height:${s}px;border-radius:8px;position:relative;overflow:hidden;background:${COV[m[2][0]]}"><div style="position:absolute;inset:0;background:${COV[m[2][1]]};clip-path:polygon(55% 0,100% 0,100% 100%,25% 100%)"></div><div style="position:absolute;left:10px;bottom:8px;font-weight:800;font-size:${s > 120 ? 17 : 13}px;text-shadow:0 2px 8px rgba(0,0,0,.5)">${m[0]}</div></div><b>${m[0]}</b><small>${m[1]}</small></div>`;
+const heart = s => `<div style="width:${s}px;height:${s}px;border-radius:8px;background:linear-gradient(135deg,#EC6F9B,#A78BFA);display:grid;place-items:center;font-size:${s / 3}px">♥</div>`;
+const L = {
+  L1: { t: 'Rács, mixekkel felül', w: 'Felül „Neked készült” sáv (napi mixek, rádió), alatta a saját listák rácsban mozaik-borítóval.', note: '<b>L1 · Rács:</b> a Kezdőlaphoz hasonló: a mixek nagy, színes kártyák, a saját listák a számaik borítóiból kirakott mozaikkal. Rendezés: legutóbb módosított, név, számok száma. Jobb klikk / hosszú nyomás: átnevezés, törlés, lejátszás, keverve.',
+    win: () => win('Listák', `<div style="padding-top:22px;display:flex;align-items:center"><div style="font-size:30px;font-weight:800;letter-spacing:-.8px">Listák</div><span class="btn pr" style="margin-left:auto">+ Új lista</span></div><div class="h2">Neked készült <small>naponta frissül</small></div><div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="al">${heart(132)}<b>Kedvenc dalok</b><small>214 szám · automatikus</small></div>${MIX.map(m => mixCard(m, 132)).join('')}</div><div class="h2">Saját listák <small>Legutóbb módosított ▾</small></div><div class="grid" style="grid-template-columns:repeat(6,1fr)">${LISTS.map(l => listCard(l, 110)).join('')}</div>`),
+    ph: () => phone('Listák', `<div style="display:flex;align-items:center;padding-top:8px"><div style="font-size:26px;font-weight:800">Listák</div><span class="btn" style="margin-left:auto;height:30px">+ Új</span></div><div class="h2" style="font-size:15px">Neked készült</div><div style="display:flex;gap:12px;overflow:hidden">${heart(118).replace('<div', '<div class="al"><div').replace('</div>', '</div><b>Kedvencek</b></div>')}${MIX.slice(0, 2).map(m => `<div style="flex:none">${mixCard(m, 118)}</div>`).join('')}</div><div class="h2" style="font-size:15px">Saját listák</div><div class="grid" style="grid-template-columns:1fr 1fr">${LISTS.slice(0, 4).map(l => listCard(l, 124)).join('')}</div>`) },
+  L2: { t: 'Sorok, részletekkel', w: 'Egy lista soronként: mozaik, név, számok, hossz, minőség-összegzés, utoljára módosítva; rendezhető fejjel.', note: '<b>L2 · Sorok:</b> sok listánál gyorsabb áttekinteni: minden sorban látszik a hossz, a hi-res arány és mikor módosult. Az oszlopfejre kattintva rendez (növekvő → csökkenő → alap), mint a számlistákban. A mixek és a kedvencek egy kis sávban felül.',
+    win: () => win('Listák', `<div style="padding-top:22px;display:flex;align-items:center"><div style="font-size:30px;font-weight:800;letter-spacing:-.8px">Listák</div><span class="btn" style="margin-left:18px;height:30px">Kedvencek · 214</span><span class="btn" style="margin-left:8px;height:30px">Napi mixek · 3</span><span class="btn pr" style="margin-left:auto">+ Új lista</span></div><div class="tr" style="margin-top:20px;grid-template-columns:52px 1.6fr 70px 100px 130px 110px;height:30px;font:600 9.5px var(--mono);letter-spacing:.12em;color:var(--t3)"><span></span><span>NÉV</span><span>SZÁM</span><span>HOSSZ</span><span>MINŐSÉG</span><span style="color:var(--t1)">MÓDOSÍTVA <b style="color:var(--coral)">↓</b></span></div>${LISTS.map((l, i) => `<div class="tr" style="grid-template-columns:52px 1.6fr 70px 100px 130px 110px;height:60px">${mos(l[3], 46, 6)}<div><b>${l[0]}</b><span class="s">${['Délibáb, Vörös Hold, Pára', 'Nordlicht Kvartett, Kódex', 'vegyes', 'Vörös Hold, Lidia Mare', 'Pára, Ezüstfenyő', 'vegyes'][i]}</span></div><span class="mono s">${l[1]}</span><span class="mono s">${l[2].replace(' óra ', ':').replace(' perc', '')}</span><div><div class="bar"><i style="width:${[62, 30, 100, 45, 20, 55][i]}%"></i></div><span class="s" style="font-size:10.5px">${[62, 30, 100, 45, 20, 55][i]}% hi-res</span></div><span class="s">${l[5]}</span></div>`).join('')}`),
+    ph: () => phone('Listák', `<div style="font-size:26px;font-weight:800;padding-top:8px">Listák</div><div style="display:flex;gap:6px;margin-top:10px"><span class="chip">Kedvencek</span><span class="chip">Napi mixek</span><span class="chip">Rádió</span></div>${LISTS.map(l => `<div class="tr" style="grid-template-columns:48px 1fr;height:62px">${mos(l[3], 46, 6)}<div><b>${l[0]}</b><span class="s">${l[1]} szám · ${l[2]}</span></div></div>`).join('')}`) },
+  L3: { t: 'Lista + részlet', w: 'Windowson kétpaneles: balra a listák, jobbra a kiválasztott tartalma; telefonon a lista, koppintásra a részlet.', note: '<b>L3 · Lista + részlet:</b> listák közti gyors váltás oldalváltás nélkül; húzással szám rakható egyik listából a másikba (a bal panelre ejtve). Telefonon ugyanaz, mint L2 (egy oszlop, koppintásra nyílik).',
+    win: () => win('Listák', `<div style="display:grid;grid-template-columns:240px 1fr;gap:22px;padding-top:22px;height:100%"><div class="panel" style="padding:8px;align-self:start">${[['♥', 'Kedvenc dalok', '214 szám'], ...MIX.slice(0, 2).map(m => ['◐', m[0], 'mix']), ...LISTS.map(l => [l, l[0], l[1] + ' szám'])].map((r, i) => `<div style="display:flex;gap:10px;align-items:center;padding:6px;border-radius:8px;${i === 3 ? 'background:rgba(255,255,255,.08)' : ''}">${typeof r[0] === 'string' ? `<div style="width:34px;height:34px;border-radius:6px;background:${i ? COV[i] : 'linear-gradient(135deg,#EC6F9B,#A78BFA)'};display:grid;place-items:center">${i ? '' : '♥'}</div>` : mos(r[0][3], 34, 6)}<div><b style="font-size:12.5px">${r[1]}</b><div class="mut" style="font-size:10.5px">${r[2]}</div></div></div>`).join('')}<div style="padding:8px 6px 4px"><span class="btn" style="width:100%;justify-content:center;height:30px">+ Új lista</span></div></div><div><div style="display:flex;gap:18px;align-items:flex-end">${mos(LISTS[0][3], 130)}<div><div class="mut" style="font:600 10px var(--mono);letter-spacing:.14em">LEJÁTSZÁSI LISTA</div><div style="font-size:34px;font-weight:800;letter-spacing:-1px">${LISTS[0][0]}</div><div class="mut" style="font-size:12px">24 szám · 1 óra 32 perc · átlag 132 BPM</div></div></div>${actions()}<div style="margin-top:6px">${trFull(TR.slice(0, 5))}</div></div></div>`),
+    ph: () => L.L2.ph() },
+};
+const F = {
+  F1: { t: 'Mozaik', w: 'A lista első négy különböző borítója 2×2-ben; egyszámos listánál egy borító.',
+    win: () => win('Listák', `<div style="padding-top:30px;display:flex;gap:24px;align-items:flex-end">${mos(LISTS[2][3], 190, 10)}<div><div class="mut" style="font:600 10.5px var(--mono);letter-spacing:.14em">LEJÁTSZÁSI LISTA</div><div style="font-size:44px;font-weight:800;letter-spacing:-1.5px">${LISTS[2][0]}</div><div class="mut">63 szám · 4 óra 12 perc · <span class="tag hi">100% hi-res</span></div></div></div>${actions()}<div style="margin-top:6px">${trFull(TR.slice(0, 4))}</div>`, `<div class="glow" style="left:-40px;top:-60px;width:480px;height:320px;background:${COV[3]}"></div>`),
+    ph: () => phone('Listák', `<div style="display:flex;justify-content:center;padding-top:14px">${mos(LISTS[2][3], 190, 10)}</div><div style="font-size:24px;font-weight:800;margin-top:12px">${LISTS[2][0]}</div><div class="mut" style="font-size:11.5px">63 szám · 4 óra 12 perc</div>${actions(true)}${trFull(TR.slice(0, 4), 1)}`) },
+  F2: { t: 'Saját kép vagy szín', w: 'Mozaik az alap, de a ⋯ menüben saját kép tölthető fel, vagy színátmenet választható a névvel.',
+    win: () => win('Listák', `<div style="padding-top:30px;display:flex;gap:24px;align-items:flex-end"><div style="width:190px;height:190px;border-radius:10px;background:linear-gradient(135deg,#F0C46A,#EC6F9B,#A78BFA);display:flex;align-items:flex-end;padding:14px;font-size:24px;font-weight:800;letter-spacing:-.6px;line-height:1.05;position:relative">Esti<br>futás<span style="position:absolute;right:10px;top:10px" class="chip">✎ Borító</span></div><div><div class="mut" style="font:600 10.5px var(--mono);letter-spacing:.14em">LEJÁTSZÁSI LISTA</div><div style="font-size:44px;font-weight:800;letter-spacing:-1.5px">Esti futás</div><div class="mut">Tempós számok kocogáshoz · 24 szám · 1 óra 32 perc</div></div></div>${actions()}<div class="ctx" style="left:430px;top:150px"><div>Lejátszás</div><div>Keverve</div><div class="sep"></div><div>Átnevezés…</div><div>Leírás szerkesztése…</div><div><b>Borító: kép feltöltése…</b></div><div><b>Borító: színátmenet</b></div><div>Borító: mozaik (alap)</div><div class="sep"></div><div style="color:#FCA5A5">Lista törlése…</div></div>`),
+    ph: () => phone('Listák', `<div style="display:flex;justify-content:center;padding-top:14px"><div style="width:190px;height:190px;border-radius:10px;background:linear-gradient(135deg,#F0C46A,#EC6F9B,#A78BFA);display:flex;align-items:flex-end;padding:12px;font-size:22px;font-weight:800">Esti futás</div></div><div style="font-size:24px;font-weight:800;margin-top:12px">Esti futás</div><div class="mut" style="font-size:11.5px">Tempós számok kocogáshoz</div>${actions(true)}`) },
+};
+const U = {
+  U1: { t: 'Menüből és húzással', w: 'Jobb klikk / hosszú nyomás: „Hozzáadás listához ›” almenü a legutóbbi listákkal és „Új lista…”; Windowson húzással is a bal oldali listára.',
+    win: () => win('Dalok', `<div style="padding-top:24px">${trFull(TR.slice(0, 6))}</div><div class="ctx" style="left:240px;top:120px"><div>Lejátszás</div><div>Következőként</div><div>A sor végére</div><div class="sep"></div><div><b>Hozzáadás listához ›</b></div><div class="sep"></div><div>Ugrás az albumhoz</div><div>Ugrás az előadóhoz</div></div><div class="ctx" style="left:432px;top:178px"><div>+ Új lista…</div><div class="sep"></div>${LISTS.slice(0, 5).map(l => `<div>${l[0]}</div>`).join('')}</div>`),
+    ph: () => phone('Zenetár', `${trFull(TR.slice(0, 4), 1)}<div style="position:absolute;left:0;right:0;bottom:0;top:250px;background:#16161A;border-radius:20px 20px 0 0;padding:14px 16px;z-index:9"><div style="width:36px;height:4px;border-radius:2px;background:#3a3a40;margin:0 auto 12px"></div><b>Hozzáadás listához</b><div class="tr" style="grid-template-columns:40px 1fr;height:50px;margin-top:6px"><div style="width:40px;height:40px;border-radius:8px;border:1.5px dashed var(--t3);display:grid;place-items:center">+</div><b>Új lista</b></div>${LISTS.slice(0, 4).map(l => `<div class="tr" style="grid-template-columns:40px 1fr;height:50px">${mos(l[3], 40, 6)}<div><b>${l[0]}</b><span class="s">${l[1]} szám</span></div></div>`).join('')}</div>`) },
+  U2: { t: 'Kijelölés több számra', w: 'Mint U1, plusz Ctrl/Shift kattintással (telefonon hosszú nyomás után koppintással) több szám jelölhető ki, és egyszerre adható listához.',
+    win: () => win('Dalok', `<div style="padding-top:24px"><div class="panel" style="display:flex;align-items:center;gap:12px;padding:8px 14px;margin-bottom:10px;border-color:rgba(245,144,107,.5)"><b>3 szám kijelölve</b><span class="btn" style="height:28px;margin-left:auto">Hozzáadás listához</span><span class="btn" style="height:28px">A sor végére</span><span class="btn" style="height:28px">✕</span></div>${trFull(TR.slice(0, 6)).replace(/<div class="tr"/g, (m, o) => m).split('<div class="tr"').map((r, i) => i && i <= 3 && i !== 2 ? '<div class="tr" style="background:rgba(245,144,107,.12)!important"' + r.replace(/^ style="[^"]*"/, m => m.replace('style="', 'style="background:rgba(245,144,107,.12);')) : (i ? '<div class="tr"' + r : r)).join('')}</div>`),
+    ph: () => phone('Zenetár', `<div class="panel" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin:8px 0"><b style="font-size:12px">2 kijelölve</b><span class="btn" style="height:26px;margin-left:auto;font-size:11px">+ Listához</span></div>${trFull(TR.slice(0, 5), 1)}`) },
+};
+
+const groups = { E, D, S, H, K, L, F, U };
+const chosen = { E: 'E1', D: 'D1', S: 'S1', H: 'H1', K: 'K1', L: 'L1', F: 'F1', U: 'U1' };
+function render(g) {
+  const set = groups[g], k = chosen[g];
+  document.querySelector(`[data-group="${g}"]`).innerHTML = Object.entries(set).map(([id, v]) => `<button class="pick ${id === k ? 'on' : ''}" data-g="${g}" data-k="${id}"><span class="tp"><span class="let">${id}</span><b>${v.t}</b></span><span class="w">${v.w}</span></button>`).join('');
+  document.getElementById(`${g}-stage`).innerHTML = set[k].win() + set[k].ph();
+  const n = document.getElementById(`${g}-note`);
+  if (n) n.innerHTML = set[k].note || '';
+}
+document.addEventListener('click', e => { const b = e.target.closest('.pick'); if (!b) return; chosen[b.dataset.g] = b.dataset.k; render(b.dataset.g); });
+Object.keys(groups).forEach(render);
+
+// állapotok
+document.getElementById('Z-stage').innerHTML =
+  win('Listák', `<div style="height:440px;display:grid;place-items:center;text-align:center"><div><div style="display:flex;justify-content:center;gap:6px">${[0, 3, 5].map(i => `<div style="width:44px;height:44px;border-radius:8px;background:${COV[i]};opacity:.5"></div>`).join('')}</div><div style="font-size:20px;font-weight:700;margin-top:14px">Még nincs saját listád</div><div class="mut" style="max-width:320px;margin:6px auto 14px">Készíts egyet, vagy jobb kattintással adj hozzá számot egy új listához. A napi mixek és a kedvencek maguktól jönnek.</div><span class="btn pr">+ Új lista</span></div></div>`) +
+  phone('Zenetár', `<div style="text-align:center;padding-top:30px"><div style="display:flex;justify-content:center"><div style="width:120px;height:120px;border-radius:50%;background:#16161A;display:grid;place-items:center;font-size:34px;color:var(--t3)">♪</div></div><div style="font-size:24px;font-weight:800;margin-top:12px">Pára</div><div class="mut" style="font-size:11.5px">1 album · 9 szám</div><div class="panel" style="margin-top:18px;text-align:left;font-size:11.5px"><b>Még nincs elemezve</b><div class="mut">A hangzás-összegzés az elemzés után jelenik meg (Admin › Zeneelemzés).</div></div><div class="panel" style="margin-top:10px;text-align:left;font-size:11.5px;border-color:rgba(251,191,119,.4)"><b style="color:#FBBF77">Nem elérhető a szerver</b><div class="mut">A letöltött számok szólnak; a többi újrakapcsolódáskor.</div></div></div>`);
+</script>
+</body>
+</html>

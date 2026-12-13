@@ -27,7 +27,7 @@ pub struct PlaylistSummary {
     pub description: Option<String>,
     pub track_count: i64,
     pub duration_ms: i64,
-    /// Az első (legfeljebb) négy különböző borító a mozaikhoz.
+    /// Az első (legfeljebb) 32 különböző borító a mozaikhoz (a lista sorrendjében).
     pub covers: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -144,6 +144,8 @@ async fn summaries(pool: &PgPool, user_id: i64, id: Option<i64>, contains: Optio
     )
     .fetch_all(pool)
     .await?;
+    let ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
+    let mut covers = mosaic_covers(pool, &ids).await?;
     Ok(rows
         .into_iter()
         .map(|r| PlaylistSummary {
@@ -152,12 +154,36 @@ async fn summaries(pool: &PgPool, user_id: i64, id: Option<i64>, contains: Optio
             description: r.description,
             track_count: r.track_count,
             duration_ms: r.duration_ms,
-            covers: r.covers,
+            covers: covers.remove(&r.id).unwrap_or(r.covers),
             created_at: r.created_at,
             updated_at: r.updated_at,
             contains_track: r.contains,
         })
         .collect())
+}
+
+/// A mozaik borítói listánként: az első legfeljebb 32 különböző borító a lista sorrendjében.
+async fn mosaic_covers(pool: &PgPool, ids: &[i64]) -> sqlx::Result<std::collections::HashMap<i64, Vec<String>>> {
+    let mut out = std::collections::HashMap::new();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    let rows: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT playlist_id, cover FROM (
+             SELECT playlist_id, cover, row_number() OVER (PARTITION BY playlist_id ORDER BY pos) AS n, pos
+             FROM (SELECT i.playlist_id, v.cover_hash AS cover, min(i.position) AS pos
+                   FROM playlist_items i JOIN tracks t ON t.id = i.track_id JOIN album_versions v ON v.id = t.version_id
+                   WHERE i.playlist_id = ANY($1) AND v.cover_hash IS NOT NULL
+                   GROUP BY i.playlist_id, v.cover_hash) x
+         ) y WHERE n <= 32 ORDER BY playlist_id, pos",
+    )
+    .bind(ids)
+    .fetch_all(pool)
+    .await?;
+    for (id, cover) in rows {
+        out.entry(id).or_insert_with(Vec::new).push(cover);
+    }
+    Ok(out)
 }
 
 async fn summary(pool: &PgPool, user_id: i64, id: i64) -> ApiResult<PlaylistSummary> {

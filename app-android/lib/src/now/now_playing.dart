@@ -1,9 +1,11 @@
-/// Most szól (S2): elmosott borító a háttérben; „Lejátszás innen”; nagy borító; cím, előadó,
-/// szív; üvegpanelen a tekerősáv és a minőség („DSD128 · bit-perfect”); vezérlők; alul a
-/// kimenet és a sor.
+/// Most szól (D · Teljes kép): a borító kitölti a képernyő felső részét, alján a cím és az
+/// előadó; minőségcímkék (J4); hullámformás idősáv (H2); vezérlők fehér lejátszógombbal, töltés
+/// közben színes gyűrűvel (V1); alul lebegő dokk: kimenet, dalszöveg, sor, Connect (D2).
 library;
 
 import 'dart:ui';
+
+import 'package:flutter/physics.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,7 +60,15 @@ class NowPlayingRoute extends PageRoute<void> {
         builder: (context, child) {
           final t = animation.value;
           final v = linear ? t : (animation.status == AnimationStatus.reverse ? Curves.easeInCubic : Curves.easeOutCubic).transform(t);
-          return FractionalTranslation(translation: Offset(0, 1 - v), child: child);
+          if (!linear) return FractionalTranslation(translation: Offset(0, 1 - v), child: child);
+          // Z3 · Lap rugóval: húzás közben lapként követi az ujjat, a sarkai lekerekednek; nem
+          // kicsinyedik (a borító éles marad). A rugós visszaugrás túllőhet (v > 1), ezt a lap
+          // nem mutatja.
+          final pulled = (1 - v).clamp(0.0, 1.0);
+          return FractionalTranslation(
+            translation: Offset(0, 1 - v.clamp(0.0, 1.0)),
+            child: ClipRRect(borderRadius: BorderRadius.vertical(top: Radius.circular(32 * (pulled * 6).clamp(0.0, 1.0))), child: child),
+          );
         },
       );
 }
@@ -77,8 +87,10 @@ class _NowDrag {
     if (height > 0) route.drag.value -= dy / height;
   }
 
-  /// Elengedéskor: a sebesség (lefelé pozitív, px/s) és a helyzet dönt, nyitva marad-e.
-  void end(double velocity) {
+  /// Elengedéskor: a sebesség (lefelé pozitív, px/s) és a helyzet dönt, nyitva marad-e. Bezár,
+  /// ha a képernyő negyedénél tovább húzták, vagy lefelé pöccintették; különben rugósan
+  /// visszaugrik (Z3).
+  void end(double velocity, [double height = 0]) {
     if (!route.isActive) {
       // Közben máshová navigáltak, az útvonal már nincs a navigátorban: nincs mit bezárni.
       route.linear = false;
@@ -87,21 +99,31 @@ class _NowDrag {
     }
     final c = route.drag;
     // Ha közben más került fölé, nem zárunk (a pop azt a másikat zárná be): visszaáll.
-    final open = !route.isCurrent || !(velocity > 500 || (velocity >= -500 && c.value < 0.7));
+    final open = !route.isCurrent || !(velocity > 500 || (velocity >= -500 && c.value < 0.75));
     final from = c.value;
+    void done() {
+      route.linear = false;
+      navigator.didStopUserGesture();
+    }
+
     if (open) {
-      c.animateTo(1, duration: Duration(milliseconds: (340 * (1 - from)).clamp(120, 340).round()), curve: Curves.easeOutCubic);
+      final still = MediaQuery.maybeDisableAnimationsOf(navigator.context) ?? false;
+      final back = still || height <= 0
+          ? c.animateTo(1, duration: Duration(milliseconds: (340 * (1 - from)).clamp(120, 340).round()), curve: Curves.easeOutCubic)
+          // Rugó: a „Visszafogott” tempóhoz illő, enyhe túllövéssel.
+          : c.animateWith(SpringSimulation(const SpringDescription(mass: 1, stiffness: 420, damping: 30), from, 1, -velocity / height));
+      back.whenCompleteOrCancel(() {
+        // A rugó a tűrésen belül áll meg: pontosan a helyére tesszük.
+        if (route.isActive && !c.isAnimating && c.value != 1) c.value = 1;
+        done();
+      });
+      return;
     } else {
       navigator.pop();
       if (from > 0 && c.status != AnimationStatus.dismissed) {
         c.animateBack(0, duration: Duration(milliseconds: (300 * from).clamp(120, 300).round()), curve: Curves.easeOutCubic);
       }
     }
-    void done() {
-      route.linear = false;
-      navigator.didStopUserGesture();
-    }
-
     if (c.isAnimating) {
       late final AnimationStatusListener listener;
       listener = (status) {
@@ -172,7 +194,7 @@ class _NowPlayingDragAreaState extends State<NowPlayingDragArea> with SingleTick
   }
 
   void _end(double velocity) {
-    _drag?.end(velocity);
+    _drag?.end(velocity, _height);
     _drag = null;
     final preview = _preview;
     if (preview == null) return;
@@ -258,15 +280,33 @@ class NowPlayingPage extends ConsumerWidget {
     final fav = track != null && (ref.watch(favoritesProvider).value?.tracks.contains(track.id) ?? false);
     final from = s.from;
     final width = MediaQuery.sizeOf(context).width;
-    final coverSize = (width - 2 * 26).clamp(200.0, 330.0);
-    final bitPerfect = s.verdict?.bitPerfect ?? false;
     final local = ref.watch(automixSettingsProvider);
     // Távvezérléskor a lejátszó eszköz Automixa.
     final automix = s.remote == null ? local : AutomixSettings(on: s.remote!.automix, length: s.remote!.automixLength.round());
     final remote = s.remote;
-    final mixing = (s.automix.active != null && s.outputError == null) || remote != null;
 
     void close() => Navigator.of(context).maybePop();
+
+    final size = MediaQuery.sizeOf(context);
+    // Borítófény+: nagy borító középen, mögötte a saját színeinek fénye.
+    final coverSize = (width - 2 * 28).clamp(180.0, size.height * 0.42).clamp(180.0, 360.0);
+    final peaks = track == null ? null : ref.watch(waveformProvider(track.id)).value;
+    // J4: a formátum címkéje, mellette az állapot (bit-perfect, átkódolva, átúsztatás, Connect).
+    final format = remote == null ? view.chips.firstOrNull : null;
+    var status = s.outputError != null ? 'Kimeneti hiba' : qualityLine(s, view);
+    if (format != null && status.startsWith('${format.$1} · ')) status = status.substring(format.$1.length + 3);
+    final mixing = s.automix.active != null || remote != null;
+    final bitPerfect = s.verdict?.bitPerfect ?? false;
+    final chips = <Widget>[
+      if (format != null) FormatTag(format.$1, tone: format.$2),
+      if (status.isNotEmpty && status != format?.$1)
+        FormatTag(status,
+            tone: s.outputError != null
+                ? TagTone.warning
+                : mixing
+                    ? TagTone.hiRes
+                    : (bitPerfect ? TagTone.success : TagTone.neutral)),
+    ];
 
     return Scaffold(
       backgroundColor: const Color(0xFF060609),
@@ -309,11 +349,14 @@ class NowPlayingPage extends ConsumerWidget {
               _CoverPager(size: coverSize),
               const Spacer(flex: 2),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 26),
-                child: Row(children: [
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.h2.copyWith(fontSize: 24, color: c.textPrimary)),
+                      Text(view.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: VelaTypography.h2.copyWith(fontSize: 26, letterSpacing: -0.4, color: c.textPrimary)),
                       const SizedBox(height: 4),
                       GestureDetector(
                         onTap: track?.artistId == null
@@ -338,111 +381,80 @@ class NowPlayingPage extends ConsumerWidget {
                     ),
                 ]),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              // J4: minőségcímkék; koppintásra a jelút.
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: GlassPanel(
-                  radius: 18,
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                  child: Column(children: [
-                    VelaSeekBar(
-                      position: s.position,
-                      duration: s.duration,
-                      onSeek: player.seek,
-                      highlight: automix.on ? automixHighlight(s)?.$1 : null,
-                      highlightStrong: s.automix.active != null,
-                    ),
-                    const SizedBox(height: 6),
-                    GestureDetector(
-                      onTap: remote != null ? () => showConnectSheet(context) : () => showSignalSheet(context),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        StatusDot(
-                            color: s.outputError != null
-                                ? c.statusDanger
-                                : mixing
-                                    ? c.brandAmber
-                                    : (bitPerfect ? c.statusSuccess : c.statusWarning),
-                            size: 7),
-                        const SizedBox(width: 7),
-                        Flexible(
-                          child: Text(s.outputError != null ? 'Kimeneti hiba' : qualityLine(s, view),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: VelaTypography.mono.copyWith(fontSize: 12, color: mixing ? c.brandAmber : (bitPerfect ? c.statusSuccessText : c.textSecondary))),
-                        ),
-                      ]),
-                    ),
-                    if (s.automix.active case final active?) ...[
-                      const SizedBox(height: 10),
-                      TransitionProgressBar(value: transitionProgress(active, s.position), height: 3),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: player.skipTransition,
-                          child: Text('Átmenet kihagyása', style: VelaTypography.bodySm.copyWith(color: c.textPrimary)),
-                        ),
-                      ),
-                    ],
-                  ]),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: GestureDetector(
+                  onTap: remote != null ? () => showConnectSheet(context) : () => showSignalSheet(context),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(spacing: 6, runSpacing: 6, children: chips),
+                  ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: VelaSeekBar(
+                  position: s.position,
+                  duration: s.duration,
+                  onSeek: player.seek,
+                  peaks: peaks,
+                  highlight: automix.on ? automixHighlight(s)?.$1 : null,
+                  highlightStrong: s.automix.active != null,
+                ),
+              ),
+              if (s.automix.active != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 14),
+                    child: TextButton(
+                      onPressed: player.skipTransition,
+                      child: Text('Átmenet kihagyása', style: VelaTypography.bodySm.copyWith(color: c.textPrimary)),
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(height: 12),
+              // V1: fehér kör; töltés közben körülötte a színes gyűrű forog.
               Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                 VelaIconButton(icon: VelaIcons.shuffle, label: 'Keverés', active: s.shuffle, size: 48, iconSize: 22, onPressed: () => player.setShuffle(!s.shuffle)),
                 VelaIconButton(icon: VelaIcons.previous, label: 'Előző', size: 56, iconSize: 30, onPressed: player.previous),
-                VelaPlayButton(playing: s.playing, size: 66, loading: s.loading, onPressed: player.togglePlay),
+                VelaPlayButton(playing: s.playing, size: 66, loading: s.loading, loadingRing: true, onPressed: player.togglePlay),
                 VelaIconButton(icon: VelaIcons.next, label: 'Következő', size: 56, iconSize: 30, onPressed: player.next),
                 _AutomixButton(on: automix.on, progress: s.automix.active == null ? null : transitionProgress(s.automix.active!, s.position)),
               ]),
-              const Spacer(),
+              const SizedBox(height: 18),
+              // D2: lebegő dokk: kimenet, dalszöveg, sor, Connect.
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 14, 10),
-                child: Row(children: [
-                  if (remote != null)
-                    GestureDetector(
-                      onTap: () => showConnectSheet(context),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: c.brandAmber.withValues(alpha: 0.1),
-                          border: Border.all(color: c.brandAmber.withValues(alpha: 0.45)),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const ConnectGlyph(size: 16),
-                          const SizedBox(width: 7),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: width * 0.5),
-                            child: Text(remote.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.brandAmber)),
-                          ),
-                        ]),
-                      ),
-                    )
-                  else
-                  GestureDetector(
-                    onTap: () => showSignalSheet(context),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(999)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        VelaSvgIcon(s.output?.shared ?? true ? VelaIcons.speaker : VelaIcons.usb,
-                            size: 16, color: s.output?.shared ?? true ? c.textSecondary : c.statusSuccessText),
-                        const SizedBox(width: 7),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: width * 0.5),
-                          child: Text(outputPill(s),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: VelaTypography.bodySm.copyWith(color: s.output?.shared ?? true ? c.textSecondary : c.statusSuccessText)),
-                        ),
-                      ]),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: GlassPanel(
+                  radius: 22,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  child: Row(children: [
+                    Expanded(
+                      child: remote != null
+                          ? _DockOutput(
+                              label: remote.name,
+                              color: c.brandAmber,
+                              icon: const ConnectGlyph(size: 18),
+                              onTap: () => showConnectSheet(context),
+                            )
+                          : _DockOutput(
+                              label: outputPill(s),
+                              color: s.output?.shared ?? true ? c.textSecondary : c.statusSuccessText,
+                              icon: VelaSvgIcon(s.output?.shared ?? true ? VelaIcons.speaker : VelaIcons.usb,
+                                  size: 18, color: s.output?.shared ?? true ? c.textSecondary : c.statusSuccessText),
+                              onTap: () => showSignalSheet(context),
+                            ),
                     ),
-                  ),
-                  const Spacer(),
-                  if (remote == null) const ConnectButton(),
-                  if (track != null) TopIcon(VelaIcons.lyrics, tooltip: 'Dalszöveg', onPressed: () => openLyrics(context)),
-                  TopIcon(VelaIcons.queue, tooltip: 'Lejátszási sor', onPressed: () => showQueueSheet(context)),
-                ]),
+                    if (track != null) TopIcon(VelaIcons.lyrics, tooltip: 'Dalszöveg', color: c.textSecondary, onPressed: () => openLyrics(context)),
+                    TopIcon(VelaIcons.queue, tooltip: 'Lejátszási sor', color: c.textSecondary, onPressed: () => showQueueSheet(context)),
+                    if (remote == null) const ConnectButton(),
+                  ]),
+                ),
               ),
             ]),
           ),
@@ -450,6 +462,33 @@ class NowPlayingPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A dokk kimenetgombja: ikon és a kimenet (vagy a Connect-eszköz) neve.
+class _DockOutput extends StatelessWidget {
+  const _DockOutput({required this.label, required this.color, required this.icon, required this.onTap});
+  final String label;
+  final Color color;
+  final Widget icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Kimenet: $label',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            child: Row(children: [
+              icon,
+              const SizedBox(width: 8),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: color, fontWeight: FontWeight.w600))),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// A nagy borító: jobbra-balra húzva az előző / következő szám a sorból (a szomszédos borító
@@ -483,6 +522,8 @@ class _CoverPagerState extends ConsumerState<_CoverPager> {
         final player = ref.read(playerProvider.notifier);
         // Előre a „következő” (a javaslatok átugrását is jelzi), vissza a sor előző száma.
         page == now + 1 ? player.next() : player.jump(page);
+        // Lapozás szünetben is elindítja a választott számot.
+        if (s.state == PlaybackState.paused) player.play();
       }
     }
     return false;
@@ -526,6 +567,7 @@ class _CoverPagerState extends ConsumerState<_CoverPager> {
   }
 }
 
+/// A nagy borító, mögötte a saját fénye: a borító elmosott, nagyított másolata (Borítófény).
 class _BigCover extends ConsumerWidget {
   const _BigCover({required this.item, required this.size, required this.hero});
   final QueueItem item;
@@ -536,20 +578,33 @@ class _BigCover extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final view = ref.watch(trackViewProvider(item));
     final track = item.track;
+    final image = track?.cover == null ? view.cover : ref.watch(coverImageProvider((track!.cover, 1024)));
     final cover = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 50, offset: Offset(0, 24))],
+        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 40, offset: Offset(0, 20))],
       ),
-      child: CoverBox(
-        image: track?.cover == null ? view.cover : ref.watch(coverImageProvider((track!.cover, 1024))),
-        size: size,
-        radius: 22,
-      ),
+      child: CoverBox(image: image, size: size, radius: 22),
     );
-    return hero ? Hero(tag: 'now-cover', transitionOnUserGestures: true, child: cover) : cover;
+    return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+      if (image != null)
+        Positioned(
+          left: -size * 0.18,
+          right: -size * 0.18,
+          top: -size * 0.1,
+          bottom: -size * 0.26,
+          child: IgnorePointer(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48, tileMode: TileMode.decal),
+              child: Opacity(opacity: 0.7, child: Image(image: image, fit: BoxFit.cover, gaplessPlayback: true)),
+            ),
+          ),
+        ),
+      // A borító lehúzáskor a lappal együtt mozog (nem repül át a mini lejátszóba húzás közben).
+      if (hero) Hero(tag: 'now-cover', child: cover) else cover,
+    ]);
   }
 }
 

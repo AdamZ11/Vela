@@ -66,7 +66,8 @@ class Cover extends ConsumerWidget {
   }
 }
 
-/// Lejátszási lista borítója: 4 borító mozaikban (kevesebbnél az első).
+/// Lejátszási lista borítója: a számai borítóiból mozaik (4, 8, 16 vagy 32 borító, a lista
+/// méretétől függően; négynél kevesebbnél az első egészben).
 class CoverMosaic extends ConsumerWidget {
   const CoverMosaic({super.key, required this.covers, required this.size, this.radius = 12});
   final List<String> covers;
@@ -75,14 +76,19 @@ class CoverMosaic extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (covers.length < 4) return Cover(covers.firstOrNull, size: size, radius: radius);
-    final half = size / 2;
+    final (cols, rows) = mosaicGrid(covers.length, size);
+    if (cols == 1) return Cover(covers.firstOrNull, size: size, radius: radius);
+    final cw = size / cols, ch = size / rows;
+    final cell = cw > ch ? cw : ch;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(
         width: size,
         height: size,
-        child: Wrap(children: [for (final c in covers.take(4)) Cover(c, size: half, radius: 0)]),
+        child: Wrap(children: [
+          for (final c in covers.take(cols * rows))
+            SizedBox(width: cw, height: ch, child: ClipRect(child: FittedBox(fit: BoxFit.cover, child: Cover(c, size: cell, radius: 0)))),
+        ]),
       ),
     );
   }

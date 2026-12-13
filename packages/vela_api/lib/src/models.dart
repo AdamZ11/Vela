@@ -342,6 +342,11 @@ final class Track with AudioFormat {
     this.mqa = false,
     this.mqaOriginalRate,
     this.explicit = false,
+    this.bpm,
+    this.keyTonic,
+    this.keyScale,
+    this.camelot,
+    this.loudness,
   });
   factory Track.fromJson(Json j) => Track(
         id: _int(j['id'])!,
@@ -369,6 +374,11 @@ final class Track with AudioFormat {
         mqa: j['mqa'] == true,
         mqaOriginalRate: _int(j['mqaOriginalRate']),
         explicit: j['explicit'] == true,
+        bpm: (j['bpm'] as num?)?.toDouble(),
+        keyTonic: j['keyTonic'] as String?,
+        keyScale: j['keyScale'] as String?,
+        camelot: j['camelot'] as String?,
+        loudness: (j['loudness'] as num?)?.toDouble(),
       );
   final int id;
   final String title;
@@ -406,6 +416,29 @@ final class Track with AudioFormat {
 
   /// Szókimondó tartalom (EXPLICIT).
   final bool explicit;
+
+  /// Az elemzés szerinti tempó (BPM); `null`, amíg nincs elemezve.
+  final double? bpm;
+
+  /// A hangnem alaphangja angol jelöléssel („C”, „F#”, „Bb”).
+  final String? keyTonic;
+
+  /// `major` vagy `minor`.
+  final String? keyScale;
+
+  /// A hangnem Camelot-kódja („8A”).
+  final String? camelot;
+
+  /// Az integrált hangosság (LUFS, a hallott hangerő decibelben).
+  final double? loudness;
+
+  /// A hangnem magyarul: „e-moll”, „Fisz-dúr”, „B-dúr”; `null`, ha nincs elemezve.
+  String? get keyName {
+    final t = keyTonic;
+    if (t == null || t.isEmpty) return null;
+    final name = hungarianNote(t);
+    return keyScale == 'minor' ? '${name.toLowerCase()}-moll' : '$name-dúr';
+  }
 
   /// A szám előadója, ha nincs, az albumé.
   String get shownArtist => (artist?.trim().isNotEmpty ?? false) ? artist!.trim() : albumArtist;
@@ -552,7 +585,7 @@ final class FavoriteIds {
 }
 
 final class PlaylistSummary {
-  const PlaylistSummary({required this.id, required this.name, this.description, required this.trackCount, required this.durationMs, required this.covers, this.containsTrack});
+  const PlaylistSummary({required this.id, required this.name, this.description, required this.trackCount, required this.durationMs, required this.covers, this.containsTrack, this.updatedAt});
   factory PlaylistSummary.fromJson(Json j) => PlaylistSummary(
         id: _int(j['id'])!,
         name: j['name'] as String? ?? '',
@@ -561,6 +594,7 @@ final class PlaylistSummary {
         durationMs: _int(j['durationMs']) ?? 0,
         covers: [for (final c in (j['covers'] as List? ?? const [])) c as String],
         containsTrack: j['containsTrack'] as bool?,
+        updatedAt: _date(j['updatedAt']),
       );
   final int id;
   final String name;
@@ -569,6 +603,9 @@ final class PlaylistSummary {
   final int durationMs;
   final List<String> covers;
   final bool? containsTrack;
+
+  /// Mikor módosult utoljára (rendezéshez).
+  final DateTime? updatedAt;
 }
 
 /// Egy szám egy listán (ugyanaz a szám többször is szerepelhet, ezért külön azonosítója van).
@@ -923,4 +960,13 @@ final class AutomixPlan {
         length: (j['length'] as num?)?.toDouble() ?? 8,
         steps: [for (final t in (j['transitions'] as List? ?? const [])) AutomixStep.fromJson(t as Json)],
       );
+}
+
+/// Egy hang neve a magyar jelöléssel: B → H, Bb/A# → B, F# → Fisz, Eb → Esz.
+String hungarianNote(String english) {
+  const names = {
+    'B': 'H', 'Bb': 'B', 'A#': 'B', 'Eb': 'Esz', 'D#': 'Disz', 'Ab': 'Asz', 'G#': 'Gisz', //
+    'Db': 'Desz', 'C#': 'Cisz', 'Gb': 'Gesz', 'F#': 'Fisz',
+  };
+  return names[english] ?? english;
 }

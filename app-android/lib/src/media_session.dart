@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart' as ve;
 
+import 'now/signal_sheet.dart' show dacVolumeProvider;
+
 /// A médiaszolgáltatás indítása; a lejátszót a [container]-ből éri el.
 Future<void> startMediaSession(ProviderContainer container) async {
   final handler = await AudioService.init(
@@ -29,6 +31,49 @@ Future<void> startMediaSession(ProviderContainer container) async {
 class VelaAudioHandler extends BaseAudioHandler with SeekHandler {
   VelaAudioHandler(this._container) {
     _sub = _container.listen<PlayerViewState>(playerProvider, (_, s) => _publish(s), fireImmediately: true);
+    _volumeSub = _container.listen<AsyncValue<double?>>(dacVolumeProvider, (_, v) => _publishVolume(v.value), fireImmediately: true);
+  }
+
+  /// A DAC hardveres hangereje, amíg a Vela saját USB-meghajtóján szól. Ilyenkor a lejátszás
+  /// „távoli” hangerőt jelent a rendszernek: a telefon hangerőgombjai, a DAC saját gombjai
+  /// (USB-n hangerő-gombnyomást küldenek) és a rendszer hangerő-csúszkája a DAC hangerejét
+  /// állítják, a jel bit-perfect marad.
+  late final ProviderSubscription<AsyncValue<double?>> _volumeSub;
+  double? _dacVolume;
+
+  /// A hangerő lépései a rendszer csúszkáján.
+  static const _volumeSteps = 50;
+
+  void _publishVolume(double? v) {
+    final was = _dacVolume;
+    _dacVolume = v;
+    if (v == null) {
+      if (was != null) androidPlaybackInfo.add(LocalAndroidPlaybackInfo());
+      return;
+    }
+    androidPlaybackInfo.add(RemoteAndroidPlaybackInfo(
+      volumeControlType: AndroidVolumeControlType.absolute,
+      maxVolume: _volumeSteps,
+      volume: (v.clamp(0.0, 1.0) * _volumeSteps).round(),
+    ));
+  }
+
+  void _setDacVolume(double v) {
+    final level = v.clamp(0.0, 1.0);
+    _publishVolume(level);
+    final id = _container.read(outputSettingsProvider).deviceId;
+    unawaited(_container.read(mediaLibraryProvider).setDeviceVolume(id, level).catchError((Object _) {}));
+  }
+
+  @override
+  Future<void> androidSetRemoteVolume(int volumeIndex) async => _setDacVolume(volumeIndex / _volumeSteps);
+
+  @override
+  Future<void> androidAdjustRemoteVolume(AndroidVolumeDirection direction) async {
+    final v = _dacVolume;
+    if (v == null || direction.index == 0) return;
+    final step = (v * _volumeSteps).round() + direction.index;
+    _setDacVolume(step / _volumeSteps);
   }
 
   final ProviderContainer _container;
@@ -143,6 +188,7 @@ class VelaAudioHandler extends BaseAudioHandler with SeekHandler {
     // Az app bezárásakor (a legutóbbiakból elhúzva) a lejátszás is leáll.
     _player.pause();
     _sub.close();
+    _volumeSub.close();
     await super.stop();
   }
 }

@@ -194,9 +194,24 @@ class VelaClient {
 
   Future<ArtistDetail> artist(int id) async => ArtistDetail.fromJson(await _json('GET', '/api/artists/$id'));
 
-  Future<Page<Track>> tracks({String? q, Quality? quality, int? artistId, String? sort, int limit = 50, int offset = 0}) async {
-    final j = await _json('GET', '/api/tracks',
-        query: {'q': q, 'quality': quality?.name, 'artistId': artistId, 'sort': sort, 'limit': limit, 'offset': offset});
+  /// Hasonló előadók a zenetárból (az elemzés hangzása alapján).
+  Future<List<ArtistSummary>> similarArtists(int id, {int? limit}) async =>
+      [for (final a in await _jsonList('/api/artists/$id/similar', query: {'limit': limit})) ArtistSummary.fromJson(a as Json)];
+
+  /// A [by] oszlop szerinti rendezés (`title`, `album`, `bpm`, `key`, `loudness`, `format`,
+  /// `duration`), [desc]: csökkenő; ha meg van adva, a [sort] helyett ez számít.
+  Future<Page<Track>> tracks(
+      {String? q, Quality? quality, int? artistId, String? sort, String? by, bool desc = false, int limit = 50, int offset = 0}) async {
+    final j = await _json('GET', '/api/tracks', query: {
+      'q': q,
+      'quality': quality?.name,
+      'artistId': artistId,
+      'sort': sort,
+      'by': by,
+      if (by != null) 'desc': desc,
+      'limit': limit,
+      'offset': offset,
+    });
     return Page([for (final t in j['items'] as List) Track.fromJson(t as Json)], (j['total'] as num).toInt());
   }
 
@@ -209,6 +224,18 @@ class VelaClient {
       return Lyrics.fromJson(await _json('GET', '/api/tracks/$trackId/lyrics'));
     } on ApiException catch (e) {
       if (e.status == 404 && e.code == 'no_lyrics') return null;
+      rethrow;
+    }
+  }
+
+  /// A szám hullámformája az idősávhoz (0–255 közötti sávmagasságok); `null`, ha a szerveren
+  /// nincs ffmpeg (`waveform_unavailable`).
+  Future<List<int>?> waveform(int trackId) async {
+    try {
+      final j = await _json('GET', '/api/tracks/$trackId/waveform');
+      return [for (final v in j['peaks'] as List) (v as num).toInt()];
+    } on ApiException catch (e) {
+      if (e.status == 503 && e.code == 'waveform_unavailable') return null;
       rethrow;
     }
   }

@@ -15,6 +15,7 @@ class VelaSeekBar extends StatefulWidget {
     this.timeLabel = _defaultLabel,
     this.highlight,
     this.highlightStrong = false,
+    this.peaks,
   });
 
   final Duration position;
@@ -28,6 +29,10 @@ class VelaSeekBar extends StatefulWidget {
   /// közben ([highlightStrong]) erősebben.
   final (double, double)? highlight;
   final bool highlightStrong;
+
+  /// A szám hullámformája (0–255 közötti sávmagasságok): ha megvan, vonal helyett hullámforma
+  /// látszik, a lejátszott rész a márka színátmenetével (H2).
+  final List<int>? peaks;
 
   static String _defaultLabel(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
@@ -81,9 +86,20 @@ class _VelaSeekBarState extends State<VelaSeekBar> {
               onHorizontalDragEnd: _enabled ? (_) => _commit() : null,
               onHorizontalDragCancel: () => setState(() => _drag = null),
               child: SizedBox(
-                height: 17,
+                height: widget.peaks == null ? 17 : 34,
                 child: CustomPaint(
-                  painter: _TrackPainter(
+                  painter: widget.peaks != null
+                      ? _WavePainter(
+                          peaks: widget.peaks!,
+                          fraction: _fraction,
+                          active: active,
+                          colors: [c.brandAmber, c.brandCoral, c.brandPink, c.brandViolet],
+                          rest: const Color(0x38FFFFFF),
+                          head: c.textPrimary,
+                          highlight: widget.highlight,
+                          highlightColor: c.brandViolet.withValues(alpha: widget.highlightStrong ? 0.6 : 0.32),
+                        )
+                      : _TrackPainter(
                     fraction: _fraction,
                     thick: active,
                     track: const Color(0x26FFFFFF),
@@ -111,6 +127,82 @@ class _VelaSeekBarState extends State<VelaSeekBar> {
       ],
     );
   }
+}
+
+/// H2: a hullámforma sávjai; a lejátszott rész a márka színátmenetével, a többi halványan, az
+/// Automix-szakasz lilán; a lejátszási pontot fehér vonal jelöli.
+class _WavePainter extends CustomPainter {
+  _WavePainter({
+    required this.peaks,
+    required this.fraction,
+    required this.active,
+    required this.colors,
+    required this.rest,
+    required this.head,
+    this.highlight,
+    required this.highlightColor,
+  });
+
+  final List<int> peaks;
+  final double fraction;
+  final bool active;
+  final List<Color> colors;
+  final Color rest;
+  final Color head;
+  final (double, double)? highlight;
+  final Color highlightColor;
+
+  /// Ennyi képpont jut egy sávra (rés nélkül).
+  static const _pitch = 4.5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (peaks.isEmpty || size.width <= 0) return;
+    final n = (size.width / _pitch).floor().clamp(8, 160);
+    final step = size.width / n;
+    final bar = (step * 0.6).clamp(1.5, 4.0);
+    final played = Paint()
+      ..shader = LinearGradient(colors: colors, stops: const [0, 0.35, 0.7, 1]).createShader(Offset.zero & size);
+    final idle = Paint()..color = rest;
+    final mixed = Paint()..color = highlightColor;
+    final x = size.width * fraction;
+    // Kontraszt: a mai, erősen tömörített felvételek hangereje alig változik, ezért a szám saját
+    // tartományát (a halk tized és a csúcs között) nyújtjuk ki, és a különbséget erősítjük.
+    final sorted = [...peaks]..sort();
+    final lo = sorted[(sorted.length * 0.1).floor()].toDouble();
+    final hi = sorted.last.toDouble();
+    final span = hi - lo < 8 ? 8.0 : hi - lo;
+    for (var i = 0; i < n; i++) {
+      // A sáv a hozzá tartozó szakasz legnagyobb értéke.
+      final from = i * peaks.length ~/ n;
+      final to = ((i + 1) * peaks.length ~/ n).clamp(from + 1, peaks.length);
+      var v = 0;
+      for (var j = from; j < to; j++) {
+        if (peaks[j] > v) v = peaks[j];
+      }
+      final level = ((v - lo) / span).clamp(0.0, 1.0);
+      final h = (0.1 + 0.9 * level * level) * size.height;
+      final cx = step * (i + 0.5);
+      final t = cx / size.width;
+      final inMix = highlight != null && t >= highlight!.$1 && t <= highlight!.$2;
+      final paint = cx <= x ? played : (inMix ? mixed : idle);
+      canvas.drawRRect(
+        RRect.fromLTRBR(cx - bar / 2, (size.height - h) / 2, cx + bar / 2, (size.height + h) / 2, Radius.circular(bar / 2)),
+        paint,
+      );
+    }
+    final headPaint = Paint()..color = head;
+    if (active) canvas.drawCircle(Offset(x, size.height / 2), 6, headPaint);
+    canvas.drawRRect(RRect.fromLTRBR(x - 1, -2, x + 1, size.height + 2, const Radius.circular(1)), headPaint);
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) =>
+      old.fraction != fraction ||
+      old.active != active ||
+      !identical(old.peaks, peaks) ||
+      old.highlight != highlight ||
+      old.highlightColor != highlightColor;
 }
 
 class _TrackPainter extends CustomPainter {
