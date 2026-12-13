@@ -5,7 +5,7 @@ Terv: `logok-otletek.html`. Stílus: a meglévő funkcióikonoké (`design/arcul
 | Összetevő | Logó |
 |---|---|
 | Vela-motor | **a** – kör, benne négy színes hangsáv |
-| Vela USB | **a** – USB-jel, rendezettebb rajzzal (borostyán kör balra, ibolya négyzet jobbra) |
+| Vela USB | **c** – USB-C dugó színes érintkezővel (az a-t furának találta; d = DAC + kábel a tartalék) |
 | Átkódoló (saját FFmpeg) | **a** – hullám → nyíl → hangsávok |
 | Szonda (saját ffprobe) | **a** – nagyító hullámformával |
 | Címkéző | **a** – címke pipával |
@@ -16,7 +16,7 @@ Terv: `logok-otletek.html`. Stílus: a meglévő funkcióikonoké (`design/arcul
 | Ajánló | **a** – a meglévő okos lista ikon |
 
 Mozgás (amíg dolgozik; csökkentett mozgásnál áll):
-- Frissítő: **lüktet** (megnő és felragyog), nem forog.
+- Frissítő: a színes **nyíl száll felfelé** a körben, újra és újra; a kör áll (nem lüktet, nem forog).
 - Elemző: a körben a **sávok hullámoznak**, egymás után.
 - Motor, Connect, Átkódoló: finom „lélegzés”.
 
