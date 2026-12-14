@@ -274,12 +274,13 @@ class _PlayerState extends ConsumerState<_Player> with WidgetsBindingObserver {
     final session = ref.read(sessionProvider).value;
     if (session is! LoggedIn || widget.details.audioState != 'kesz') return;
     final controller = VideoPlayerController.networkUrl(
-      session.client.videoFileUri(_video.id),
+      session.client.videoFileUri(_video.id, container: _video.container),
       httpHeaders: session.client.authHeaders,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
     try {
       await controller.initialize();
+      if (!controller.value.isInitialized) throw StateError(controller.value.errorDescription ?? 'a videó nem nyílt meg');
       await controller.setVolume(0);
     } catch (_) {
       await controller.dispose();
@@ -293,7 +294,7 @@ class _PlayerState extends ConsumerState<_Player> with WidgetsBindingObserver {
     setState(() {
       _controller = controller;
       _picture = _Picture.ready;
-      _sync = VideoSync(ref: ref, controller: controller, videoId: _video.id);
+      _sync = VideoSync(ref: ref, controller: VideoPlayerSurface(controller), videoId: _video.id);
     });
   }
 

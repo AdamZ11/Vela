@@ -15,6 +15,38 @@ const _tolerance = Duration(milliseconds: 45);
 /// Ennél nagyobb eltérésnél ugrik, kisebbnél gyorsít vagy lassít.
 const _jump = Duration(milliseconds: 400);
 
+/// A némított kép lejátszója, amit a [VideoSync] vezérel: Androidon a rendszeré
+/// ([VideoPlayerSurface]), Windowson a libmpv-s (az app-ban).
+abstract class VideoSurface {
+  bool get isReady;
+  bool get isPlaying;
+  Duration get position;
+  Future<void> play();
+  Future<void> pause();
+  Future<void> seekTo(Duration to);
+  Future<void> setSpeed(double speed);
+}
+
+/// A `video_player` vezérlője [VideoSurface]-ként.
+class VideoPlayerSurface implements VideoSurface {
+  VideoPlayerSurface(this.controller);
+  final VideoPlayerController controller;
+  @override
+  bool get isReady => controller.value.isInitialized;
+  @override
+  bool get isPlaying => controller.value.isPlaying;
+  @override
+  Duration get position => controller.value.position;
+  @override
+  Future<void> play() => controller.play();
+  @override
+  Future<void> pause() => controller.pause();
+  @override
+  Future<void> seekTo(Duration to) => controller.seekTo(to);
+  @override
+  Future<void> setSpeed(double speed) => controller.setPlaybackSpeed(speed);
+}
+
 /// A kép igazítása a hanghoz, amíg a [videoId] hangsávja szól a motoron.
 class VideoSync {
   VideoSync({required this.ref, required this.controller, required this.videoId}) {
@@ -23,7 +55,7 @@ class VideoSync {
   }
 
   final WidgetRef ref;
-  final VideoPlayerController controller;
+  final VideoSurface controller;
   final int videoId;
   late final Timer _timer;
   late final ProviderSubscription<PlayerViewState> _sub;
@@ -45,7 +77,7 @@ class VideoSync {
     if (value == _suspended) return;
     _suspended = value;
     if (value) {
-      if (controller.value.isInitialized && controller.value.isPlaying) unawaited(controller.pause());
+      if (controller.isReady && controller.isPlaying) unawaited(controller.pause());
     } else {
       _seekedAt = null;
       unawaited(_tick());
@@ -66,8 +98,8 @@ class VideoSync {
   Duration get audioNow => _playing ? _audio + DateTime.now().difference(_audioAt) : _audio;
 
   Future<void> _tick() async {
-    if (_disposed || !controller.value.isInitialized) return;
-    final v = controller.value;
+    if (_disposed || !controller.isReady) return;
+    final v = controller;
     if (_suspended) return;
     if (!_mine) {
       if (v.isPlaying) await controller.pause();
@@ -105,7 +137,7 @@ class VideoSync {
     if (speed == _speed) return;
     _speed = speed;
     try {
-      await controller.setPlaybackSpeed(speed);
+      await controller.setSpeed(speed);
     } catch (_) {
       // Nem minden lejátszó tud sebességet: marad az ugrás.
     }

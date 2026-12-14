@@ -12,14 +12,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
-import 'package:video_player/video_player.dart';
+import 'package:media_kit_video/media_kit_video.dart' as mk;
 
 import '../shell/fullscreen.dart';
 import '../shell/nav.dart';
+import 'mpv_video.dart';
 import 'widgets.dart';
 
 /// A videó rövid adatai a kártyán: `1080p`, `4K HDR`.
@@ -279,7 +279,7 @@ class VideoPage extends ConsumerWidget {
 }
 
 /// Miért nem látszik a kép.
-enum _Picture { loading, ready, noHevc, failed }
+enum _Picture { loading, ready, failed }
 
 class _Player extends ConsumerStatefulWidget {
   const _Player({super.key, required this.details, required this.autoplay});
@@ -291,7 +291,7 @@ class _Player extends ConsumerStatefulWidget {
 }
 
 class _PlayerState extends ConsumerState<_Player> {
-  VideoPlayerController? _controller;
+  MpvVideo? _controller;
   VideoSync? _sync;
   _Picture _picture = _Picture.loading;
   final _focus = FocusNode();
@@ -316,23 +316,21 @@ class _PlayerState extends ConsumerState<_Player> {
   Future<void> _open() async {
     final session = ref.read(sessionProvider).value;
     if (session is! LoggedIn) return;
-    final controller = VideoPlayerController.networkUrl(session.client.videoFileUri(_video.id), httpHeaders: session.client.authHeaders);
+    final MpvVideo video;
     try {
-      await controller.initialize();
-      await controller.setVolume(0);
+      video = await MpvVideo.open(session.client.videoFileUri(_video.id, container: _video.container), session.client.authHeaders);
     } catch (_) {
-      await controller.dispose();
-      if (mounted) setState(() => _picture = _video.isHevc ? _Picture.noHevc : _Picture.failed);
+      if (mounted) setState(() => _picture = _Picture.failed);
       return;
     }
     if (!mounted) {
-      await controller.dispose();
+      await video.dispose();
       return;
     }
     setState(() {
-      _controller = controller;
+      _controller = video;
       _picture = _Picture.ready;
-      _sync = VideoSync(ref: ref, controller: controller, videoId: _video.id);
+      _sync = VideoSync(ref: ref, controller: video, videoId: _video.id);
     });
   }
 
@@ -556,7 +554,7 @@ class _PlayerState extends ConsumerState<_Player> {
 class _Surface extends ConsumerWidget {
   const _Surface({required this.video, required this.controller, required this.picture, required this.state, this.error});
   final Video video;
-  final VideoPlayerController? controller;
+  final MpvVideo? controller;
   final _Picture picture;
   final String state;
   final String? error;
@@ -586,18 +584,7 @@ class _Surface extends ConsumerWidget {
     return switch (picture) {
       _Picture.ready => ColoredBox(
           color: Colors.black,
-          child: Center(child: AspectRatio(aspectRatio: controller!.value.aspectRatio, child: VideoPlayer(controller!))),
-        ),
-      _Picture.noHevc => message(
-          'Ehhez a videóhoz HEVC-bővítmény kell',
-          'A hang így is szól. A bővítmény a Microsoft Store-ból telepíthető.',
-          actions: [
-            FilledButton(
-              onPressed: () => launchUrl(Uri.parse('ms-windows-store://pdp/?ProductId=9NMZLZ57R3T7')),
-              style: FilledButton.styleFrom(backgroundColor: c.textPrimary, foregroundColor: const Color(0xFF0A0A0C)),
-              child: const Text('Megnyitás a Store-ban'),
-            ),
-          ],
+          child: mk.Video(controller: controller!.view, controls: mk.NoVideoControls, wakelock: false),
         ),
       _Picture.failed => message('A kép nem játszható le ezen a gépen', 'A hang így is szól a Vela-motoron. A videó formátuma: ${video.codecLabel ?? '?'}, ${video.container}.'),
       _Picture.loading => Stack(fit: StackFit.expand, children: [
@@ -816,7 +803,7 @@ class _SongRow extends ConsumerWidget {
 class _Fullscreen extends ConsumerStatefulWidget {
   const _Fullscreen({required this.details, required this.controller, required this.picture, required this.onSeek, required this.onStep, required this.onToggle});
   final VideoDetails details;
-  final VideoPlayerController? controller;
+  final MpvVideo? controller;
   final _Picture picture;
   final ValueChanged<Duration> onSeek;
   final void Function(int) onStep;
@@ -882,7 +869,7 @@ class _FullscreenState extends ConsumerState<_Fullscreen> {
             backgroundColor: Colors.black,
             body: Stack(fit: StackFit.expand, children: [
               if (controller != null && widget.picture == _Picture.ready)
-                Center(child: AspectRatio(aspectRatio: controller.value.aspectRatio, child: VideoPlayer(controller)))
+                mk.Video(controller: controller.view, controls: mk.NoVideoControls, wakelock: false)
               else
                 _Surface(video: v, controller: controller, picture: widget.picture, state: d.audioState, error: d.audioError),
               GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, onDoubleTap: close),

@@ -62,7 +62,20 @@ class VelaClient {
   Uri streamUri(int trackId, {String? format}) => _uri('/api/tracks/$trackId/stream', {'format': format});
 
   /// A videófájl változatlanul (`Range`-dzsel). Tokent kér: a lejátszónak fejlécben kell átadni.
-  Uri videoFileUri(int videoId) => _uri('/api/videos/$videoId/file');
+  ///
+  /// A cím a konténer kiterjesztésére végződik (`…/file/video.mkv`): a Windows-lejátszó
+  /// ebből ismeri fel a formátumot. [container]: az ffprobe-os név (`matroska,webm`, `mov,mp4,…`).
+  Uri videoFileUri(int videoId, {String? container}) {
+    final ext = switch (container ?? '') {
+      final c when c.startsWith('matroska') => 'mkv',
+      final c when c.contains('mp4') => 'mp4',
+      final c when c.contains('mpegts') => 'ts',
+      final c when c.contains('avi') => 'avi',
+      final c when c.contains('webm') => 'webm',
+      _ => null,
+    };
+    return _uri(ext == null ? '/api/videos/$videoId/file' : '/api/videos/$videoId/file/video.$ext');
+  }
 
   /// A videó kivont hangsávja (FLAC); ezt játssza a hangmotor.
   Uri videoAudioUri(int videoId) => _uri('/api/videos/$videoId/audio');

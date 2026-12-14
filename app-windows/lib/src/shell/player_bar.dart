@@ -329,8 +329,11 @@ class _Time extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 40,
+        // Órás hossznál (koncertvideó) szélesebb, hogy ne törjön két sorba.
+        width: (value?.inHours ?? 0) > 0 ? 54 : 40,
         child: Text(value == null ? '–:––' : formatTime(value!),
+            maxLines: 1,
+            softWrap: false,
             textAlign: TextAlign.center, style: VelaTypography.mono.copyWith(fontSize: 11.5, color: context.vela.textMuted)),
       );
 }

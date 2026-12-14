@@ -198,6 +198,12 @@ pub async fn file(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, req: Req
     serve(&path, video_mime(&path), req).await
 }
 
+/// Ugyanaz a fájl névvel a címben (`/api/videos/{id}/file/video.mkv`): a Windows Media
+/// Foundation a cím kiterjesztéséből tudja meg a konténert; a név tetszőleges, nem számít.
+pub async fn file_named(State(s): State<AppState>, UrlPath((id, _name)): UrlPath<(i64, String)>, req: Request) -> ApiResult<Response> {
+    file(State(s), UrlPath(id), req).await
+}
+
 /// A videó hangsávja FLAC-ban (a forrás minőségében; `Range`-dzsel). Ezt játssza a hangmotor.
 #[utoipa::path(get, path = "/api/videos/{id}/audio", tag = "Videók",
     params(("id" = i64, Path, description = "A videó azonosítója")),

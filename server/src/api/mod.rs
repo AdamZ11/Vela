@@ -138,6 +138,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/videos", get(videos::list))
         .route("/api/videos/{id}", get(videos::get_video))
         .route("/api/videos/{id}/file", get(videos::file))
+        .route("/api/videos/{id}/file/{name}", get(videos::file_named))
         .route("/api/videos/{id}/audio", get(videos::audio))
         .route("/api/videos/{id}/frame", get(videos::frame))
         .route("/api/connect", get(connect::socket))
