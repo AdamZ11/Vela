@@ -851,6 +851,62 @@
         ]
       }
     },
+    "/api/artists/{id}/top": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Az előadó legnépszerűbb számai ezen a szerveren: a legtöbbet meghallgatottak (minden\nfelhasználó lejátszásai), egyenlőségnél a többször kedvencnek jelölt elöl. Csak olyan szám\nkerül bele, amit már meghallgattak vagy kedvencnek jelöltek; üres, ha még nincs ilyen.",
+        "operationId": "artist_top_tracks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az előadó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–20, alapból 5.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Track"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [

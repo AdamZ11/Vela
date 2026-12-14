@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
@@ -10,7 +8,8 @@ import '../library/playlist_widgets.dart';
 import '../library/track_menu.dart' show addToPlaylistWithUndo;
 import 'nav.dart';
 
-/// Az oldalsáv (N1): jel, oldalak, a szerver állapota, Beállítások.
+/// Az oldalsáv: jel, Kezdőlap · Felfedezés · Videók, a Gyűjteményem, a saját listák, Beállítások.
+/// (A szerver állapota a Beállításokban; kapcsolat nélkül a piros sáv jelzi.)
 class Sidebar extends ConsumerWidget {
   const Sidebar({super.key});
 
@@ -37,8 +36,19 @@ class Sidebar extends ConsumerWidget {
             const SizedBox(height: VelaSpace.s6),
             _Item(icon: VelaIcons.home, label: 'Kezdőlap', selected: current is HomeDest, onTap: () => go(const HomeDest())),
             _Item(icon: VelaIcons.sparkle, label: 'Felfedezés', selected: current is DiscoverDest, onTap: () => go(const DiscoverDest())),
-            _Item(icon: VelaIcons.search, label: 'Keresés', selected: current is SearchDest, onTap: () => go(const SearchDest())),
-            _Header('Zenetár', color: c.textMuted),
+            _Item(
+              icon: VelaIcons.monitor,
+              label: 'Videók',
+              selected: current is VideosDest || current is VideoDest,
+              onTap: () => go(const VideosDest()),
+            ),
+            _Header('Gyűjteményem', color: c.textMuted),
+            _Item(
+              icon: VelaIcons.list,
+              label: 'Lejátszási listák',
+              selected: current is PlaylistsDest,
+              onTap: () => go(const PlaylistsDest()),
+            ),
             _Item(
               icon: VelaIcons.disc,
               label: 'Albumok',
@@ -51,17 +61,10 @@ class Sidebar extends ConsumerWidget {
               selected: current is ArtistsDest || current is ArtistDest,
               onTap: () => go(const ArtistsDest()),
             ),
-            _Item(icon: VelaIcons.note, label: 'Dalok', selected: current is TracksDest, onTap: () => go(const TracksDest())),
+            _Item(icon: VelaIcons.note, label: 'Számok', selected: current is TracksDest, onTap: () => go(const TracksDest())),
             _Item(icon: VelaIcons.folder, label: 'Mappák', selected: current is FoldersDest, onTap: () => go(const FoldersDest())),
-            _Item(
-              icon: VelaIcons.monitor,
-              label: 'Videók',
-              selected: current is VideosDest || current is VideoDest,
-              onTap: () => go(const VideosDest()),
-            ),
-            _Header('Lejátszási listák', color: c.textMuted, onTap: () => go(const PlaylistsDest()), selected: current is PlaylistsDest),
+            _Header('Listáim', color: c.textMuted, onTap: () => go(const PlaylistsDest()), selected: false),
             Expanded(child: _Lists(current: current, go: go)),
-            const _ServerCard(),
             const SizedBox(height: VelaSpace.s2),
             _Item(icon: VelaIcons.settings, label: 'Beállítások', selected: current is SettingsDest, onTap: () => go(const SettingsDest())),
           ],
@@ -221,67 +224,3 @@ class _ItemState extends State<_Item> {
 
 /// „Szerver online / Zenetár szinkronban”, vagy pirosan „Nincs kapcsolat / Újrapróbálás N mp
 /// múlva” (kattintásra azonnal próbálja).
-class _ServerCard extends ConsumerStatefulWidget {
-  const _ServerCard();
-
-  @override
-  ConsumerState<_ServerCard> createState() => _ServerCardState();
-}
-
-class _ServerCardState extends ConsumerState<_ServerCard> {
-  Timer? _tick;
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.vela;
-    final status = ref.watch(connectionProvider);
-    final session = ref.watch(sessionProvider).value;
-    final name = session is LoggedIn ? session.serverName : '';
-    if (!status.online) {
-      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-    } else {
-      _tick?.cancel();
-      _tick = null;
-    }
-    final secs = status.nextRetry == null ? 0 : (status.nextRetry!.difference(DateTime.now()).inMilliseconds / 1000).ceil().clamp(0, 99);
-    final online = status.online;
-    return Semantics(
-      button: !online,
-      label: online ? 'Szerver online: $name' : 'Nincs kapcsolat a szerverrel. Újrapróbálás most.',
-      child: GestureDetector(
-        onTap: online ? null : () => ref.read(connectionProvider.notifier).check(),
-        child: AnimatedContainer(
-          duration: VelaMotion.base,
-          padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s3, vertical: 10),
-          decoration: BoxDecoration(
-            color: online ? const Color(0x0DFFFFFF) : c.statusDanger.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(VelaRadius.control),
-            border: Border.all(color: online ? c.borderSubtle : c.statusDanger.withValues(alpha: 0.5)),
-          ),
-          child: Row(children: [
-            StatusDot(color: online ? c.statusSuccess : c.statusDanger, size: 7),
-            const SizedBox(width: VelaSpace.s3),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(online ? 'Szerver online' : 'Nincs kapcsolat',
-                    style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: online ? c.textPrimary : const Color(0xFFFCA5A5))),
-                Text(
-                  online ? (name.isEmpty ? 'Zenetár szinkronban' : name) : (secs > 0 ? 'Újrapróbálás $secs mp múlva' : 'Újrapróbálás…'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: VelaTypography.caption.copyWith(color: c.textMuted),
-                ),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}

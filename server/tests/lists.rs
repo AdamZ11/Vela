@@ -239,6 +239,19 @@ async fn history_and_home() {
     let (_, other) = t.user("dani", Role::Listener).await;
     let (_, h) = t.call_as(&other, Method::GET, "/api/history", None).await;
     assert_eq!(h, json!([]));
+
+    // Az előadó Top 5-je: minden felhasználó lejátszásai, egyenlőségnél a kedvencek számítanak;
+    // amit senki nem hallgatott és nem kedvel, nem kerül bele.
+    t.call(Method::POST, "/api/plays", Some(json!({ "trackId": id("Dél") }))).await;
+    let (status, _) = t.call_as(&other, Method::PUT, &format!("/api/favorites/tracks/{}", id("Hajnal")), None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let artist = all["items"].as_array().unwrap().iter().find(|t| t["title"] == "Dél").unwrap()["artistId"].as_i64().unwrap();
+    let top = t.get(&format!("/api/artists/{artist}/top")).await;
+    let names: Vec<&str> = top.as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap()).collect();
+    assert_eq!(&names[..3], ["Dél", "Hajnal", "Este"], "{names:?}");
+    assert!(names.len() <= 5);
+    let one = t.get(&format!("/api/artists/{artist}/top?limit=1")).await;
+    assert_eq!(one.as_array().unwrap().len(), 1);
     t.drop().await;
 }
 

@@ -748,6 +748,44 @@ pub async fn similar_artists(
     Ok(Json(artist_summaries(&s.pool, &ids).await?))
 }
 
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct TopTracksQuery {
+    /// 1–20, alapból 5.
+    pub limit: Option<i64>,
+}
+
+/// Az előadó legnépszerűbb számai ezen a szerveren: a legtöbbet meghallgatottak (minden
+/// felhasználó lejátszásai), egyenlőségnél a többször kedvencnek jelölt elöl. Csak olyan szám
+/// kerül bele, amit már meghallgattak vagy kedvencnek jelöltek; üres, ha még nincs ilyen.
+#[utoipa::path(get, path = "/api/artists/{id}/top", tag = "Zenetár", operation_id = "artist_top_tracks",
+    params(("id" = i64, Path, description = "Az előadó azonosítója"), TopTracksQuery),
+    responses((status = 200, body = Vec<Track>)), security(("token" = []), ("cookie" = [])))]
+pub async fn artist_top_tracks(
+    State(s): State<AppState>,
+    UrlPath(id): UrlPath<i64>,
+    Query(q): Query<TopTracksQuery>,
+) -> ApiResult<Json<Vec<Track>>> {
+    let ids: Vec<i64> = sqlx::query_scalar(
+        "WITH mine AS (
+             SELECT t.id FROM tracks t
+             JOIN album_overview o ON o.best_version_id = t.version_id
+             WHERE t.artist_id = $1 OR o.artist_id = $1),
+         p AS (SELECT track_id, count(*) AS n FROM plays WHERE track_id IN (SELECT id FROM mine) GROUP BY track_id),
+         f AS (SELECT track_id, count(*) AS n FROM favorite_tracks WHERE track_id IN (SELECT id FROM mine) GROUP BY track_id)
+         SELECT m.id FROM mine m
+         LEFT JOIN p ON p.track_id = m.id
+         LEFT JOIN f ON f.track_id = m.id
+         WHERE COALESCE(p.n, 0) + COALESCE(f.n, 0) > 0
+         ORDER BY COALESCE(p.n, 0) DESC, COALESCE(f.n, 0) DESC, m.id
+         LIMIT $2",
+    )
+    .bind(id)
+    .bind(q.limit.unwrap_or(5).clamp(1, 20))
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(track_details(&s.pool, &ids).await?))
+}
+
 // ---------------------------------------------------------------------------------------
 // Számok és keresés
 
