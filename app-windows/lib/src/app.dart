@@ -43,50 +43,53 @@ class _Root extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final Widget page = switch (session) {
       AsyncValue(value: final LoggedIn s) when s.user.mustChangePassword => const ForcedPasswordPage(key: ValueKey('jelszo')),
-      AsyncValue(value: LoggedIn()) => const _ShellWithSplash(key: ValueKey('zenetar')),
+      AsyncValue(value: LoggedIn()) => const Shell(key: ValueKey('zenetar')),
       AsyncValue(value: final LoggedOut s) => LoginPage(key: const ValueKey('belepes'), state: s),
       AsyncError() => const LoginPage(key: ValueKey('belepes'), state: LoggedOut()),
-      _ => const SplashScreen(key: ValueKey('indulas')),
+      _ => const ColoredBox(key: ValueKey('indulas'), color: Color(0xFF08080A)),
     };
-    return AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: page);
+    // Egyetlen indítóképernyő a lap fölött: a munkamenet ellenőrzése és a kezdőlap betöltése
+    // alatt végig ugyanaz fut (nem indul újra), aztán egyszer tűnik el.
+    final splash = switch (session) {
+      AsyncValue(value: final LoggedIn s) when !s.user.mustChangePassword =>
+        ref.watch(homeProvider.select((h) => h.isLoading)) && !s.offline,
+      AsyncValue(hasValue: true) || AsyncError() => false,
+      _ => true,
+    };
+    return Stack(fit: StackFit.expand, children: [
+      AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: page),
+      _SplashOverlay(show: splash),
+    ]);
   }
 }
 
-/// A zenetár, amíg a kezdőlap betölt, az indítóképernyő alatt; utána 250 ms alatt áttűnik.
-class _ShellWithSplash extends ConsumerStatefulWidget {
-  const _ShellWithSplash({super.key});
+/// Az indítóképernyő, amíg [show]; utána 250 ms alatt áttűnik, és kikerül a fából. Ha induláskor
+/// sem kell (például gyorsítótárból minden kész), meg sem jelenik.
+class _SplashOverlay extends StatefulWidget {
+  const _SplashOverlay({required this.show});
+  final bool show;
 
   @override
-  ConsumerState<_ShellWithSplash> createState() => _ShellWithSplashState();
+  State<_SplashOverlay> createState() => _SplashOverlayState();
 }
 
-class _ShellWithSplashState extends ConsumerState<_ShellWithSplash> {
-  /// Az áttűnés után a képernyő ki is kerül a fából (ne fusson tovább az animációja).
-  bool _gone = false;
-  bool _loading = false;
+class _SplashOverlayState extends State<_SplashOverlay> {
+  late bool _gone = !widget.show;
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(sessionProvider).value;
-    final home = ref.watch(homeProvider);
-    final ready = !home.isLoading || (session is LoggedIn && session.offline);
-    if (!ready) _loading = true;
-    // Ha már induláskor kész (gyorsítótárból), nincs mit áttűntetni.
-    if (ready && !_loading) _gone = true;
-    return Stack(fit: StackFit.expand, children: [
-      const Shell(),
-      if (!_gone)
-        IgnorePointer(
-          ignoring: ready,
-          child: AnimatedOpacity(
-            opacity: ready ? 0 : 1,
-            duration: const Duration(milliseconds: 250),
-            onEnd: () {
-              if (ready && mounted) setState(() => _gone = true);
-            },
-            child: const SplashScreen(),
-          ),
-        ),
-    ]);
+    // Egyszer tűnik el: ha később megint töltés van (például frissítés), nem jön vissza.
+    if (_gone) return const SizedBox.shrink();
+    return IgnorePointer(
+      ignoring: !widget.show,
+      child: AnimatedOpacity(
+        opacity: widget.show ? 1 : 0,
+        duration: const Duration(milliseconds: 250),
+        onEnd: () {
+          if (!widget.show && mounted) setState(() => _gone = true);
+        },
+        child: const SplashScreen(),
+      ),
+    );
   }
 }

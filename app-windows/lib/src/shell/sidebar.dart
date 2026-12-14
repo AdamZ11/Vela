@@ -106,11 +106,29 @@ class _Lists extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lists = ref.watch(playlistsProvider).value ?? const [];
     return ListView(padding: EdgeInsets.zero, children: [
-      _Item(
-        leading: const HeartTile(size: 22, radius: 5),
-        label: 'Kedvenc dalok',
-        selected: current == const PlaylistDest(),
-        onTap: () => go(const PlaylistDest()),
+      // Számot ide húzva kedvencnek jelöli (ha már az, nem változik).
+      DragTarget<Track>(
+        onAcceptWithDetails: (d) {
+          final ids = ref.read(favoritesProvider).value?.tracks;
+          if (ids != null && ids.contains(d.data.id)) return;
+          ref.read(favoritesProvider.notifier).toggleTrack(d.data.id).then((_) {
+            ref.read(toastProvider.notifier).show('Hozzáadva a kedvencekhez', detail: d.data.title);
+          }).catchError((Object e) {
+            ref.read(toastProvider.notifier).show('A kedvenc nem változott', detail: e is ApiException ? e.message : '$e', tone: ToastTone.error);
+          });
+        },
+        builder: (context, candidates, _) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(VelaRadius.control),
+            border: Border.all(color: candidates.isEmpty ? const Color(0x00000000) : context.vela.actionAccent, width: 1.5),
+          ),
+          child: _Item(
+            leading: const HeartTile(size: 22, radius: 5),
+            label: 'Kedvenc dalok',
+            selected: current == const PlaylistDest(),
+            onTap: () => go(const PlaylistDest()),
+          ),
+        ),
       ),
       for (final p in lists)
         // Számot ide húzva a listához adja.

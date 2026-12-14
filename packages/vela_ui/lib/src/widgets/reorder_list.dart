@@ -4,10 +4,14 @@ import '../icons.dart';
 import '../theme.dart';
 import '../vela_tokens.g.dart';
 
-/// Húzással rendezhető sorok: a fogantyúval megfogott sor helyét borostyánszínű vonal jelzi.
+/// Húzással rendezhető sorok: a megfogott sor helyét borostyánszínű vonal jelzi.
 /// A sorokat az [itemBuilder] adja; a fogantyút a kapott widgettel kell a sorba tenni.
 class ReorderList extends StatefulWidget {
-  const ReorderList({super.key, required this.itemCount, required this.itemBuilder, required this.onMove, this.itemKey});
+  const ReorderList({super.key, required this.itemCount, required this.itemBuilder, required this.onMove, this.itemKey, this.wholeRow = false});
+
+  /// Egérrel (asztali gépen) az egész sor megfogható, nem csak a fogantyú. Érintésnél ne: ott a
+  /// függőleges húzás görgetés.
+  final bool wholeRow;
 
   final int itemCount;
 
@@ -64,17 +68,16 @@ class _ReorderListState extends State<ReorderList> {
         KeyedSubtree(
           key: widget.itemKey?.call(i) ?? ValueKey(i),
           child: LayoutBuilder(builder: (context, box) {
-            final row = widget.itemBuilder(
-              context,
-              i,
-              _Handle(
-                index: i,
-                width: box.maxWidth,
-                rowBuilder: () => widget.itemBuilder(context, i, const SizedBox(width: 24)),
-                onStart: () => setState(() => _dragging = i),
-                onEnd: _reset,
-              ),
+            final handle = _Handle(
+              index: i,
+              width: box.maxWidth,
+              rowBuilder: () => widget.itemBuilder(context, i, const SizedBox(width: 24)),
+              onStart: () => setState(() => _dragging = i),
+              onEnd: _reset,
+              draggable: !widget.wholeRow,
             );
+            final built = widget.itemBuilder(context, i, handle);
+            final row = widget.wholeRow ? handle.wrap(context, built) : built;
             return DragTarget<int>(
               onWillAcceptWithDetails: (_) => true,
               onMove: (d) => _hover(i, d.offset, context),
@@ -112,17 +115,16 @@ class _Line extends StatelessWidget {
 }
 
 class _Handle extends StatelessWidget {
-  const _Handle({required this.index, required this.width, required this.rowBuilder, required this.onStart, required this.onEnd});
+  const _Handle({required this.index, required this.width, required this.rowBuilder, required this.onStart, required this.onEnd, this.draggable = true});
+  final bool draggable;
   final int index;
   final double width;
   final Widget Function() rowBuilder;
   final VoidCallback onStart;
   final VoidCallback onEnd;
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.vela;
-    return Draggable<int>(
+  /// [child]-ot teszi húzhatóvá (a fogantyú maga, vagy az egész sor).
+  Widget wrap(BuildContext context, Widget child) => Draggable<int>(
       data: index,
       axis: Axis.vertical,
       dragAnchorStrategy: pointerDragAnchorStrategy,
@@ -140,13 +142,19 @@ class _Handle extends StatelessWidget {
           ),
         ),
       ),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.grab,
-        child: Semantics(
-          label: 'Áthelyezés húzással',
-          child: SizedBox(width: 24, height: 40, child: Center(child: VelaSvgIcon(VelaIcons.dragHandle, size: 16, color: c.textMuted))),
-        ),
+      child: child,
+    );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final icon = MouseRegion(
+      cursor: SystemMouseCursors.grab,
+      child: Semantics(
+        label: 'Áthelyezés húzással',
+        child: SizedBox(width: 24, height: 40, child: Center(child: VelaSvgIcon(VelaIcons.dragHandle, size: 16, color: c.textMuted))),
       ),
     );
+    return draggable ? wrap(context, icon) : icon;
   }
 }

@@ -39,7 +39,7 @@ class PlayerBar extends ConsumerWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (item != null) const _EdgeSeek(),
           Padding(
-            padding: EdgeInsets.fromLTRB(VelaSpace.s4, item == null ? VelaSpace.s2 : VelaSpace.s2 - 4, VelaSpace.s4, VelaSpace.s2),
+            padding: EdgeInsets.fromLTRB(VelaSpace.s4, item == null ? VelaSpace.s2 : 0, VelaSpace.s4, VelaSpace.s2),
             child: SizedBox(height: 72, child: item == null ? const _Idle() : _Playing(item: item)),
           ),
         ]),
@@ -229,13 +229,16 @@ class _Playing extends ConsumerWidget {
                 active: ref.watch(navProvider.select((n) => n.current is LyricsDest)) && !ref.watch(nowPlayingOpenProvider),
                 onPressed: () => toggleLyrics(ref),
               ),
-              VelaIconButton(
-                icon: VelaIcons.queue,
-                label: 'Lejátszási sor',
-                size: 36,
-                iconSize: 18,
-                active: ref.watch(queuePanelOpenProvider),
-                onPressed: ref.read(queuePanelOpenProvider.notifier).toggle,
+              TapRegion(
+                groupId: queueTapGroup,
+                child: VelaIconButton(
+                  icon: VelaIcons.queue,
+                  label: 'Lejátszási sor',
+                  size: 36,
+                  iconSize: 18,
+                  active: ref.watch(queuePanelOpenProvider),
+                  onPressed: ref.read(queuePanelOpenProvider.notifier).toggle,
+                ),
               ),
             ],
           ),
@@ -381,8 +384,9 @@ class _EdgeSeekState extends ConsumerState<_EdgeSeek> {
               if (_drag != null) seekTo(_drag! * w, w);
               setState(() => _drag = null);
             },
+            // A kattintható sáv magasabb a látható vonalnál, hogy elsőre eltalálható legyen.
             child: SizedBox(
-              height: 10,
+              height: 16,
               child: Align(
                 alignment: Alignment.topCenter,
                 child: AnimatedContainer(

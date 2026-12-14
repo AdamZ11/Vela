@@ -13,6 +13,10 @@ import 'discover_page.dart' show startRadio;
 import 'playlist_widgets.dart';
 import 'widgets.dart';
 
+/// Hány jobbklikkes menü van nyitva: amíg van, a lebegő panelek (pl. a sor) nem zárulnak be a
+/// menüben tett kattintástól.
+final openContextMenus = ValueNotifier<int>(0);
+
 /// Amire a jobb klikkes menü vonatkozik: egy szám, egy album, egy mappa vagy egy lista.
 @immutable
 final class MenuTarget {
@@ -278,7 +282,9 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
         controller: _controller,
         style: velaMenuStyle(context),
         consumeOutsideTap: true,
+        onOpen: () => openContextMenus.value++,
         onClose: () {
+          openContextMenus.value = (openContextMenus.value - 1).clamp(0, 1 << 20);
           if (mounted) setState(() => _target = null);
         },
         menuChildren: _items(context),

@@ -23,6 +23,9 @@ class SearchPage extends ConsumerStatefulWidget {
 class _SearchPageState extends ConsumerState<SearchPage> {
   _Tab _tab = _Tab.all;
 
+  /// Gépelés közben az előző találatok maradnak, amíg az új betölt (nem villan körbe forgóra).
+  SearchResult? _last;
+
   @override
   void initState() {
     super.initState();
@@ -40,7 +43,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (q.isEmpty) {
       return EmptyNote(title: 'Keresés', text: 'Írd be fent egy előadó, album vagy dal nevét. Az ékezet és a kis- és nagybetű nem számít.');
     }
-    final result = ref.watch(searchProvider(q));
+    final fresh = ref.watch(searchProvider(q));
+    if (fresh.value case final v?) _last = v;
+    final AsyncValue<SearchResult> result = fresh.isLoading && fresh.value == null && _last != null ? AsyncData(_last!) : fresh;
     return switch (result) {
       AsyncError(:final error) => LoadError(error: error, onRetry: () => ref.invalidate(searchProvider(q))),
       AsyncValue(:final value?) when value.isEmpty =>

@@ -281,7 +281,7 @@ class _SearchBoxState extends ConsumerState<SearchBox> {
   }
 }
 
-class _Dropdown extends ConsumerWidget {
+class _Dropdown extends ConsumerStatefulWidget {
   const _Dropdown({required this.query, required this.highlight, required this.onHits, required this.onDone, required this.onFullPage});
   final String query;
   final int highlight;
@@ -290,10 +290,26 @@ class _Dropdown extends ConsumerWidget {
   final VoidCallback onFullPage;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Dropdown> createState() => _DropdownState();
+}
+
+class _DropdownState extends ConsumerState<_Dropdown> {
+  /// Az előző keresőszó találatai: amíg az új töltődik, ezek maradnak (a lista nem ugrik vissza
+  /// „Keresés…”-re minden leütésnél), felül vékony töltéscsíkkal.
+  SearchResult? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    final query = widget.query;
+    final highlight = widget.highlight;
+    final onHits = widget.onHits;
+    final onDone = widget.onDone;
+    final onFullPage = widget.onFullPage;
     final c = context.vela;
     final result = ref.watch(searchProvider(query));
-    final r = result.value;
+    if (result.value case final v?) _last = v;
+    final r = result.value ?? _last;
+    final refreshing = result.isLoading && result.value == null && r != null;
     final nav = ref.read(navProvider.notifier);
     final np = ref.read(nowPlayingOpenProvider.notifier);
     final player = ref.read(playerProvider.notifier);
@@ -366,10 +382,22 @@ class _Dropdown extends ConsumerWidget {
           border: Border.all(color: c.borderDefault),
           boxShadow: VelaElevation.floating,
         ),
-        child: Column(
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SizedBox(
+              height: 2,
+              child: AnimatedOpacity(
+                opacity: refreshing ? 1 : 0,
+                duration: const Duration(milliseconds: 150),
+                child: LinearProgressIndicator(minHeight: 2, backgroundColor: Colors.transparent, color: c.actionAccent.withValues(alpha: 0.7)),
+              ),
+            ),
             if (result.isLoading && r == null)
               Padding(padding: const EdgeInsets.all(VelaSpace.s5), child: Text('Keresés…', style: VelaTypography.bodySm.copyWith(color: c.textSecondary)))
             else if (result.hasError)
@@ -401,6 +429,7 @@ class _Dropdown extends ConsumerWidget {
               ),
             ],
           ],
+        ),
         ),
       ),
     );

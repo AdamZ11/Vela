@@ -483,7 +483,7 @@ class _PlaylistState extends ConsumerState<_Playlist> {
       ),
       const SizedBox(height: VelaSpace.s8),
       if (_items.isEmpty)
-        const EmptyNote(title: 'A lista üres', text: 'Számot jobb kattintással adhatsz hozzá: „Hozzáadás listához”.')
+        const EmptyNote(title: 'A lista üres', text: 'Számot jobb kattintással adhatsz hozzá („Hozzáadás listához”), vagy húzd az oldalsávban a lista nevére.')
       else
         GlassPanel(
           padding: const EdgeInsets.all(VelaSpace.s2),
@@ -493,6 +493,7 @@ class _PlaylistState extends ConsumerState<_Playlist> {
             onPlay: (ordered, start) => ref.read(playerProvider.notifier).playTracks(ordered, start: start, from: PlayingFrom(_p.name, 'lista')),
             menu: (i, play) => MenuTarget.track(_items[i].track, play: play, remove: () => _remove(i), removeLabel: 'Eltávolítás a listáról'),
             unsorted: ReorderList(
+            wholeRow: true,
             itemCount: _items.length,
             itemKey: (i) => ValueKey(_items[i].itemId),
             onMove: _move,
