@@ -89,8 +89,12 @@ Stream<double?> pollDeviceVolume(Ref ref, MediaLibrary library, String? device) 
 final class QueueItem {
   const QueueItem.file(this.location)
       : track = null,
-        suggestion = null;
-  const QueueItem.server(this.location, api.Track this.track, {this.suggestion});
+        suggestion = null,
+        video = null;
+  const QueueItem.server(this.location, api.Track this.track, {this.suggestion}) : video = null;
+
+  /// Egy videó hangsávja: a [track] csak a felületnek (cím, poszter), nem zenetárbeli szám.
+  const QueueItem.video(this.location, api.Track this.track, api.Video this.video) : suggestion = null;
 
   final String location;
   final api.Track? track;
@@ -98,8 +102,15 @@ final class QueueItem {
   /// Az ajánló tette a sorba (rádió, mix, automatikus folytatás): miért, milyen tempó, hangnem.
   final api.Suggestion? suggestion;
 
+  /// A videó, ha ez egy videó hangsávja (a kép a videólejátszóban ehhez igazodik).
+  final api.Video? video;
+
   bool get isServer => track != null;
   bool get suggested => suggestion != null;
+  bool get isVideo => video != null;
+
+  /// A zenetárbeli szám azonosítója (a videó hangsávjánál nincs).
+  int? get libraryTrackId => video == null ? track?.id : null;
 
   @override
   bool operator ==(Object other) => other is QueueItem && other.location == location && other.track?.id == track?.id;
@@ -166,7 +177,7 @@ final class AutomixView {
 
   /// Az átmenet két egymást követő elem között, ha van terv rá.
   api.AutomixStep? between(QueueItem a, QueueItem b) {
-    final (x, y) = (a.track?.id, b.track?.id);
+    final (x, y) = (a.libraryTrackId, b.libraryTrackId);
     return x == null || y == null ? null : steps[(x, y)];
   }
 
@@ -600,6 +611,24 @@ class PlayerController extends Notifier<PlayerViewState> {
     state = state.copyWith(queue: queue, source: () => null, verdict: () => null, outputError: () => null);
   }
 
+  /// Egy videó hangsávja a motoron (új sor, csak ez az egy elem), [start]-tól. A képet a
+  /// videólejátszó ehhez igazítja ([VideoSync]). Távvezérlésnél nem indul: a videót ezen az
+  /// eszközön nézik.
+  bool playVideo(api.Video video, {Duration start = Duration.zero}) {
+    if (state.remote != null) return false;
+    final session = ref.read(sessionProvider).value;
+    if (session is! LoggedIn || !video.audioReady) return false;
+    final current = state.current;
+    if (current?.video?.id == video.id) {
+      if (start > Duration.zero) seek(start);
+      play();
+      return true;
+    }
+    _load([QueueItem.video(session.client.videoAudioUri(video.id).toString(), videoTrack(video), video)], 0, from: PlayingFrom(video.title, 'videó'));
+    if (start > const Duration(milliseconds: 500)) seek(start);
+    return true;
+  }
+
   /// Az ajánló számainak lejátszása (rádió, napi mix, hangulat-mix): új sor, a számok mellett
   /// a javaslat okaival.
   void playSuggestions(List<api.Suggestion> list, {int start = 0, PlayingFrom? from}) {
@@ -784,7 +813,7 @@ class PlayerController extends Notifier<PlayerViewState> {
     if (!(s.from?.isRadio ?? false) && !_autoContinueOn()) return;
     final session = ref.read(sessionProvider).value;
     if (session is! LoggedIn || session.offline) return;
-    final ids = [for (final q in s.queue) if (q.track != null) q.track!.id];
+    final ids = [for (final q in s.queue) ?q.libraryTrackId];
     if (ids.isEmpty) return;
     final generation = _generation;
     _continuing = true;
@@ -882,7 +911,7 @@ class PlayerController extends Notifier<PlayerViewState> {
     final s = state;
     final start = s.index ?? 0;
     if (start >= s.queue.length) return;
-    final ids = [for (final q in s.queue.sublist(start, math.min(start + 31, s.queue.length))) if (q.track != null) q.track!.id];
+    final ids = [for (final q in s.queue.sublist(start, math.min(start + 31, s.queue.length))) ?q.libraryTrackId];
     if (ids.length < 2) return;
     _planning = true;
     session.client.automixPlan(ids, length: settings.length.toDouble()).then((plan) {
@@ -942,7 +971,7 @@ class PlayerController extends Notifier<PlayerViewState> {
   void _maybeReport(int index) {
     if (_reported.contains(index) || index >= state.queue.length) return;
     final track = state.queue[index].track;
-    if (track == null) return;
+    if (track == null || state.queue[index].isVideo) return;
     final total = track.duration ?? state.duration;
     var threshold = const Duration(seconds: 30);
     if (total != null && total ~/ 2 < threshold) threshold = total ~/ 2;
@@ -1207,4 +1236,33 @@ class PlayerController extends Notifier<PlayerViewState> {
   static Duration _dur(double secs) => Duration(microseconds: (secs * 1e6).round());
 
   static String _name(String path) => path.split(RegExp(r'[\\/]')).last;
+}
+
+/// A videó hangsávja a lejátszó felületének „számként” (cím, előadó, poszter, a hang formátuma).
+/// Az azonosítója negatív, hogy ne keveredjen a zenetár számaival.
+api.Track videoTrack(api.Video v) {
+  final rate = v.audioRate ?? 48000;
+  final bits = v.audioBits;
+  return api.Track(
+    id: -v.id,
+    title: v.title,
+    artist: v.artist,
+    artistId: v.artistId,
+    year: v.year,
+    durationMs: v.durationMs,
+    format: v.audioLabel ?? 'Videó',
+    quality: rate > 48000 || (bits ?? 16) > 16 ? api.Quality.hires : api.Quality.cd,
+    codec: (v.audioCodec ?? 'flac').toUpperCase(),
+    sampleRate: rate,
+    bits: bits,
+    channels: v.audioChannels ?? 2,
+    dsd: false,
+    fileSize: 0,
+    fileName: v.title,
+    albumId: 0,
+    versionId: 0,
+    albumTitle: v.isConcert ? 'Koncertfelvétel' : 'Videoklip',
+    albumArtist: v.artist ?? '',
+    cover: v.poster,
+  );
 }

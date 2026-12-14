@@ -21,6 +21,7 @@ dependencies:
     path: ../vela_engine
   vela_ui:
     path: ../vela_ui
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_lints: ^6.0.0

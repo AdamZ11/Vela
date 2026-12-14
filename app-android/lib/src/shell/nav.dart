@@ -5,7 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum ShellTab { home, search, library }
+enum ShellTab { home, search, library, videos }
 
 /// Az app gyökér-navigátora (a fülek fölötti oldalakhoz).
 final rootNavigatorKey = GlobalKey<NavigatorState>();

@@ -53,6 +53,12 @@ class Sidebar extends ConsumerWidget {
             ),
             _Item(icon: VelaIcons.note, label: 'Dalok', selected: current is TracksDest, onTap: () => go(const TracksDest())),
             _Item(icon: VelaIcons.folder, label: 'Mappák', selected: current is FoldersDest, onTap: () => go(const FoldersDest())),
+            _Item(
+              icon: VelaIcons.monitor,
+              label: 'Videók',
+              selected: current is VideosDest || current is VideoDest,
+              onTap: () => go(const VideosDest()),
+            ),
             _Header('Lejátszási listák', color: c.textMuted, onTap: () => go(const PlaylistsDest()), selected: current is PlaylistsDest),
             Expanded(child: _Lists(current: current, go: go)),
             const _ServerCard(),

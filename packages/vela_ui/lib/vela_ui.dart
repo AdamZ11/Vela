@@ -14,5 +14,6 @@ export 'src/widgets/glow_background.dart';
 export 'src/widgets/logo.dart';
 export 'src/widgets/mix_cover.dart';
 export 'src/widgets/reorder_list.dart';
+export 'src/widgets/chapter_seek_bar.dart';
 export 'src/widgets/seek_bar.dart';
 export 'src/widgets/signal_path.dart';

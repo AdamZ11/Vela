@@ -61,6 +61,18 @@ class VelaClient {
   /// A szám hangja (a lejátszónak). `format`: `flac`, `opus256`, `opus128` (átkódolva).
   Uri streamUri(int trackId, {String? format}) => _uri('/api/tracks/$trackId/stream', {'format': format});
 
+  /// A videófájl változatlanul (`Range`-dzsel). Tokent kér: a lejátszónak fejlécben kell átadni.
+  Uri videoFileUri(int videoId) => _uri('/api/videos/$videoId/file');
+
+  /// A videó kivont hangsávja (FLAC); ezt játssza a hangmotor.
+  Uri videoAudioUri(int videoId) => _uri('/api/videos/$videoId/audio');
+
+  /// Előnézeti képkocka (JPEG, 320 px) a videó [ms] idejénél; a szerver 5 mp-re kerekít.
+  Uri videoFrameUri(int videoId, int ms) => _uri('/api/videos/$videoId/frame', {'ms': ms ~/ 5000 * 5000});
+
+  /// A kérésekhez szükséges fejlécek (videólejátszó, képek), ha van token.
+  Map<String, String> get authHeaders => {if (token != null) 'authorization': 'Bearer $token'};
+
   /// Borítókép; `size`: 128, 256, 512 vagy 1024 (felfelé kerekítve). Token nélkül is elérhető.
   Uri coverUri(String id, {int? size}) => _uri('/api/covers/$id', {'size': size});
 
@@ -193,6 +205,12 @@ class VelaClient {
   }
 
   Future<ArtistDetail> artist(int id) async => ArtistDetail.fromJson(await _json('GET', '/api/artists/$id'));
+
+  /// A videoklipek és koncertek (előadó és év szerint).
+  Future<List<Video>> videos() async => [for (final v in await _jsonList('/api/videos')) Video.fromJson(v as Json)];
+
+  /// Egy videó a fejezeteivel.
+  Future<VideoDetails> video(int id) async => VideoDetails.fromJson(await _json('GET', '/api/videos/$id'));
 
   /// Hasonló előadók a zenetárból (az elemzés hangzása alapján).
   Future<List<ArtistSummary>> similarArtists(int id, {int? limit}) async =>

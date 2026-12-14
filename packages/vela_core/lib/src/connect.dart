@@ -413,7 +413,7 @@ class ConnectController extends Notifier<ConnectState> implements RemoteControl 
         'type': 'queue',
         'revision': _revision,
         'items': [
-          for (final q in p.queue) q.track != null ? {'id': q.track!.id} : {'name': q.location.split(RegExp(r'[\\/]')).last},
+          for (final q in p.queue) q.libraryTrackId != null ? {'id': q.libraryTrackId} : {'name': q.track?.title ?? q.location.split(RegExp(r'[\\/]')).last},
         ],
       });
       force = true;

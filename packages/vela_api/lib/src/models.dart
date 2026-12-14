@@ -970,3 +970,188 @@ String hungarianNote(String english) {
   };
   return names[english] ?? english;
 }
+
+/// Egy videoklip vagy koncertfelvétel.
+final class Video {
+  const Video({
+    required this.id,
+    required this.title,
+    this.artist,
+    this.artistId,
+    this.year,
+    required this.kind,
+    required this.durationMs,
+    required this.container,
+    this.videoCodec,
+    this.width,
+    this.height,
+    this.fps,
+    this.hdr,
+    this.audioCodec,
+    this.audioRate,
+    this.audioBits,
+    this.audioChannels,
+    this.poster,
+    required this.audioReady,
+    required this.fileSize,
+    required this.chapterCount,
+  });
+  factory Video.fromJson(Json j) => Video(
+        id: _int(j['id'])!,
+        title: j['title'] as String? ?? '',
+        artist: j['artist'] as String?,
+        artistId: _int(j['artistId']),
+        year: _int(j['year']),
+        kind: j['kind'] as String? ?? 'klip',
+        durationMs: _int(j['durationMs']) ?? 0,
+        container: j['container'] as String? ?? '',
+        videoCodec: j['videoCodec'] as String?,
+        width: _int(j['width']),
+        height: _int(j['height']),
+        fps: (j['fps'] as num?)?.toDouble(),
+        hdr: j['hdr'] as String?,
+        audioCodec: j['audioCodec'] as String?,
+        audioRate: _int(j['audioRate']),
+        audioBits: _int(j['audioBits']),
+        audioChannels: _int(j['audioChannels']),
+        poster: j['poster'] as String?,
+        audioReady: j['audioReady'] as bool? ?? false,
+        fileSize: _int(j['fileSize']) ?? 0,
+        chapterCount: _int(j['chapterCount']) ?? 0,
+      );
+  final int id;
+  final String title;
+  final String? artist;
+  final int? artistId;
+  final int? year;
+
+  /// `klip` vagy `koncert`.
+  final String kind;
+  final int durationMs;
+  final String container;
+  final String? videoCodec;
+  final int? width;
+  final int? height;
+  final double? fps;
+
+  /// `hdr10`, `hlg`, `dolby-vision`; null = SDR.
+  final String? hdr;
+  final String? audioCodec;
+  final int? audioRate;
+  final int? audioBits;
+  final int? audioChannels;
+  final String? poster;
+
+  /// A hangsáv kivonata kész: a motor lejátszhatja.
+  final bool audioReady;
+  final int fileSize;
+  final int chapterCount;
+
+  bool get isConcert => kind == 'koncert';
+  Duration get duration => Duration(milliseconds: durationMs);
+
+  /// HEVC (H.265): Windowson ehhez a Microsoft HEVC-bővítménye kell.
+  bool get isHevc => const {'hevc', 'h265'}.contains(videoCodec?.toLowerCase());
+
+  /// A kép felbontása röviden: `4K`, `1080p`, `720p`, `480p`.
+  String? get resolution {
+    final h = height, w = width;
+    if (h == null || w == null) return null;
+    if (w >= 3200 || h >= 2000) return '4K';
+    if (w >= 2400 || h >= 1400) return '1440p';
+    if (w >= 1800 || h >= 1000) return '1080p';
+    if (w >= 1200 || h >= 700) return '720p';
+    return '${h}p';
+  }
+
+  /// `HDR10`, `HLG`, `Dolby Vision` vagy `SDR`.
+  String get dynamicRange => switch (hdr) {
+        null => 'SDR',
+        'hdr10' => 'HDR10',
+        'hlg' => 'HLG',
+        'dolby-vision' => 'Dolby Vision',
+        final other => other.toUpperCase(),
+      };
+
+  /// A videókodek olvasható neve: `H.264`, `HEVC`, `AV1`, `VP9`.
+  String? get codecLabel => switch (videoCodec?.toLowerCase()) {
+        null => null,
+        'h264' || 'avc' || 'avc1' => 'H.264',
+        'hevc' || 'h265' => 'HEVC',
+        'av1' => 'AV1',
+        'vp9' => 'VP9',
+        'vp8' => 'VP8',
+        'mpeg2video' => 'MPEG-2',
+        final other => other.toUpperCase(),
+      };
+
+  /// A hangsáv röviden: `FLAC 5.1 · 24/48`, `AAC 2.0 · 48`.
+  String? get audioLabel {
+    final codec = audioCodec;
+    if (codec == null) return null;
+    final ch = switch (audioChannels) { null => null, 1 => '1.0', 2 => '2.0', 6 => '5.1', 8 => '7.1', final n => '$n ch' };
+    final rate = audioRate == null ? null : _khz(audioRate!);
+    final quality = rate == null ? null : (audioBits != null && audioBits! > 0 ? '$audioBits/$rate' : rate);
+    return [[codec.toUpperCase(), ?ch].join(' '), ?quality].join(' · ');
+  }
+
+  static String _khz(int hz) {
+    final k = hz / 1000;
+    return k == k.roundToDouble() ? '${k.round()}' : k.toStringAsFixed(1);
+  }
+}
+
+/// Egy koncert egy száma (fejezet).
+final class VideoChapter {
+  const VideoChapter({required this.startMs, required this.endMs, required this.title, this.trackId, this.trackQuality, this.trackFormat});
+  factory VideoChapter.fromJson(Json j) => VideoChapter(
+        startMs: _int(j['startMs']) ?? 0,
+        endMs: _int(j['endMs']) ?? 0,
+        title: j['title'] as String? ?? '',
+        trackId: _int(j['trackId']),
+        trackQuality: j['trackQuality'] == null ? null : Quality.parse(j['trackQuality'] as String),
+        trackFormat: j['trackFormat'] as String?,
+      );
+  final int startMs;
+  final int endMs;
+  final String title;
+
+  /// A zenetárbeli szám, ha megvan.
+  final int? trackId;
+  final Quality? trackQuality;
+
+  /// `FLAC 24/96`.
+  final String? trackFormat;
+
+  Duration get start => Duration(milliseconds: startMs);
+  Duration get end => Duration(milliseconds: endMs);
+  Duration get length => Duration(milliseconds: endMs - startMs);
+}
+
+/// Egy videó a fejezeteivel.
+final class VideoDetails {
+  const VideoDetails({required this.video, required this.audioState, this.audioError, this.chaptersSource, required this.chapters});
+  factory VideoDetails.fromJson(Json j) => VideoDetails(
+        video: Video.fromJson(j),
+        audioState: j['audioState'] as String? ?? 'varakozik',
+        audioError: j['audioError'] as String?,
+        chaptersSource: j['chaptersSource'] as String?,
+        chapters: _list(j['chapters'], VideoChapter.fromJson),
+      );
+  final Video video;
+
+  /// `varakozik`, `kesz` vagy `hiba`.
+  final String audioState;
+  final String? audioError;
+  final String? chaptersSource;
+  final List<VideoChapter> chapters;
+
+  /// A fejezet indexe az adott időnél (-1, ha egyikbe sem esik).
+  int chapterAt(Duration position) {
+    final ms = position.inMilliseconds;
+    for (var i = 0; i < chapters.length; i++) {
+      if (ms >= chapters[i].startMs && ms < chapters[i].endMs) return i;
+    }
+    return -1;
+  }
+}

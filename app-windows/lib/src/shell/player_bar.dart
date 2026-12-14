@@ -73,8 +73,15 @@ class _Playing extends ConsumerWidget {
     final view = ref.watch(trackViewProvider(item));
     final s = ref.watch(playerProvider);
     final player = ref.read(playerProvider.notifier);
-    final openNow = ref.read(nowPlayingOpenProvider.notifier).open;
-    final track = item.track;
+    // Videónál a sáv a videó lejátszóját nyitja (a kép ott van), nem a Most szólt.
+    final video = item.video;
+    final openNow = video != null
+        ? () {
+            ref.read(nowPlayingOpenProvider.notifier).close();
+            ref.read(navProvider.notifier).go(VideoDest(video.id));
+          }
+        : ref.read(nowPlayingOpenProvider.notifier).open;
+    final track = item.isVideo ? null : item.track;
     final favs = ref.watch(favoritesProvider).value;
     final fav = track != null && (favs?.tracks.contains(track.id) ?? false);
 
@@ -102,7 +109,7 @@ class _Playing extends ConsumerWidget {
           child: Row(children: [
             Semantics(
               button: true,
-              label: 'Most szól megnyitása',
+              label: video != null ? 'A videó megnyitása' : 'Most szól megnyitása',
               child: GestureDetector(
                 onTap: openNow,
                 child: MouseRegion(cursor: SystemMouseCursors.click, child: CoverBox(image: view.cover, size: 52)),
@@ -197,7 +204,7 @@ class _Playing extends ConsumerWidget {
                     border: Border.all(color: c.borderSubtle),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (chip.isNotEmpty) VersionChip(child: FormatTag(chip, tone: tone)),
+                    if (chip.isNotEmpty) item.isVideo ? FormatTag(chip, tone: tone) : VersionChip(child: FormatTag(chip, tone: tone)),
                     if (view.chips.any((c) => c.$2 == TagTone.mqa)) ...[const SizedBox(width: VelaSpace.s2), const MqaTag()],
                     if (verdictText.isNotEmpty || s.remote?.format != null) ...[
                       const SizedBox(width: VelaSpace.s2),

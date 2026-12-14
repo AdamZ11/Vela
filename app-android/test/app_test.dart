@@ -15,6 +15,7 @@ import 'package:vela_mobile/src/platform.dart';
 import 'package:vela_mobile/src/settings/automix_page.dart';
 import 'package:vela_mobile/src/shell/shell.dart';
 import 'package:vela_mobile/src/start/login_page.dart';
+import 'package:vela_mobile/src/videos/videos_page.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 final tracks = [trackJson(11, title: 'Partvonal'), trackJson(12, title: 'Sólyom', no: 2)];
@@ -26,6 +27,26 @@ Map<String, Object?> listJson(int id, String name, {int count = 2}) =>
 Map<String, Object?> discoverJson = {'analyzed': 0, 'tracks': 2, 'mixes': [], 'rare': []};
 
 Map<String, Object?> suggestionJson(Map<String, Object?> track, List<String> reasons) => {'track': track, 'reasons': reasons, 'bpm': 92.0, 'camelot': '8A'};
+
+Map<String, Object?> videoJson(int id, String title, {String artist = 'Lidia Mare', String kind = 'klip', int chapters = 0}) => {
+      'id': id,
+      'title': title,
+      'artist': artist,
+      'year': 2016,
+      'kind': kind,
+      'durationMs': kind == 'koncert' ? 600000 : 252000,
+      'container': 'matroska,webm',
+      'videoCodec': 'h264',
+      'width': 1920,
+      'height': 1080,
+      'audioCodec': 'flac',
+      'audioRate': 48000,
+      'audioBits': 24,
+      'audioChannels': 6,
+      'audioReady': true,
+      'fileSize': 1000,
+      'chapterCount': chapters,
+    };
 
 FakeServer library() => FakeServer({
       '/api/discover': (_) => discoverJson,
@@ -63,6 +84,16 @@ FakeServer library() => FakeServer({
             }
           : {'items': [albumJson(1), albumJson(2, title: 'Csendes órák', artist: 'Kovács Trió')], 'total': 2},
       '/api/favorites': (_) => {'tracks': [], 'albums': []},
+      '/api/videos': (_) => [videoJson(3, 'Élő a Partvonalon', kind: 'koncert', chapters: 2), videoJson(4, 'Porvihar', artist: 'The Drift Line')],
+      '/api/videos/3': (_) => {
+            ...videoJson(3, 'Élő a Partvonalon', kind: 'koncert', chapters: 2),
+            'path': '/videok/elo.mkv',
+            'audioState': 'kesz',
+            'chapters': [
+              {'startMs': 0, 'endMs': 300000, 'title': 'Partvonal', 'trackId': 11, 'trackQuality': 'hires', 'trackFormat': 'FLAC 24/96'},
+              {'startMs': 300000, 'endMs': 600000, 'title': 'Világítótorony'},
+            ],
+          },
       '/api/artists/7': (_) => {
             'artist': {'id': 7, 'name': 'Lidia Mare', 'albumCount': 2, 'trackCount': 2},
             'albums': [albumJson(1), {...albumJson(3, title: 'Só és szél'), 'releaseType': 'single'}],
@@ -354,6 +385,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('EP-k és kislemezek'), findsOneWidget);
     expect(find.text('Kovács Trió'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('videók: kiemelt koncert, a lejátszó a motorral szól, a számokra ugrik; a mini lejátszó a videót nyitja', (tester) async {
+    await pumpShell(tester);
+    await tester.tap(find.text('Videók'));
+    await tester.pumpAndSettle();
+    expect(find.text('KONCERT · 2 SZÁM · 1080p'), findsOneWidget);
+    expect(find.text('Klipek'), findsOneWidget);
+
+    await tester.tap(find.text('Lejátszás'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VideoPlayerPage), findsOneWidget);
+    expect(engines.single.loaded, ['http://vela.local:8080/api/videos/3/audio']);
+    expect(find.text('MOST SZÓL · 1/2'), findsOneWidget);
+    expect(find.text('24/96'), findsOneWidget, reason: 'a zenetárbeli szám minősége');
+    expect(find.text('FLAC 5.1 · 24/48'), findsOneWidget);
+
+    await tester.tap(find.text('Világítótorony'));
+    await tester.pump();
+    expect(engines.single.calls.last, 'seek 300');
+    engines.single.emit(const PositionChanged(index: 0, secs: 301));
+    await tester.pump();
+    expect(find.text('MOST SZÓL · 2/2'), findsOneWidget);
+
+    // Bezárva a hang szól tovább; a mini lejátszóra koppintva a videó nyílik újra.
+    await tester.tap(find.byTooltip('Bezárás'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VideoPlayerPage), findsNothing);
+    await tester.tap(find.text('Élő a Partvonalon').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(VideoPlayerPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

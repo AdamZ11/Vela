@@ -49,8 +49,17 @@ pub struct VideoLibrary {
     ffprobe: Option<PathBuf>,
     /// A kivont hangsávok mappája (`<adat>/videohang`).
     audio_dir: PathBuf,
+    /// Az előnézeti képkockák tára (`<adat>/kepkocka`).
+    frame_dir: PathBuf,
+    /// Egyszerre ennyi képkocka készülhet (a többi kérés vár).
+    frames_running: tokio::sync::Semaphore,
     status: Mutex<VideoScanStatus>,
 }
+
+/// Az előnézeti képkockák lépésköze: a kért időt erre kerekíti, hogy a gyorsítótár működjön.
+pub const FRAME_STEP_MS: i64 = 5_000;
+/// Az előnézeti képkocka szélessége (pixel).
+const FRAME_WIDTH: u32 = 320;
 
 /// Egy videómappa egy fájlja.
 struct Found {
@@ -61,7 +70,68 @@ struct Found {
 
 impl VideoLibrary {
     pub fn new(pool: PgPool, covers: Arc<CoverStore>, musicbrainz: Arc<MusicBrainz>, ffmpeg: Option<PathBuf>, ffprobe: Option<PathBuf>, data_dir: &Path) -> Arc<Self> {
-        Arc::new(Self { pool, covers, musicbrainz, ffmpeg, ffprobe, audio_dir: data_dir.join("videohang"), status: Mutex::new(VideoScanStatus::default()) })
+        Arc::new(Self {
+            pool,
+            covers,
+            musicbrainz,
+            ffmpeg,
+            ffprobe,
+            audio_dir: data_dir.join("videohang"),
+            frame_dir: data_dir.join("kepkocka"),
+            frames_running: tokio::sync::Semaphore::new(2),
+            status: Mutex::new(VideoScanStatus::default()),
+        })
+    }
+
+    /// Van-e ffmpeg a képkockákhoz.
+    pub fn frames_available(&self) -> bool {
+        self.ffmpeg.is_some()
+    }
+
+    /// Egy előnézeti képkocka (JPEG, [`FRAME_WIDTH`] széles) a videó `ms` idejénél, [`FRAME_STEP_MS`]-re
+    /// kerekítve. Az idősáv buborékja és a koncert számlistájának bélyegképei használják. Az
+    /// eredményt a szerver megjegyzi; a fájl változásakor újat készít.
+    pub async fn frame(&self, id: i64, file: &Path, hdr: bool, ms: i64) -> anyhow::Result<Vec<u8>> {
+        use anyhow::Context;
+        let ffmpeg = self.ffmpeg.as_ref().context("nincs ffmpeg")?;
+        let meta = tokio::fs::metadata(file).await.with_context(|| format!("{} nem olvasható", file.display()))?;
+        let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+        let at = frame_time(ms);
+        let cached = self.frame_dir.join(format!("{id}-{}-{modified}-{at}.jpg", meta.len()));
+        if let Ok(bytes) = tokio::fs::read(&cached).await {
+            return Ok(bytes);
+        }
+        let _permit = self.frames_running.acquire().await?;
+        if let Ok(bytes) = tokio::fs::read(&cached).await {
+            return Ok(bytes);
+        }
+        let scale = format!("scale={FRAME_WIDTH}:-2");
+        let filter = if hdr {
+            format!("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,{scale}")
+        } else {
+            format!("{scale},format=yuvj420p")
+        };
+        let out = tokio::time::timeout(
+            Duration::from_secs(30),
+            tokio::process::Command::new(ffmpeg)
+                .args(["-nostdin", "-v", "error", "-ss", &format!("{:.3}", at as f64 / 1000.0), "-i"])
+                .arg(file)
+                .args(["-frames:v", "1", "-vf", &filter, "-c:v", "mjpeg", "-q:v", "5", "-f", "image2pipe", "-"])
+                .kill_on_drop(true)
+                .output(),
+        )
+        .await
+        .context("az ffmpeg nem végzett időben")??;
+        if !out.status.success() || out.stdout.is_empty() {
+            anyhow::bail!("ffmpeg: {}", String::from_utf8_lossy(&out.stderr).trim());
+        }
+        if tokio::fs::create_dir_all(&self.frame_dir).await.is_ok() {
+            let tmp = cached.with_extension("tmp");
+            if tokio::fs::write(&tmp, &out.stdout).await.is_ok() {
+                let _ = tokio::fs::rename(&tmp, &cached).await;
+            }
+        }
+        Ok(out.stdout)
     }
 
     pub fn status(&self) -> VideoScanStatus {
@@ -480,6 +550,11 @@ pub async fn ensure_folders(pool: &PgPool, paths: &[PathBuf]) -> sqlx::Result<()
     Ok(())
 }
 
+/// A képkocka ideje: [`FRAME_STEP_MS`]-re lefelé kerekítve, nem negatív.
+pub fn frame_time(ms: i64) -> i64 {
+    ms.max(0) / FRAME_STEP_MS * FRAME_STEP_MS
+}
+
 /// Az ffmpeg kimeneti beállításai a hangsáv kivonatához.
 pub fn extract_args(a: &probe::AudioStream) -> Vec<String> {
     let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
@@ -588,6 +663,14 @@ mod tests {
         assert_eq!(extract_args(&audio("truehd", Some(24))), ["-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]);
         assert_eq!(extract_args(&audio("pcm_s32le", Some(32))), ["-c:a", "flac", "-sample_fmt", "s32", "-strict", "experimental"]);
         assert_eq!(extract_args(&audio("ac3", None)), ["-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]);
+    }
+
+    #[test]
+    fn kepkocka_ideje() {
+        assert_eq!(frame_time(-20), 0);
+        assert_eq!(frame_time(4_999), 0);
+        assert_eq!(frame_time(5_000), 5_000);
+        assert_eq!(frame_time(61_234), 60_000);
     }
 
     #[test]

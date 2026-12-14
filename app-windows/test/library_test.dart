@@ -12,6 +12,7 @@ import 'package:vela/src/library/album_page.dart';
 import 'package:vela/src/library/artists_page.dart';
 import 'package:vela/src/library/discover_page.dart';
 import 'package:vela/src/library/lists_page.dart';
+import 'package:vela/src/library/videos_page.dart';
 import 'package:vela/src/lyrics/lyrics_page.dart';
 import 'package:vela/src/now_playing/now_playing_page.dart';
 import 'package:vela/src/shell/nav.dart';
@@ -66,6 +67,17 @@ FakeServer library() => FakeServer({
             'tracks': tracks,
           },
       '/api/favorites': (_) => {'tracks': [], 'albums': []},
+      '/api/videos': (_) => [videoJson(3, 'Élő a Partvonalon', kind: 'koncert', chapters: 2), videoJson(4, 'Porvihar', artist: 'The Drift Line')],
+      '/api/videos/3': (_) => {
+            ...videoJson(3, 'Élő a Partvonalon', kind: 'koncert', chapters: 2),
+            'path': '/videok/elo.mkv',
+            'audioState': 'kesz',
+            'chaptersSource': 'musicbrainz',
+            'chapters': [
+              {'startMs': 0, 'endMs': 300000, 'title': 'Partvonal', 'trackId': 11, 'trackQuality': 'hires', 'trackFormat': 'FLAC 24/96'},
+              {'startMs': 300000, 'endMs': 600000, 'title': 'Világítótorony'},
+            ],
+          },
       '/api/artists': (_) => {'items': [artistJson(32, 'Kovács Trió', albums: 1), artistJson(31, 'Lidia Mare')], 'total': 2},
       '/api/artists/letters': (_) => [
             {'letter': 'K', 'count': 1, 'offset': 0},
@@ -152,6 +164,26 @@ FakeServer library() => FakeServer({
             ],
           },
     });
+
+Map<String, Object?> videoJson(int id, String title, {String artist = 'Lidia Mare', String kind = 'klip', int chapters = 0}) => {
+      'id': id,
+      'title': title,
+      'artist': artist,
+      'year': 2016,
+      'kind': kind,
+      'durationMs': kind == 'koncert' ? 600000 : 252000,
+      'container': 'matroska,webm',
+      'videoCodec': 'h264',
+      'width': 1920,
+      'height': 1080,
+      'audioCodec': 'flac',
+      'audioRate': 48000,
+      'audioBits': 24,
+      'audioChannels': 6,
+      'audioReady': true,
+      'fileSize': 1000,
+      'chapterCount': chapters,
+    };
 
 Future<void> pumpShell(WidgetTester tester, {Uri? url, Map<String, Object> prefs = const {}, bool asio = true}) async {
   tester.view.physicalSize = const Size(1440, 1000);
@@ -282,6 +314,40 @@ void main() {
       'http://vela.local:8080/api/tracks/12/stream',
     ]);
     expect(container.read(playerProvider).from?.name, 'Fekete tenger');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('videók: kiemelt koncert, klipek; a lejátszó a hangot a motorral játssza, a számokra ugrik', (tester) async {
+    await pumpShell(tester);
+    await tester.tap(find.descendant(of: find.byType(Sidebar), matching: find.text('Videók')));
+    await settle(tester);
+    expect(find.byType(VideosPage), findsOneWidget);
+    expect(find.text('KONCERT · 2 SZÁM · 1080p'), findsOneWidget);
+    expect(find.text('Klipek'), findsOneWidget);
+    expect(find.text('Koncertek'), findsOneWidget);
+
+    await tester.tap(find.text('Lejátszás'));
+    await settle(tester);
+    expect(find.byType(VideoPage), findsOneWidget);
+    expect(engine.loaded, ['http://vela.local:8080/api/videos/3/audio']);
+    expect(container.read(playerProvider).current?.video?.id, 3);
+    expect(find.text('1080p · SDR'), findsOneWidget);
+    expect(find.text('FLAC 5.1 · 24/48'), findsOneWidget);
+    expect(find.text('Számok'), findsOneWidget);
+    expect(find.text('24/96'), findsOneWidget, reason: 'a zenetárbeli szám minősége');
+
+    // A koncert második számára ugrik; a cím a most szóló szám.
+    await tester.tap(find.text('Világítótorony'));
+    await settle(tester);
+    expect(engine.calls.last, 'seek 300');
+    engine.emit(const PositionChanged(index: 0, secs: 301));
+    await settle(tester);
+    expect(find.text('2/2 · Élő a Partvonalon'), findsOneWidget);
+
+    // A videó hangja nem „meghallgatott szám”.
+    engine.emit(const PositionChanged(index: 0, secs: 400));
+    await settle(tester);
+    expect(server.requests.where((r) => r.url.path == '/api/plays'), isEmpty);
     expect(tester.takeException(), isNull);
   });
 

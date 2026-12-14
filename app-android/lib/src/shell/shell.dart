@@ -16,13 +16,14 @@ import '../library/library_page.dart';
 import '../now/connect_sheet.dart';
 import '../now/now_playing.dart';
 import '../search/search_page.dart';
+import '../videos/videos_page.dart';
 import '../widgets.dart';
 import 'nav.dart';
 
 class Shell extends ConsumerWidget {
   const Shell({super.key});
 
-  static const _pages = {ShellTab.home: HomePage(), ShellTab.search: SearchPage(), ShellTab.library: LibraryPage()};
+  static const _pages = {ShellTab.home: HomePage(), ShellTab.search: SearchPage(), ShellTab.library: LibraryPage(), ShellTab.videos: VideosPage()};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -89,6 +90,7 @@ class _TabBar extends ConsumerWidget {
                   (ShellTab.home, VelaIcons.home, 'Kezdőlap'),
                   (ShellTab.search, VelaIcons.search, 'Keresés'),
                   (ShellTab.library, VelaIcons.disc, 'Zenetár'),
+                  (ShellTab.videos, VelaIcons.monitor, 'Videók'),
                 ])
                   Expanded(
                     child: Semantics(
@@ -149,7 +151,8 @@ class MiniPlayer extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
       child: NowPlayingDragArea(
         opening: true,
-        onTap: () => openNowPlaying(context),
+        // Videónál a koppintás a videót nyitja (a kép ott van).
+        onTap: () => item.video != null ? openVideo(context, item.video!.id) : openNowPlaying(context),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: BackdropFilter(
