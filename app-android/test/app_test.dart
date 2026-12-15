@@ -336,11 +336,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Gyűjteményem: albumrács és listák', (tester) async {
+  testWidgets('Gyűjteményem: a részek listája, albumrács és listák', (tester) async {
     await pumpShell(tester);
     await tester.tap(find.text('Gyűjteményem'));
     await tester.pumpAndSettle();
-    expect(find.text('Albumok'), findsNWidgets(2), reason: 'a fül és a kiadástípus szűrője');
+    for (final t in ['Lejátszási listák', 'Albumok', 'Számok', 'Videók', 'Előadók', 'Mixek és rádió', 'Mappák']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    await tester.tap(find.text('Albumok'));
+    await tester.pumpAndSettle();
+    expect(find.text('Albumok'), findsNWidgets(2), reason: 'a cím és a kiadástípus szűrője');
     expect(find.text('2 album'), findsOneWidget);
 
     // A kiadás típusa szerinti szűrő: EP-k és kislemezek.
@@ -356,8 +361,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 album'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Listák'));
-    await tester.tap(find.text('Listák'));
+    await tester.tap(find.byTooltip('Vissza'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lejátszási listák'));
     await tester.pumpAndSettle();
     expect(find.text('Új lista'), findsOneWidget);
     expect(find.text('Kedvenc dalok'), findsOneWidget);
@@ -377,10 +383,12 @@ void main() {
     expect(find.text('Videóklippek'), findsOneWidget);
     expect(find.text('Élő a Partvonalon'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Összes szám (2)'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Összes szám (2)'), 200, scrollable: _vertical);
+    await tester.ensureVisible(find.text('Összes szám (2)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Összes szám (2)'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Rendezés'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Rendezés'), 200, scrollable: _vertical);
     await tester.pumpAndSettle();
     expect(find.textContaining('92 BPM · 8A · −9,1 dB'), findsOneWidget);
 
@@ -399,17 +407,17 @@ void main() {
     expect(yAll('128 BPM'), lessThan(y('92 BPM')));
     expect(find.text('Tempó (BPM) ↓'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Hasonló előadók'), -200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Hasonló előadók'), -200, scrollable: _vertical);
     await tester.pumpAndSettle();
     expect(find.text('Kovács Trió'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('EP-k és kislemezek'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('EP-k és kislemezek'), 200, scrollable: _vertical);
     expect(find.text('EP-k és kislemezek'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('videók: kiemelt koncert, a lejátszó a motorral szól, a számokra ugrik; a mini lejátszó a videót nyitja', (tester) async {
     await pumpShell(tester);
-    // A Videók a Gyűjteményem chipjéről nyílik.
+    // A Videók a Gyűjteményem listájáról nyílik.
     await tester.tap(find.text('Gyűjteményem'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Videók'));
@@ -617,3 +625,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+/// Az oldal függőleges görgetője (a vízszintes polcok helyett).
+final _vertical = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;

@@ -1,4 +1,4 @@
-/// Videók (L3, W1): a lista fent a legutóbbi koncerttel, alatta Klipek és Koncertek; a
+/// Videók (L3, W1): a lista fent a legutóbbi koncerttel, alatta szűrhető rács (Mind, Klipek, Koncertek); a
 /// lejátszó ablakban (videó, alatta a cím és a címkék, jobbra a számok bélyegképekkel), T3
 /// idősávval; F vagy dupla kattintás: teljes képernyő. A hangot a Vela-motor adja (a videó
 /// kivont hangsávja), a kép némítva fut és ahhoz igazodik.
@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
@@ -125,24 +126,9 @@ class _List extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
     final concerts = [for (final v in videos) if (v.isConcert) v]..sort((a, b) => b.id.compareTo(a.id));
-    final clips = [for (final v in videos) if (!v.isConcert) v];
     final featured = concerts.firstOrNull ?? ([...videos]..sort((a, b) => b.id.compareTo(a.id))).first;
     final image = ref.watch(coverImageProvider((featured.poster, 1024)));
     final nav = ref.read(navProvider.notifier);
-
-    Widget shelf(String title, List<Video> list) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: VelaTypography.title.copyWith(color: c.textPrimary)),
-          const SizedBox(height: VelaSpace.s4),
-          SizedBox(
-            height: 220,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(width: VelaSpace.s5),
-              itemBuilder: (_, i) => VideoCard(video: list[i], width: 260),
-            ),
-          ),
-        ]);
 
     final kicker = [
       featured.isConcert ? 'KONCERT' : 'KLIP',
@@ -208,8 +194,56 @@ class _List extends ConsumerWidget {
           ]),
         ),
       ),
-      if (clips.isNotEmpty) ...[const SizedBox(height: VelaSpace.s8), shelf('Klipek', clips)],
-      if (concerts.isNotEmpty) ...[const SizedBox(height: VelaSpace.s8), shelf('Koncertek', concerts)],
+      const SizedBox(height: VelaSpace.s6),
+      _Grid(videos: videos),
+    ]);
+  }
+}
+
+enum _Filter { all, clips, concerts }
+
+/// Mind · Klipek · Koncertek szűrő, alatta a 16:9-es kártyák rácsa (a legújabb elöl).
+class _Grid extends StatefulWidget {
+  const _Grid({required this.videos});
+  final List<Video> videos;
+
+  @override
+  State<_Grid> createState() => _GridState();
+}
+
+class _GridState extends State<_Grid> {
+  _Filter _filter = _Filter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final list = [
+      for (final v in widget.videos)
+        if (_filter == _Filter.all || (_filter == _Filter.concerts) == v.isConcert) v,
+    ]..sort((a, b) => b.id.compareTo(a.id));
+    final hasClips = widget.videos.any((v) => !v.isConcert);
+    final hasConcerts = widget.videos.any((v) => v.isConcert);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        FilterChips<_Filter>(
+          options: [
+            (_Filter.all, 'Mind'),
+            if (hasClips) (_Filter.clips, 'Klipek'),
+            if (hasConcerts) (_Filter.concerts, 'Koncertek'),
+          ],
+          selected: _filter,
+          onSelected: (f) => setState(() => _filter = f),
+        ),
+        const Spacer(),
+        Text('Legújabb', style: VelaTypography.meta.copyWith(color: c.textSecondary)),
+      ]),
+      const SizedBox(height: VelaSpace.s5),
+      LayoutBuilder(builder: (context, box) {
+        const gap = VelaSpace.s5;
+        final n = math.max(2, ((box.maxWidth + gap) / (260 + gap)).floor());
+        final w = (box.maxWidth - gap * (n - 1)) / n;
+        return Wrap(spacing: gap, runSpacing: VelaSpace.s6, children: [for (final v in list) VideoCard(video: v, width: w)]);
+      }),
     ]);
   }
 }

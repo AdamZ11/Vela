@@ -32,6 +32,15 @@ String versionLabel(AlbumVersion v, {bool long = false}) =>
 String formatTagText(AudioFormat f) => f.codecLabel == f.resolution ? f.format : '${f.codecLabel} · ${f.resolution}';
 
 /// Oldalcím a szám mellett („Albumok  230 album”).
+/// A Gyűjteményem kerete jelzi vele, hogy a fülsor fölött már ott a cím: az oldalak saját nagy
+/// címe ilyenkor elmarad, a darabszám és a vezérlők maradnak.
+class InCollection extends InheritedWidget {
+  const InCollection({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<InCollection>() != null;
+  @override
+  bool updateShouldNotify(InCollection oldWidget) => false;
+}
+
 class PageTitle extends StatelessWidget {
   const PageTitle(this.title, {super.key, this.count, this.trailing});
   final String title;
@@ -41,6 +50,12 @@ class PageTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
+    if (InCollection.of(context)) {
+      return Row(children: [
+        Expanded(child: Text(count ?? '', style: VelaTypography.body.copyWith(color: c.textSecondary))),
+        if (trailing != null) ...[const SizedBox(width: VelaSpace.s4), trailing!],
+      ]);
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [

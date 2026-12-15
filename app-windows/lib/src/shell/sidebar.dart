@@ -55,13 +55,16 @@ class Sidebar extends ConsumerWidget {
               selected: current is AlbumsDest || current is AlbumDest,
               onTap: () => go(const AlbumsDest()),
             ),
+            _Item(icon: VelaIcons.note, label: 'Számok', selected: current is TracksDest, onTap: () => go(const TracksDest())),
+            // A Videók és a mixek a gyűjteményben is (mint az ötletoldalon); kiemelve a felső menüpont.
+            _Item(icon: VelaIcons.monitor, label: 'Videók', selected: false, onTap: () => go(const VideosDest())),
             _Item(
               icon: VelaIcons.artist,
               label: 'Előadók',
               selected: current is ArtistsDest || current is ArtistDest,
               onTap: () => go(const ArtistsDest()),
             ),
-            _Item(icon: VelaIcons.note, label: 'Számok', selected: current is TracksDest, onTap: () => go(const TracksDest())),
+            _Item(icon: VelaIcons.sparkle, label: 'Mixek és rádió', selected: false, onTap: () => go(const DiscoverDest())),
             _Item(icon: VelaIcons.folder, label: 'Mappák', selected: current is FoldersDest, onTap: () => go(const FoldersDest())),
             _Header('Listáim', color: c.textMuted, onTap: () => go(const PlaylistsDest()), selected: false),
             Expanded(child: _Lists(current: current, go: go)),

@@ -252,6 +252,8 @@ async fn mixes_and_discover() {
     let calm = app.get("/api/mixes/calm").await;
     assert_eq!(calm["name"], "Nyugalom");
     assert_eq!(ids(&calm).len() as i64, d["mixes"][0]["trackCount"].as_i64().unwrap());
+    // A mozaikhoz: legfeljebb 4 különböző albumborító (a tesztalbumoknak nincs borítója, így üres lehet).
+    assert!(d["mixes"][0]["covers"].as_array().unwrap().len() <= 4);
     assert!(ids(&calm).iter().all(|id| group_of(&lib, *id) == 0), "{calm}");
     assert_eq!(ids(&app.get("/api/mixes/calm").await), ids(&calm));
     let mut all = Vec::new();

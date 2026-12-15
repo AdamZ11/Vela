@@ -4,6 +4,8 @@
 /// (S2), lenyitva.
 library;
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
@@ -126,19 +128,40 @@ class _BodyState extends ConsumerState<_Body> {
         ].join(' · ');
 
     return CustomScrollView(slivers: [
-      const SliverToBoxAdapter(child: BackRow()),
       SliverToBoxAdapter(
-        child: Column(children: [
-          Cover(a.cover, size: 150, round: true, glow: true),
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: pageMargin),
-            child: Text(a.name, textAlign: TextAlign.center, style: VelaTypography.h2.copyWith(fontSize: 30, color: c.textPrimary)),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            ['${a.albumCount} album', '${tracks.isEmpty ? a.trackCount : tracks.length} szám', ?genre].join(' · '),
-            style: VelaTypography.bodyLg.copyWith(color: c.textSecondary),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Széles fejléc a borító színeiből (az ötletoldal szerint): elmosott kép, alul a háttérbe olvad.
+          SizedBox(
+            height: 250,
+            child: Stack(fit: StackFit.expand, children: [
+              if (ref.watch(coverImageProvider((a.cover, 512))) case final img?)
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 30, sigmaY: 30, tileMode: TileMode.decal),
+                  child: Opacity(opacity: 0.75, child: Image(image: img, fit: BoxFit.cover)),
+                ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xFF0A0A0C)], stops: [0.35, 1]),
+                ),
+              ),
+              const Positioned(left: 0, right: 0, top: 0, child: BackRow()),
+              Positioned(
+                left: pageMargin,
+                right: pageMargin,
+                bottom: 8,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(['ELŐADÓ', if (videos.isNotEmpty) '${videos.length} VIDEÓ'].join(' · '),
+                      style: VelaTypography.labelCaps.copyWith(fontSize: 10, letterSpacing: 1, color: const Color(0xFFD4D4D8))),
+                  const SizedBox(height: 4),
+                  Text(a.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.h2.copyWith(fontSize: 32, color: c.textPrimary)),
+                  const SizedBox(height: 4),
+                  Text(
+                    ['${a.albumCount} album', '${tracks.isEmpty ? a.trackCount : tracks.length} szám', ?genre].join(' · '),
+                    style: VelaTypography.body.copyWith(color: c.textSecondary),
+                  ),
+                ]),
+              ),
+            ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(pageMargin, 16, pageMargin, 4),

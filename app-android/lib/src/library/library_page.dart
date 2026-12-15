@@ -1,5 +1,5 @@
-/// Gyűjteményem: Albumok, Előadók, Számok, Listák, Mappák, Videók (felül chipek; a Videók a
-/// videók oldalát nyitja). Az albumok kétoszlopos
+/// Gyűjteményem: a részek listája (Lejátszási listák, Albumok, Számok, Videók, Előadók, Mixek
+/// és rádió, Mappák), mindegyik a saját oldalán nyílik. Az albumok kétoszlopos
 /// rácsban vagy listában, rendezéssel; minden fokozatosan töltődik görgetéskor.
 library;
 
@@ -20,17 +20,23 @@ import '../home/home_page.dart' show MixCard;
 import 'playlist_page.dart';
 
 enum LibraryTab {
-  albums('Albumok'),
-  artists('Előadók'),
-  tracks('Számok'),
-  lists('Listák'),
-  folders('Mappák'),
-  videos('Videók');
+  lists('Lejátszási listák', VelaIcons.list),
+  albums('Albumok', VelaIcons.disc),
+  tracks('Számok', VelaIcons.note),
+  videos('Videók', VelaIcons.monitor),
+  artists('Előadók', VelaIcons.artist),
+  mixes('Mixek és rádió', VelaIcons.sparkle),
+  folders('Mappák', VelaIcons.folder);
 
-  const LibraryTab(this.label);
+  const LibraryTab(this.label, this.icon);
   final String label;
+  final VelaIcons icon;
 }
 
+/// Ezres tagolás szóközzel (2 433).
+String _grouped(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ' ');
+
+/// Az utoljára megnyitott rész (a fiók váltásakor törlődik).
 final libraryTabProvider = NotifierProvider<_TabNotifier, LibraryTab>(_TabNotifier.new);
 
 class _TabNotifier extends Notifier<LibraryTab> {
@@ -39,13 +45,93 @@ class _TabNotifier extends Notifier<LibraryTab> {
   void set(LibraryTab t) => state = t;
 }
 
+/// A Gyűjteményem egy részének megnyitása (a Videók és a Mixek a saját oldalukra visznek).
+void openLibrarySection(WidgetRef ref, LibraryTab tab) {
+  ref.read(libraryTabProvider.notifier).set(tab);
+  switch (tab) {
+    case LibraryTab.videos:
+      openPage(ref, const VideosPage(), tab: ShellTab.library);
+    case LibraryTab.mixes:
+      rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+      ref.read(shellTabProvider.notifier).select(ShellTab.discover);
+    default:
+      openPage(ref, _Section(tab: tab), tab: ShellTab.library);
+  }
+}
+
+/// Gyűjteményem (az ötletoldal szerint): a részek listája ikonnal és darabszámmal, alatta a
+/// nemrég hozzáadott albumok.
 class LibraryPage extends ConsumerWidget {
   const LibraryPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
-    final tab = ref.watch(libraryTabProvider);
+    ref.watch(libraryEpochProvider);
+    final stats = ref.watch(serverInfoProvider).value?.library;
+    final videos = ref.watch(videosProvider).value;
+    final added = ref.watch(homeProvider).value?.recentlyAdded ?? const <AlbumSummary>[];
+    String? count(LibraryTab t) => switch (t) {
+          LibraryTab.albums => stats == null ? null : _grouped(stats.albums),
+          LibraryTab.tracks => stats == null ? null : _grouped(stats.tracks),
+          LibraryTab.artists => stats == null ? null : _grouped(stats.artists),
+          LibraryTab.videos => videos == null ? null : '${videos.length}',
+          _ => null,
+        };
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: PageGlow(
+        color: const Color(0xFF3F5FA8),
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(builder: (context, box) {
+            final w = (box.maxWidth - 2 * pageMargin - 14) / 2;
+            return ListView(padding: EdgeInsets.zero, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(pageMargin, 14, pageMargin, 8),
+                child: Text('Gyűjteményem', style: VelaTypography.h1.copyWith(fontSize: 30, color: c.textPrimary)),
+              ),
+              for (final t in LibraryTab.values)
+                InkWell(
+                  onTap: () => openLibrarySection(ref, t),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    margin: const EdgeInsets.symmetric(horizontal: pageMargin),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.borderSubtle))),
+                    child: Row(children: [
+                      VelaSvgIcon(t.icon, size: 21, color: c.brandAmber),
+                      const SizedBox(width: 14),
+                      Expanded(child: Text(t.label, style: VelaTypography.bodyLg.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary))),
+                      if (count(t) case final n?) Text(n, style: VelaTypography.mono.copyWith(fontSize: 12, color: c.textMuted)),
+                      const SizedBox(width: 8),
+                      VelaSvgIcon(VelaIcons.chevronRight, size: 18, color: c.textMuted),
+                    ]),
+                  ),
+                ),
+              if (added.isNotEmpty) ...[
+                const SectionTitle('Nemrég hozzáadott'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+                  child: Wrap(spacing: 14, runSpacing: 16, children: [for (final a in added.take(4)) AlbumCard(album: a, size: w)]),
+                ),
+              ],
+              const BottomGap(),
+            ]);
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+/// A Gyűjteményem egy része a saját oldalán (vissza a listához).
+class _Section extends ConsumerWidget {
+  const _Section({required this.tab});
+  final LibraryTab tab;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
     ref.watch(libraryEpochProvider);
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -53,35 +139,22 @@ class LibraryPage extends ConsumerWidget {
         color: const Color(0xFF3F5FA8),
         child: SafeArea(
           bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(pageMargin, 14, pageMargin, 12),
-                child: Text('Gyűjteményem', style: VelaTypography.h1.copyWith(fontSize: 30, color: c.textPrimary)),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: pageMargin),
-                child: FilterChips<LibraryTab>(
-                  options: [for (final t in LibraryTab.values) (t, t.label)],
-                  selected: tab,
-                  // A Videók a saját (kiemelt koncertes) oldalát nyitja, nem fül.
-                  onSelected: (t) => t == LibraryTab.videos ? openPage(ref, const VideosPage()) : ref.read(libraryTabProvider.notifier).set(t),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: switch (tab) {
-                  LibraryTab.albums => const _Albums(),
-                  LibraryTab.artists => const _Artists(),
-                  LibraryTab.tracks => const _Tracks(),
-                  LibraryTab.folders => const FolderList(path: null),
-                  LibraryTab.lists || LibraryTab.videos => const _Lists(),
-                },
-              ),
-            ],
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const BackRow(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(pageMargin, 0, pageMargin, 8),
+              child: Text(tab.label, style: VelaTypography.h1.copyWith(fontSize: 28, color: c.textPrimary)),
+            ),
+            Expanded(
+              child: switch (tab) {
+                LibraryTab.albums => const _Albums(),
+                LibraryTab.artists => const _Artists(),
+                LibraryTab.tracks => const _Tracks(),
+                LibraryTab.folders => const FolderList(path: null),
+                _ => const _Lists(),
+              },
+            ),
+          ]),
         ),
       ),
     );

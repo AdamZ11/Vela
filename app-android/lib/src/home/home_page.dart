@@ -110,9 +110,8 @@ class HomePage extends ConsumerWidget {
       if (h.recentlyAdded.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: SectionTitle('Nemrég hozzáadva', onAll: () {
-            ref.read(libraryTabProvider.notifier).set(LibraryTab.albums);
             ref.read(albumPrefsProvider.notifier).setSort(AlbumSort.added);
-            ref.read(shellTabProvider.notifier).select(ShellTab.library);
+            openLibrarySection(ref, LibraryTab.albums);
           }),
         ),
         SliverToBoxAdapter(child: AlbumStrip(albums: h.recentlyAdded)),
@@ -122,7 +121,7 @@ class HomePage extends ConsumerWidget {
         SliverToBoxAdapter(child: AlbumStrip(albums: h.recentlyPlayed)),
       ],
       if (videos.isNotEmpty) ...[
-        SliverToBoxAdapter(child: SectionTitle('Videók', onAll: () => openPage(ref, const VideosPage()))),
+        SliverToBoxAdapter(child: SectionTitle('Videók neked', onAll: () => openPage(ref, const VideosPage()))),
         SliverToBoxAdapter(child: VideoStrip(videos: videos.take(10).toList())),
       ],
     ];
@@ -216,7 +215,7 @@ class DiscoverMixes extends ConsumerWidget {
       if (d.mixes.isNotEmpty) ...[
         SectionTitle(title),
         SizedBox(
-          height: 150 + 48,
+          height: 150 + 56,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: pageMargin),
@@ -268,9 +267,26 @@ class MixCard extends ConsumerWidget {
         child: SizedBox(
           width: 150,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 150, child: MixCover(art: MixArt.values[mix.mood.index], kicker: 'NAPI MIX', label: mix.name)),
+            if (mix.covers.isEmpty)
+              SizedBox(width: 150, child: MixCover(art: MixArt.values[mix.mood.index], kicker: 'NAPI MIX', label: mix.name))
+            else
+              // Borítómozaik a mix első albumaiból, bal alul a mix neve a hangulat színével.
+              Stack(children: [
+                CoverMosaic(covers: [for (var i = 0; i < 4; i++) mix.covers[i % mix.covers.length]], size: 150),
+                Positioned(
+                  left: 8,
+                  bottom: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: MixArt.values[mix.mood.index].top, borderRadius: BorderRadius.circular(999)),
+                    child: Text(mix.name, style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: const Color(0xFF0A0A0C))),
+                  ),
+                ),
+              ]),
             const SizedBox(height: 9),
-            Text(artists, maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+            if (mix.covers.isNotEmpty)
+              Text('Napi mix · ${mix.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+            Text(artists, maxLines: mix.covers.isEmpty ? 2 : 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
           ]),
         ),
       ),

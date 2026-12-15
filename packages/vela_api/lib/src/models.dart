@@ -826,17 +826,21 @@ List<Suggestion> _suggestions(Json j) => _list(j['tracks'], Suggestion.fromJson)
 
 /// Egy napi mix a felfedezés oldalon.
 final class MixSummary {
-  const MixSummary({required this.mood, required this.name, this.artists = const [], required this.trackCount});
+  const MixSummary({required this.mood, required this.name, this.artists = const [], required this.trackCount, this.covers = const []});
   final Mood mood;
   final String name;
   final List<String> artists;
   final int trackCount;
+
+  /// Az első albumok borítói (legfeljebb 4) a borítómozaikhoz.
+  final List<String> covers;
 
   factory MixSummary.fromJson(Json j) => MixSummary(
         mood: Mood.parse(j['mood'] as String?) ?? Mood.calm,
         name: j['name'] as String? ?? '',
         artists: [for (final a in j['artists'] as List? ?? const []) a as String],
         trackCount: _int(j['trackCount']) ?? 0,
+        covers: [for (final c in j['covers'] as List? ?? const []) c as String],
       );
 }
 
