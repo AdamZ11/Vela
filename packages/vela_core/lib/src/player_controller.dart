@@ -1030,9 +1030,16 @@ class PlayerController extends Notifier<PlayerViewState> {
     _await();
     _engine?.next();
   }
+  /// Mindig az előző számra lép, egy kattintással (a motor magától 3 mp után csak a szám elejére
+  /// ugrana, és a második kattintás lapozna). Az első számnál az elejére ugrik.
   void previous() {
     if (_toRemote(const api.ConnectCommand.previous())) return;
     _await();
+    final i = state.index;
+    if (i != null && i > 0 && state.position > const Duration(seconds: 3)) {
+      _engine?.jump(i - 1);
+      return;
+    }
     _engine?.previous();
   }
 

@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – streaming-szerkezet, Vela-stílusban (ötletek)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Színek és betűk: design/tokens/vela.tokens.json; kinézet: B „Borítófény”.
+   Az oldalak SZERKEZETE egy ismert hi-fi streaming-szolgáltatásét követi (oldalsáv + Gyűjteményem,
+   mixek, albumoldal, lejátszósáv, Most szól panelfülekkel, videók); a márkajelzése, színei és képei nem. */
+:root{
+  --bg:#0A0A0C;--card:#111114;--pop:#1B1B1F;--elev:#2A2A2F;
+  --t1:#F4F4F5;--t2:#A1A1AA;--t3:#8A8A93;--t4:#52525B;
+  --b1:rgba(255,255,255,.06);--b2:rgba(255,255,255,.08);--b3:rgba(255,255,255,.16);
+  --amber:#F0C46A;--coral:#F5906B;--pink:#EC6F9B;--violet:#A78BFA;--dsd:#C4B5FD;
+  --ok:#4ADE80;--okt:#86EFAC;
+  --spec:linear-gradient(90deg,#F0C46A 0%,#F5906B 35%,#EC6F9B 70%,#A78BFA 100%);
+  --ui:'Inter','Segoe UI Variable Text',system-ui,sans-serif;--mono:'JetBrains Mono',Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:#050506;color:var(--t1);font:14px/1.5 var(--ui);-webkit-font-smoothing:antialiased}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.top{position:sticky;top:0;z-index:50;background:rgba(5,5,6,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--b2)}
+.top .in{max-width:1320px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:22px}
+.top b{font-size:14px;white-space:nowrap}
+.top nav{display:flex;gap:4px;overflow:auto}
+.top nav a{padding:6px 12px;border-radius:999px;color:var(--t2);font-size:13px;white-space:nowrap;text-decoration:none}
+.top nav a:hover{background:#141418;color:var(--t1)}
+.page{max-width:1320px;margin:0 auto;padding:28px 24px 100px}
+h1{margin:0;font-size:30px;letter-spacing:-.8px}
+.lead{color:var(--t2);margin:8px 0 0;max-width:920px}
+.sec{margin-top:60px}
+.sec>h2{margin:0;font-size:24px;letter-spacing:-.5px;display:flex;align-items:baseline;gap:12px}
+.sec>h2 .n{font:600 13px var(--mono);color:var(--amber)}
+.sec>p{color:var(--t2);margin:6px 0 16px;max-width:920px;font-size:13.5px}
+.note{background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:14px 16px;color:var(--t2);font-size:13px;line-height:1.6;margin-top:16px}
+.note b{color:var(--t1)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.grid2 ul{margin:0;padding-left:18px;color:var(--t2);font-size:13px;line-height:1.6}
+.grid2 h4{margin:0 0 6px;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:var(--t3);font-weight:500}
+.frame{background:#08080A;border:1px solid var(--b2);border-radius:14px;overflow:hidden;position:relative}
+.frame .cap{padding:10px 14px;border-top:1px solid var(--b1);font-size:12.5px;color:var(--t2)}
+.frame .cap b{color:var(--t1);margin-right:6px}
+.fit{position:relative;overflow:hidden}
+.fit>.scr{transform-origin:0 0;position:absolute;left:0;top:0}
+.phones{display:flex;gap:26px;flex-wrap:wrap;margin-top:16px}
+.phones .shot{display:flex;flex-direction:column;gap:8px}
+.phones .shot .cap{font-size:12px;color:var(--t3)}
+.phones .shot .cap b{color:var(--t2);font-weight:500}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.pick{text-align:left;background:#0E0E11;border:1px solid var(--b2);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:inherit;font:inherit}
+.pick:hover{border-color:var(--b3)}
+.pick.on{border-color:rgba(244,244,245,.75);background:#141418}
+.pick .tp{display:flex;align-items:center;gap:8px}
+.pick .let{font:600 12px var(--mono);min-width:22px;height:22px;padding:0 5px;border-radius:6px;display:grid;place-items:center;background:var(--pop);color:var(--t2)}
+.pick.on .let{background:var(--t1);color:#0A0A0C}
+.pick span.w{font-size:12px;color:var(--t3);line-height:1.4}
+
+/* ---------- A képernyők közös elemei ---------- */
+.scr{background:var(--bg);color:var(--t1);overflow:hidden;font-size:13.5px}
+.cv{flex:none;position:relative;overflow:hidden;border-radius:8px}
+.cv.r{border-radius:999px}
+.cv::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);border-radius:inherit}
+.q{font:600 10px var(--mono);padding:2px 6px;border-radius:4px;border:1px solid var(--b3);color:var(--t2);white-space:nowrap;letter-spacing:.2px}
+.q.hr{color:var(--amber);border-color:rgba(240,196,106,.45);background:rgba(240,196,106,.08)}
+.q.dsd{color:var(--dsd);border-color:rgba(196,181,253,.45);background:rgba(196,181,253,.08)}
+.q.cd{color:var(--t1)}
+.q.mqa{color:#5EEAD4;border-color:rgba(94,234,212,.4);background:rgba(94,234,212,.06)}
+.btn{height:38px;padding:0 18px;border-radius:999px;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;white-space:nowrap}
+.btn.w{background:var(--t1);color:#0A0A0C}
+.btn.g{background:transparent;border:1px solid rgba(255,255,255,.2)}
+.ib{width:38px;height:38px;border-radius:999px;display:grid;place-items:center;border:1px solid var(--b2);color:var(--t2)}
+.side{position:absolute;left:12px;top:12px;bottom:96px;width:208px;background:rgba(14,14,18,.86);border:1px solid var(--b1);border-radius:16px;padding:18px 10px 10px;display:flex;flex-direction:column;gap:1px;font-size:13.5px;z-index:4}
+.side .it{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;color:var(--t2)}
+.side .it.on{background:#26262B;color:var(--t1);font-weight:600}
+.side .h{font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--t3);padding:16px 12px 6px}
+.side .pl{display:flex;align-items:center;gap:10px;padding:5px 12px;color:var(--t2);font-size:13px}
+.tbar{position:absolute;left:232px;right:0;top:0;height:64px;display:flex;align-items:center;gap:8px;padding:0 28px;z-index:3}
+.tbar .srch{width:440px;height:36px;border-radius:999px;background:rgba(14,14,18,.7);border:1px solid var(--b1);display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--t3)}
+.tbar .av{margin-left:auto;width:32px;height:32px;border-radius:99px;background:linear-gradient(135deg,#C084FC,#EC6F9B);display:grid;place-items:center;font-weight:700;font-size:11.5px}
+.main{position:absolute;left:232px;right:0;top:0;bottom:88px;overflow:hidden}
+.pbar{position:absolute;left:12px;right:12px;bottom:12px;height:68px;background:rgba(17,17,20,.94);border:1px solid var(--b1);border-radius:16px;display:grid;grid-template-columns:330px 1fr 360px;align-items:center;padding:0 14px;gap:16px;z-index:5}
+.pbar .edge{position:absolute;left:14px;right:14px;top:-1px;height:2px;border-radius:2px;background:rgba(255,255,255,.08)}
+.pbar .edge b{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--t1)}
+.vtint{position:absolute;inset:0;pointer-events:none}
+.kick{font:600 11px var(--ui);letter-spacing:1.6px;text-transform:uppercase;color:var(--t3)}
+.pill{height:28px;padding:0 11px;border-radius:999px;display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--t2);border:1px solid var(--b2);background:rgba(255,255,255,.03);white-space:nowrap}
+.prog{height:4px;border-radius:9px;background:rgba(255,255,255,.12);position:relative}
+.prog b{position:absolute;left:0;top:0;bottom:0;border-radius:9px;background:var(--t1)}
+.prog b::after{content:"";position:absolute;right:-6px;top:-4px;width:12px;height:12px;border-radius:99px;background:#fff}
+.shelf h3{margin:0 0 12px;font-size:19px;letter-spacing:-.3px;display:flex;align-items:baseline}
+.shelf h3 a{margin-left:auto;font-size:12.5px;color:var(--t3);font-weight:500}
+.cards{display:flex;gap:18px}
+.card .t{font-weight:600;margin-top:9px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{color:var(--t3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl{width:100%;border-collapse:collapse}
+.tl th{font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--t3);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--b2)}
+.tl td{padding:9px 10px;border-bottom:1px solid var(--b1);color:var(--t2);white-space:nowrap}
+.tl td.t{color:var(--t1);font-weight:500}
+.tl tr.cur td{background:rgba(240,196,106,.05)}
+.tl tr.cur td.t{color:var(--amber)}
+.tabs{display:flex;gap:24px;border-bottom:1px solid var(--b2)}
+.tabs span{padding:10px 0;color:var(--t3);font-weight:600}
+.tabs span.on{color:var(--t1);box-shadow:inset 0 -2px 0 var(--amber)}
+.glass{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(22px) saturate(1.3)}
+.ph{width:360px;height:760px;position:relative;overflow:hidden;border-radius:38px;background:#0A0A0C;box-shadow:0 0 0 1px var(--b2),0 0 0 7px #151518,0 0 0 8px var(--b2),0 30px 80px rgba(0,0,0,.6);font-size:14px;isolation:isolate}
+.sb{position:absolute;top:0;left:0;right:0;height:34px;padding:10px 24px 0;display:flex;justify-content:space-between;font:600 12.5px var(--ui);z-index:20}
+.mtabs{position:absolute;left:0;right:0;bottom:0;height:74px;background:rgba(10,10,12,.96);border-top:1px solid var(--b1);display:grid;grid-template-columns:repeat(4,1fr);padding-top:9px;z-index:10}
+.mtabs span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;color:var(--t3)}
+.mtabs span.on{color:var(--t1)}
+.mtabs span.on svg{color:var(--amber)}
+.mini{position:absolute;left:8px;right:8px;bottom:80px;height:58px;border-radius:12px;background:#1B1B1F;display:flex;align-items:center;gap:10px;padding:0 10px;z-index:9;overflow:hidden;box-shadow:0 -20px 22px 8px #0A0A0C}
+.mini::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:2px;background:linear-gradient(90deg,var(--t1) 38%,rgba(255,255,255,.14) 38%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vin{position:absolute;border-radius:50%;background:radial-gradient(circle,#0b0b0b 0 31%,transparent 31.5%),repeating-radial-gradient(circle,#151515 0 1.5px,#1e1e1e 1.5px 3px);box-shadow:0 20px 50px rgba(0,0,0,.6);animation:spin 7s linear infinite}
+.vin .lab{position:absolute;left:34%;top:34%;width:32%;height:32%;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.vin .lab::after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:#0A0A0C}
+.chipg{font:500 11.5px var(--mono);padding:3px 9px;border-radius:5px;border:1px solid rgba(74,222,128,.35);color:var(--okt);background:rgba(74,222,128,.06);white-space:nowrap}
+/* A lemez kicsúszik a borító mögül: a borító középről balra, a lemez mögüle jobbra (--cx/--rx: honnan). */
+@keyframes cvSlide{0%,25%{transform:translateX(var(--cx))}100%{transform:none}}
+@keyframes vinSlide{0%,25%{transform:translateX(var(--rx))}100%{transform:none}}
+.slideC{animation:cvSlide 1.5s cubic-bezier(.2,.8,.2,1) both}
+.slideR{animation:vinSlide 1.5s cubic-bezier(.2,.8,.2,1) both}
+.slideR .vin{animation:spin 7s linear infinite;animation-delay:1.1s}
+.replay{position:absolute;z-index:30;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--b3);background:rgba(10,10,12,.82);color:var(--t1);font:12px var(--ui);display:flex;align-items:center;gap:6px;cursor:pointer}
+.replay:hover{background:#1B1B1F}
+@media (prefers-reduced-motion:reduce){.vin,.slideC,.slideR{animation:none}}
+@media (max-width:1000px){.grid2,.picks{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><b>Vela · streaming-szerkezet</b><nav>
+<a href="#elv">Mi ez</a><a href="#kezdo">Kezdőlap</a><a href="#album">Album</a><a href="#eloado">Előadó</a><a href="#gyujt">Gyűjteményem</a><a href="#kereses">Keresés</a><a href="#most">Most szól</a><a href="#videok">Videók</a><a href="#videoj">Videólejátszó</a><a href="#mobil">Android</a><a href="#valasztas">Választás</a>
+</nav></div></div>
+<div class="page">
+<h1>Streaming-szerkezet, Vela-stílusban</h1>
+<p class="lead">Az egész app egy ismert hi-fi streaming-szolgáltatás oldalszerkezetét kapja meg egy az egyben. Ugyanazok az oldalak, ugyanaz a sorrend és elrendezés: oldalsáv „Gyűjteményem” résszel, mixek a kezdőlapon, nagy borítós albumoldal, alsó lejátszósáv, Most szól oldalt panelfülekkel, videók külön fülön. Ráhúzva a Vela stílusvilága: sötét alap, Borítófény, borostyán kiemelés, spektrumcsík, mono minőségcímkék, jelút-chip. A szolgáltatás neve, logója, színei és képei nem kerülnek bele, az előadók és albumok kitaláltak.</p>
+
+<section class="sec" id="elv"><h2><span class="n">0</span>Mi jön át, és mi marad Vela</h2>
+<div class="grid2">
+<div class="note"><h4>Átvett szerkezet</h4><ul>
+<li>Oldalsáv: Kezdőlap · Felfedezés · Videók, alatta <b>Gyűjteményem</b>: Lejátszási listák, Albumok, Számok, Videók, Előadók, Mixek és rádió; legalul a saját listák</li>
+<li>Felül vissza/előre és a kerek keresőmező, jobbra a profil</li>
+<li>Kezdőlap: polcok sora („Neked összeállított mixek”, „Nemrég játszott”, „Új albumok neked”, „Videók neked”, „Mert ezt hallgattad”)</li>
+<li>Albumoldal: bal oldalt nagy borító, mellette cím, előadó, év, minőségcímke, Lejátszás · Keverés · szív · továbbiak; alatta számozott számlista</li>
+<li>Lejátszósáv: balra borító + cím + szív, középen gombok idősávval, jobbra minőség, eszköz, hangerő, sor</li>
+<li>Most szól: teljes nézet a borítóra kattintva, jobbra behúzható panel</li>
+<li>Androidon négy alsó fül (Kezdőlap · Felfedezés · Keresés · Gyűjteményem), felettük a mini lejátszó</li>
+</ul></div>
+<div class="note"><h4>Ami Vela marad</h4><ul>
+<li>Színek: #0A0A0C alap, borostyán (#F0C46A) kiemelés, a spektrumcsík a lejátszósáv tetején</li>
+<li>Borítófény: a borító színe dereng a fejlécek és a Most szól mögött</li>
+<li>Minőség: a pontos formátum (FLAC 24/96, DSD128, CD) mono címkében, a márkás „MAX” szint helyett</li>
+<li>Jelút-chip: „Bit-perfect · FiiO BTR17” a lejátszósávban és a Most szólban</li>
+<li><b>A mostani Most szól</b> (W5 bakelit: a lemez kicsúszik a tokból és forog) és a <b>Lejátszási sor panel</b> Automixszel és az átmenetekkel a számok között, változatlanul</li>
+<li>Saját funkciók a helyükön: hullámformás idősáv, Automix, BPM/Camelot oszlopok, koncertvideók a Vela-motor hangjával</li>
+<li>Inter + JetBrains Mono, a Vela ikonjai</li>
+</ul></div>
+</div>
+</section>
+
+<section class="sec" id="kezdo"><h2><span class="n">1</span>Kezdőlap · Windows</h2>
+<p>Fent a mostani Vela-fejléc (Folytasd, minőségszűrők), alatta a szolgáltatás polcai: mixek mozaikborítóval, Nemrég hozzáadva, lejjebb görgetve Nemrég játszott, Videók neked (16:9), Mert ezt hallgattad.</p>
+<div class="frame"><div class="fit" data-w="1280" data-h="800" id="d-home"></div><div class="cap"><b>Kezdőlap</b>Lebegő oldalsáv a Gyűjteményemmel; alul a mostani lebegő lejátszósáv (felül vékony idősáv, Automix, formátum, DAC).</div></div>
+</section>
+
+<section class="sec" id="album"><h2><span class="n">2</span>Albumoldal</h2>
+<p>Bal oldalt nagy borító, mellette a borító színéből derengő fejléc. A számlistában megmarad a Vela-oszlop (minőség); a szám nevére vitt egérnél jelenik meg a szív és a „…”.</p>
+<div class="frame"><div class="fit" data-w="1280" data-h="800" id="d-album"></div><div class="cap"><b>Album</b>Lejátszás · Keverés · szív · továbbiak; a számlista alatt „Az előadótól még” polc.</div></div>
+</section>
+
+<section class="sec" id="eloado"><h2><span class="n">3</span>Előadó</h2>
+<p>Széles fejléckép a borító színeivel, Lejátszás · Rádió · Kedvenc. Alatta a <b>Top 5</b> (legfeljebb 5 szám: az előadó legnépszerűbb számai), mellette a <b>Videóklippek</b>: az előadó klipjei és koncertjei, ha vannak (ha nincs, a rész elmarad). Lejjebb Hasonló előadók és Albumok.</p>
+<div class="frame"><div class="fit" data-w="1280" data-h="800" id="d-artist"></div><div class="cap"><b>Előadó</b>A „Rádió” gomb a Vela végtelen rádióját indítja (hasonló számok az elemzésből).</div></div>
+</section>
+
+<section class="sec" id="gyujt"><h2><span class="n">4</span>Gyűjteményem</h2>
+<p>A szolgáltatás „My Collection” része: felül fülek (Listák · Albumok · Számok · Videók · Előadók · Mixek), jobbra rendezés és rács/lista váltó. Itt a teljes zenetár látszik, nem csak a kedvencek.</p>
+<div class="frame"><div class="fit" data-w="1280" data-h="800" id="d-coll"></div><div class="cap"><b>Gyűjteményem · Albumok</b>Szűrőchipek a minőségre (Hi-Res, DSD, CD), mint most a kezdőlapon.</div></div>
+</section>
+
+<section class="sec" id="kereses"><h2><span class="n">5</span>Keresés</h2>
+<p>Gépelés közben: legjobb találat nagy kártyán balra, mellette a számok; alatta Előadók, Albumok, Listák, Videók polcok. Üres mezőnél műfaj- és hangulatcsempék (az elemzés címkéiből).</p>
+<div class="frame"><div class="fit" data-w="1280" data-h="800" id="d-search"></div><div class="cap"><b>Keresés</b>„lidia” beírva.</div></div>
+</section>
+
+<section class="sec" id="most"><h2><span class="n">6</span>Most szól</h2>
+<p>Ez marad a mostani: a W5 bakelit (a lemez kicsúszik a tokból, forog, szünetnél megáll), alatta cím, jelút, idősáv és gombok. Jobbra a mostani Lejátszási sor panel: Sorrendben / Véletlen, Automix-kártya az átmenet hosszával és az illesztésekkel, a most szóló szám BPM-mel és hangnemmel, a számok között az átmenet leírása. A szolgáltatás Dalszöveg / Közreműködők fülei helyett ezek a lejátszósáv gombjairól nyílnak, ugyanebbe a panelbe.</p>
+<div class="frame"><button class="replay" style="left:60px;top:14px" onclick="replayVinyl()"><svg class="i" width="13" height="13" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>Újra</button><div class="fit" data-w="1280" data-h="800" id="d-now"></div><div class="cap"><b>Most szól · bakelit + Lejátszási sor</b>Megnyitáskor a borító középen áll, a lemez mögötte; aztán a borító balra csúszik, a lemez jobbra kicsúszik mögüle és forogni kezd (szám váltásakor ugyanígy). A sorpanel a lejátszósáv „sor” gombjáról minden oldalon ugyanígy nyílik.</div></div>
+</section>
+
+<section class="sec" id="videok"><h2><span class="n">7</span>Videók</h2>
+<p>Külön oldal az oldalsávból: felül kiemelt videó (a legújabb koncert), alatta rács 16:9-es kártyákkal, szűrőkkel (Mind · Klipek · Koncertek).</p>
+<div class="frame"><div class="fit" data-w="1280" data-h="800" id="d-videos"></div><div class="cap"><b>Videók</b>A kártyán a hossz és a felbontás; a koncerteknél a számok száma.</div></div>
+</section>
+
+<section class="sec" id="videoj"><h2><span class="n">8</span>Videólejátszó</h2>
+<p>Mint a szolgáltatásban: a videó a <b>Most szól</b> nézetben szól, nem külön oldalon. A borító helyén nagyban a kép, alul ugyanaz a lejátszósáv (benne a videó bélyegképe), jobbra a behúzható panel: Következik · Számok (koncertnél) · Közreműködők. Mozgatás nélkül a vezérlők eltűnnek; dupla kattintás: teljes képernyő.</p>
+<div class="frame"><div class="fit" data-w="1280" data-h="800" id="d-video"></div><div class="cap"><b>Videó a Most szólban</b>Bal felül a lekicsinyítés (vissza az oldalhoz, a videó a lejátszósávban fut tovább), az idősáv csak egy van: lent a lejátszósávban, videónál számonként felosztva (Vela-többlet).</div></div>
+</section>
+
+<section class="sec" id="mobil"><h2><span class="n">9</span>Android</h2>
+<button class="replay" style="position:relative;margin:4px 0 0" onclick="replayVinyl()"><svg class="i" width="13" height="13" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>A kicsúszás újra</button>
+<p>Négy alsó fül, felettük a mini lejátszó vékony folyamatcsíkkal. A Most szól a mostani bakelites (a lemez kicsúszik a borító mögül), alul Dalszöveg · Eszköz · Sor gombokkal; a Sor a mostani sorlapot nyitja Automixszel. A videó ugyanebben a képernyőben szól, a borító helyén (fekete háttér); bal alul a hangjegy a „Csak a hang”, a Sor gomb koncertnél a számokat mutatja; elforgatva teljes képernyő.</p>
+<div class="phones" id="phones"></div>
+</section>
+
+<section class="sec" id="valasztas"><h2><span class="n">10</span>Választás</h2>
+<p>Melyik irány legyen? Részletek szerint is lehet: például csak az oldalsáv és a Gyűjteményem, a többi marad.</p>
+<div class="picks" id="picks"></div>
+<div class="note" id="pickNote"></div>
+</section>
+</div>
+
+<script>
+/* ---------- Ikonok ---------- */
+const P = {
+  home: '<path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+  compass: '<path d="M12 3c.7 5.3 3.7 8.3 9 9-5.3.7-8.3 3.7-9 9-.7-5.3-3.7-8.3-9-9 5.3-.7 8.3-3.7 9-9z"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2"/>',
+  disc: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>',
+  music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>',
+  radio: '<path d="M3.5 7l7 5-7 5z" fill="currentColor"/><path d="M14 9v6M17.5 7v10M21 10v4"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
+  more: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3"/>',
+  play: '<path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="2.6"/>',
+  prev: '<path d="M19 20L9 12l10-8v16zM5 19V5"/>',
+  next: '<path d="M5 4l10 8-10 8V4zM19 5v14"/>',
+  shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  repeat: '<path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/>',
+  vol: '<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>',
+  device: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="7" r="1"/>',
+  queue: '<path d="M4 6h12M4 11h12M4 16h7M15 15.5V21l4.5-2.8z"/>',
+  lyr: '<path d="M4 7h16M7 12h10M10 17h4"/>',
+  chl: '<path d="M15 6l-6 6 6 6"/>',
+  chr: '<path d="M9 6l6 6-6 6"/>',
+  chd: '<path d="M6 9l6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  full: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M10.11 4.95L10.35 2.64L13.65 2.64L13.89 4.95A7.3 7.3 0 0 1 15.65 5.68L17.45 4.22L19.78 6.55L18.32 8.35A7.3 7.3 0 0 1 19.05 10.11L21.36 10.35L21.36 13.65L19.05 13.89A7.3 7.3 0 0 1 18.32 15.65L19.78 17.45L17.45 19.78L15.65 18.32A7.3 7.3 0 0 1 13.89 19.05L13.65 21.36L10.35 21.36L10.11 19.05A7.3 7.3 0 0 1 8.35 18.32L6.55 19.78L4.22 17.45L5.68 15.65A7.3 7.3 0 0 1 4.95 13.89L2.64 13.65L2.64 10.35L4.95 10.11A7.3 7.3 0 0 1 5.68 8.35L4.22 6.55L6.55 4.22L8.35 5.68A7.3 7.3 0 0 1 10.11 4.95Z"/>',
+  sort: '<path d="M6 9l6 6 6-6"/>',
+  check: '<path d="M5 12l5 5L20 7"/>',
+};
+/* A Vela-ikonok (packages/vela_ui/lib/src/icons.dart, 24-es rács, 1,7 px vonal) és az Automix-jel (AutomixGlyph). */
+const automix = (s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 64 64" style="flex:none;display:block"><defs><linearGradient id="amg" x1="8" x2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F0C46A"/><stop offset=".35" stop-color="#F5906B"/><stop offset=".7" stop-color="#EC6F9B"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke-width="5" stroke-linecap="round"><path d="M8 20C26 20 38 44 56 44" stroke="#F4F4F5"/><path d="M8 44C26 44 38 20 56 20" stroke="url(#amg)"/></g></svg>`;
+/* A Vela-logó (packages/vela_ui/lib/src/widgets/logo.dart: VelaMark + VelaWordmark). */
+const velaMark = (h = 26) => `<svg height="${h}" viewBox="6.5 8 52 48" style="display:block"><path d="M8.75 10 L29.75 54 L29.75 18 Z" fill="#F4F4F5" stroke="#F4F4F5" stroke-width="2" stroke-linejoin="round"/><rect x="35.75" y="17.2" width="4" height="32.6" rx="2" fill="#F0C46A"/><rect x="41.25" y="15.1" width="4" height="23.2" rx="2" fill="#F5906B"/><rect x="46.75" y="13.1" width="4" height="13.7" rx="2" fill="#EC6F9B"/><rect x="52.25" y="11" width="4" height="4.3" rx="2" fill="#A78BFA"/></svg>`;
+const velaLogo = (h = 26) => `<span style="display:flex;align-items:flex-end;gap:${h * .35}px">${velaMark(h)}<svg height="${h * .72}" viewBox="0 0 117 44" style="display:block;margin-bottom:${h * .04}px"><g fill="none" stroke="#F4F4F5" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12 L14 40 L25 12"/><path d="M35.5 26 H62.5 A13.5 13.5 0 1 0 58.5 35.5"/><path d="M74.5 3 V40"/><path d="M86.5 26 A13.5 13.5 0 1 0 113.5 26 A13.5 13.5 0 1 0 86.5 26"/><path d="M113.5 12.5 V40"/></g></svg></span>`;
+const ic = (n, s = 18, c = '') => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" style="${c}">${P[n]}</svg>`;
+
+/* ---------- Kitalált tartalom ---------- */
+const ALB = [
+  ['Partvonal', 'Lidia Mare', 2021, 'FLAC · 24/96', 'hr', ['#F0C46A', '#7C2D12']],
+  ['Világítótorony', 'The Drift Line', 2019, 'FLAC · 16/44,1', 'cd', ['#38BDF8', '#0F172A']],
+  ['Éjféli kert', 'Aurora Halász', 2023, 'DSD128', 'dsd', ['#A78BFA', '#1E1B4B']],
+  ['Porvihar', 'Kőfal', 2018, 'FLAC · 24/48', 'hr', ['#F5906B', '#3F1D0B']],
+  ['Szélcsend', 'Nyári Zaj', 2022, 'FLAC · 16/44,1', 'cd', ['#86EFAC', '#052E16']],
+  ['Hideg fény', 'Lidia Mare', 2017, 'FLAC · 24/192', 'hr', ['#E2E8F0', '#334155']],
+  ['Sósvíz', 'Tengerpart Klub', 2020, 'FLAC · 16/44,1', 'cd', ['#5EEAD4', '#134E4A']],
+  ['Kilenc hold', 'Aurora Halász', 2016, 'FLAC · 24/96', 'hr', ['#EC6F9B', '#4A044E']],
+  ['Neonváros', 'Echo Park Riders', 2024, 'FLAC · 24/44,1', 'hr', ['#F472B6', '#111827']],
+  ['Délibáb', 'Kőfal', 2015, 'FLAC · 16/44,1', 'cd', ['#FDE68A', '#78350F']],
+];
+const TRACKS = ['Partvonal', 'Sós szél', 'Világítótorony', 'Hullámtörő', 'Ébredés a parton', 'Kék óra', 'Homokóra', 'Messzi fény', 'Apály', 'Utolsó komp'];
+const LEN = ['4:12', '3:48', '5:21', '4:02', '6:10', '3:33', '4:44', '5:05', '3:58', '7:12'];
+const cov = (i, s, extra = '') => {
+  const [, , , , , [a, b]] = ALB[i % ALB.length];
+  const shape = i % 3 === 0 ? `<span style="position:absolute;left:18%;top:18%;width:64%;height:64%;border-radius:999px;background:radial-gradient(circle at 35% 35%,${a},transparent 70%);opacity:.9"></span>`
+    : i % 3 === 1 ? `<span style="position:absolute;left:0;right:0;top:55%;height:2px;background:${a};box-shadow:0 0 18px ${a}"></span><span style="position:absolute;left:30%;top:20%;width:40%;height:35%;background:linear-gradient(180deg,${a},transparent);clip-path:polygon(50% 0,100% 100%,0 100%)"></span>`
+    : `<span style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent 0 12%,${a}33 12% 14%)"></span>`;
+  return `<span class="cv ${extra}" style="width:${s}px;height:${s}px;background:linear-gradient(145deg,${b},#0A0A0C);display:block">${shape}</span>`;
+};
+const q = (t, k) => `<span class="q ${k}">${t}</span>`;
+const at = (x, y, h, st = '') => `<div style="position:absolute;left:${x}px;top:${y}px;${st}">${h}</div>`;
+const glow = (c, x, y, r, o = .35) => `<div style="position:absolute;left:${x - r}px;top:${y - r}px;width:${r * 2}px;height:${r * 2}px;border-radius:999px;background:radial-gradient(circle,${c},transparent 70%);opacity:${o};pointer-events:none"></div>`;
+
+const segs = [0, 7.5, 12.5, 17.8, 23.2, 29.4, 34.3, 38.5, 42.6, 47.8, 54, 58, 63.9, 68.5, 75.6, 81];
+const t3 = (w) => `<div style="display:flex;gap:2px;width:${w}px;align-items:center">${segs.slice(0, -1).map((s, i) => { const len = segs[i + 1] - s; const done = i < 3 ? 100 : i === 3 ? 45 : 0; return `<span style="flex:${len};height:${i === 3 ? 6 : 4}px;border-radius:3px;background:linear-gradient(90deg,${i <= 3 ? 'var(--t1)' : 'transparent'} ${done}%,rgba(255,255,255,.2) ${done}%);${i === 3 ? 'box-shadow:0 0 0 1.5px var(--amber)' : ''}"></span>`; }).join('')}</div>`;
+/* ---------- Windows-keret ---------- */
+const side = (on) => {
+  const it = (k, icon, t) => `<div class="it ${on === k ? 'on' : ''}">${ic(icon, 17)}${t}</div>`;
+  return `<div class="side"><div style="padding:0 12px 18px">${velaLogo(26)}</div>
+${it('home', 'home', 'Kezdőlap')}${it('explore', 'compass', 'Felfedezés')}${it('videos', 'monitor', 'Videók')}
+<div class="h">Gyűjteményem</div>${it('pl', 'list', 'Lejátszási listák')}${it('alb', 'disc', 'Albumok')}${it('trk', 'music', 'Számok')}${it('vid', 'monitor', 'Videók')}${it('art', 'user', 'Előadók')}${it('mix', 'radio', 'Mixek és rádió')}
+<div class="h" style="display:flex;justify-content:space-between">Listáim <span>${ic('plus', 14)}</span></div>
+<div class="pl"><span style="width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,#C084FC,#EC6F9B);display:grid;place-items:center">${ic('heart', 12, 'fill:#fff;color:#fff')}</span>Kedvenc dalok</div>
+${[['Esti vinyl', 2], ['Edzés 128 BPM', 3], ['Koncertfelvételek', 7]].map(([t, i]) => `<div class="pl">${cov(i, 24)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span></div>`).join('')}
+<div class="it" style="margin-top:auto">${ic('settings', 17)}Beállítások</div></div>`;
+};
+const tbar = (extra = '') => `<div class="tbar"><span class="ib" style="width:32px;height:32px;background:rgba(14,14,18,.7);border-color:var(--b1)">${ic('chl', 15)}</span><span class="ib" style="width:32px;height:32px;opacity:.5;background:rgba(14,14,18,.7);border-color:var(--b1)">${ic('chr', 15)}</span><div class="srch">${ic('search', 15)}<span>${extra || 'Előadó, album vagy dal'}</span></div><span class="av">ZA</span></div>`;
+const pbar = (pos = 38, video = false) => `<div class="pbar">${video ? `<div style="position:absolute;left:14px;right:14px;top:-2px">${t3(1228)}</div>` : `<span class="edge"><b style="width:${pos}%"></b></span>`}
+<div style="display:flex;align-items:center;gap:12px;min-width:0">${video ? `<span class="cv" style="width:80px;height:45px;background:linear-gradient(135deg,#3F1D0B,#0A0A0C)">${glow('#F0C46A', 50, 24, 34, .5)}</span>` : cov(0, 46)}<div style="min-width:0;line-height:1.35"><div style="font-weight:600;white-space:nowrap">${video ? 'Világítótorony' : 'Sós szél'}</div><div style="color:var(--t3);font-size:12px;white-space:nowrap">${video ? 'Élő a Partvonalon · 4/15' : 'Lidia Mare'}</div></div><span style="color:var(--pink);margin-left:4px">${ic('heart', 17, 'fill:var(--pink)')}</span></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:18px;color:var(--t2)"><span style="font:500 11.5px var(--mono);color:var(--t3)">${video ? '24:10' : '1:27'}</span>${ic('shuffle', 17)}${ic('prev', 18, 'color:var(--t1)')}<span style="width:38px;height:38px;border-radius:99px;background:var(--t1);color:#0A0A0C;display:grid;place-items:center">${ic('pause', 15)}</span>${ic('next', 18, 'color:var(--t1)')}${ic('repeat', 17)}<span style="font:500 11.5px var(--mono);color:var(--t3)">${video ? '1:21:02' : '3:48'}</span><span class="pill" style="border-color:rgba(240,196,106,.35);color:var(--t1)">${automix(13)}Automix</span></div>
+<div style="display:flex;align-items:center;gap:10px;justify-content:flex-end;color:var(--t2)">${q(video ? '5.1 · 24/48' : '24/96', 'hr')}<span class="pill"><span style="width:6px;height:6px;border-radius:99px;background:var(--ok)"></span>FiiO BTR17</span>${ic('vol', 17)}<span class="prog" style="width:64px;height:3px"><b style="width:60%"></b></span>${ic('lyr', 17)}${ic('queue', 17)}</div></div>`;
+const tint = (c) => `<div class="vtint" style="background:radial-gradient(ellipse 85% 70% at 45% -5%,${c},transparent 70%)"></div>`;
+const win = (on, main, opts = {}) => `<div class="scr" style="width:1280px;height:800px;position:relative">${tint(opts.tint || 'rgba(124,45,18,.5)')}${side(on)}<div class="main">${main}</div>${opts.noTop ? '' : tbar(opts.search)}${pbar(opts.pos, opts.video)}</div>`;
+
+const card = (i, s = 168, sub) => `<div class="card" style="width:${s}px">${cov(i, s)}<div class="t">${ALB[i][0]}</div><div class="s">${sub ?? `${ALB[i][1]} · ${ALB[i][2]}`}</div><div style="margin-top:5px">${q(ALB[i][3], ALB[i][4])}</div></div>`;
+const mixCard = (n, idx, c, w = 168) => `<div class="card" style="width:${w}px"><span class="cv" style="width:${w}px;height:${w}px;display:grid;grid-template-columns:1fr 1fr;background:#111">${idx.map(i => cov(i, w / 2)).join('')}<span style="position:absolute;left:8px;bottom:8px;font:700 12px var(--ui);padding:2px 9px;border-radius:999px;background:${c};color:#0A0A0C">Mix ${n}</span></span><div class="t">Napi mix ${n}</div><div class="s">${idx.map(i => ALB[i][1]).slice(0, 3).join(', ')}</div></div>`;
+const vcard = (i, w, title, sub, dur, res) => `<div class="card" style="width:${w}px"><span class="cv" style="width:${w}px;height:${Math.round(w * 9 / 16)}px;background:linear-gradient(135deg,${ALB[i][5][1]},#050506);display:block">${glow(ALB[i][5][0], w * .55, w * .25, w * .32, .55)}<span style="position:absolute;right:7px;bottom:7px;font:500 10.5px var(--mono);padding:1px 6px;border-radius:4px;background:rgba(0,0,0,.65)">${dur}</span><span style="position:absolute;left:7px;top:7px;font:500 10px var(--mono);padding:1px 6px;border-radius:4px;background:rgba(0,0,0,.55)">${res}</span></span><div class="t">${title}</div><div class="s">${sub}</div></div>`;
+const shelf = (title, inner, y, more = 'Összes') => at(28, y, `<div class="shelf" style="width:992px"><h3>${title}<a>${more}</a></h3><div class="cards">${inner}</div></div>`);
+
+/* 1. Kezdőlap: a mostani Vela-fejléc („Folytasd”, szűrők), alatta a mixek és a polcok */
+const chips = (arr, on = 0) => `<div style="display:flex;gap:8px">${arr.map((t, i) => `<span style="height:30px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;font-size:12.5px;${i === on ? 'background:var(--t1);color:#0A0A0C;font-weight:600' : 'border:1px solid rgba(255,255,255,.14);color:var(--t1);background:rgba(14,14,18,.5)'}">${t}</span>`).join('')}</div>`;
+const HOME = win('home', `${at(28, 66, cov(0, 128))}
+${at(176, 72, `<div class="kick">Folytasd · 2. szám</div><div style="font-size:40px;font-weight:800;letter-spacing:-1.2px;line-height:1.1">Partvonal</div><div style="color:var(--t2)">Lidia Mare · 2021 · 10 szám</div><div style="display:flex;gap:6px;margin-top:6px">${q('FLAC · 24/96', 'hr')}${q('Sztereó', '')}</div>`)}
+${at(560, 136, `<div style="display:flex;gap:10px"><span class="btn w">${ic('play', 14)}Folytatás</span><span class="btn g">Album megnyitása</span></div>`)}
+${at(28, 210, chips(['Összes', 'Hi-Res', 'DSD', 'CD-minőség', 'Veszteséges', 'MQA']))}
+${at(28, 256, `<div class="shelf" style="width:992px"><h3>Neked összeállított mixek<a style="color:var(--amber)">Összes</a></h3><div class="cards" style="gap:16px">${[[1, [0, 3, 5, 8], '#F0C46A'], [2, [2, 7, 4, 6], '#A78BFA'], [3, [1, 9, 3, 0], '#F5906B'], [4, [5, 6, 2, 8], '#86EFAC'], [5, [7, 0, 1, 4], '#EC6F9B'], [6, [3, 2, 9, 1], '#38BDF8'], [7, [8, 4, 0, 6], '#FDE68A']].map(([n, i, c]) => mixCard(n, i, c, 126)).join('')}</div></div>`)}
+${at(28, 492, `<div class="shelf" style="width:992px"><h3>Nemrég hozzáadva<a style="color:var(--amber)">Összes</a></h3><div class="cards" style="gap:16px">${[8, 2, 3, 5, 7, 1, 6].map(i => card(i, 126)).join('')}</div></div>`)}`);
+
+/* 2. Album: a mostani Vela-albumoldal (számlista-kártya) */
+const CAM = [['7A', '#38BDF8'], ['7A', '#38BDF8'], ['9A', '#A78BFA'], ['11A', '#EC6F9B'], ['4A', '#4ADE80'], ['8B', '#60A5FA'], ['7B', '#22D3EE'], ['4A', '#4ADE80'], ['2A', '#FBBF77']];
+const albRows = TRACKS.slice(0, 9).map((t, i) => `<div style="display:grid;grid-template-columns:30px 1fr 170px 80px 74px 84px 90px 50px;align-items:center;height:41px;padding:0 14px;${i === 1 ? 'background:rgba(240,196,106,.05)' : ''}"><span style="font:500 11.5px var(--mono);color:${i === 1 ? 'var(--amber)' : 'var(--t3)'}">${i + 1}</span><div style="line-height:1.25;min-width:0"><div style="font-weight:600;font-size:13px;${i === 1 ? 'color:var(--amber)' : ''}">${t}</div><div style="color:var(--t3);font-size:11.5px">Lidia Mare</div></div><span style="color:var(--t2);font-size:12px">FLAC · 96 kHz · 24 bit</span><span><span style="font:500 10.5px var(--mono);padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.06);color:var(--t2)">${[98, 124, 134, 156, 86, 106, 97, 147, 132][i]} BPM</span></span><span><span style="font:600 10.5px var(--mono);padding:2px 7px;border-radius:5px;background:${CAM[i][1]}22;color:${CAM[i][1]}">${CAM[i][0]}</span></span><span style="font:500 11px var(--mono);color:var(--t3)">−${[10.2, 6.1, 7.8, 7.3, 7.0, 6.7, 6.8, 6.8, 7.1][i].toFixed(1).replace('.', ',')} dB</span><span>${q('24/96', 'hr')}</span><span style="font:500 11.5px var(--mono);color:var(--t3);text-align:right">${LEN[i]}</span></div>`).join('');
+const ALBUM = win('alb', `${at(28, 66, cov(0, 190))}
+${at(240, 76, `<div class="kick">Album</div><div style="font-size:50px;font-weight:800;letter-spacing:-1.6px;line-height:1.05;margin-top:4px">Partvonal</div><div style="color:var(--t2);margin-top:6px"><b style="color:var(--t1)">Lidia Mare</b> · 2021 · 10 szám · 47 perc</div><div style="display:flex;gap:6px;margin-top:10px">${q('24/96 · 96 kHz', 'hr')}${q('FLAC', '')}${q('2.0', '')}</div><div style="display:flex;gap:14px;margin-top:16px;align-items:center;color:var(--t2)"><span style="width:46px;height:46px;border-radius:99px;background:var(--t1);color:#0A0A0C;display:grid;place-items:center">${ic('play', 18)}</span>${ic('shuffle', 18)}${ic('heart', 18)}<span class="ib" style="width:32px;height:32px">${ic('more', 16)}</span></div>`)}
+${at(28, 280, `<div style="width:992px;border-radius:14px;background:rgba(14,14,18,.6);border:1px solid var(--b1);overflow:hidden"><div style="display:grid;grid-template-columns:30px 1fr 170px 80px 74px 84px 90px 50px;padding:10px 14px;font-size:10px;letter-spacing:1.4px;color:var(--t3);border-bottom:1px solid var(--b1)"><span>#</span><span>CÍM</span><span>FÁJL</span><span>BPM</span><span>HANGNEM</span><span>HANGOSSÁG</span><span>FORMÁTUM</span><span style="text-align:right">IDŐ</span></div>${albRows}</div>`)}
+`);
+
+/* 3. Előadó: Top 5 (legfeljebb 5), videóklippek, ha vannak, hasonló előadók, albumok */
+const ARTIST = win('art', `<div style="position:absolute;left:0;right:0;top:0;height:290px;background:linear-gradient(120deg,#7C2D12,#1E1B4B 70%)">${glow('#F0C46A', 760, 110, 300, .45)}<div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,#0A0A0C)"></div></div>
+${at(28, 118, `<div class="kick">Előadó · 38 szám · 3 album · 2 videó</div><div style="font-size:58px;font-weight:800;letter-spacing:-2px;line-height:1.05;margin-top:6px">Lidia Mare</div><div style="display:flex;gap:10px;margin-top:14px"><span class="btn w">${ic('play', 15)}Lejátszás</span><span class="btn g">${ic('radio', 15)}Rádió</span><span class="btn g">${ic('heart', 15)}Kedvenc</span></div>`)}
+${at(28, 306, `<div style="width:540px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><b style="font-size:18px">Top 5</b><span style="font-size:12px;color:var(--t3)">az előadó legnépszerűbb számai</span></div>${TRACKS.slice(0, 5).map((t, i) => `<div style="display:grid;grid-template-columns:26px 40px 1fr 70px 58px 40px;align-items:center;height:40px;gap:6px;${i === 1 ? 'color:var(--amber)' : ''}"><span style="font:600 13px var(--mono);color:${i === 1 ? 'var(--amber)' : 'var(--t3)'}">${i + 1}</span>${cov([0, 0, 5, 0, 5][i], 32)}<span style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</span><span></span><span style="text-align:center">${q('24/96', 'hr')}</span><span style="font:500 11.5px var(--mono);color:var(--t3);text-align:right">${LEN[i]}</span></div>`).join('')}</div>`)}
+${at(604, 306, `<div style="width:416px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><b style="font-size:18px">Videóklippek</b><a style="color:var(--amber);font-size:12px">Összes</a></div><div style="display:flex;gap:16px">${vcard(0, 200, 'Sós szél', 'Videóklip · 2021', '3:52', '4K')}${vcard(4, 200, 'Élő a Partvonalon', 'Koncert · 15 szám', '1:21:02', '1080p')}</div></div>`)}
+${at(604, 516, `<div style="width:416px"><b style="font-size:18px;display:block;margin-bottom:10px">Hasonló előadók</b><div style="display:flex;gap:20px">${[[2, 'Aurora Halász'], [1, 'The Drift Line'], [4, 'Nyári Zaj'], [6, 'Kőfal']].map(([i, n]) => `<div style="width:86px;text-align:center;font-size:12px">${cov(i, 86, 'r')}<div style="margin-top:6px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</div></div>`).join('')}</div></div>`)}
+${at(28, 540, `<div style="width:540px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><b style="font-size:18px">Albumok</b><a style="color:var(--amber);font-size:12px">Diszkográfia</a></div><div style="display:flex;gap:16px">${[0, 5, 2, 7].map(i => `<div class="card" style="width:90px">${cov(i, 90)}<div class="t">${ALB[i][0]}</div></div>`).join('')}</div></div>`)}`);
+
+/* 4. Gyűjteményem */
+const COLL = win('alb', `${at(28, 74, `<div style="font-size:30px;font-weight:800;letter-spacing:-.8px">Gyűjteményem</div>`)}
+${at(28, 122, `<div class="tabs" style="width:992px">${['Listák', 'Albumok', 'Számok', 'Videók', 'Előadók', 'Mixek'].map((t, i) => `<span class="${i === 1 ? 'on' : ''}">${t}</span>`).join('')}</div>`)}
+${at(28, 172, `<div style="display:flex;gap:8px;align-items:center;width:992px">${['Mind', 'Hi-Res', 'DSD', 'CD', 'Kedvencek'].map((t, i) => `<span style="padding:6px 13px;border-radius:999px;font-size:12.5px;${i === 0 ? 'background:var(--t1);color:#0A0A0C;font-weight:600' : 'border:1px solid var(--b2);color:var(--t2)'}">${t}</span>`).join('')}<span style="margin-left:auto;display:flex;gap:14px;color:var(--t2);align-items:center;font-size:12.5px">Legutóbb hozzáadott${ic('grid', 16, 'color:var(--t1)')}${ic('list', 16)}</span></div>`)}
+${at(28, 224, `<div style="display:grid;grid-template-columns:repeat(6,152px);gap:22px 16px">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2, 0].slice(0, 12).map(i => `<div class="card" style="width:152px">${cov(i, 152)}<div class="t">${ALB[i][0]}</div><div class="s" style="display:flex;gap:6px;align-items:center">${ALB[i][1]}</div><div style="margin-top:4px">${q(ALB[i][3], ALB[i][4])}</div></div>`).join('')}</div>`)}`);
+
+/* 5. Keresés */
+const SEARCH = win('home', `${at(28, 84, `<div style="display:flex;gap:8px">${['Legjobb', 'Számok', 'Albumok', 'Előadók', 'Listák', 'Videók'].map((t, i) => `<span style="padding:6px 13px;border-radius:999px;font-size:12.5px;${i === 0 ? 'background:var(--t1);color:#0A0A0C;font-weight:600' : 'border:1px solid var(--b2);color:var(--t2)'}">${t}</span>`).join('')}</div>`)}
+${at(28, 134, `<div class="shelf"><h3>Legjobb találat</h3><div style="width:400px;height:240px;border-radius:14px;background:#111114;border:1px solid var(--b2);padding:22px;position:relative;overflow:hidden">${glow('#F0C46A', 300, 40, 180, .25)}${cov(0, 104, 'r')}<div style="font-size:30px;font-weight:800;letter-spacing:-.8px;margin-top:14px">Lidia Mare</div><div style="color:var(--t3)">Előadó · 3 album · 1 videó</div><span style="position:absolute;right:20px;bottom:20px;width:50px;height:50px;border-radius:99px;background:var(--amber);color:#0A0A0C;display:grid;place-items:center">${ic('play', 20)}</span></div></div>`)}
+${at(456, 134, `<div class="shelf"><h3>Számok</h3><table class="tl" style="width:564px">${[0, 1, 5, 7].map((k, i) => `<tr><td style="width:46px">${cov([0, 0, 5, 7][i], 36)}</td><td class="t">${TRACKS[k]}<div style="color:var(--t3);font-weight:400;font-size:12px">Lidia Mare · ${[ALB[0][0], ALB[0][0], ALB[5][0], ALB[7][0]][i]}</div></td><td>${q(['24/96', '24/96', '24/192', '24/96'][i], 'hr')}</td><td style="text-align:right;font-family:var(--mono)">${LEN[k]}</td></tr>`).join('')}</table></div>`)}
+${at(28, 420, `<div class="shelf" style="width:680px"><h3>Albumok<a style="color:var(--amber)">Összes</a></h3><div class="cards" style="gap:16px">${[0, 5, 7, 2].map(i => card(i, 150)).join('')}</div></div>`)}
+${at(744, 420, `<div class="shelf"><h3>Videók</h3>${vcard(0, 270, 'Élő a Partvonalon', 'Lidia Mare · koncert', '1:21:02', '1080p')}</div>`)}`, { search: '<span style="color:var(--t1)">lidia</span>' });
+
+/* 6. Most szól: W5 bakelit + Lejátszási sor (a mostani) */
+const wave = (w, n = 120, p = .38) => `<div style="display:flex;align-items:center;gap:2px;height:42px;width:${w}px">${Array.from({ length: n }, (_, i) => { const h = 20 + Math.abs(Math.sin(i * .37) * 50 + Math.sin(i * 1.3) * 22); return `<i style="flex:1;height:${Math.min(100, h)}%;border-radius:2px;background:${i / n < p ? 'var(--t1)' : 'rgba(255,255,255,.2)'}"></i>`; }).join('')}</div>`;
+const QN = [['Deep Six', 'Lidia Mare', '5:02', '7 mp átúsztatás · 133 → 110 BPM · 9A → 9A'], ['Hullámtörő', 'Lidia Mare', '4:26', '9 mp átúsztatás · 110 → 125 BPM · 9A → 8A'], ['Ébredés a parton', 'Lidia Mare', '4:57', '8 mp átúsztatás · 125 → 115 BPM · 8A → 9A'], ['Kék óra', 'Aurora Halász', '5:57', '3 mp rövid átúsztatás · 10A → 7A ütközik'], ['Homokóra', 'Kőfal', '5:20', '8 mp átúsztatás · 115 → 117 BPM · 9A → 10A'], ['Messzi fény', 'Aurora Halász', '4:16', '']];
+const xf = (t) => t ? `<div style="display:flex;align-items:center;gap:8px;padding:3px 0 3px 52px;font:500 11px var(--mono);color:var(--t3)">${automix(13)}${t}</div>` : '';
+const qpanel = (h) => `<div style="height:${h}px;border-radius:18px;background:rgba(14,14,18,.82);border:1px solid var(--b2);padding:20px 20px 0;position:relative;overflow:hidden;backdrop-filter:blur(20px)">
+<div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:19px;letter-spacing:-.3px">Lejátszási sor</b><span style="display:flex;gap:16px;color:var(--t2)">${ic('trash', 18)}${ic('x', 18)}</span></div>
+<div style="display:flex;background:#0A0A0C;border:1px solid var(--b1);border-radius:10px;padding:4px;margin-top:14px;font-size:13.5px"><span style="flex:0 0 auto;padding:6px 14px;border-radius:7px;background:#232329;font-weight:600">Sorrendben</span><span style="padding:6px 14px;color:var(--t2)">Véletlen</span></div>
+<div style="margin-top:12px;border:1px solid rgba(240,196,106,.35);border-radius:14px;padding:12px 14px;background:rgba(240,196,106,.03)"><div style="display:flex;align-items:center;gap:12px"><span style="color:var(--amber)">${automix(20)}</span><div style="flex:1;line-height:1.3"><b>Automix</b><div style="color:var(--t2);font-size:12px">DJ-szerű átmenetek tempó és hangnem szerint</div></div><span style="width:40px;height:22px;border-radius:99px;background:var(--ok);position:relative"><span style="position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:99px;background:#fff"></span></span></div>
+<div style="display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:var(--t2)">Átmenet<span style="flex:1;height:4px;border-radius:9px;background:rgba(255,255,255,.12);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:42%;border-radius:9px;background:linear-gradient(90deg,var(--amber),var(--coral))"></span><span style="position:absolute;left:42%;top:-5px;width:14px;height:14px;margin-left:-7px;border-radius:99px;background:#fff"></span></span><span style="font:600 12.5px var(--mono);color:var(--t1)">8 mp</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"><span class="chipg">Tempóillesztés</span><span class="chipg">Hangnem-illesztés</span><span class="chipg" style="border-color:var(--b3);color:var(--t2);background:none">Albumon belül kikapcsol: ki</span></div></div>
+<div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--t3);margin:14px 0 6px">Most szól</div>
+<div style="display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;background:#1B1B1F">${cov(0, 40)}<div style="flex:1;min-width:0;line-height:1.3"><b>Sós szél</b><div style="color:var(--t2);font-size:12px">Lidia Mare</div></div><span style="font:600 11.5px var(--mono);color:var(--violet)">120 BPM · 7B</span><span style="display:flex;gap:2px;align-items:flex-end;height:12px">${[6, 11, 8].map(h => `<i style="width:3px;height:${h}px;background:var(--amber);border-radius:1px"></i>`).join('')}</span></div>
+${xf('3 mp rövid átúsztatás · 7B → 9A ütközik')}
+<div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--t3);margin:10px 0 2px">Következik · 12 szám · 1 óra 1 perc</div>
+${QN.map(([t, a, d, x], i) => `<div style="display:flex;align-items:center;gap:10px;padding:6px 0"><span style="color:var(--t4)">${ic('more', 14, 'transform:rotate(90deg)')}</span>${cov([1, 0, 0, 2, 3, 7][i], 40)}<div style="flex:1;min-width:0;line-height:1.3"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</div><div style="color:var(--t2);font-size:12px">${a}</div></div>${q(i === 3 ? 'DSD128' : '24/96', i === 3 ? 'dsd' : 'hr')}<span style="font:500 11.5px var(--mono);color:var(--t3);width:34px;text-align:right">${d}</span></div>${xf(x)}`).join('')}
+<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 20px;background:#0F0F12;border-top:1px solid var(--b1);color:var(--t3);font-size:12.5px">Húzással rendezhető · Del: eltávolítás</div></div>`;
+const NOW = `<div class="scr" style="width:1280px;height:800px;position:relative"><div style="position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 35% 35%,#3a1d0f,#0A0A0C 70%)"></div>
+${at(24, 20, `<span class="ib" style="background:rgba(0,0,0,.25)">${ic('chd', 18)}</span>`)}
+<div class="slideR" style="position:absolute;left:0;top:0;--rx:-110px"><div class="vin" style="left:360px;top:70px;width:360px;height:360px"><div class="lab" style="background:linear-gradient(145deg,#7C2D12,#F0C46A)"></div></div></div>
+<div class="slideC" style="position:absolute;left:0;top:0;--cx:120px">${at(120, 60, cov(0, 380), 'box-shadow:0 30px 70px rgba(0,0,0,.6);border-radius:8px;overflow:hidden')}</div>
+<div style="position:absolute;left:40px;width:780px;top:486px;text-align:center"><div style="font-size:38px;font-weight:800;letter-spacing:-1.1px">Sós szél</div><div style="color:var(--t2);font-size:16px;margin-top:2px">Lidia Mare · <span style="font:500 12.5px var(--mono);color:var(--amber)">FLAC 24/96 · bit-perfect</span></div>
+<div style="display:flex;align-items:center;gap:12px;width:600px;margin:22px auto 0;font:500 11.5px var(--mono);color:var(--t3)"><span>1:27</span>${wave(520, 110)}<span>3:48</span></div>
+<div class="glass" style="display:inline-flex;align-items:center;gap:34px;margin-top:18px;padding:12px 30px;border-radius:999px;color:var(--t2)">${ic('shuffle', 19)}${ic('prev', 22, 'color:var(--t1)')}<span style="width:56px;height:56px;border-radius:99px;background:var(--t1);color:#0A0A0C;display:grid;place-items:center">${ic('pause', 22)}</span>${ic('next', 22, 'color:var(--t1)')}${ic('repeat', 19)}<span style="width:1px;height:24px;background:var(--b3)"></span>${ic('lyr', 19)}${ic('queue', 19, 'color:var(--amber)')}${ic('device', 19)}</div></div>
+<div style="position:absolute;left:870px;top:20px;right:20px">${qpanel(760)}</div></div>`;
+
+/* 7. Videók */
+const VIDEOS = win('videos', `${at(28, 74, `<div style="width:992px;height:330px;border-radius:16px;overflow:hidden;position:relative;background:linear-gradient(120deg,#3F1D0B,#0A0A0C 70%)">${glow('#F0C46A', 700, 120, 320, .55)}<div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,10,12,.92),transparent 60%)"></div><div style="position:absolute;left:32px;bottom:30px"><div class="kick">Koncert · 15 szám · 1080p · FLAC 5.1</div><div style="font-size:40px;font-weight:800;letter-spacing:-1.2px;margin-top:6px">Élő a Partvonalon</div><div style="color:var(--t2)">Lidia Mare · 2016 · 1:21:02</div><div style="display:flex;gap:10px;margin-top:16px"><span class="btn w">${ic('play', 15)}Lejátszás</span><span class="btn g">${ic('list', 15)}Számok</span></div></div></div>`)}
+${at(28, 428, `<div style="display:flex;gap:8px;width:992px">${['Mind', 'Klipek', 'Koncertek'].map((t, i) => `<span style="padding:6px 13px;border-radius:999px;font-size:12.5px;${i === 0 ? 'background:var(--t1);color:#0A0A0C;font-weight:600' : 'border:1px solid var(--b2);color:var(--t2)'}">${t}</span>`).join('')}<span style="margin-left:auto;color:var(--t3);font-size:12.5px;display:flex;gap:8px;align-items:center">Legújabb</span></div>`)}
+${at(28, 476, `<div style="display:grid;grid-template-columns:repeat(4,236px);gap:18px">${[[3, 'Porvihar', 'Kőfal · klip', '4:12', '4K HDR'], [8, 'Neonváros', 'Echo Park Riders · klip', '3:55', '1440p'], [2, 'Kilenc hold (élő)', 'Aurora Halász · klip', '6:40', '1080p'], [1, 'Világítótorony', 'The Drift Line · klip', '4:48', '1080p']].map(a => vcard(...a.slice(0, 1), 236, ...a.slice(1))).join('')}</div>`)}`);
+
+/* 8. Videólejátszó */
+const VIDEO = `<div class="scr" style="width:1280px;height:800px;position:relative;background:#000">
+${at(24, 20, `<div style="display:flex;gap:10px"><span class="ib" style="background:rgba(255,255,255,.06)">${ic('chd', 18)}</span></div>`)}
+<div style="position:absolute;left:40px;top:76px;width:820px;height:461px;overflow:hidden;background:linear-gradient(135deg,#3F1D0B,#050506)">${glow('#F0C46A', 480, 180, 300, .6)}${glow('#EC6F9B', 240, 300, 180, .35)}</div>
+${at(40, 556, `<div style="display:flex;align-items:center;width:820px"><div style="flex:1"><div style="font-size:26px;font-weight:800;letter-spacing:-.5px">Világítótorony</div><div style="color:var(--t2);font-size:14.5px">Lidia Mare · Élő a Partvonalon · 4/15</div></div><span style="display:flex;gap:6px;margin-right:16px">${q('1080p', '')}${q('FLAC 5.1 · 24/48', 'hr')}</span><span style="color:var(--t2)">${ic('heart', 22)}</span></div>`)}
+<div style="position:absolute;left:890px;top:20px;right:20px;bottom:108px;border-radius:14px;background:#0E0E11;border:1px solid var(--b2);padding:6px 16px;overflow:hidden"><div class="tabs" style="gap:18px">${['Következik', 'Számok', 'Közreműködők'].map((t, i) => `<span class="${i === 1 ? 'on' : ''}">${t}</span>`).join('')}</div>${['Partvonal', 'Sós szél', 'Hullámtörő', 'Világítótorony', 'Ébredés a parton', 'Kék óra', 'Homokóra', 'Messzi fény', 'Apály'].map((t, i) => `<div style="display:flex;align-items:center;gap:10px;padding:7px 2px;${i === 3 ? 'color:var(--amber)' : ''}"><span class="cv" style="width:64px;height:36px;background:linear-gradient(135deg,${ALB[i % 10][5][1]},#050506);${i === 3 ? 'box-shadow:0 0 0 2px var(--amber)' : ''}"></span><div style="flex:1;min-width:0;line-height:1.3"><div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t}</div><div style="color:var(--t3);font-size:11.5px">${['0:00', '7:30', '12:31', '17:46', '23:14', '29:21', '34:18', '38:29', '42:36'][i]}</div></div>${i !== 4 ? q(i === 2 ? '24/48' : '24/96', 'hr') : ''}</div>`).join('')}</div>
+${pbar(30, true)}</div>`;
+
+/* ---------- Android ---------- */
+const sb = `<div class="sb"><span>21:47</span><span style="display:flex;gap:5px;align-items:center"><span style="width:16px;height:9px;border:1.4px solid currentColor;border-radius:2px"></span></span></div>`;
+const mtabs = (on) => `<div class="mtabs">${[['home', 'Kezdőlap'], ['compass', 'Felfedezés'], ['search', 'Keresés'], ['disc', 'Gyűjteményem']].map(([k, t]) => `<span class="${k === on ? 'on' : ''}">${ic(k, 22)}${t}</span>`).join('')}</div>`;
+const mini = `<div class="mini">${cov(0, 42)}<div style="flex:1;min-width:0;line-height:1.3"><div style="font-weight:600;font-size:13.5px">Sós szél</div><div style="color:var(--t3);font-size:12px">Lidia Mare · <span style="color:var(--amber)">24/96</span></div></div><span style="color:var(--t2)">${ic('device', 20)}</span><span>${ic('pause', 22)}</span></div>`;
+const mHome = `${sb}${glow('#F0C46A', 180, 60, 220, .15)}<div style="position:absolute;left:18px;right:0;top:48px"><div style="display:flex;justify-content:space-between;padding-right:18px;align-items:center"><div style="font-size:24px;font-weight:800;letter-spacing:-.6px">Jó estét</div><span class="tbar" style="position:static;padding:0;height:auto"><span class="av" style="margin:0;width:30px;height:30px">ZA</span></span></div>
+<div style="font-weight:700;font-size:16px;margin:18px 0 10px">Neked összeállított mixek</div><div class="cards" style="gap:12px">${[[1, [0, 3, 5, 8], '#F0C46A'], [2, [2, 7, 4, 6], '#A78BFA'], [3, [1, 9, 3, 0], '#F5906B']].map(([n, i, c]) => `<div class="card" style="width:140px"><span class="cv" style="width:140px;height:140px;display:grid;grid-template-columns:1fr 1fr">${i.map(k => cov(k, 70)).join('')}<span style="position:absolute;left:8px;bottom:8px;font:700 12px var(--ui);padding:2px 8px;border-radius:999px;background:${c};color:#0A0A0C">Mix ${n}</span></span><div class="t" style="font-size:13px">Napi mix ${n}</div></div>`).join('')}</div>
+<div style="font-weight:700;font-size:16px;margin:16px 0 10px">Nemrég játszott</div><div class="cards" style="gap:12px">${[0, 2, 3].map(i => `<div class="card" style="width:140px">${cov(i, 140)}<div class="t" style="font-size:13px">${ALB[i][0]}</div><div class="s">${ALB[i][1]}</div></div>`).join('')}</div>
+<div style="font-weight:700;font-size:16px;margin:16px 0 10px">Videók neked</div><div class="cards" style="gap:12px">${vcard(0, 220, 'Élő a Partvonalon', 'Lidia Mare', '1:21:02', '1080p')}${vcard(3, 220, 'Porvihar', 'Kőfal', '4:12', '4K')}</div></div>${mini}${mtabs('home')}`;
+const mColl = `${sb}<div style="position:absolute;left:18px;right:18px;top:48px"><div style="font-size:24px;font-weight:800;letter-spacing:-.6px">Gyűjteményem</div>
+<div style="margin-top:14px">${[['list', 'Lejátszási listák', '12'], ['disc', 'Albumok', '214'], ['music', 'Számok', '2 433'], ['monitor', 'Videók', '9'], ['user', 'Előadók', '161'], ['radio', 'Mixek és rádió', '7']].map(([i, t, n]) => `<div style="display:flex;align-items:center;gap:14px;padding:12px 2px;border-bottom:1px solid var(--b1)"><span style="color:var(--amber)">${ic(i, 21)}</span><span style="flex:1;font-weight:600">${t}</span><span style="color:var(--t3);font:500 12px var(--mono)">${n}</span>${ic('chr', 16, 'color:var(--t4)')}</div>`).join('')}</div>
+<div style="font-weight:700;font-size:16px;margin:18px 0 10px">Nemrég hozzáadott</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">${[5, 8].map(i => `<div class="card">${cov(i, 155)}<div class="t" style="font-size:13px">${ALB[i][0]}</div><div style="margin-top:3px">${q(ALB[i][3], ALB[i][4])}</div></div>`).join('')}</div></div>${mini}${mtabs('disc')}`;
+const mAlbum = `${sb}<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(124,45,18,.6),#0A0A0C 420px)"></div>${glow('#F0C46A', 180, 170, 200, .3)}<div style="position:absolute;left:18px;top:44px">${ic('chl', 22)}</div><div style="position:absolute;left:80px;top:80px;box-shadow:0 24px 60px rgba(0,0,0,.6)">${cov(0, 200)}</div>
+<div style="position:absolute;left:18px;right:18px;top:300px"><div style="font-size:24px;font-weight:800;letter-spacing:-.6px">Partvonal</div><div style="color:var(--t2)">Lidia Mare · 2021 · 10 szám</div><div style="display:flex;gap:6px;margin-top:8px">${q('FLAC · 24/96', 'hr')}</div><div style="display:flex;align-items:center;gap:16px;margin-top:14px;color:var(--t2)">${ic('heart', 22)}${ic('more', 22)}<span style="flex:1"></span>${ic('shuffle', 22)}<span style="width:52px;height:52px;border-radius:99px;background:var(--amber);color:#0A0A0C;display:grid;place-items:center">${ic('play', 20)}</span></div>
+${TRACKS.slice(0, 4).map((t, i) => `<div style="display:flex;align-items:center;gap:12px;padding:9px 0"><span style="width:16px;font:500 12px var(--mono);color:${i === 1 ? 'var(--amber)' : 'var(--t3)'}">${i + 1}</span><div style="flex:1;line-height:1.3"><div style="font-weight:600;${i === 1 ? 'color:var(--amber)' : ''}">${t}</div><div style="color:var(--t3);font-size:12px">Lidia Mare</div></div>${ic('more', 18, 'color:var(--t3)')}</div>`).join('')}</div>${mini}${mtabs('home')}`;
+const mNow = `<div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#3a1d0f,#0A0A0C 70%)"></div>${sb}<div style="position:absolute;left:18px;right:18px;top:44px;display:flex;justify-content:space-between;align-items:center">${ic('chd', 24)}<div style="text-align:center;font-size:11px;letter-spacing:1.2px;color:var(--t2)">LEJÁTSZÁS INNEN<br><b style="color:var(--t1);letter-spacing:0;font-size:13px">Partvonal</b></div>${ic('more', 22)}</div>
+<div class="slideR" style="position:absolute;left:0;top:0;--rx:-66px"><div class="vin" style="left:80px;top:130px;width:260px;height:260px"><div class="lab" style="background:linear-gradient(145deg,#7C2D12,#F0C46A)"></div></div></div><div class="slideC" style="position:absolute;left:0;top:0;--cx:36px"><div style="position:absolute;left:24px;top:110px;box-shadow:0 24px 60px rgba(0,0,0,.6)">${cov(0, 240)}</div></div>
+<div style="position:absolute;left:24px;right:24px;top:420px"><div style="display:flex;align-items:center"><div style="flex:1"><div style="font-size:22px;font-weight:800;letter-spacing:-.4px">Sós szél</div><div style="color:var(--t2)">Lidia Mare</div></div><span style="color:var(--pink)">${ic('heart', 24, 'fill:var(--pink)')}</span></div><div style="display:flex;gap:6px;margin-top:8px">${q('FLAC · 24/96', 'hr')}<span style="font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid rgba(74,222,128,.3);color:var(--okt)">Bit-perfect · BTR17</span></div><div style="margin-top:14px">${wave(312, 70)}</div><div style="display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--t3)"><span>1:27</span><span>3:48</span></div>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:var(--t2)">${ic('shuffle', 22)}${ic('prev', 26, 'color:var(--t1)')}<span style="width:66px;height:66px;border-radius:99px;background:var(--t1);color:#0A0A0C;display:grid;place-items:center">${ic('pause', 26)}</span>${ic('next', 26, 'color:var(--t1)')}${ic('repeat', 22)}</div>
+<div style="display:flex;justify-content:space-between;margin-top:22px;color:var(--t2);padding:0 8px">${ic('lyr', 21)}${ic('device', 21)}${ic('queue', 21)}</div></div>`;
+const mVideo = `<div style="position:absolute;inset:0;background:#000"></div>${sb}<div style="position:absolute;left:18px;right:18px;top:44px;display:flex;justify-content:space-between;align-items:center">${ic('chd', 24)}<div style="text-align:center;font-size:11px;letter-spacing:1.2px;color:var(--t2)">VIDEÓ<br><b style="color:var(--t1);letter-spacing:0;font-size:13px">Élő a Partvonalon</b></div>${ic('more', 22)}</div>
+<div style="position:absolute;left:0;right:0;top:190px;height:203px;background:linear-gradient(135deg,#3F1D0B,#050506);overflow:hidden">${glow('#F0C46A', 220, 80, 140, .6)}<span style="position:absolute;right:10px;bottom:10px;color:rgba(255,255,255,.8)">${ic('full', 18)}</span></div>
+<div style="position:absolute;left:24px;right:24px;top:452px"><div style="display:flex;align-items:center"><div style="flex:1"><div style="font-size:22px;font-weight:800;letter-spacing:-.4px">Világítótorony</div><div style="color:var(--t2)">Lidia Mare · 4/15</div></div><span style="color:var(--t2)">${ic('heart', 24)}</span></div><div style="display:flex;gap:6px;margin-top:8px">${q('1080p', '')}${q('FLAC 5.1 · 24/48', 'hr')}</div><div style="margin-top:18px">${t3(312)}</div><div style="display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--t3);margin-top:6px"><span>24:10</span><span>1:21:02</span></div>
+<div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:var(--t2)">${ic('shuffle', 22, 'opacity:.3')}${ic('prev', 26, 'color:var(--t1)')}<span style="width:66px;height:66px;border-radius:99px;background:var(--t1);color:#0A0A0C;display:grid;place-items:center">${ic('pause', 26)}</span>${ic('next', 26, 'color:var(--t1)')}${ic('repeat', 22, 'opacity:.3')}</div>
+<div style="display:flex;justify-content:space-between;margin-top:22px;color:var(--t2);padding:0 8px">${ic('music', 21)}${ic('device', 21)}${ic('queue', 21)}</div></div>`;
+const mArtist = `${sb}<div style="position:absolute;left:0;right:0;top:0;height:250px;background:linear-gradient(120deg,#7C2D12,#1E1B4B 75%)">${glow('#F0C46A', 260, 80, 200, .45)}<div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,#0A0A0C)"></div></div><div style="position:absolute;left:18px;top:44px">${ic('chl', 22)}</div>
+<div style="position:absolute;left:18px;right:18px;top:150px"><div class="kick" style="font-size:10px">Előadó · 2 videó</div><div style="font-size:30px;font-weight:800;letter-spacing:-1px">Lidia Mare</div><div style="display:flex;align-items:center;gap:10px;margin-top:10px"><span class="btn w" style="height:34px;padding:0 14px;font-size:13px">${ic('play', 13)}Lejátszás</span><span class="btn g" style="height:34px;padding:0 12px;font-size:13px">${ic('radio', 13)}Rádió</span><span style="flex:1"></span>${ic('heart', 21, 'color:var(--t2)')}</div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:20px"><b style="font-size:16px">Top 5</b><span style="font-size:11px;color:var(--t3)">legnépszerűbb számai</span></div>
+${TRACKS.slice(0, 5).map((t, i) => `<div style="display:flex;align-items:center;gap:10px;height:40px"><span style="width:14px;font:600 12px var(--mono);color:${i === 1 ? 'var(--amber)' : 'var(--t3)'}">${i + 1}</span>${cov([0, 0, 5, 0, 5][i], 30)}<span style="flex:1;font-weight:600;font-size:13.5px;${i === 1 ? 'color:var(--amber)' : ''}">${t}</span>${ic('more', 17, 'color:var(--t3)')}</div>`).join('')}
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;margin-bottom:8px"><b style="font-size:16px">Videóklippek</b><a style="color:var(--amber);font-size:12px">Összes</a></div><div style="display:flex;gap:12px;overflow:hidden;width:342px">${vcard(0, 176, 'Sós szél', 'Videóklip · 2021', '3:52', '4K')}${vcard(4, 176, 'Élő a Partvonalon', 'Koncert', '1:21:02', '1080p')}</div></div>${mini}${mtabs('home')}`;
+document.getElementById('phones').innerHTML = [['Kezdőlap', mHome], ['Gyűjteményem', mColl], ['Album', mAlbum], ['Előadó', mArtist], ['Most szól', mNow], ['Videó', mVideo]].map(([t, h]) => `<div class="shot"><div class="cap"><b>${t}</b></div><div style="width:252px;height:532px;position:relative"><div style="transform:scale(.7);transform-origin:0 0;position:absolute"><div class="ph">${h}</div></div></div></div>`).join('');
+
+/* ---------- Méretezés ---------- */
+const SCREENS = { 'd-home': HOME, 'd-album': ALBUM, 'd-artist': ARTIST, 'd-coll': COLL, 'd-search': SEARCH, 'd-now': NOW, 'd-videos': VIDEOS, 'd-video': VIDEO };
+for (const [id, h] of Object.entries(SCREENS)) document.getElementById(id).innerHTML = h;
+const fit = () => document.querySelectorAll('.fit').forEach(f => {
+  const s = f.clientWidth / +f.dataset.w; f.style.height = (+f.dataset.h * s) + 'px';
+  const scr = f.firstElementChild; scr.style.transform = `scale(${s})`;
+});
+document.querySelectorAll('.fit').forEach(f => { const c = f.firstElementChild; c.style.position = 'absolute'; c.style.left = '0'; c.style.top = '0'; c.style.transformOrigin = '0 0'; });
+addEventListener('resize', fit); fit();
+
+/* A kicsúszás újrajátszása */
+function replayVinyl() {
+  document.querySelectorAll('.slideC,.slideR,.slideR .vin').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+}
+/* ---------- Választás ---------- */
+const PICKS = {
+  A: ['Egy az egyben így', 'Mindkét app minden oldala erre a szerkezetre áll át (oldalsáv + Gyűjteményem, mixek, Most szól fülekkel, videók).'],
+  B: ['Csak a szerkezet egy része', 'Például oldalsáv + Gyűjteményem és a Most szól fülei; a kezdőlap és az albumoldal marad a mostani.'],
+  C: ['Marad a mostani', 'Nem váltunk; legfeljebb egy-egy ötlet kerül át (pl. mixkártyák mozaikkal).'],
+};
+let cur = localStorage.getItem('vela-streaming-pick') || '';
+const drawPicks = () => {
+  document.getElementById('picks').innerHTML = Object.entries(PICKS).map(([k, [t, w]]) => `<button class="pick ${k === cur ? 'on' : ''}" data-k="${k}"><span class="tp"><span class="let">${k}</span><b>${t}</b></span><span class="w">${w}</span></button>`).join('');
+  document.getElementById('pickNote').innerHTML = cur ? `Kiválasztva: <b>${cur} · ${PICKS[cur][0]}</b>. Írd meg a chatben is, és ha van, hogy mi maradjon a mostaniból.` : 'Válassz egyet (a választás csak ebben a böngészőben marad meg; a chatben is írd meg).';
+  document.querySelectorAll('.pick').forEach(b => b.onclick = () => { cur = b.dataset.k; localStorage.setItem('vela-streaming-pick', cur); drawPicks(); });
+};
+drawPicks();
+</script>
+</body>
+</html>

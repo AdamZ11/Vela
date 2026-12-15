@@ -16,12 +16,14 @@ import '../library/home_page.dart';
 import '../library/lists_page.dart';
 import '../library/search_page.dart';
 import '../library/settings_page.dart';
+import '../library/track_menu.dart' show openContextMenus;
 import '../library/tracks_page.dart';
 import '../library/videos_page.dart';
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/cover_background.dart';
 import '../now_playing/now_playing_page.dart';
 import 'automix_pill.dart';
+import 'collection_tabs.dart';
 import 'connect_pill.dart';
 import 'nav.dart';
 import 'player_bar.dart';
@@ -119,7 +121,9 @@ class Shell extends ConsumerWidget {
     );
   }
 
-  static Widget _page(Dest d) => switch (d) {
+  static Widget _page(Dest d) => isCollection(d) ? CollectionFrame(current: d, child: _view(d)) : _view(d);
+
+  static Widget _view(Dest d) => switch (d) {
         HomeDest() => const HomePage(),
         DiscoverDest() => const DiscoverPage(),
         SearchDest(:final query) => SearchPage(query: query),
@@ -204,7 +208,19 @@ class _QueueHost extends ConsumerWidget {
           opacity: a,
           child: SlideTransition(position: Tween(begin: const Offset(0.08, 0), end: Offset.zero).animate(a), child: child),
         ),
-        child: open ? const QueuePanel(key: ValueKey('sor')) : const SizedBox(key: ValueKey('nincs')),
+        child: open
+            ? TapRegion(
+                key: const ValueKey('sor'),
+                groupId: queueTapGroup,
+                // Mellé kattintva bezárul; a panelből nyitott menüben vagy ablakban tett kattintás nem számít.
+                onTapOutside: (_) {
+                  if (openContextMenus.value > 0) return;
+                  if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+                  ref.read(queuePanelOpenProvider.notifier).close();
+                },
+                child: const QueuePanel(),
+              )
+            : const SizedBox(key: ValueKey('nincs')),
       ),
     );
   }

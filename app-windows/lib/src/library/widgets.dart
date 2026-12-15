@@ -326,14 +326,19 @@ class _TrackRowState extends ConsumerState<TrackRow> {
                 ?widget.leading,
                 SizedBox(
                   width: 36,
-                  child: _hover && !current
+                  // Borítós sorban a lejátszás gomb a borítón jelenik meg; borító nélkül itt.
+                  child: _hover && !current && !widget.showCover
                       ? GestureDetector(onTap: widget.onPlay, child: VelaSvgIcon(VelaIcons.play, size: 14, color: c.textPrimary))
                       : current
                           ? Align(alignment: Alignment.centerLeft, child: PlayingBars(playing: playing))
                           : Text('${widget.number}', style: VelaTypography.mono.copyWith(color: c.textMuted)),
                 ),
                 if (widget.showCover) ...[
-                  CoverBox(image: ref.watch(coverImageProvider((t.cover, 128))), size: 40),
+                  _CoverPlay(
+                    image: ref.watch(coverImageProvider((t.cover, 128))),
+                    show: _hover && !current,
+                    onPlay: widget.onPlay,
+                  ),
                   const SizedBox(width: VelaSpace.s3),
                 ],
                 Expanded(
@@ -378,6 +383,33 @@ class _TrackRowState extends ConsumerState<TrackRow> {
       ),
     );
   }
+}
+
+/// A sor kis borítója; az egér a sor fölött: a borító kicsit sötétül, rajta a lejátszás gomb.
+class _CoverPlay extends StatelessWidget {
+  const _CoverPlay({required this.image, required this.show, required this.onPlay});
+  final ImageProvider? image;
+  final bool show;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: show ? onPlay : null,
+        child: SizedBox.square(
+          dimension: 40,
+          child: Stack(fit: StackFit.expand, children: [
+            CoverBox(image: image, size: 40),
+            AnimatedOpacity(
+              opacity: show ? 1 : 0,
+              duration: VelaMotion.fast,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: const Color(0x8C000000), borderRadius: BorderRadius.circular(VelaRadius.coverSmall)),
+                child: const Center(child: VelaSvgIcon(VelaIcons.play, size: 16, color: Colors.white)),
+              ),
+            ),
+          ]),
+        ),
+      );
 }
 
 /// A szám fájljának adatai: `DSF · 5,6 MHz · 1 bit`, `FLAC · 96 kHz · 24 bit`.

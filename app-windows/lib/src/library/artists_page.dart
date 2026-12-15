@@ -10,6 +10,7 @@ import '../shell/nav.dart';
 import 'discover_page.dart' show startRadio;
 import 'home_page.dart' show playAlbum;
 import 'track_menu.dart';
+import 'videos_page.dart' show VideoCard;
 import 'widgets.dart';
 
 enum ArtistSort {
@@ -294,9 +295,12 @@ class _Artist extends ConsumerStatefulWidget {
 }
 
 /// Az előadó oldala (E1 · Borítófény): kerek kép a borító fényével, név, műfajok, összesítő,
-/// gombok; az összes szám rendezhetően (S2); a diszkográfia típusonként vízszintes sávokban
-/// (D3); végül a hasonló előadók (K1).
+/// gombok; a Top 5 (a legnépszerűbb számai) és mellette a videóklippek, ha vannak; a hasonló
+/// előadók; a diszkográfia típusonként vízszintes sávokban (D3); végül az összes szám
+/// rendezhetően (S2), lenyitva.
 class _ArtistState extends ConsumerState<_Artist> {
+  bool _allSongs = false;
+
   @override
   Widget build(BuildContext context) {
     final c = context.vela;
@@ -371,8 +375,52 @@ class _ArtistState extends ConsumerState<_Artist> {
       _PillButton(label: 'Rádió', onPressed: () => startRadio(ref, artistId: a.id, name: a.name)),
     ]);
 
+    // Top 5: a legnépszerűbb számai; ha még senki nem hallgatta, az első öt szám.
+    final top = ref.watch(artistTopTracksProvider(a.id)).value ?? const <Track>[];
+    final five = top.isNotEmpty ? top : list.take(5).toList();
+    final topPanel = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _SectionTitle(top.isNotEmpty ? 'Top 5' : 'Számok', trailing: top.isNotEmpty ? 'az előadó legnépszerűbb számai' : null),
+      const SizedBox(height: VelaSpace.s2),
+      if (five.isEmpty && !tracks.hasValue)
+        const Padding(padding: EdgeInsets.all(VelaSpace.s6), child: Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))))
+      else if (five.isEmpty)
+        const EmptyNote(title: 'Nincs száma', text: 'Ennek az előadónak még nincs száma a zenetárban.')
+      else
+        GlassPanel(
+          padding: const EdgeInsets.all(VelaSpace.s2),
+          child: Column(children: [
+            for (final (i, t) in five.indexed)
+              TrackRow(
+                key: ValueKey(('top', t.id)),
+                track: t,
+                number: i + 1,
+                showAlbum: false,
+                showAnalysis: false,
+                onPlay: () => ref.read(playerProvider.notifier).playTracks(five, start: i, from: from),
+              ),
+          ]),
+        ),
+    ]);
+    final videos = ref.watch(artistVideosProvider(a.id)).value ?? const <Video>[];
+    final clips = videos.isEmpty
+        ? null
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _SectionTitle('Videóklippek', trailing: '${videos.length} videó'),
+            const SizedBox(height: VelaSpace.s4),
+            _Shelf(height: 230, children: [for (final v in videos) VideoCard(video: v, width: 240)]),
+          ]);
+    final topRow = LayoutBuilder(builder: (context, box) {
+      if (clips == null) return topPanel;
+      if (box.maxWidth < 1100) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [topPanel, const SizedBox(height: VelaSpace.s8), clips]);
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: topPanel),
+        const SizedBox(width: VelaSpace.s6),
+        SizedBox(width: 2 * 240 + VelaSpace.s5, child: clips),
+      ]);
+    });
+
     final songs = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _SectionTitle('Dalok', trailing: tracks.hasValue ? '${list.length} szám' : null),
+      _SectionTitle('Összes szám', trailing: tracks.hasValue ? '${list.length} szám' : null),
       const SizedBox(height: VelaSpace.s2),
       switch (tracks) {
         AsyncError(:final error) => LoadError(error: error, onRetry: () => ref.invalidate(artistTracksProvider(a.id))),
@@ -401,14 +449,21 @@ class _ArtistState extends ConsumerState<_Artist> {
       const SizedBox(height: VelaSpace.s6),
       actions,
       const SizedBox(height: VelaSpace.s8),
-      songs,
-      for (final r in rows) ...[const SizedBox(height: VelaSpace.s8), r],
+      topRow,
       if (similar.isNotEmpty) ...[
         const SizedBox(height: VelaSpace.s8),
-        const _SectionTitle('Hasonló előadók a zenetáradban'),
+        const _SectionTitle('Hasonló előadók'),
         const SizedBox(height: VelaSpace.s4),
         _Shelf(height: 204, children: [for (final s in similar) SizedBox(width: 140, child: ArtistCard(artist: s, image: 140))]),
       ],
+      for (final r in rows) ...[const SizedBox(height: VelaSpace.s8), r],
+      const SizedBox(height: VelaSpace.s8),
+      if (_allSongs)
+        songs
+      else if (list.length > five.length || top.isNotEmpty)
+        Center(
+          child: _PillButton(label: 'Összes szám (${tracks.hasValue ? list.length : a.trackCount})', onPressed: () => setState(() => _allSongs = true)),
+        ),
     ]);
   }
 }

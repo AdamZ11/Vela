@@ -465,6 +465,17 @@ class _PlayerState extends ConsumerState<_Player> {
                   opacity: _hover || !s.playing || !mine ? 1 : 0,
                   child: _Controls(playing: mine && s.playing, loading: mine && s.loading, onToggle: _toggle, onStep: _chapters.isEmpty ? null : _chapterStep, onFullscreen: _fullscreen),
                 ),
+              // Bal felül a lekicsinyítés: vissza az előző oldalra, a hang a lejátszósávban szól tovább.
+              if (mine && ref.watch(navProvider.select((n) => n.canBack)))
+                Positioned(
+                  left: VelaSpace.s3,
+                  top: VelaSpace.s3,
+                  child: AnimatedOpacity(
+                    duration: VelaMotion.base,
+                    opacity: _hover || !s.playing ? 1 : 0,
+                    child: _GlassButton(icon: VelaIcons.chevronDown, label: 'Lekicsinyítés', onPressed: ref.read(navProvider.notifier).back),
+                  ),
+                ),
             ]),
           ),
         ),
@@ -533,8 +544,8 @@ class _PlayerState extends ConsumerState<_Player> {
         final list = _SongList(details: widget.details, current: current, onTap: (ch) => _seek(ch.start));
         final main = ListView(padding: const EdgeInsets.only(bottom: VelaSpace.s6), children: [
           surface,
-          const SizedBox(height: VelaSpace.s4),
-          timeline,
+          // Az idősáv csak egy van: lent a lejátszósávban, számonként felosztva.
+          if (!mine) ...[const SizedBox(height: VelaSpace.s4), timeline],
           const SizedBox(height: VelaSpace.s4),
           info,
           if (!side) ...[const SizedBox(height: VelaSpace.s6), SizedBox(height: 420, child: list)],

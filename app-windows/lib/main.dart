@@ -14,6 +14,8 @@ import 'src/setup/setup_app.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Az ablak az első képkockánál jelenik meg: ez legyen sötét, ne üres (fehér) kép.
+  runApp(const ColoredBox(color: Color(0xFF08080A)));
   // A videók képéhez (libmpv); csak betölti a könyvtárat, lejátszó még nincs.
   MediaKit.ensureInitialized();
   await initVelaEngine();

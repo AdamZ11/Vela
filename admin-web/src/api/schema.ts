@@ -257,6 +257,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artists/{id}/top": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Az előadó legnépszerűbb számai ezen a szerveren: a legtöbbet meghallgatottak (minden
+         *     felhasználó lejátszásai), egyenlőségnél a többször kedvencnek jelölt elöl. Csak olyan szám
+         *     kerül bele, amit már meghallgattak vagy kedvencnek jelöltek; üres, ha még nincs ilyen.
+         */
+        get: operations["artist_top_tracks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -4123,6 +4144,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArtistSummary"][];
+                };
+            };
+        };
+    };
+    artist_top_tracks: {
+        parameters: {
+            query?: {
+                /** @description 1–20, alapból 5. */
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Az előadó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Track"][];
                 };
             };
         };

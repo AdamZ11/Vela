@@ -1,6 +1,7 @@
 /// Előadóoldal (E1 · Borítófény): kerek kép a borító fényével, név, összesítő, Lejátszás /
-/// Keverés / Rádió; az összes dal rendezhetően (S2); a diszkográfia típusonként vízszintes
-/// sávokban (D3); végül a hasonló előadók (K1).
+/// Keverés / Rádió; a Top 5 (az előadó legnépszerűbb számai), a videóklippek, a hasonló előadók
+/// (K1), a diszkográfia típusonként vízszintes sávokban (D3); végül az összes szám rendezhetően
+/// (S2), lenyitva.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../shell/nav.dart';
+import '../videos/videos_page.dart' show VideoStrip;
 import '../widgets.dart';
 import 'album_grid.dart';
 
@@ -64,6 +66,7 @@ class _Body extends ConsumerStatefulWidget {
 
 class _BodyState extends ConsumerState<_Body> {
   ColumnSort? _sort;
+  bool _allSongs = false;
 
   /// Rendezés választása: ugyanazt újra választva növekvő → csökkenő → alapértelmezett.
   Future<void> _pickSort() async {
@@ -109,6 +112,10 @@ class _BodyState extends ConsumerState<_Body> {
     final from = PlayingFrom(a.name, 'előadó');
     final player = ref.read(playerProvider.notifier);
     final similar = ref.watch(similarArtistsProvider(a.id)).value ?? const <ArtistSummary>[];
+    // Top 5: a legnépszerűbb számai; ha még senki nem hallgatta, az első öt szám.
+    final top = ref.watch(artistTopTracksProvider(a.id)).value ?? const <Track>[];
+    final five = top.isNotEmpty ? top : tracks.take(5).toList();
+    final videos = ref.watch(artistVideosProvider(a.id)).value ?? const <Video>[];
     final genre = detail.albums.map((al) => al.genre?.trim()).whereType<String>().where((g) => g.isNotEmpty).firstOrNull;
 
     String detailLine(Track t) => [
@@ -153,44 +160,30 @@ class _BodyState extends ConsumerState<_Body> {
           ),
         ]),
       ),
-      if (tracks.isNotEmpty) ...[
+      if (five.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(pageMargin, 26, pageMargin - 6, 6),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-              Text('Dalok', maxLines: 1, style: VelaTypography.title.copyWith(fontSize: 20, color: c.textPrimary)),
+            padding: const EdgeInsets.fromLTRB(pageMargin, 26, pageMargin, 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Text(top.isNotEmpty ? 'Top 5' : 'Számok', style: VelaTypography.title.copyWith(fontSize: 20, color: c.textPrimary)),
               const Spacer(),
-              TextButton(
-                onPressed: _pickSort,
-                style: TextButton.styleFrom(foregroundColor: c.textSecondary),
-                child: Text(
-                  _sort == null ? 'Rendezés' : '${_sortLabels[_sort!.column]} ${_sort!.descending ? '↓' : '↑'}',
-                  style: VelaTypography.bodySm.copyWith(color: _sort == null ? c.textSecondary : c.actionAccentText),
-                ),
-              ),
+              if (top.isNotEmpty) Text('legnépszerűbb számai', style: VelaTypography.caption.copyWith(color: c.textMuted)),
             ]),
           ),
         ),
         SliverList.builder(
-          itemCount: ordered.length,
+          itemCount: five.length,
           itemBuilder: (_, i) => TrackTile(
-            track: ordered[i],
+            track: five[i],
             from: from,
-            subtitle: detailLine(ordered[i]),
-            onPlay: () => player.playTracks(ordered, start: i, from: from),
+            subtitle: detailLine(five[i]),
+            onPlay: () => player.playTracks(five, start: i, from: from),
           ),
         ),
       ],
-      // Típusonként egy-egy vízszintes sáv, a legújabb elöl.
-      for (final g in ReleaseGroup.values)
-        if ([...detail.albums.where((al) => al.releaseType.group == g)]..sort((x, y) => (y.year ?? 0).compareTo(x.year ?? 0)) case final list
-            when list.isNotEmpty) ...[
-          SliverToBoxAdapter(child: SectionTitle(g.title)),
-          SliverToBoxAdapter(child: AlbumStrip(albums: list, size: 140)),
-        ],
-      if (detail.appearsOn.isNotEmpty) ...[
-        const SliverToBoxAdapter(child: SectionTitle('Közreműködött')),
-        SliverToBoxAdapter(child: AlbumStrip(albums: detail.appearsOn, size: 140)),
+      if (videos.isNotEmpty) ...[
+        const SliverToBoxAdapter(child: SectionTitle('Videóklippek')),
+        SliverToBoxAdapter(child: VideoStrip(videos: videos)),
       ],
       if (similar.isNotEmpty) ...[
         const SliverToBoxAdapter(child: SectionTitle('Hasonló előadók')),
@@ -229,6 +222,51 @@ class _BodyState extends ConsumerState<_Body> {
           ),
         ),
       ],
+      // Típusonként egy-egy vízszintes sáv, a legújabb elöl.
+      for (final g in ReleaseGroup.values)
+        if ([...detail.albums.where((al) => al.releaseType.group == g)]..sort((x, y) => (y.year ?? 0).compareTo(x.year ?? 0)) case final list
+            when list.isNotEmpty) ...[
+          SliverToBoxAdapter(child: SectionTitle(g.title)),
+          SliverToBoxAdapter(child: AlbumStrip(albums: list, size: 140)),
+        ],
+      if (detail.appearsOn.isNotEmpty) ...[
+        const SliverToBoxAdapter(child: SectionTitle('Közreműködött')),
+        SliverToBoxAdapter(child: AlbumStrip(albums: detail.appearsOn, size: 140)),
+      ],
+      if (tracks.isNotEmpty && _allSongs) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(pageMargin, 26, pageMargin - 6, 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              Expanded(child: Text('Összes szám', maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.title.copyWith(fontSize: 20, color: c.textPrimary))),
+              TextButton(
+                onPressed: _pickSort,
+                style: TextButton.styleFrom(foregroundColor: c.textSecondary),
+                child: Text(
+                  _sort == null ? 'Rendezés' : '${_sortLabels[_sort!.column]} ${_sort!.descending ? '↓' : '↑'}',
+                  style: VelaTypography.bodySm.copyWith(color: _sort == null ? c.textSecondary : c.actionAccentText),
+                ),
+              ),
+            ]),
+          ),
+        ),
+        SliverList.builder(
+          itemCount: ordered.length,
+          itemBuilder: (_, i) => TrackTile(
+            track: ordered[i],
+            from: from,
+            subtitle: detailLine(ordered[i]),
+            onPlay: () => player.playTracks(ordered, start: i, from: from),
+          ),
+        ),
+      ],
+      if (!_allSongs && tracks.length > five.length)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(pageMargin, 24, pageMargin, 0),
+            child: PillButton(label: 'Összes szám (${tracks.length})', primary: false, onPressed: () => setState(() => _allSongs = true)),
+          ),
+        ),
       const SliverToBoxAdapter(child: BottomGap()),
     ]);
   }

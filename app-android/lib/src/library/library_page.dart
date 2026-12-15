@@ -1,4 +1,5 @@
-/// Zenetár: Albumok, Előadók, Dalok, Mappák, Listák (felül chipek). Az albumok kétoszlopos
+/// Gyűjteményem: Albumok, Előadók, Számok, Listák, Mappák, Videók (felül chipek; a Videók a
+/// videók oldalát nyitja). Az albumok kétoszlopos
 /// rácsban vagy listában, rendezéssel; minden fokozatosan töltődik görgetéskor.
 library;
 
@@ -10,6 +11,7 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../actions/track_sheet.dart';
 import '../shell/nav.dart';
+import '../videos/videos_page.dart' show VideosPage;
 import '../widgets.dart';
 import 'album_grid.dart';
 import 'artist_page.dart';
@@ -20,9 +22,10 @@ import 'playlist_page.dart';
 enum LibraryTab {
   albums('Albumok'),
   artists('Előadók'),
-  tracks('Dalok'),
+  tracks('Számok'),
+  lists('Listák'),
   folders('Mappák'),
-  lists('Listák');
+  videos('Videók');
 
   const LibraryTab(this.label);
   final String label;
@@ -55,7 +58,7 @@ class LibraryPage extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(pageMargin, 14, pageMargin, 12),
-                child: Text('Zenetár', style: VelaTypography.h1.copyWith(fontSize: 30, color: c.textPrimary)),
+                child: Text('Gyűjteményem', style: VelaTypography.h1.copyWith(fontSize: 30, color: c.textPrimary)),
               ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -63,7 +66,8 @@ class LibraryPage extends ConsumerWidget {
                 child: FilterChips<LibraryTab>(
                   options: [for (final t in LibraryTab.values) (t, t.label)],
                   selected: tab,
-                  onSelected: ref.read(libraryTabProvider.notifier).set,
+                  // A Videók a saját (kiemelt koncertes) oldalát nyitja, nem fül.
+                  onSelected: (t) => t == LibraryTab.videos ? openPage(ref, const VideosPage()) : ref.read(libraryTabProvider.notifier).set(t),
                 ),
               ),
               const SizedBox(height: 8),
@@ -73,7 +77,7 @@ class LibraryPage extends ConsumerWidget {
                   LibraryTab.artists => const _Artists(),
                   LibraryTab.tracks => const _Tracks(),
                   LibraryTab.folders => const FolderList(path: null),
-                  LibraryTab.lists => const _Lists(),
+                  LibraryTab.lists || LibraryTab.videos => const _Lists(),
                 },
               ),
             ],

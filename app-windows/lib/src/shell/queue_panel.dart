@@ -10,6 +10,9 @@ import '../library/track_menu.dart';
 /// A lejátszási sor panelje nyitva van-e (a lejátszósáv és a Most szól „Sor” gombja).
 final queuePanelOpenProvider = NotifierProvider<QueuePanelOpen, bool>(QueuePanelOpen.new);
 
+/// A sor panelje és a nyitó gombjai egy csoport: a gombokra kattintás nem „kívül” kattintás.
+const queueTapGroup = #velaSor;
+
 class QueuePanelOpen extends Notifier<bool> {
   @override
   bool build() => false;
@@ -127,6 +130,7 @@ class QueuePanel extends ConsumerWidget {
                     )
                   : SingleChildScrollView(
                       child: ReorderList(
+                        wholeRow: true,
                         itemCount: upcoming.length,
                         itemKey: (i) => ValueKey((start + i, upcoming[i])),
                         onMove: player.moveUpcoming,

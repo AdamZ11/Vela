@@ -106,6 +106,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/artists/letters", get(library::artist_letters))
         .route("/api/artists/{id}", get(library::artist))
         .route("/api/artists/{id}/similar", get(library::similar_artists))
+        .route("/api/artists/{id}/top", get(library::artist_top_tracks))
         .route("/api/tracks", get(library::tracks))
         .route("/api/tracks/{id}", get(library::track))
         .route("/api/tracks/{id}/stream", get(media::stream))
@@ -235,7 +236,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         pairing::create_grant, pairing::grant_status, pairing::redeem,
         pairing::create_request, pairing::claim, pairing::request_info, pairing::approve, pairing::reject,
         history::home,
-        library::albums, library::album, library::artists, library::artist_letters, library::artist, library::similar_artists,
+        library::albums, library::album, library::artists, library::artist_letters, library::artist, library::similar_artists, library::artist_top_tracks,
         library::tracks, library::track, library::search, lyrics::track_lyrics, media::waveform,
         browse::browse, browse::folder_tracks,
         playlists::list, playlists::create, playlists::detail, playlists::update, playlists::delete,

@@ -116,6 +116,47 @@ class VideosPage extends ConsumerWidget {
   }
 }
 
+/// Vízszintes videósor (poszter, cím, előadó); koppintásra a videó nyílik és szól.
+class VideoStrip extends StatelessWidget {
+  const VideoStrip({super.key, required this.videos});
+  final List<Video> videos;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final list = videos;
+    return SizedBox(
+      height: 150 * 9 / 16 + 50,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+        itemCount: list.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (_, i) {
+          final v = list[i];
+          return Semantics(
+            button: true,
+            label: '${v.title}${v.artist == null ? '' : ', ${v.artist}'}',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => openVideo(context, v.id, play: v.audioReady),
+              child: SizedBox(
+                width: 150,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _Poster(video: v, width: 150),
+                  const SizedBox(height: 6),
+                  Text(v.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                  Text(v.artist ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.caption.copyWith(color: c.textMuted)),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _List extends ConsumerWidget {
   const _List({required this.videos});
   final List<Video> videos;
@@ -132,35 +173,7 @@ class _List extends ConsumerWidget {
 
     Widget row(String title, List<Video> list) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SectionTitle(title, padding: const EdgeInsets.fromLTRB(pageMargin, 20, pageMargin, 10)),
-          SizedBox(
-            height: 150 * 9 / 16 + 50,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: pageMargin),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (_, i) {
-                final v = list[i];
-                return Semantics(
-                  button: true,
-                  label: '${v.title}${v.artist == null ? '' : ', ${v.artist}'}',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => openVideo(context, v.id, play: v.audioReady),
-                    child: SizedBox(
-                      width: 150,
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _Poster(video: v, width: 150),
-                        const SizedBox(height: 6),
-                        Text(v.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
-                        Text(v.artist ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.caption.copyWith(color: c.textMuted)),
-                      ]),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+          VideoStrip(videos: list),
         ]);
 
     return ListView(padding: EdgeInsets.only(bottom: bottomGap(context) + 80), children: [

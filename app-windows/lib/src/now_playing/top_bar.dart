@@ -73,7 +73,7 @@ class TopBar extends ConsumerWidget {
             VelaIconButton(icon: VelaIcons.lyrics, label: 'Dalszöveg', size: 40, iconSize: 18, onPressed: () => toggleLyrics(ref)),
             const SizedBox(width: VelaSpace.s2),
           ],
-          PillButton(icon: VelaIcons.queue, label: 'Sor', onPressed: ref.read(queuePanelOpenProvider.notifier).toggle),
+          TapRegion(groupId: queueTapGroup, child: PillButton(icon: VelaIcons.queue, label: 'Sor', onPressed: ref.read(queuePanelOpenProvider.notifier).toggle)),
           const SizedBox(width: VelaSpace.s2),
           if (!remote) ...[
             VelaIconButton(icon: VelaIcons.info, label: 'Fájl és jelút (I)', size: 40, iconSize: 18, onPressed: () => showFileDetails(context)),

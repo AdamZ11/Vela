@@ -651,7 +651,13 @@ class CoverBox extends StatelessWidget {
               fit: BoxFit.cover,
               gaplessPlayback: true,
               filterQuality: FilterQuality.medium,
-              frameBuilder: (context, child, frame, sync) => sync || frame != null ? child : placeholder,
+              // Ami a hálózatról érkezik, finoman tűnik be a helyőrző fölött (nem „pattan”).
+              frameBuilder: (context, child, frame, sync) => sync
+                  ? child
+                  : Stack(fit: StackFit.expand, children: [
+                      placeholder,
+                      AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 180), curve: Curves.easeOut, child: child),
+                    ]),
               errorBuilder: (_, _, _) => placeholder,
             ),
     );

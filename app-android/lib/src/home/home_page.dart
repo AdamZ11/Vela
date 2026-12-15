@@ -1,6 +1,6 @@
-/// Kezdőlap: logó, kimenet és fiók; köszönés; „Folytasd” üvegkártya; napi mixek és hangulat
-/// szerinti mix; „Nemrég hozzáadva” és „Nemrég játszott” sorok; „Mert sokat hallgattad…” és
-/// ritkán hallgatott kincsek.
+/// Kezdőlap: logó, kimenet és fiók; köszönés; „Folytasd” üvegkártya; a neked összeállított
+/// mixek; „Nemrég hozzáadva” és „Nemrég játszott” sorok; a videók. A hangulat szerinti mix és a
+/// többi javaslat a Felfedezés fülön van.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +15,7 @@ import '../library/library_page.dart';
 import '../now/signal_sheet.dart';
 import '../settings/settings_page.dart';
 import '../shell/nav.dart';
+import '../videos/videos_page.dart' show VideoStrip, VideosPage;
 import '../widgets.dart';
 
 class HomePage extends ConsumerWidget {
@@ -92,6 +93,7 @@ class HomePage extends ConsumerWidget {
   }
 
   List<Widget> _content(BuildContext context, WidgetRef ref, Home h) {
+    final videos = ref.watch(videosProvider).value ?? const <Video>[];
     if (h.recentlyAdded.isEmpty && h.continueListening == null) {
       return const [
         SliverToBoxAdapter(
@@ -104,7 +106,7 @@ class HomePage extends ConsumerWidget {
     }
     return [
       if (h.continueListening != null) SliverToBoxAdapter(child: _Continue(item: h.continueListening!)),
-      const SliverToBoxAdapter(child: _Mixes()),
+      const SliverToBoxAdapter(child: DiscoverMixes(title: 'Neked összeállított mixek')),
       if (h.recentlyAdded.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: SectionTitle('Nemrég hozzáadva', onAll: () {
@@ -119,7 +121,10 @@ class HomePage extends ConsumerWidget {
         const SliverToBoxAdapter(child: SectionTitle('Nemrég játszott')),
         SliverToBoxAdapter(child: AlbumStrip(albums: h.recentlyPlayed)),
       ],
-      const SliverToBoxAdapter(child: _Picks()),
+      if (videos.isNotEmpty) ...[
+        SliverToBoxAdapter(child: SectionTitle('Videók', onAll: () => openPage(ref, const VideosPage()))),
+        SliverToBoxAdapter(child: VideoStrip(videos: videos.take(10).toList())),
+      ],
     ];
   }
 }
@@ -197,9 +202,11 @@ class _ContinueState extends ConsumerState<_Continue> {
   }
 }
 
-/// Napi mixek és hangulat szerinti mix (csak ha a szerver már elemzett).
-class _Mixes extends ConsumerWidget {
-  const _Mixes();
+/// Napi mixek, [moods]-zal a hangulat szerinti mix is (csak ha a szerver már elemzett).
+class DiscoverMixes extends ConsumerWidget {
+  const DiscoverMixes({super.key, this.title = 'Napi mixek', this.moods = false});
+  final String title;
+  final bool moods;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -207,7 +214,7 @@ class _Mixes extends ConsumerWidget {
     if (d == null || d.analyzed == 0) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (d.mixes.isNotEmpty) ...[
-        const SectionTitle('Napi mixek'),
+        SectionTitle(title),
         SizedBox(
           height: 150 + 48,
           child: ListView.separated(
@@ -219,13 +226,15 @@ class _Mixes extends ConsumerWidget {
           ),
         ),
       ],
-      const SectionTitle('Hangulat szerint'),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: pageMargin),
-        child: Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final m in const [Mood.calm, Mood.evening, Mood.focus, Mood.energy]) _MoodChip(mood: m),
-        ]),
-      ),
+      if (moods) ...[
+        const SectionTitle('Hangulat szerint'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: pageMargin),
+          child: Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final m in const [Mood.calm, Mood.evening, Mood.focus, Mood.energy]) _MoodChip(mood: m),
+          ]),
+        ),
+      ],
     ]);
   }
 }
@@ -317,8 +326,8 @@ class _MoodChip extends ConsumerWidget {
 }
 
 /// „Mert sokat hallgattad…” és ritkán hallgatott kincsek.
-class _Picks extends ConsumerWidget {
-  const _Picks();
+class DiscoverPicks extends ConsumerWidget {
+  const DiscoverPicks({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

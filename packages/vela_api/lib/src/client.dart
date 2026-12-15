@@ -229,6 +229,10 @@ class VelaClient {
   Future<List<ArtistSummary>> similarArtists(int id, {int? limit}) async =>
       [for (final a in await _jsonList('/api/artists/$id/similar', query: {'limit': limit})) ArtistSummary.fromJson(a as Json)];
 
+  /// Az előadó legnépszerűbb számai ezen a szerveren (lejátszások, aztán kedvencek szerint).
+  Future<List<Track>> artistTopTracks(int id, {int? limit}) async =>
+      [for (final t in await _jsonList('/api/artists/$id/top', query: {'limit': limit})) Track.fromJson(t as Json)];
+
   /// A [by] oszlop szerinti rendezés (`title`, `album`, `bpm`, `key`, `loudness`, `format`,
   /// `duration`), [desc]: csökkenő; ha meg van adva, a [sort] helyett ez számít.
   Future<Page<Track>> tracks(

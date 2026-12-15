@@ -12,9 +12,11 @@ import 'package:vela/src/library/album_page.dart';
 import 'package:vela/src/library/artists_page.dart';
 import 'package:vela/src/library/discover_page.dart';
 import 'package:vela/src/library/lists_page.dart';
+import 'package:vela/src/library/search_page.dart';
 import 'package:vela/src/library/videos_page.dart';
 import 'package:vela/src/lyrics/lyrics_page.dart';
 import 'package:vela/src/now_playing/now_playing_page.dart';
+import 'package:vela/src/shell/collection_tabs.dart';
 import 'package:vela/src/shell/nav.dart';
 import 'package:vela/src/shell/player_bar.dart';
 import 'package:vela/src/shell/shell.dart';
@@ -92,6 +94,7 @@ FakeServer library() => FakeServer({
             ],
             'appearsOn': [],
           },
+      '/api/artists/31/top': (_) => [tracks.first],
       '/api/tracks': (_) => {'items': tracks, 'total': tracks.length},
       '/api/browse': (r) => switch (r.url.queryParameters['path']) {
             null => {'breadcrumbs': [], 'folders': [folderJson('zene', '/zene')], 'tracks': []},
@@ -306,7 +309,7 @@ void main() {
     expect(find.text('Partvonal'), findsOneWidget);
     expect(find.text('Só és szél'), findsOneWidget);
 
-    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)));
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)).first);
     await tester.pump();
     expect(engine.serverToken, 'tok-1');
     expect(engine.loaded, [
@@ -331,9 +334,12 @@ void main() {
     expect(find.byType(VideoPage), findsOneWidget);
     expect(engine.loaded, ['http://vela.local:8080/api/videos/3/audio']);
     expect(container.read(playerProvider).current?.video?.id, 3);
+    // Egyetlen idősáv: lent a lejátszósávban, számonként felosztva; a videó oldalán nincs.
+    expect(find.descendant(of: find.byType(PlayerBar), matching: find.byType(VelaChapterSeekBar)), findsOneWidget);
+    expect(find.descendant(of: find.byType(VideoPage), matching: find.byType(VelaChapterSeekBar)), findsNothing);
     expect(find.text('1080p · SDR'), findsOneWidget);
     expect(find.text('FLAC 5.1 · 24/48'), findsOneWidget);
-    expect(find.text('Számok'), findsOneWidget);
+    expect(find.descendant(of: find.byType(VideoPage), matching: find.text('Számok')), findsOneWidget);
     expect(find.text('24/96'), findsOneWidget, reason: 'a zenetárbeli szám minősége');
 
     // A koncert második számára ugrik; a cím a most szóló szám.
@@ -462,19 +468,27 @@ void main() {
     await settle(tester);
     expect(find.byType(ArtistPage), findsOneWidget);
     expect(find.text('ELŐADÓ'), findsOneWidget);
-    expect(find.descendant(of: find.byType(ArtistPage), matching: find.text('Dalok')), findsOneWidget);
+    expect(find.descendant(of: find.byType(ArtistPage), matching: find.text('Top 5')), findsOneWidget);
+    expect(find.text('az előadó legnépszerűbb számai'), findsOneWidget);
     expect(find.text('Rádió'), findsOneWidget);
     // Külön szakaszban az albumok, a koncertalbumok, az EP-k és kislemezek (a dalok alatt).
-    await tester.scrollUntilVisible(find.text('EP-k és kislemezek'), 300,
-        scrollable: find.descendant(of: find.byType(ArtistPage), matching: find.byType(Scrollable)).first);
+    // Egérgörgővel (a sorok húzhatók, húzással nem görget).
+    for (var i = 0; i < 30 && find.text('EP-k és kislemezek').evaluate().isEmpty; i++) {
+      await tester.sendEventToBinding(PointerScrollEvent(position: tester.getCenter(find.byType(ArtistPage)), scrollDelta: const Offset(0, 300)));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('EP-k és kislemezek'));
     await settle(tester);
     expect(find.descendant(of: find.byType(ArtistPage), matching: find.text('Albumok')), findsOneWidget);
     expect(find.text('Koncertalbumok'), findsOneWidget);
     expect(find.text('EP-k és kislemezek'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Koncertalbumok')).dy, lessThan(tester.getTopLeft(find.text('EP-k és kislemezek')).dy));
     expect(tester.getTopLeft(find.text('Élő a Müpában')).dy, greaterThan(tester.getTopLeft(find.text('Koncertalbumok')).dy));
-    await tester.scrollUntilVisible(find.text('ELŐADÓ'), -300,
-        scrollable: find.descendant(of: find.byType(ArtistPage), matching: find.byType(Scrollable)).first);
+    for (var i = 0; i < 30 && find.text('ELŐADÓ').evaluate().isEmpty; i++) {
+      await tester.sendEventToBinding(PointerScrollEvent(position: tester.getCenter(find.byType(ArtistPage)), scrollDelta: const Offset(0, -300)));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.text('ELŐADÓ'));
     await settle(tester);
     await tester.tap(find.descendant(of: find.byType(ArtistPage), matching: find.byType(VelaPlayButton)).first);
     await tester.pump();
@@ -483,6 +497,43 @@ void main() {
     await tester.tap(find.byTooltip('Keverve'));
     await tester.pump();
     expect(container.read(playerProvider).shuffle, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Gyűjteményem: fülsor a gyűjtemény nézetei fölött, fülről fülre vált', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('GYŰJTEMÉNYEM')));
+    expect(container.read(navProvider).current, const AlbumsDest());
+    expect(find.byType(CollectionFrame), findsOneWidget);
+    await tapAndSettle(tester, find.descendant(of: find.byType(CollectionFrame), matching: find.text('Előadók')).first);
+    expect(container.read(navProvider).current, const ArtistsDest());
+    expect(find.byType(ArtistsPage), findsOneWidget);
+    // Egy előadó oldalán már nincs fülsor.
+    await tester.tap(find.text('Lidia Mare'));
+    await settle(tester);
+    expect(find.byType(CollectionFrame), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keresés: Legjobb, Számok, Listák, Videók fülek; a videók és a listák is találnak', (tester) async {
+    await pumpShell(tester);
+    container.read(navProvider.notifier).go(const SearchDest('por'));
+    await settle(tester);
+    expect(find.byType(SearchPage), findsOneWidget);
+    for (final t in ['Legjobb', 'Számok', 'Albumok', 'Előadók', 'Listák', 'Videók']) {
+      expect(find.descendant(of: find.byType(SearchPage), matching: find.textContaining(t, findRichText: true)), findsWidgets, reason: t);
+    }
+    // A „por” a Porvihar videót találja (ékezet- és kisbetű-függetlenül).
+    await tester.tap(find.descendant(of: find.byType(SearchPage), matching: find.textContaining('Videók', findRichText: true)).first);
+    await settle(tester);
+    expect(find.descendant(of: find.byType(SearchPage), matching: find.byType(VideoCard)), findsOneWidget);
+    expect(find.text('Porvihar'), findsOneWidget);
+
+    container.read(navProvider.notifier).go(const SearchDest('ESTI'));
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(SearchPage), matching: find.textContaining('Listák', findRichText: true)).first);
+    await settle(tester);
+    expect(find.textContaining('Lista · ', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -503,7 +554,7 @@ void main() {
 
   testWidgets('új lista: foglalt névnél elnémuló hullám, aztán létrejön és megnyílik', (tester) async {
     await pumpShell(tester);
-    await tapAndSettle(tester, find.text('LEJÁTSZÁSI LISTÁK'));
+    await tapAndSettle(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('Lejátszási listák')));
     expect(find.byType(PlaylistsPage), findsOneWidget);
     expect(find.text('1 saját lista'), findsOneWidget);
     expect(find.text('Neked készült'), findsOneWidget);
@@ -563,13 +614,13 @@ void main() {
     await pumpShell(tester);
     await tapAndSettle(tester, find.text('Album megnyitása'));
     await settle(tester);
-    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)));
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)).first);
     await tester.pump();
     engine.emit(const StateChanged(PlaybackState.playing));
     await tester.pump();
 
     Future<void> menuOn(String title) async {
-      await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.text(title)), buttons: kSecondaryButton);
+      await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.text(title)).first, buttons: kSecondaryButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
     }

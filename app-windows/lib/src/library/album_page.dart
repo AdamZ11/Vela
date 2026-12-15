@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
 import 'package:vela_core/vela_core.dart';
-import 'package:vela_engine/vela_engine.dart' show formatBytes;
 import 'package:vela_ui/vela_ui.dart';
 
 import '../shell/nav.dart';
+import 'home_page.dart' show playAlbum;
 import 'widgets.dart';
 
 /// Albumoldal (H5): borító, cím, előadó · év · számok · hossz, formátum; számlista üvegpanelen,
@@ -114,30 +114,7 @@ class _Album extends ConsumerWidget {
       rows.add(TrackRow(track: t, number: t.trackNo ?? i + 1, showCover: false, fileColumn: true, onPlay: () => _play(ref, start: i)));
     }
 
-    final info = GlassPanel(
-      padding: const EdgeInsets.all(VelaSpace.s5),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Fájlinformáció', style: VelaTypography.titleSm.copyWith(color: c.textPrimary)),
-        const SizedBox(height: VelaSpace.s3),
-        _InfoRow('Formátum', f.codecLabel == 'DSF' || f.codecLabel == 'DFF' ? '${f.codecLabel} (DSD Stream)' : f.codecLabel),
-        _InfoRow('Mintavétel', f.dsd ? '${_rate(f.sampleRate)} · ${f.resolution}' : _rate(f.sampleRate)),
-        _InfoRow('Bitmélység', f.dsd ? '1 bit' : '${f.bits ?? 16} bit'),
-        _InfoRow('Csatornák', _channels(v?.channels ?? a.channels)),
-        if (v != null) _InfoRow('Méret', formatBytes(v.totalBytes)),
-        if (v?.label != null) _InfoRow('Kiadó', v!.label!),
-        if (v?.catalogNumber != null) _InfoRow('Katalógusszám', v!.catalogNumber!),
-        if (v != null && v.dir.isNotEmpty) ...[
-          const SizedBox(height: VelaSpace.s3),
-          Text('Elérési út', style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
-          const SizedBox(height: VelaSpace.s1),
-          SelectableText(v.dir, style: VelaTypography.mono.copyWith(color: c.textPrimary)),
-        ],
-      ]),
-    );
-
-    return LayoutBuilder(builder: (context, box) {
-      final wide = box.maxWidth >= 1100;
-      final list = GlassPanel(
+    final list = GlassPanel(
         padding: const EdgeInsets.all(VelaSpace.s2),
         child: SortableTracks(
           tracks: detail.tracks,
@@ -151,21 +128,26 @@ class _Album extends ConsumerWidget {
           unsorted: Column(children: rows),
         ),
       );
-      return ListView(
-        padding: const EdgeInsets.only(bottom: VelaSpace.s8),
-        children: [
-          header,
-          const SizedBox(height: VelaSpace.s8),
-          if (wide)
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: list),
-              const SizedBox(width: VelaSpace.s5),
-              SizedBox(width: 320, child: info),
-            ])
-          else ...[list, const SizedBox(height: VelaSpace.s5), info],
+    // Az előadó többi albuma (a számlista alatt egy polcon).
+    final more = [
+      for (final o in ref.watch(artistDetailProvider(a.artist.id)).value?.albums ?? const <AlbumSummary>[])
+        if (o.id != a.id) o,
+    ];
+    final nav = ref.read(navProvider.notifier);
+    // A fájladatok a szám jobb klikkes menüjében („Fájlinformáció”); itt a teljes széles számlista.
+    return ListView(
+      padding: const EdgeInsets.only(bottom: VelaSpace.s8),
+      children: [
+        header,
+        const SizedBox(height: VelaSpace.s8),
+        list,
+        if (more.isNotEmpty) ...[
+          const SizedBox(height: VelaSpace.s10),
+          SectionHeader('Az előadótól még', onAll: () => nav.go(ArtistDest(a.artist.id))),
+          AlbumRow(albums: more, onOpen: (o) => nav.go(AlbumDest(o.id)), onPlay: (o) => playAlbum(ref, o.id)),
         ],
-      );
-    });
+      ],
+    );
   }
 
   static String _rate(int hz) => hz >= 1000000
@@ -179,25 +161,6 @@ class _Album extends ConsumerWidget {
         8 => '7.1',
         _ => '$n csatorna',
       };
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.vela;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
-        const SizedBox(width: VelaSpace.s3),
-        Expanded(child: Text(value, textAlign: TextAlign.right, style: VelaTypography.mono.copyWith(color: c.textPrimary))),
-      ]),
-    );
-  }
 }
 
 /// „…”: a sor végére, és ha több verzió van, a verzió választása.

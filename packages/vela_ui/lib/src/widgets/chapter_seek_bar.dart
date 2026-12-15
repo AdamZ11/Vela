@@ -17,6 +17,7 @@ class VelaChapterSeekBar extends StatefulWidget {
     this.onSeek,
     this.preview,
     this.light = false,
+    this.showTimes = true,
     this.timeLabel = _defaultLabel,
   });
 
@@ -32,6 +33,9 @@ class VelaChapterSeekBar extends StatefulWidget {
 
   /// Videó fölött: világosabb idők.
   final bool light;
+
+  /// Az idők a sáv alatt (a lejátszósávban nem kellenek: ott a gombok mellett vannak).
+  final bool showTimes;
   final String Function(Duration) timeLabel;
 
   static String _defaultLabel(Duration d) {
@@ -49,6 +53,11 @@ class VelaChapterSeekBar extends StatefulWidget {
 class _VelaChapterSeekBarState extends State<VelaChapterSeekBar> {
   double? _drag;
   double? _hover;
+
+  // A buborék a fedőrétegben (Overlay) jelenik meg, a sávhoz kötve: így egy vágó (ClipRRect)
+  // szülő, pl. a lejátszósáv üvegpanele, sem vágja le.
+  final _link = LayerLink();
+  final _portal = OverlayPortalController();
 
   bool get _enabled => widget.onSeek != null && widget.duration > Duration.zero;
 
@@ -83,6 +92,15 @@ class _VelaChapterSeekBarState extends State<VelaChapterSeekBar> {
     final timeColor = widget.light ? const Color(0xCCFFFFFF) : c.textSecondary;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
+      final showBubble = bubbleAt != null && widget.preview != null;
+      if (showBubble && !_portal.isShowing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_portal.isShowing) _portal.show();
+        });
+      }
+      final bubbleLeft = showBubble
+          ? (bubbleAt * w - VelaChapterSeekBar.bubbleWidth / 2).clamp(0.0, (w - VelaChapterSeekBar.bubbleWidth).clamp(0.0, double.infinity))
+          : 0.0;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -100,7 +118,25 @@ class _VelaChapterSeekBarState extends State<VelaChapterSeekBar> {
               onHorizontalDragUpdate: _enabled ? (d) => setState(() => _drag = _at(d.localPosition, w)) : null,
               onHorizontalDragEnd: _enabled ? (_) => _commit() : null,
               onHorizontalDragCancel: () => setState(() => _drag = null),
-              child: SizedBox(
+              child: OverlayPortal(
+                controller: _portal,
+                overlayChildBuilder: (_) => !showBubble
+                    ? const SizedBox.shrink()
+                    : CompositedTransformFollower(
+                        link: _link,
+                        targetAnchor: Alignment.topLeft,
+                        followerAnchor: Alignment.bottomLeft,
+                        offset: Offset(bubbleLeft, -6),
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: IgnorePointer(
+                            child: SizedBox(width: VelaChapterSeekBar.bubbleWidth, child: widget.preview!(widget.duration * bubbleAt)),
+                          ),
+                        ),
+                      ),
+                child: CompositedTransformTarget(
+                link: _link,
+                child: SizedBox(
                 height: 20,
                 child: Stack(clipBehavior: Clip.none, children: [
                   Positioned.fill(
@@ -115,25 +151,22 @@ class _VelaChapterSeekBarState extends State<VelaChapterSeekBar> {
                       ),
                     ),
                   ),
-                  if (bubbleAt != null && widget.preview != null)
-                    Positioned(
-                      left: (bubbleAt * w - VelaChapterSeekBar.bubbleWidth / 2).clamp(0.0, (w - VelaChapterSeekBar.bubbleWidth).clamp(0.0, double.infinity)),
-                      bottom: 26,
-                      width: VelaChapterSeekBar.bubbleWidth,
-                      child: IgnorePointer(child: widget.preview!(widget.duration * bubbleAt)),
-                    ),
                 ]),
+              ),
+              ),
               ),
             ),
           ),
-          const SizedBox(height: 2),
-          DefaultTextStyle(
-            style: VelaTypography.mono.copyWith(color: timeColor),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [Text(widget.timeLabel(shown)), Text(widget.timeLabel(widget.duration))],
+          if (widget.showTimes) ...[
+            const SizedBox(height: 2),
+            DefaultTextStyle(
+              style: VelaTypography.mono.copyWith(color: timeColor),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [Text(widget.timeLabel(shown)), Text(widget.timeLabel(widget.duration))],
+              ),
             ),
-          ),
+          ],
         ],
       );
     });

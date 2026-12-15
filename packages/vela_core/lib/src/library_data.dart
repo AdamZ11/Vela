@@ -154,6 +154,17 @@ final artistTracksProvider = FutureProvider.autoDispose.family<List<Track>, int>
   (ref, id) async => (await load(ref, (api) => api.tracks(artistId: id, sort: 'year', limit: 500))).items,
 );
 
+/// Az előadó Top 5-je: a legnépszerűbb számai ezen a szerveren; üres, ha még nem hallgatták.
+final artistTopTracksProvider = FutureProvider.autoDispose.family<List<Track>, int>(
+  (ref, id) => load(ref, (api) => api.artistTopTracks(id, limit: 5)),
+);
+
+/// Az előadó videói (klipek, koncertek), a legújabb elöl.
+final artistVideosProvider = FutureProvider.autoDispose.family<List<Video>, int>((ref, id) async {
+  final all = await ref.watch(videosProvider.future);
+  return [for (final v in all) if (v.artistId == id) v];
+});
+
 /// Hasonló előadók a zenetárból (az elemzés alapján); üres, ha még nincs elemezve.
 final similarArtistsProvider = FutureProvider.autoDispose.family<List<ArtistSummary>, int>(
   (ref, id) => load(ref, (api) => api.similarArtists(id)),
