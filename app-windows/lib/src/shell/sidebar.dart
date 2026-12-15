@@ -42,7 +42,7 @@ class Sidebar extends ConsumerWidget {
               selected: current is VideosDest || current is VideoDest,
               onTap: () => go(const VideosDest()),
             ),
-            _Header('Gyűjteményem', color: c.textMuted),
+            _Header('Gyűjteményem', color: c.textMuted, onTap: () => go(const AlbumsDest())),
             _Item(
               icon: VelaIcons.list,
               label: 'Lejátszási listák',

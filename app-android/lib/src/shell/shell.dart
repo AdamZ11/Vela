@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../discover/discover_page.dart';
 import '../home/home_page.dart';
 import '../library/library_page.dart';
 import '../now/connect_sheet.dart';
@@ -23,7 +24,7 @@ import 'nav.dart';
 class Shell extends ConsumerWidget {
   const Shell({super.key});
 
-  static const _pages = {ShellTab.home: HomePage(), ShellTab.search: SearchPage(), ShellTab.library: LibraryPage(), ShellTab.videos: VideosPage()};
+  static const _pages = {ShellTab.home: HomePage(), ShellTab.discover: DiscoverPage(), ShellTab.search: SearchPage(), ShellTab.library: LibraryPage()};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -88,9 +89,9 @@ class _TabBar extends ConsumerWidget {
               children: [
                 for (final (t, icon, label) in const [
                   (ShellTab.home, VelaIcons.home, 'Kezdőlap'),
+                  (ShellTab.discover, VelaIcons.sparkle, 'Felfedezés'),
                   (ShellTab.search, VelaIcons.search, 'Keresés'),
-                  (ShellTab.library, VelaIcons.disc, 'Zenetár'),
-                  (ShellTab.videos, VelaIcons.monitor, 'Videók'),
+                  (ShellTab.library, VelaIcons.disc, 'Gyűjteményem'),
                 ])
                   Expanded(
                     child: Semantics(

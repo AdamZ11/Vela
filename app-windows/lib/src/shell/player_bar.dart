@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vela_api/vela_api.dart' show AlbumVersion;
+import 'package:vela_api/vela_api.dart' show AlbumVersion, Video, VideoChapter;
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../library/track_menu.dart' show velaMenuItemStyle, velaMenuStyle;
+import '../library/videos_page.dart' show VideoFrame, videoTime;
 import '../library/widgets.dart' show versionLabel;
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/signal_popup.dart';
@@ -37,7 +38,7 @@ class PlayerBar extends ConsumerWidget {
                 ),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (item != null) const _EdgeSeek(),
+          if (item?.video case final v?) _VideoSeek(video: v) else if (item != null) const _EdgeSeek(),
           Padding(
             padding: EdgeInsets.fromLTRB(VelaSpace.s4, item == null ? VelaSpace.s2 : 0, VelaSpace.s4, VelaSpace.s2),
             child: SizedBox(height: 72, child: item == null ? const _Idle() : _Playing(item: item)),
@@ -342,6 +343,38 @@ class _Time extends StatelessWidget {
 }
 
 /// Az idősáv a sáv felső élén: vékony, rámutatva vastagabb; kattintásra vagy húzásra teker.
+/// Videónál az egyetlen idősáv: a lejátszósáv tetején, számonként (fejezetenként) felosztva,
+/// fölötte a T3 buborékkal (képkocka, a szám neve, idő). A Videó oldalán nincs külön sáv.
+class _VideoSeek extends ConsumerWidget {
+  const _VideoSeek({required this.video});
+  final Video video;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (pos, dur) = ref.watch(playerProvider.select((s) => (s.position, s.duration)));
+    final details = ref.watch(videoDetailsProvider(video.id)).value;
+    final chapters = details?.chapters ?? const <VideoChapter>[];
+    final total = dur ?? video.duration;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(VelaSpace.s4, 0, VelaSpace.s4, 0),
+      child: VelaChapterSeekBar(
+        position: pos,
+        duration: total,
+        starts: [for (final ch in chapters) ch.start],
+        showTimes: false,
+        onSeek: ref.read(playerProvider.notifier).seek,
+        preview: (at) {
+          final i = details?.chapterAt(at) ?? -1;
+          return VelaSeekPreview(
+            image: VideoFrame(videoId: video.id, at: at, fallback: video.poster),
+            label: '${i >= 0 ? '${chapters[i].title} · ' : ''}${videoTime(at)}',
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _EdgeSeek extends ConsumerStatefulWidget {
   const _EdgeSeek();
 

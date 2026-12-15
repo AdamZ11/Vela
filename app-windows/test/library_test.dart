@@ -16,6 +16,7 @@ import 'package:vela/src/library/search_page.dart';
 import 'package:vela/src/library/videos_page.dart';
 import 'package:vela/src/lyrics/lyrics_page.dart';
 import 'package:vela/src/now_playing/now_playing_page.dart';
+import 'package:vela/src/shell/collection_tabs.dart';
 import 'package:vela/src/shell/nav.dart';
 import 'package:vela/src/shell/player_bar.dart';
 import 'package:vela/src/shell/shell.dart';
@@ -333,6 +334,9 @@ void main() {
     expect(find.byType(VideoPage), findsOneWidget);
     expect(engine.loaded, ['http://vela.local:8080/api/videos/3/audio']);
     expect(container.read(playerProvider).current?.video?.id, 3);
+    // Egyetlen idősáv: lent a lejátszósávban, számonként felosztva; a videó oldalán nincs.
+    expect(find.descendant(of: find.byType(PlayerBar), matching: find.byType(VelaChapterSeekBar)), findsOneWidget);
+    expect(find.descendant(of: find.byType(VideoPage), matching: find.byType(VelaChapterSeekBar)), findsNothing);
     expect(find.text('1080p · SDR'), findsOneWidget);
     expect(find.text('FLAC 5.1 · 24/48'), findsOneWidget);
     expect(find.descendant(of: find.byType(VideoPage), matching: find.text('Számok')), findsOneWidget);
@@ -493,6 +497,21 @@ void main() {
     await tester.tap(find.byTooltip('Keverve'));
     await tester.pump();
     expect(container.read(playerProvider).shuffle, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Gyűjteményem: fülsor a gyűjtemény nézetei fölött, fülről fülre vált', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('GYŰJTEMÉNYEM')));
+    expect(container.read(navProvider).current, const AlbumsDest());
+    expect(find.byType(CollectionFrame), findsOneWidget);
+    await tapAndSettle(tester, find.descendant(of: find.byType(CollectionFrame), matching: find.text('Előadók')).first);
+    expect(container.read(navProvider).current, const ArtistsDest());
+    expect(find.byType(ArtistsPage), findsOneWidget);
+    // Egy előadó oldalán már nincs fülsor.
+    await tester.tap(find.text('Lidia Mare'));
+    await settle(tester);
+    expect(find.byType(CollectionFrame), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

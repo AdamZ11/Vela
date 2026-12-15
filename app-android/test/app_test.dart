@@ -32,6 +32,7 @@ Map<String, Object?> videoJson(int id, String title, {String artist = 'Lidia Mar
       'id': id,
       'title': title,
       'artist': artist,
+      'artistId': artist == 'Lidia Mare' ? 7 : null,
       'year': 2016,
       'kind': kind,
       'durationMs': kind == 'koncert' ? 600000 : 252000,
@@ -99,6 +100,7 @@ FakeServer library() => FakeServer({
             'albums': [albumJson(1), {...albumJson(3, title: 'Só és szél'), 'releaseType': 'single'}],
             'appearsOn': [],
           },
+      '/api/artists/7/top': (_) => [tracks[1]],
       '/api/artists/7/similar': (_) => [
             {'id': 8, 'name': 'Kovács Trió', 'albumCount': 1, 'trackCount': 1},
           ],
@@ -219,10 +221,16 @@ void main() {
     };
     await pumpShell(tester);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Napi mixek'), findsOneWidget);
+    expect(find.text('Neked összeállított mixek'), findsOneWidget);
     expect(find.text('Lidia Mare és Kovács Trió'), findsOneWidget);
+    // A hangulat szerinti mix a Felfedezés fülön van.
+    expect(find.text('Hangulat szerint'), findsNothing);
+    await tester.tap(find.text('Felfedezés'));
+    await tester.pumpAndSettle();
     expect(find.text('Hangulat szerint'), findsOneWidget);
     expect(find.text('Pörgős'), findsOneWidget);
+    await tester.tap(find.text('Kezdőlap'));
+    await tester.pumpAndSettle();
 
     // Rádió egy albumból a hosszú nyomásra nyíló lapról.
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -300));
@@ -328,9 +336,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Zenetár: albumrács és listák', (tester) async {
+  testWidgets('Gyűjteményem: albumrács és listák', (tester) async {
     await pumpShell(tester);
-    await tester.tap(find.text('Zenetár'));
+    await tester.tap(find.text('Gyűjteményem'));
     await tester.pumpAndSettle();
     expect(find.text('Albumok'), findsNWidgets(2), reason: 'a fül és a kiadástípus szűrője');
     expect(find.text('2 album'), findsOneWidget);
@@ -358,13 +366,22 @@ void main() {
     expect(find.text('Saját listák'), findsOneWidget);
   });
 
-  testWidgets('előadó: összes dal rendezhetően, sávok, hasonló előadók, rádió', (tester) async {
+  testWidgets('előadó: Top 5, videóklippek; az összes szám lenyitva, rendezhetően; sávok, hasonló előadók', (tester) async {
     await pumpShell(tester);
     await tester.pumpWidget(app(const ArtistPage(id: 7, name: 'Lidia Mare')));
     await tester.pumpAndSettle();
-    expect(find.text('Lidia Mare'), findsOneWidget);
+    expect(find.text('Lidia Mare'), findsWidgets);
     expect(find.text('Rádió'), findsOneWidget);
-    expect(find.text('Dalok'), findsOneWidget);
+    expect(find.text('Top 5'), findsOneWidget);
+    expect(find.text('legnépszerűbb számai'), findsOneWidget);
+    expect(find.text('Videóklippek'), findsOneWidget);
+    expect(find.text('Élő a Partvonalon'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Összes szám (2)'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Összes szám (2)'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Rendezés'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(find.textContaining('92 BPM · 8A · −9,1 dB'), findsOneWidget);
 
     // Rendezés tempó szerint: először növekvő, újra választva csökkenő.
@@ -373,23 +390,29 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tempó (BPM)'));
     await tester.pumpAndSettle();
-    expect(y('92 BPM'), lessThan(y('128 BPM')));
+    double yAll(String t) => tester.getTopLeft(find.textContaining(t).last).dy;
+    expect(y('92 BPM'), lessThan(yAll('128 BPM')));
     await tester.tap(find.text('Tempó (BPM) ↑'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tempó (BPM)'));
     await tester.pumpAndSettle();
-    expect(y('128 BPM'), lessThan(y('92 BPM')));
+    expect(yAll('128 BPM'), lessThan(y('92 BPM')));
     expect(find.text('Tempó (BPM) ↓'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Hasonló előadók'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Hasonló előadók'), -200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    expect(find.text('EP-k és kislemezek'), findsOneWidget);
     expect(find.text('Kovács Trió'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('EP-k és kislemezek'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('EP-k és kislemezek'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('videók: kiemelt koncert, a lejátszó a motorral szól, a számokra ugrik; a mini lejátszó a videót nyitja', (tester) async {
     await pumpShell(tester);
+    // A Videók a Gyűjteményem chipjéről nyílik.
+    await tester.tap(find.text('Gyűjteményem'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Videók'));
     await tester.tap(find.text('Videók'));
     await tester.pumpAndSettle();
     expect(find.text('KONCERT · 2 SZÁM · 1080p'), findsOneWidget);

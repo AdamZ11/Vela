@@ -23,6 +23,7 @@ import '../lyrics/lyrics_page.dart';
 import '../now_playing/cover_background.dart';
 import '../now_playing/now_playing_page.dart';
 import 'automix_pill.dart';
+import 'collection_tabs.dart';
 import 'connect_pill.dart';
 import 'nav.dart';
 import 'player_bar.dart';
@@ -120,7 +121,9 @@ class Shell extends ConsumerWidget {
     );
   }
 
-  static Widget _page(Dest d) => switch (d) {
+  static Widget _page(Dest d) => isCollection(d) ? CollectionFrame(current: d, child: _view(d)) : _view(d);
+
+  static Widget _view(Dest d) => switch (d) {
         HomeDest() => const HomePage(),
         DiscoverDest() => const DiscoverPage(),
         SearchDest(:final query) => SearchPage(query: query),

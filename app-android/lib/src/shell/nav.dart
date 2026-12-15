@@ -1,11 +1,12 @@
-/// Navigáció: három fül (Kezdőlap, Keresés, Zenetár), mindegyik saját oldalveremmel; a Most
+/// Navigáció: négy fül (Kezdőlap, Felfedezés, Keresés, Gyűjteményem), mindegyik saját
+/// oldalveremmel; a Most
 /// szól és a Beállítások a teljes képernyőn, a fülek fölött nyílik.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum ShellTab { home, search, library, videos }
+enum ShellTab { home, discover, search, library }
 
 /// Az app gyökér-navigátora (a fülek fölötti oldalakhoz).
 final rootNavigatorKey = GlobalKey<NavigatorState>();
