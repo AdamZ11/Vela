@@ -7,6 +7,8 @@ import 'package:vela_ui/vela_ui.dart';
 
 import '../now_playing/empty_state.dart' show PillButton;
 import '../shell/nav.dart';
+import 'discover_page.dart' show MixCard;
+import 'videos_page.dart' show VideoCard;
 import 'widgets.dart';
 
 /// Az album összes számának lejátszása (a [start]-adiktól).
@@ -23,7 +25,8 @@ Future<void> playAlbum(WidgetRef ref, int albumId, {int start = 0, bool shuffle 
 List<AlbumSummary> _filtered(List<AlbumSummary> list, Quality? q) =>
     q == null ? list : list.where((a) => q == Quality.mqa ? a.mqa : a.quality == q).toList();
 
-/// Kezdőlap: Folytasd, Nemrég hozzáadva, Nemrég játszott; a minőségszűrők a sorokra hatnak.
+/// Kezdőlap: Folytasd, a neked összeállított mixek, Nemrég hozzáadva, Nemrég játszott, Videók;
+/// a minőségszűrők az albumsorokra hatnak.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -50,6 +53,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (empty) return const _EmptyLibrary();
     final added = _filtered(home.recentlyAdded, _quality);
     final played = _filtered(home.recentlyPlayed, _quality);
+    final mixes = ref.watch(discoverProvider).value?.mixes ?? const <MixSummary>[];
+    final videos = ref.watch(videosProvider).value ?? const <Video>[];
     void open(AlbumSummary a) => nav.go(AlbumDest(a.id));
     void play(AlbumSummary a) => playAlbum(ref, a.id);
     return ListView(
@@ -58,6 +63,11 @@ class _HomePageState extends ConsumerState<HomePage> {
         if (home.continueListening != null) ...[_ContinueHero(c: home.continueListening!), const SizedBox(height: VelaSpace.s8)],
         FilterChips<Quality?>(options: qualityFilters, selected: _quality, onSelected: (q) => setState(() => _quality = q)),
         const SizedBox(height: VelaSpace.s8),
+        if (mixes.isNotEmpty) ...[
+          SectionHeader('Neked összeállított mixek', onAll: () => nav.go(const DiscoverDest())),
+          _OneRow(itemWidth: 180, count: mixes.length, builder: (i, _) => MixCard(mix: mixes[i])),
+          const SizedBox(height: VelaSpace.s10),
+        ],
         SectionHeader('Nemrég hozzáadva', onAll: () => nav.go(const AlbumsDest())),
         if (added.isEmpty) const _NoneForFilter() else AlbumRow(albums: added, onOpen: open, onPlay: play),
         if (home.recentlyPlayed.isNotEmpty) ...[
@@ -65,9 +75,32 @@ class _HomePageState extends ConsumerState<HomePage> {
           const SectionHeader('Nemrég játszott'),
           if (played.isEmpty) const _NoneForFilter() else AlbumRow(albums: played, onOpen: open, onPlay: play),
         ],
+        if (videos.isNotEmpty) ...[
+          const SizedBox(height: VelaSpace.s10),
+          SectionHeader('Videók', onAll: () => nav.go(const VideosDest())),
+          _OneRow(itemWidth: 260, count: videos.length, builder: (i, w) => VideoCard(video: videos[i], width: w)),
+        ],
       ],
     );
   }
+}
+
+/// Egy sornyi kártya: annyi fér ki, ahány a szélességbe ([itemWidth] körüli méretben).
+class _OneRow extends StatelessWidget {
+  const _OneRow({required this.itemWidth, required this.count, required this.builder});
+  final double itemWidth;
+  final int count;
+  final Widget Function(int index, double width) builder;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        const gap = VelaSpace.s5;
+        final n = ((box.maxWidth + gap) / (itemWidth + gap)).floor().clamp(1, count);
+        final w = (box.maxWidth - gap * (n - 1)) / n;
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < n; i++) ...[if (i > 0) const SizedBox(width: gap), SizedBox(width: w, child: builder(i, w))],
+        ]);
+      });
 }
 
 class _NoneForFilter extends StatelessWidget {

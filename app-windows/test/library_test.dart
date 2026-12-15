@@ -12,6 +12,7 @@ import 'package:vela/src/library/album_page.dart';
 import 'package:vela/src/library/artists_page.dart';
 import 'package:vela/src/library/discover_page.dart';
 import 'package:vela/src/library/lists_page.dart';
+import 'package:vela/src/library/search_page.dart';
 import 'package:vela/src/library/videos_page.dart';
 import 'package:vela/src/lyrics/lyrics_page.dart';
 import 'package:vela/src/now_playing/now_playing_page.dart';
@@ -307,7 +308,7 @@ void main() {
     expect(find.text('Partvonal'), findsOneWidget);
     expect(find.text('Só és szél'), findsOneWidget);
 
-    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)));
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)).first);
     await tester.pump();
     expect(engine.serverToken, 'tok-1');
     expect(engine.loaded, [
@@ -495,6 +496,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('keresés: Legjobb, Számok, Listák, Videók fülek; a videók és a listák is találnak', (tester) async {
+    await pumpShell(tester);
+    container.read(navProvider.notifier).go(const SearchDest('por'));
+    await settle(tester);
+    expect(find.byType(SearchPage), findsOneWidget);
+    for (final t in ['Legjobb', 'Számok', 'Albumok', 'Előadók', 'Listák', 'Videók']) {
+      expect(find.descendant(of: find.byType(SearchPage), matching: find.textContaining(t, findRichText: true)), findsWidgets, reason: t);
+    }
+    // A „por” a Porvihar videót találja (ékezet- és kisbetű-függetlenül).
+    await tester.tap(find.descendant(of: find.byType(SearchPage), matching: find.textContaining('Videók', findRichText: true)).first);
+    await settle(tester);
+    expect(find.descendant(of: find.byType(SearchPage), matching: find.byType(VideoCard)), findsOneWidget);
+    expect(find.text('Porvihar'), findsOneWidget);
+
+    container.read(navProvider.notifier).go(const SearchDest('ESTI'));
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(SearchPage), matching: find.textContaining('Listák', findRichText: true)).first);
+    await settle(tester);
+    expect(find.textContaining('Lista · ', findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('mappák: figyelt mappa, almappa, fájlok, a mappa lejátszása', (tester) async {
     await pumpShell(tester);
     await tapAndSettle(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('Mappák')));
@@ -572,13 +595,13 @@ void main() {
     await pumpShell(tester);
     await tapAndSettle(tester, find.text('Album megnyitása'));
     await settle(tester);
-    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)));
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)).first);
     await tester.pump();
     engine.emit(const StateChanged(PlaybackState.playing));
     await tester.pump();
 
     Future<void> menuOn(String title) async {
-      await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.text(title)), buttons: kSecondaryButton);
+      await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.text(title)).first, buttons: kSecondaryButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
     }

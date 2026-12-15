@@ -5,6 +5,7 @@ import 'package:vela_core/vela_core.dart';
 import 'package:vela_ui/vela_ui.dart';
 
 import '../shell/nav.dart';
+import 'home_page.dart' show playAlbum;
 import 'widgets.dart';
 
 /// Albumoldal (H5): borító, cím, előadó · év · számok · hossz, formátum; számlista üvegpanelen,
@@ -127,10 +128,25 @@ class _Album extends ConsumerWidget {
           unsorted: Column(children: rows),
         ),
       );
+    // Az előadó többi albuma (a számlista alatt egy polcon).
+    final more = [
+      for (final o in ref.watch(artistDetailProvider(a.artist.id)).value?.albums ?? const <AlbumSummary>[])
+        if (o.id != a.id) o,
+    ];
+    final nav = ref.read(navProvider.notifier);
     // A fájladatok a szám jobb klikkes menüjében („Fájlinformáció”); itt a teljes széles számlista.
     return ListView(
       padding: const EdgeInsets.only(bottom: VelaSpace.s8),
-      children: [header, const SizedBox(height: VelaSpace.s8), list],
+      children: [
+        header,
+        const SizedBox(height: VelaSpace.s8),
+        list,
+        if (more.isNotEmpty) ...[
+          const SizedBox(height: VelaSpace.s10),
+          SectionHeader('Az előadótól még', onAll: () => nav.go(ArtistDest(a.artist.id))),
+          AlbumRow(albums: more, onOpen: (o) => nav.go(AlbumDest(o.id)), onPlay: (o) => playAlbum(ref, o.id)),
+        ],
+      ],
     );
   }
 
