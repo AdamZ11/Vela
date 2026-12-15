@@ -20,4 +20,5 @@ export 'src/splash_screen.dart';
 export 'src/token_store.dart';
 export 'src/track_sort.dart';
 export 'src/track_view.dart';
+export 'src/video_sync.dart';
 export 'src/waveform.dart';

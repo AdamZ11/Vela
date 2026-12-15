@@ -1728,6 +1728,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/videos/{id}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Előnézeti képkocka (JPEG, 320 px széles) a videó adott idejénél, 5 másodpercre kerekítve:
+         *     az idősáv buborékja és a koncert számlistájának bélyegképei. 503 `frames_unavailable`, ha a
+         *     szerveren nincs ffmpeg.
+         */
+        get: operations["frame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7336,6 +7357,49 @@ export interface operations {
             };
             /** @description A fájl már nincs meg */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    frame: {
+        parameters: {
+            query: {
+                /** @description Az idő a videóban (ms); a szerver 5 másodpercre kerekíti. */
+                ms: number;
+            };
+            header?: never;
+            path: {
+                /** @description A videó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Nincs ffmpeg a szerveren (`frames_unavailable`) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vela_api/vela_api.dart' show VideoDetails;
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart' as ve;
 
@@ -109,10 +110,21 @@ class VelaAudioHandler extends BaseAudioHandler with SeekHandler {
     session.becomingNoisyEventStream.listen((_) => _player.pause());
   }
 
+  int? _videoId;
+  ProviderSubscription<AsyncValue<VideoDetails>>? _videoSub;
+
   void _publish(PlayerViewState s) {
     if (s.playing) unawaited(_session?.setActive(true));
     final item = s.current;
-    final key = item == null ? null : '${item.location}#${s.index}';
+    final video = item?.video;
+    // A videó adatai (a fejezetek) a koncert számainak címéhez: amíg szól, betöltve tartjuk.
+    if (video?.id != _videoId) {
+      _videoSub?.close();
+      _videoId = video?.id;
+      _videoSub = video == null ? null : _container.listen(videoDetailsProvider(video.id), (_, _) => _publish(_container.read(playerProvider)));
+    }
+    final chapter = video == null ? -1 : (_container.read(videoDetailsProvider(video.id)).value?.chapterAt(s.position) ?? -1);
+    final key = item == null ? null : '${item.location}#${s.index}#$chapter';
     if (key != _lastItemKey) {
       _lastItemKey = key;
       mediaItem.add(item == null ? null : _mediaItem(item, s));
@@ -152,6 +164,20 @@ class VelaAudioHandler extends BaseAudioHandler with SeekHandler {
     final t = item.track;
     final session = _container.read(sessionProvider).value;
     final cover = t?.cover;
+    // Videónál a koncert épp szóló száma a cím (P2: zárolt képernyőn, értesítésben).
+    final video = item.video;
+    final details = video == null ? null : _container.read(videoDetailsProvider(video.id)).value;
+    final chapter = details == null ? -1 : details.chapterAt(s.position);
+    if (video != null && chapter >= 0) {
+      return MediaItem(
+        id: '${item.location}#$chapter',
+        title: details!.chapters[chapter].title,
+        artist: video.artist,
+        album: video.title,
+        duration: t?.duration ?? s.duration,
+        artUri: cover != null && session is LoggedIn ? session.client.coverUri(cover, size: 512) : null,
+      );
+    }
     return MediaItem(
       id: item.location,
       title: t?.title ?? trackTitle(item.location, null),

@@ -159,6 +159,12 @@ final similarArtistsProvider = FutureProvider.autoDispose.family<List<ArtistSumm
   (ref, id) => load(ref, (api) => api.similarArtists(id)),
 );
 
+/// A videoklipek és koncertek.
+final videosProvider = FutureProvider.autoDispose<List<Video>>((ref) => load(ref, (api) => api.videos()));
+
+/// Egy videó a fejezeteivel (koncertnél a számaival).
+final videoDetailsProvider = FutureProvider.autoDispose.family<VideoDetails, int>((ref, id) => load(ref, (api) => api.video(id)));
+
 final artistLettersProvider = FutureProvider.autoDispose<List<ArtistLetter>>((ref) => load(ref, (api) => api.artistLetters()));
 
 final browseProvider = FutureProvider.autoDispose.family<BrowseResult, String?>((ref, path) => load(ref, (api) => api.browse(path: path)));

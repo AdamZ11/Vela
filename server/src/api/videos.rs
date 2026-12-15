@@ -4,14 +4,14 @@
 use std::path::Path;
 
 use axum::Json;
-use axum::extract::{Path as UrlPath, Request, State};
+use axum::extract::{Path as UrlPath, Query, Request, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use sqlx::postgres::PgRow;
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 
 use super::AppState;
 use super::error::{ApiError, ApiResult, ErrorBody};
@@ -61,6 +61,12 @@ pub struct Chapter {
     /// A zenetár száma, ha megvan (csak olvasáskor).
     #[serde(default, skip_deserializing)]
     pub track_id: Option<i64>,
+    /// A zenetárbeli szám minőségi osztálya (`cd`, `hires`, `dsd`…; csak olvasáskor).
+    #[serde(default, skip_deserializing)]
+    pub track_quality: Option<String>,
+    /// A zenetárbeli szám formátuma (`FLAC 24/96`; csak olvasáskor).
+    #[serde(default, skip_deserializing)]
+    pub track_format: Option<String>,
 }
 
 /// Egy videó a fejezeteivel.
@@ -126,12 +132,22 @@ async fn details(s: &AppState, id: i64) -> ApiResult<VideoDetails> {
         .fetch_optional(&s.pool)
         .await?
         .ok_or_else(|| ApiError::not_found("videó"))?;
-    let chapters = sqlx::query("SELECT start_ms, end_ms, title, track_id FROM video_chapters WHERE video_id = $1 ORDER BY idx")
+    let chapters = sqlx::query(
+        "SELECT c.start_ms, c.end_ms, c.title, c.track_id, t.quality, t.codec, t.sample_rate, t.bits, t.dsd FROM video_chapters c
+         LEFT JOIN tracks t ON t.id = c.track_id WHERE c.video_id = $1 ORDER BY c.idx",
+    )
         .bind(id)
         .fetch_all(&s.pool)
         .await?
         .iter()
-        .map(|c| Chapter { start_ms: c.get("start_ms"), end_ms: c.get("end_ms"), title: c.get("title"), track_id: c.get("track_id") })
+        .map(|c| Chapter {
+            start_ms: c.get("start_ms"),
+            end_ms: c.get("end_ms"),
+            title: c.get("title"),
+            track_id: c.get("track_id"),
+            track_quality: c.get("quality"),
+            track_format: c.get::<Option<String>, _>("codec").map(|codec| super::library::label(&codec, c.get("sample_rate"), c.get("bits"), c.get("dsd"))),
+        })
         .collect();
     Ok(VideoDetails {
         video: video(&r),
@@ -182,6 +198,12 @@ pub async fn file(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, req: Req
     serve(&path, video_mime(&path), req).await
 }
 
+/// Ugyanaz a fájl névvel a címben (`/api/videos/{id}/file/video.mkv`): a Windows Media
+/// Foundation a cím kiterjesztéséből tudja meg a konténert; a név tetszőleges, nem számít.
+pub async fn file_named(State(s): State<AppState>, UrlPath((id, _name)): UrlPath<(i64, String)>, req: Request) -> ApiResult<Response> {
+    file(State(s), UrlPath(id), req).await
+}
+
 /// A videó hangsávja FLAC-ban (a forrás minőségében; `Range`-dzsel). Ezt játssza a hangmotor.
 #[utoipa::path(get, path = "/api/videos/{id}/audio", tag = "Videók",
     params(("id" = i64, Path, description = "A videó azonosítója")),
@@ -206,6 +228,40 @@ pub async fn audio(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, req: Re
         ("hiba", _) => Err(ApiError::conflict("audio_failed", r.get::<Option<String>, _>("audio_error").unwrap_or_else(|| "A hangsáv nem vonható ki.".into()))),
         _ => Err(ApiError::conflict("audio_pending", "A hangsáv még készül; pár perc múlva próbáld újra.")),
     }
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct FrameQuery {
+    /// Az idő a videóban (ms); a szerver 5 másodpercre kerekíti.
+    pub ms: i64,
+}
+
+/// Előnézeti képkocka (JPEG, 320 px széles) a videó adott idejénél, 5 másodpercre kerekítve:
+/// az idősáv buborékja és a koncert számlistájának bélyegképei. 503 `frames_unavailable`, ha a
+/// szerveren nincs ffmpeg.
+#[utoipa::path(get, path = "/api/videos/{id}/frame", tag = "Videók",
+    params(("id" = i64, Path, description = "A videó azonosítója"), FrameQuery),
+    responses(
+        (status = 200, description = "JPEG", content_type = "image/jpeg"),
+        (status = 404, body = ErrorBody), (status = 503, body = ErrorBody, description = "Nincs ffmpeg a szerveren (`frames_unavailable`)")),
+    security(("token" = []), ("cookie" = [])))]
+pub async fn frame(State(s): State<AppState>, UrlPath(id): UrlPath<i64>, Query(q): Query<FrameQuery>) -> ApiResult<Response> {
+    if !s.videos.frames_available() {
+        return Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "frames_unavailable", "Előnézeti képkocka nem készíthető ezen a szerveren (nincs ffmpeg)."));
+    }
+    let r = sqlx::query("SELECT path, hdr, duration_ms FROM videos WHERE id = $1").bind(id).fetch_optional(&s.pool).await?.ok_or_else(|| ApiError::not_found("videó"))?;
+    let path: String = r.get("path");
+    if !Path::new(&path).is_file() {
+        return Err(ApiError::new(StatusCode::GONE, "file_missing", "A videó már nincs meg a szerveren; szkennelés után eltűnik a listából."));
+    }
+    let duration: i64 = r.get("duration_ms");
+    let ms = q.ms.clamp(0, (duration - 1_000).max(0));
+    let jpeg = s.videos.frame(id, Path::new(&path), r.get::<Option<String>, _>("hdr").is_some(), ms).await.map_err(ApiError::internal)?;
+    Ok(Response::builder()
+        .header(axum::http::header::CONTENT_TYPE, "image/jpeg")
+        .header(axum::http::header::CACHE_CONTROL, "private, max-age=86400")
+        .body(axum::body::Body::from(jpeg))
+        .expect("válasz"))
 }
 
 /// Egy videómappa.
@@ -402,7 +458,7 @@ mod tests {
     use super::*;
 
     fn c(start_ms: i64, end_ms: i64, title: &str) -> Chapter {
-        Chapter { start_ms, end_ms, title: title.into(), track_id: None }
+        Chapter { start_ms, end_ms, title: title.into(), track_id: None, track_quality: None, track_format: None }
     }
 
     #[test]

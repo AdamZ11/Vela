@@ -29,6 +29,9 @@ dependencies:
   url_launcher: ^6.3.3
   # A frissítő a letöltött telepítő SHA-256-ját ellenőrzi.
   crypto: ^3.0.6
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_windows_video: ^1.0.11
 
 dev_dependencies:
   flutter_lints: ^6.0.0

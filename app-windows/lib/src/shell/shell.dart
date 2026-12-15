@@ -17,6 +17,7 @@ import '../library/lists_page.dart';
 import '../library/search_page.dart';
 import '../library/settings_page.dart';
 import '../library/tracks_page.dart';
+import '../library/videos_page.dart';
 import '../lyrics/lyrics_page.dart';
 import '../now_playing/cover_background.dart';
 import '../now_playing/now_playing_page.dart';
@@ -132,6 +133,8 @@ class Shell extends ConsumerWidget {
         PlaylistDest() => PlaylistPage(dest: d),
         SettingsDest(:final section) => SettingsPage(section: section),
         LyricsDest() => const LyricsPage(),
+        VideosDest() => const VideosPage(),
+        VideoDest() => VideoPage(dest: d),
       };
 }
 

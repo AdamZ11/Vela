@@ -275,7 +275,8 @@ class NowPlayingPage extends ConsumerWidget {
       return const ColoredBox(color: Color(0xFF060609));
     }
     final view = ref.watch(trackViewProvider(item));
-    final track = item.track;
+    // A videó hangsávja nem zenetárbeli szám: nincs szív, hullámforma, számmenü.
+    final track = item.isVideo ? null : item.track;
     final player = ref.read(playerProvider.notifier);
     final fav = track != null && (ref.watch(favoritesProvider).value?.tracks.contains(track.id) ?? false);
     final from = s.from;

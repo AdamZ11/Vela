@@ -5732,6 +5732,72 @@
           }
         ]
       }
+    },
+    "/api/videos/{id}/frame": {
+      "get": {
+        "tags": [
+          "Videók"
+        ],
+        "summary": "Előnézeti képkocka (JPEG, 320 px széles) a videó adott idejénél, 5 másodpercre kerekítve:\naz idősáv buborékja és a koncert számlistájának bélyegképei. 503 `frames_unavailable`, ha a\nszerveren nincs ffmpeg.",
+        "operationId": "frame",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A videó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "ms",
+            "in": "query",
+            "description": "Az idő a videóban (ms); a szerver 5 másodpercre kerekíti.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JPEG",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nincs ffmpeg a szerveren (`frames_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
     }
   },
   "components": {

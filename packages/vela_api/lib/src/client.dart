@@ -61,6 +61,31 @@ class VelaClient {
   /// A szám hangja (a lejátszónak). `format`: `flac`, `opus256`, `opus128` (átkódolva).
   Uri streamUri(int trackId, {String? format}) => _uri('/api/tracks/$trackId/stream', {'format': format});
 
+  /// A videófájl változatlanul (`Range`-dzsel). Tokent kér: a lejátszónak fejlécben kell átadni.
+  ///
+  /// A cím a konténer kiterjesztésére végződik (`…/file/video.mkv`): a Windows-lejátszó
+  /// ebből ismeri fel a formátumot. [container]: az ffprobe-os név (`matroska,webm`, `mov,mp4,…`).
+  Uri videoFileUri(int videoId, {String? container}) {
+    final ext = switch (container ?? '') {
+      final c when c.startsWith('matroska') => 'mkv',
+      final c when c.contains('mp4') => 'mp4',
+      final c when c.contains('mpegts') => 'ts',
+      final c when c.contains('avi') => 'avi',
+      final c when c.contains('webm') => 'webm',
+      _ => null,
+    };
+    return _uri(ext == null ? '/api/videos/$videoId/file' : '/api/videos/$videoId/file/video.$ext');
+  }
+
+  /// A videó kivont hangsávja (FLAC); ezt játssza a hangmotor.
+  Uri videoAudioUri(int videoId) => _uri('/api/videos/$videoId/audio');
+
+  /// Előnézeti képkocka (JPEG, 320 px) a videó [ms] idejénél; a szerver 5 mp-re kerekít.
+  Uri videoFrameUri(int videoId, int ms) => _uri('/api/videos/$videoId/frame', {'ms': ms ~/ 5000 * 5000});
+
+  /// A kérésekhez szükséges fejlécek (videólejátszó, képek), ha van token.
+  Map<String, String> get authHeaders => {if (token != null) 'authorization': 'Bearer $token'};
+
   /// Borítókép; `size`: 128, 256, 512 vagy 1024 (felfelé kerekítve). Token nélkül is elérhető.
   Uri coverUri(String id, {int? size}) => _uri('/api/covers/$id', {'size': size});
 
@@ -193,6 +218,12 @@ class VelaClient {
   }
 
   Future<ArtistDetail> artist(int id) async => ArtistDetail.fromJson(await _json('GET', '/api/artists/$id'));
+
+  /// A videoklipek és koncertek (előadó és év szerint).
+  Future<List<Video>> videos() async => [for (final v in await _jsonList('/api/videos')) Video.fromJson(v as Json)];
+
+  /// Egy videó a fejezeteivel.
+  Future<VideoDetails> video(int id) async => VideoDetails.fromJson(await _json('GET', '/api/videos/$id'));
 
   /// Hasonló előadók a zenetárból (az elemzés hangzása alapján).
   Future<List<ArtistSummary>> similarArtists(int id, {int? limit}) async =>

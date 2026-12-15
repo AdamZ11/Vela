@@ -122,6 +122,28 @@ final class SettingsDest extends Dest {
   int get hashCode => 3;
 }
 
+/// A videók (klipek, koncertek).
+final class VideosDest extends Dest {
+  const VideosDest();
+  @override
+  bool operator ==(Object other) => other is VideosDest;
+  @override
+  int get hashCode => 8;
+}
+
+/// Egy videó lejátszója; [autoplay]: megnyitáskor indul.
+final class VideoDest extends Dest {
+  const VideoDest(this.id, {this.autoplay = false});
+  final int id;
+
+  /// Az egyenlőségbe nem számít bele.
+  final bool autoplay;
+  @override
+  bool operator ==(Object other) => other is VideoDest && other.id == id;
+  @override
+  int get hashCode => Object.hash('videó', id);
+}
+
 /// A szóló szám dalszövege.
 final class LyricsDest extends Dest {
   const LyricsDest();

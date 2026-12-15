@@ -138,7 +138,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api/videos", get(videos::list))
         .route("/api/videos/{id}", get(videos::get_video))
         .route("/api/videos/{id}/file", get(videos::file))
+        .route("/api/videos/{id}/file/{name}", get(videos::file_named))
         .route("/api/videos/{id}/audio", get(videos::audio))
+        .route("/api/videos/{id}/frame", get(videos::frame))
         .route("/api/connect", get(connect::socket))
         .route("/api/connect/devices", get(connect::devices))
         .route("/api/connect/devices/{id}/command", post(connect::command))
@@ -246,7 +248,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         automix::plan,
         connect::devices, connect::command, connect::sessions,
         media::stream, media::cover,
-        videos::list, videos::get_video, videos::file, videos::audio, videos::list_folders, videos::add_folder, videos::remove_folder,
+        videos::list, videos::get_video, videos::file, videos::audio, videos::frame, videos::list_folders, videos::add_folder, videos::remove_folder,
         videos::scan_status, videos::start_scan, videos::patch, videos::set_chapters, videos::detect_chapters,
         issues::list, issues::merge, issues::detach,
         metadata::metadata_albums, metadata::album_metadata, metadata::update_album_metadata, metadata::reset_album_metadata,
