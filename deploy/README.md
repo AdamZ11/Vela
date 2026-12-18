@@ -4,6 +4,10 @@ docker compose a szerverhez és a PostgreSQL-hez (később az elemzőhöz is).
 Távoli elérés: csak VPN-en (Tailscale / WireGuard); a szerver portját ne nyisd ki az internet
 felé.
 
+> **A forrás letöltése nélkül?** A [`minta`](minta/) mappában egy önálló `compose.yaml` és `.env`
+> van: két fájl letöltése után a Docker a GitHubról építi a szervert, az adatok pedig egy látható
+> `adatok` mappába kerülnek. Lépésenként: [`minta/README.md`](minta/README.md).
+
 ## Első indítás
 
 Debian/Ubuntu gépen, Dockerrel és a compose bővítménnyel:

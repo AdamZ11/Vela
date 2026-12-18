@@ -1,0 +1,71 @@
+# Vela a GitHubról, a forrás letöltése nélkül. Ehhez a mappához csak ez a fájl és a .env
+# kell (a README.md írja le, hogyan töltsd le őket). A Docker a GitHubról tölti le és helyben
+# építi a szervert és az elemzőt. Indítás ebből a mappából:
+#
+#   docker compose up -d --build
+#
+# Az adatok ennek a mappának az „adatok” almappájába kerülnek, így látszanak, és egyben
+# menthetők. A zenei mappát csak olvasásra kapja meg a szerver. Távoli elérés csak VPN-en át
+# (Tailscale / WireGuard); a portot ne nyisd ki az internet felé.
+name: vela
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    init: true
+    environment:
+      POSTGRES_USER: vela
+      POSTGRES_PASSWORD: ${VELA_DB_PASSWORD:?Add meg a VELA_DB_PASSWORD értékét a .env fájlban}
+      POSTGRES_DB: vela
+    volumes:
+      - ./adatok/db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-U", "vela", "-d", "vela"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  server:
+    # A Docker a GitHubról tölti le a forrást (VELA_REF: ág vagy kiadás címkéje, alapból main),
+    # és helyben építi; az első építés 10–20 perc.
+    build:
+      context: https://github.com/AdamZ11/Vela.git#${VELA_REF:-main}
+      dockerfile: server/Dockerfile
+    image: vela-server:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      VELA_DATABASE_URL: postgres://vela:${VELA_DB_PASSWORD}@db:5432/vela
+      VELA_LIBRARY: /zene
+      VELA_VIDEOS: /videok
+      VELA_SCAN_AT: ${VELA_SCAN_AT:-04:00}
+      VELA_SCAN_THREADS: ${VELA_SCAN_THREADS:-}
+      VELA_NAME: ${VELA_NAME:-Vela}
+      TZ: ${TZ:-Europe/Budapest}
+    volumes:
+      - ./adatok/szerver:/data
+      - ${VELA_MUSIC_DIR:?Add meg a zenei mappát (VELA_MUSIC_DIR) a .env fájlban}:/zene:ro
+      - ${VELA_VIDEO_DIR:-./videok}:/videok:ro
+    ports:
+      - "${VELA_PORT:-8080}:8080"
+
+  # Zeneelemzés (Essentia). A Docker a GitHubról tölti le az elemző forrását, és helyben
+  # építi (első alkalommal pár perc). Csak x86-64 (amd64) gépen fut; ha
+  # nem kell, töröld ezt a részt, vagy indítás után: docker compose stop analyzer
+  analyzer:
+    build:
+      context: https://github.com/AdamZ11/Vela.git#${VELA_REF:-main}:analyzer
+    image: vela-analyzer:local
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      VELA_URL: http://server:8080
+      VELA_ANALYZER_THREADS: ${VELA_ANALYZER_THREADS:-}
+      TZ: ${TZ:-Europe/Budapest}
+    volumes:
+      - ./adatok/szerver:/data:ro
+      - ./adatok/modellek:/models
