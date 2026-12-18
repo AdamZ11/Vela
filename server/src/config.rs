@@ -46,6 +46,12 @@ pub struct Config {
     pub musicbrainz_url: String,
     /// `VELA_COVERART_URL`: a borítók forrása, alapból a coverartarchive.org.
     pub coverart_url: String,
+    /// `VELA_WIKIDATA_URL`: az előadók Wikipédia-cikkeinek kikereséséhez, alapból a
+    /// www.wikidata.org. Csak akkor kérdezi, ha a webes adminban be van kapcsolva.
+    pub wikidata_url: String,
+    /// `VELA_WIKIPEDIA_URL`: az előadók leírásának és képének forrása `{lang}` helyőrzővel,
+    /// alapból `https://{lang}.wikipedia.org`.
+    pub wikipedia_url: String,
     /// `VELA_ANALYZER_TOKEN`: az elemző tokenje. Ha nincs megadva, a szerver az adatmappában
     /// lévő `analyzer-token` fájlt használja (és létrehozza).
     pub analyzer_token: Option<String>,
@@ -63,6 +69,8 @@ pub struct Config {
 pub const DEFAULT_LRCLIB_URL: &str = "https://lrclib.net";
 pub const DEFAULT_MUSICBRAINZ_URL: &str = "https://musicbrainz.org";
 pub const DEFAULT_COVERART_URL: &str = "https://coverartarchive.org";
+pub const DEFAULT_WIKIDATA_URL: &str = "https://www.wikidata.org";
+pub const DEFAULT_WIKIPEDIA_URL: &str = "https://{lang}.wikipedia.org";
 
 fn yes_no(name: &str, value: Option<String>, default: bool) -> anyhow::Result<bool> {
     match value.map(|v| v.trim().to_lowercase()) {
@@ -173,6 +181,8 @@ impl Config {
             lrclib_url: get("VELA_LRCLIB_URL").map_or_else(|| DEFAULT_LRCLIB_URL.to_owned(), |u| u.trim().to_owned()),
             musicbrainz_url: get("VELA_MUSICBRAINZ_URL").map_or_else(|| DEFAULT_MUSICBRAINZ_URL.to_owned(), |u| u.trim().to_owned()),
             coverart_url: get("VELA_COVERART_URL").map_or_else(|| DEFAULT_COVERART_URL.to_owned(), |u| u.trim().to_owned()),
+            wikidata_url: get("VELA_WIKIDATA_URL").map_or_else(|| DEFAULT_WIKIDATA_URL.to_owned(), |u| u.trim().to_owned()),
+            wikipedia_url: get("VELA_WIKIPEDIA_URL").map_or_else(|| DEFAULT_WIKIPEDIA_URL.to_owned(), |u| u.trim().to_owned()),
             analyzer_token: get("VELA_ANALYZER_TOKEN"),
             update: yes_no("VELA_UPDATE", get("VELA_UPDATE"), true)?,
             update_repo,

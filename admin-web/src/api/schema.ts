@@ -237,6 +237,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/artists/{id}/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Az előadó adatai az internetről: ország, alakulás éve, műfajok (MusicBrainz), rövid leírás
+         *     és kép (Wikipédia, magyarul, ha van). Ha még nincs letöltve és a beállításokban be van
+         *     kapcsolva (`onlineArtistInfo`), a szerver most tölti le (néhány másodperc), és megjegyzi.
+         *     404 `no_artist_info`, ha nincs adat (nincs találat, vagy ki van kapcsolva).
+         */
+        get: operations["artist_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/artists/{id}/similar": {
         parameters: {
             query?: never;
@@ -1987,6 +2009,39 @@ export interface components {
             appearsOn: components["schemas"]["AlbumSummary"][];
             artist: components["schemas"]["ArtistSummary"];
         };
+        /** @description Egy előadó adatai az internetről; ezt adja az API. */
+        ArtistInfo: {
+            /** @description A terület neve a MusicBrainzen (angolul), ha nincs országkód (pl. `Europe`). */
+            area?: string | null;
+            /** @description A forrásmegjelölés, pl. „Leírás: Wikipédia (CC BY-SA)”. */
+            attribution?: string | null;
+            /**
+             * Format: int32
+             * @description Az alakulás (személynél a születés) éve.
+             */
+            beginYear?: number | null;
+            /** @description Ország (ISO 3166-1 kód, pl. `HU`, `GB`). */
+            country?: string | null;
+            /** @description 2–3 mondatos leírás a Wikipédiából. */
+            description?: string | null;
+            /** @description A leírás nyelve: `hu` vagy `en`. */
+            descriptionLang?: string | null;
+            /**
+             * Format: int32
+             * @description A feloszlás (halál) éve.
+             */
+            endYear?: number | null;
+            /** @description A leggyakoribb műfajok (legfeljebb három), nagy kezdőbetűvel. */
+            genres: string[];
+            /** @description A cikk képe (borítóazonosító, mint az albumoknál: `/api/covers/{id}`). */
+            image?: string | null;
+            /** @description group | person | orchestra | choir | character | other */
+            kind?: string | null;
+            /** @description A MusicBrainz-azonosító. */
+            musicbrainzId: string;
+            /** @description A Wikipédia-cikk címe (a forrásmegjelöléshez és a „Tovább” linkhez). */
+            wikipediaUrl?: string | null;
+        };
         /** @description Hány előadó kezdődik egy betűvel (a betű szerinti ugráshoz). */
         ArtistLetter: {
             /** Format: int64 */
@@ -3126,6 +3181,13 @@ export interface components {
              */
             connectEnabled: boolean;
             /**
+             * @description Előadói adatok az internetről: ország, alakulás éve, műfajok a MusicBrainzről, rövid
+             *     leírás és kép a Wikipédiából. Előadónként egyszer; a szerver elküldi az előadó nevét és
+             *     egy-két albumának címét. Alapból ki van kapcsolva.
+             * @default false
+             */
+            onlineArtistInfo: boolean;
+            /**
              * @description Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott
              *     szöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.
              *     Alapból ki van kapcsolva.
@@ -3170,6 +3232,7 @@ export interface components {
             automixSkipAlbums?: boolean | null;
             automixTempoMatch?: boolean | null;
             connectEnabled?: boolean | null;
+            onlineArtistInfo?: boolean | null;
             onlineLyrics?: boolean | null;
             onlineMetadata?: boolean | null;
             /** Format: int32 */
@@ -4116,6 +4179,46 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    artist_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Az előadó azonosítója */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistInfo"];
+                };
+            };
+            /** @description Nincs ilyen előadó (`not_found`) vagy nincs adat (`no_artist_info`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A MusicBrainz vagy a Wikipédia most nem érhető el */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

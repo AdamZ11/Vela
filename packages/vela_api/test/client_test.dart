@@ -125,6 +125,33 @@ void main() {
     );
   });
 
+  test('előadói adatok: a mezők, és null, ha nincs (404 no_artist_info)', () async {
+    final c = VelaClient(_base, httpClient: MockClient((r) async => switch (r.url.path) {
+          '/api/artists/3/info' => _json({
+              'musicbrainzId': 'aaaaaaaa-1111-4111-8111-111111111111',
+              'kind': 'group',
+              'country': 'HU',
+              'beginYear': 1998,
+              'endYear': null,
+              'genres': ['Jazz', 'Ambient'],
+              'description': 'A Kovács Trió magyar dzsesszegyüttes.',
+              'descriptionLang': 'hu',
+              'wikipediaUrl': 'https://hu.wikipedia.org/wiki/Kov%C3%A1cs_Tri%C3%B3',
+              'image': 'img1',
+              'attribution': 'Leírás: Wikipédia (CC BY-SA) · Kép: Wikimedia Commons',
+            }),
+          '/api/artists/4/info' => _json({'error': {'code': 'no_artist_info', 'message': 'Ehhez az előadóhoz nincs online adat.'}}, 404),
+          _ => _json({'error': {'code': 'artist_info_unavailable', 'message': 'A MusicBrainz vagy a Wikipédia most nem érhető el.'}}, 502),
+        }));
+    final info = (await c.artistInfo(3))!;
+    expect((info.kind, info.country, info.beginYear, info.endYear), ('group', 'HU', 1998, null));
+    expect(info.genres, ['Jazz', 'Ambient']);
+    expect((info.description, info.descriptionLang, info.image), ('A Kovács Trió magyar dzsesszegyüttes.', 'hu', 'img1'));
+    expect(info.attribution, 'Leírás: Wikipédia (CC BY-SA) · Kép: Wikimedia Commons');
+    expect(await c.artistInfo(4), isNull);
+    await expectLater(c.artistInfo(5), throwsA(isA<ApiException>().having((e) => e.status, 'status', 502)));
+  });
+
   test('hálózati hiba: status 0', () async {
     final c = VelaClient(_base, httpClient: MockClient((r) async => throw http.ClientException('connection refused')));
     await expectLater(c.health(), throwsA(isA<ApiException>().having((e) => e.isNetwork, 'isNetwork', true)));

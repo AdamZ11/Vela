@@ -113,8 +113,11 @@ void _go(WidgetRef ref, Dest d) {
 
 /// A kártya kerete: felül a kép (rajta a felirat), alatta a tartalom.
 class _Card extends ConsumerWidget {
-  const _Card({required this.cover, required this.kicker, required this.title, required this.children});
+  const _Card({required this.cover, required this.kicker, required this.title, required this.children, this.alignment = Alignment.center});
   final String? cover;
+
+  /// A kép kivágása: a borító középről, a (többnyire álló) Wikipédia-fotó felülről.
+  final Alignment alignment;
   final String kicker;
   final String title;
   final List<Widget> children;
@@ -140,7 +143,7 @@ class _Card extends ConsumerWidget {
             height: 160,
             child: Stack(fit: StackFit.expand, children: [
               if (ref.watch(coverImageProvider((cover, 512))) case final img?)
-                Image(image: img, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF2A2F3A)))
+                Image(image: img, fit: BoxFit.cover, alignment: alignment, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF2A2F3A)))
               else
                 const ColoredBox(color: Color(0xFF2A2F3A)),
               const DecoratedBox(
@@ -196,8 +199,9 @@ Widget _button(BuildContext context, String label, VoidCallback onPressed, {bool
   );
 }
 
-/// Előadókártya a saját zenetárból: kép = az első album borítója (a letöltött kép és leírás
-/// később jön).
+/// Előadókártya: a saját zenetár adatai (albumok, számok, műfaj, évek), és ha a szerveren be van
+/// kapcsolva, az internetről letöltött adatok: a Wikipédia-cikk képe és rövid leírása
+/// forrásmegjelöléssel, ország, alakulás éve. Ha nincsenek, a kép az első album borítója.
 class ArtistHoverCard extends ConsumerWidget {
   const ArtistHoverCard({super.key, required this.artistId, required this.name});
   final int artistId;
@@ -207,18 +211,39 @@ class ArtistHoverCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
     final d = ref.watch(artistDetailProvider(artistId)).value;
+    final info = ref.watch(artistInfoProvider(artistId)).value;
     final albums = d?.albums ?? const <AlbumSummary>[];
-    final cover = d?.artist.cover ?? albums.firstOrNull?.cover;
-    return _Card(cover: cover, kicker: 'Előadó', title: d?.artist.name ?? name, children: [
+    final cover = coverOf(d, info);
+    final genre = info?.genres.firstOrNull ?? albums.map((a) => a.genre).whereType<String>().firstOrNull;
+    final country = info == null ? null : countryName(info);
+    final founded = info == null ? null : _founded(info);
+    // Ha tudjuk az alakulás évét, az albumok évei helyett az látszik.
+    final span = founded == null ? _span(albums) : null;
+    return _Card(
+        cover: cover,
+        alignment: info?.image != null && cover == info?.image ? const Alignment(0, -0.6) : Alignment.center,
+        kicker: 'Előadó',
+        title: d?.artist.name ?? name,
+        children: [
       if (d == null)
         Text('Betöltés…', style: VelaTypography.bodySm.copyWith(color: c.textMuted))
       else ...[
         _facts(context, [
+          if (country != null) _fact(context, country),
+          if (founded != null) _fact(context, founded),
           _fact(context, '${d.artist.albumCount} album'),
           _fact(context, '${d.artist.trackCount} szám'),
-          if (albums.map((a) => a.genre).whereType<String>().firstOrNull case final g?) _fact(context, g),
-          if (_span(albums) case final s?) _fact(context, s),
+          if (genre != null) _fact(context, genre),
+          if (span != null) _fact(context, span),
         ]),
+        if (info?.description case final text?) ...[
+          const SizedBox(height: 10),
+          Text(text, maxLines: 6, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+          if (info!.attribution case final source?) ...[
+            const SizedBox(height: 4),
+            Text(source, style: VelaTypography.caption.copyWith(color: c.textMuted)),
+          ],
+        ],
         if (albums.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('ALBUMOK A ZENETÁRBAN', style: VelaTypography.labelCaps.copyWith(color: c.textMuted)),
@@ -247,6 +272,17 @@ class ArtistHoverCard extends ConsumerWidget {
         }),
       ]),
     ]);
+  }
+
+  /// A kártya képe: a Wikipédia-cikk képe, ha van, különben az előadó (első album) borítója.
+  static String? coverOf(ArtistDetail? d, ArtistInfo? info) => info?.image ?? d?.artist.cover ?? d?.albums.firstOrNull?.cover;
+
+  /// „alakult 1970”, „1998–2015”, személynél „sz. 1990”.
+  static String? _founded(ArtistInfo info) {
+    final (from, to) = (info.beginYear, info.endYear);
+    if (from == null) return null;
+    if (to != null) return '$from–$to';
+    return info.kind == 'person' ? 'sz. $from' : 'alakult $from';
   }
 
   static String? _span(List<AlbumSummary> albums) {
@@ -313,3 +349,22 @@ class AlbumHoverCard extends ConsumerWidget {
     ]);
   }
 }
+
+/// Az ország magyar neve az ISO-kódból; ismeretlen kódnál maga a kód, kód nélkül a terület
+/// (angolul, ahogy a MusicBrainzen van).
+String? countryName(ArtistInfo info) {
+  final code = info.country;
+  if (code == null) return info.area;
+  return _countries[code] ?? code;
+}
+
+const _countries = {
+  'HU': 'Magyarország', 'GB': 'Egyesült Királyság', 'US': 'Egyesült Államok', 'DE': 'Németország', 'FR': 'Franciaország',
+  'IT': 'Olaszország', 'ES': 'Spanyolország', 'PT': 'Portugália', 'NL': 'Hollandia', 'BE': 'Belgium', 'AT': 'Ausztria',
+  'CH': 'Svájc', 'SE': 'Svédország', 'NO': 'Norvégia', 'DK': 'Dánia', 'FI': 'Finnország', 'IS': 'Izland', 'IE': 'Írország',
+  'PL': 'Lengyelország', 'CZ': 'Csehország', 'SK': 'Szlovákia', 'RO': 'Románia', 'RS': 'Szerbia', 'HR': 'Horvátország',
+  'SI': 'Szlovénia', 'UA': 'Ukrajna', 'RU': 'Oroszország', 'GR': 'Görögország', 'TR': 'Törökország', 'IL': 'Izrael',
+  'CA': 'Kanada', 'MX': 'Mexikó', 'BR': 'Brazília', 'AR': 'Argentína', 'CU': 'Kuba', 'JM': 'Jamaica', 'AU': 'Ausztrália',
+  'NZ': 'Új-Zéland', 'JP': 'Japán', 'KR': 'Dél-Korea', 'CN': 'Kína', 'IN': 'India', 'ZA': 'Dél-afrikai Köztársaság',
+  'NG': 'Nigéria', 'ML': 'Mali', 'SN': 'Szenegál', 'EG': 'Egyiptom', 'XW': 'Világ', 'XE': 'Európa',
+};

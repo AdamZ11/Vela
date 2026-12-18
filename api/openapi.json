@@ -795,6 +795,66 @@
         ]
       }
     },
+    "/api/artists/{id}/info": {
+      "get": {
+        "tags": [
+          "Zenetár"
+        ],
+        "summary": "Az előadó adatai az internetről: ország, alakulás éve, műfajok (MusicBrainz), rövid leírás\nés kép (Wikipédia, magyarul, ha van). Ha még nincs letöltve és a beállításokban be van\nkapcsolva (`onlineArtistInfo`), a szerver most tölti le (néhány másodperc), és megjegyzi.\n404 `no_artist_info`, ha nincs adat (nincs találat, vagy ki van kapcsolva).",
+        "operationId": "artist_info",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Az előadó azonosítója",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistInfo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nincs ilyen előadó (`not_found`) vagy nincs adat (`no_artist_info`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "A MusicBrainz vagy a Wikipédia most nem érhető el",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/artists/{id}/similar": {
       "get": {
         "tags": [
@@ -6572,6 +6632,99 @@
           }
         }
       },
+      "ArtistInfo": {
+        "type": "object",
+        "description": "Egy előadó adatai az internetről; ezt adja az API.",
+        "required": [
+          "musicbrainzId",
+          "genres"
+        ],
+        "properties": {
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A terület neve a MusicBrainzen (angolul), ha nincs országkód (pl. `Europe`)."
+          },
+          "attribution": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A forrásmegjelölés, pl. „Leírás: Wikipédia (CC BY-SA)”."
+          },
+          "beginYear": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Az alakulás (személynél a születés) éve."
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ország (ISO 3166-1 kód, pl. `HU`, `GB`)."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "2–3 mondatos leírás a Wikipédiából."
+          },
+          "descriptionLang": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A leírás nyelve: `hu` vagy `en`."
+          },
+          "endYear": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "A feloszlás (halál) éve."
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A leggyakoribb műfajok (legfeljebb három), nagy kezdőbetűvel."
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A cikk képe (borítóazonosító, mint az albumoknál: `/api/covers/{id}`)."
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "group | person | orchestra | choir | character | other"
+          },
+          "musicbrainzId": {
+            "type": "string",
+            "description": "A MusicBrainz-azonosító."
+          },
+          "wikipediaUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A Wikipédia-cikk címe (a forrásmegjelöléshez és a „Tovább” linkhez)."
+          }
+        }
+      },
       "ArtistLetter": {
         "type": "object",
         "description": "Hány előadó kezdődik egy betűvel (a betű szerinti ugráshoz).",
@@ -9713,6 +9866,11 @@
             "description": "Vela Connect: a felhasználó appjai látják és vezérlik egymást, és átadhatják egymásnak a\nlejátszást. Alapból bekapcsolva.",
             "default": true
           },
+          "onlineArtistInfo": {
+            "type": "boolean",
+            "description": "Előadói adatok az internetről: ország, alakulás éve, műfajok a MusicBrainzről, rövid\nleírás és kép a Wikipédiából. Előadónként egyszer; a szerver elküldi az előadó nevét és\negy-két albumának címét. Alapból ki van kapcsolva.",
+            "default": false
+          },
           "onlineLyrics": {
             "type": "boolean",
             "description": "Dalszövegek az LRCLIB-ről (lrclib.net), ha a számhoz nincs `.lrc` fájl vagy beágyazott\nszöveg. Ilyenkor a szerver elküldi a szám címét, előadóját, albumát és hosszát.\nAlapból ki van kapcsolva.",
@@ -9790,6 +9948,12 @@
             ]
           },
           "connectEnabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "onlineArtistInfo": {
             "type": [
               "boolean",
               "null"

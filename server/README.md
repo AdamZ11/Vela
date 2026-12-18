@@ -142,6 +142,18 @@ kérésére kérdez, legfeljebb másodpercenként egyszer (ez a MusicBrainz szab
 MusicBrainz épp foglalt, néhányszor újrapróbálja. A kérésben a keresett cím, előadó és a
 számok száma megy el, a `User-Agent` a Vela neve és a repó címe. Alapból ki van kapcsolva.
 
+Ha az admin bekapcsolja az **előadói adatokat** (Beállítások → Online források), az appok
+előadókártyája (`GET /api/artists/{id}/info`) a [MusicBrainzről](https://musicbrainz.org) kapja
+az előadó országát, alakulási (születési) évét és műfajait, a
+[Wikipédiából](https://www.wikipedia.org) pedig egy 2–3 mondatos leírást (magyarul, ha van
+magyar cikk, különben angolul) és a cikk képét (legfeljebb 1200 px, a borítótárba kerül).
+Forrásmegjelölés: „Leírás: Wikipédia (CC BY-SA)”. Az előadót előbb a zenetár kiadásainak
+MusicBrainz-azonosítójával, aztán egy albumcímmel, végül pontos névegyezéssel keresi; ha nincs
+megbízható találat, nem ír ki semmit, és 90 napig nem keresi újra. Előadónként egyszer kérdez,
+egyszerre egy előadót, a MusicBrainzt legfeljebb másodpercenként egyszer. Kifelé az előadó neve
+és egy-két albumának címe megy, felhasználói adat nem. Alapból ki van kapcsolva; kikapcsolás
+után a már letöltött adatok megmaradnak.
+
 ### A kiadás típusa
 
 Minden album kap egy típust: `album`, `live` (koncertalbum), `ep` vagy `single` (kislemez). Az
@@ -352,6 +364,8 @@ Videoklipek és koncertfelvételek külön mappákból (`VELA_VIDEOS`, vagy az a
 | `VELA_LRCLIB_URL` | `https://lrclib.net` | az LRCLIB címe (csak ha az admin bekapcsolta az online dalszövegeket) |
 | `VELA_MUSICBRAINZ_URL` | `https://musicbrainz.org` | a MusicBrainz címe (csak ha az admin bekapcsolta az online metaadatokat) |
 | `VELA_COVERART_URL` | `https://coverartarchive.org` | a Cover Art Archive címe a borítókhoz |
+| `VELA_WIKIDATA_URL` | `https://www.wikidata.org` | a Wikidata címe (az előadók Wikipédia-cikkeinek kikereséséhez) |
+| `VELA_WIKIPEDIA_URL` | `https://{lang}.wikipedia.org` | a Wikipédia címe az előadói leírásokhoz és képekhez (`{lang}`: `hu` vagy `en`) |
 | `VELA_ANALYZER_TOKEN` | – (az adatmappa `analyzer-token` fájlja) | az elemző tokenje; ha nincs megadva, a szerver első induláskor elkészíti |
 | `VELA_MDNS` | `igen` | hirdesse-e magát a helyi hálózaton (mDNS, `_vela._tcp`); Dockerben csak gazdagép-hálózattal működik |
 | `VELA_UPDATE` | `igen` | keressen-e új szerververziót a GitHubon (a webes admin Frissítés oldala); `ki`: nem |

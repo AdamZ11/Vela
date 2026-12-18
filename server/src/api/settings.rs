@@ -22,6 +22,7 @@ pub async fn get_settings(State(s): State<AppState>) -> ApiResult<Json<Settings>
 pub struct SettingsPatch {
     pub online_lyrics: Option<bool>,
     pub online_metadata: Option<bool>,
+    pub online_artist_info: Option<bool>,
     pub analysis_paused: Option<bool>,
     pub analysis_night_only: Option<bool>,
     pub analysis_during_playback: Option<bool>,
@@ -58,6 +59,7 @@ pub async fn update_settings(State(s): State<AppState>, Json(patch): Json<Settin
         current.analysis_during_playback = v;
     }
     for (value, field) in [
+        (patch.online_artist_info, &mut current.online_artist_info),
         (patch.automix_tempo_match, &mut current.automix_tempo_match),
         (patch.automix_key_match, &mut current.automix_key_match),
         (patch.automix_skip_albums, &mut current.automix_skip_albums),

@@ -133,6 +133,8 @@ async fn run() -> anyhow::Result<()> {
         lrclib_url: config.lrclib_url.clone(),
         musicbrainz_url: config.musicbrainz_url.clone(),
         coverart_url: config.coverart_url.clone(),
+        wikidata_url: config.wikidata_url.clone(),
+        wikipedia_url: config.wikipedia_url.clone(),
         analyzer_token: Some(analyzer_token),
         updater: updater.clone(),
         ffmpeg: config.ffmpeg.clone(),

@@ -246,6 +246,11 @@ impl MusicBrainz {
         Ok(None)
     }
 
+    /// JSON-kérés a MusicBrainzhez (`/ws/2/...`) a rátakorláttal és a gyorsítótárral; `Ok(None)` a 404-re.
+    pub fn get_json(&self, path: &str, params: &[(&str, &str)]) -> Result<Option<String>, String> {
+        self.json(path, params)
+    }
+
     /// JSON-kérés a MusicBrainzhez a rátakorláttal. „Foglalt” válasznál és megszakadt
     /// kapcsolatnál (a MusicBrainz terheléskor bontja) háromszor újrapróbálja. `Ok(None)` a 404-re.
     /// A válaszokat egy óráig megjegyzi.

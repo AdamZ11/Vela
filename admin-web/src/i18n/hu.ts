@@ -370,6 +370,11 @@ export const hu = {
       'A Metaadatok oldalon az „Online egyeztetés” gombra a szerver az album címét, előadóját és a számok számát elküldi a musicbrainz.org-nak, a borítót a coverartarchive.org-ról tölti le.',
     metadataOn: 'Az online metaadatok bekapcsolva.',
     metadataOff: 'Az online metaadatok kikapcsolva.',
+    artistInfo: 'Előadói adatok a MusicBrainzről és a Wikipédiából',
+    artistInfoHelp:
+      'Az appok előadókártyáján rövid leírás, kép, ország és alakulási év. Előadónként egyszer a szerver az előadó nevét és egy-két albumának címét elküldi a musicbrainz.org-nak, a leírást és a képet a wikipedia.org-ról tölti le.',
+    artistInfoOn: 'Az előadói adatok bekapcsolva.',
+    artistInfoOff: 'Az előadói adatok kikapcsolva. A már letöltött adatok megmaradnak.',
     connect: 'Vela Connect',
     connectInfo:
       'Egy felhasználó appjai látják egymást, és vezérlik egymás lejátszását: a telefon távirányító lehet, miközben a zene a nappali PC-jén szól. A zene mindig közvetlenül a szerverről szól azon az eszközön, amelyik játssza.',

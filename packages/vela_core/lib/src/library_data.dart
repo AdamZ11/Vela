@@ -149,6 +149,19 @@ class PagedList<T> extends ChangeNotifier {
 
 final artistDetailProvider = FutureProvider.autoDispose.family<ArtistDetail, int>((ref, id) => load(ref, (api) => api.artist(id)));
 
+/// Az előadó adatai az internetről (Wikipédia-leírás, kép, ország, alakulás éve); `null`, ha
+/// nincs. Hiba esetén is `null`: a kártya ilyenkor a zenetár adataival marad.
+final artistInfoProvider = FutureProvider.autoDispose.family<ArtistInfo?, int>((ref, id) async {
+  try {
+    final info = await ref.watch(apiProvider).artistInfo(id);
+    // A megtalált adat nem változik: a kártya következő megnyitásakor ne kérdezze újra.
+    if (info != null) ref.keepAlive();
+    return info;
+  } on Object {
+    return null;
+  }
+});
+
 /// Egy előadó összes száma, az újabb albumok elöl (az előadó oldalához és a lejátszásához).
 final artistTracksProvider = FutureProvider.autoDispose.family<List<Track>, int>(
   (ref, id) async => (await load(ref, (api) => api.tracks(artistId: id, sort: 'year', limit: 500))).items,
