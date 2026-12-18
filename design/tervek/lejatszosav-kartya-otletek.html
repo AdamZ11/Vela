@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – előadó- és albumkártya a lejátszósávon (ötletek)</title>
+<style>
+:root{--bg:#0A0A0C;--panel:#121216;--b1:rgba(255,255,255,.08);--t1:#F4F4F5;--t2:#A1A1AA;--t3:#71717A;--amber:#F0C46A;--violet:#A78BFA;--hires:#F0C46A;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.5 Inter,'Segoe UI',system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(10,10,12,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--b1);padding:12px 32px;display:flex;gap:24px;align-items:center}
+header b{font-size:15px}header a{color:var(--t2);text-decoration:none;font-size:13px}header a:hover{color:var(--t1)}
+main{max-width:1180px;margin:0 auto;padding:24px 32px 80px}
+h2{font-size:24px;letter-spacing:-.4px;margin:40px 0 6px}h2 .n{color:var(--amber);font:600 14px var(--mono);margin-right:10px}
+p.lead{color:var(--t2);max-width:780px;margin:0 0 18px}
+.stage{position:relative;height:700px;border-radius:18px;border:1px solid var(--b1);overflow:hidden;background:radial-gradient(ellipse 60% 70% at 25% 30%,#2a1238,#0A0A0C 70%)}
+.bar{position:absolute;left:16px;right:16px;bottom:16px;height:84px;border-radius:18px;background:rgba(20,16,22,.82);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(20px);display:flex;align-items:center;padding:0 18px;gap:14px}
+.cv{width:56px;height:56px;border-radius:8px;flex:none}
+.c1{background:radial-gradient(circle at 50% 60%,#F59E0B 0 12%,#DB2777 30%,#4338CA 55%,#9CA3AF 75%)}
+.c2{background:linear-gradient(135deg,#1E1B4B,#7C3AED 55%,#F5906B)}
+.c3{background:linear-gradient(160deg,#0F766E,#134E4A 60%,#042f2e)}
+.ph{background:radial-gradient(circle at 50% 38%,#E5C9A8 0 17%,transparent 18%),radial-gradient(ellipse 40% 34% at 50% 92%,#3F3F46 0 99%,transparent 100%),linear-gradient(160deg,#52525B,#18181B)}
+.meta{line-height:1.35;min-width:0}
+.meta b{display:block;font-size:15px;font-weight:600;white-space:nowrap}
+.meta .sub{color:var(--t2);font-size:13px;white-space:nowrap}
+.lk{cursor:pointer;text-underline-offset:3px;text-decoration-thickness:1px}
+.lk:hover,.lk.on{color:var(--t1);text-decoration:underline}
+.ctl{margin-left:auto;display:flex;gap:20px;align-items:center;color:var(--t2);font-size:20px}
+.ctl .pp{width:40px;height:40px;border-radius:50%;background:var(--t1);color:#0A0A0C;display:grid;place-items:center;font-size:14px}
+.pop{position:absolute;bottom:108px;width:340px;border-radius:16px;background:rgba(24,22,28,.96);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 70px rgba(0,0,0,.65);overflow:hidden;opacity:0;transform:translateY(6px);transition:opacity .18s,transform .18s;pointer-events:none}
+.pop.show{opacity:1;transform:none}
+.pop .img{height:160px;position:relative}
+.pop .img .cap{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 12px;background:linear-gradient(transparent,rgba(0,0,0,.85))}
+.pop .img .cap .k{font:600 10.5px var(--mono);letter-spacing:1.2px;color:#D4D4D8;text-transform:uppercase}
+.pop .img .cap b{display:block;font-size:22px;letter-spacing:-.4px}
+.pop .bd{padding:12px 16px 14px}
+.pop .facts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pop .facts span{font-size:12px;color:var(--t2);background:rgba(255,255,255,.06);border-radius:999px;padding:2px 9px}
+.pop p{margin:0 0 10px;color:#D4D4D8;font-size:13px;line-height:1.5}
+.pop .src{color:var(--t3);font-size:11px}
+.pop .row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.btn{font-size:12.5px;font-weight:600;border-radius:999px;padding:6px 12px;background:var(--t1);color:#0A0A0C}
+.btn.g{background:none;color:var(--t1);border:1px solid rgba(255,255,255,.18)}
+.q{font:600 11px var(--mono);color:var(--amber);border:1px solid rgba(240,196,106,.35);border-radius:6px;padding:1px 6px}
+.mini{display:flex;gap:8px;margin-top:4px}.mini div{width:58px;height:58px;border-radius:6px}
+.trk{display:flex;justify-content:space-between;font-size:12.5px;color:var(--t2);padding:3px 0}.trk b{color:var(--t1);font-weight:500}
+.hint{color:var(--t3);font-size:12px;margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.card{background:var(--panel);border:1px solid var(--b1);border-radius:18px;padding:22px}
+.card h4{margin:0 0 6px;font-size:15px}.card ul{margin:0;padding-left:18px;color:var(--t2);font-size:13px}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.pick{background:var(--panel);border:1px solid var(--b1);border-radius:14px;padding:16px;color:var(--t1);text-align:left;cursor:pointer;font:inherit}
+.pick.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+.pick .let{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:rgba(240,196,106,.15);color:var(--amber);font:700 12px var(--mono);margin-right:8px}
+.pick .w{display:block;color:var(--t2);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><b>Vela · kártya a lejátszósávon</b><a href="#elo">1 · Kipróbálás</a><a href="#adat">2 · Honnan az adat</a><a href="#valasztas">Választás</a></header>
+<main>
+
+<section id="elo">
+<h2><span class="n">1</span>Rámutatva aláhúzás és kártya</h2>
+<p class="lead">A lejátszósáv bal oldalán a cím alatt az <b>előadó · album</b> sor (az album új). Ha az egér az előadóra vagy az albumra ér, a név aláhúzódik, és kb. 0,4 mp múlva fölötte megjelenik egy kártya, amíg ott van az egér (a kártyára is át lehet vinni, és onnan kattintani). Kattintásra a név az előadó vagy az album oldalára visz. A cím nem kap kártyát, csak a mostani működés marad. <b>Vidd az egeret a sávban az előadóra vagy az albumra.</b></p>
+<div class="stage">
+  <div class="pop" id="pa" style="left:100px">
+    <div class="img ph"><div class="cap"><div class="k">Előadó</div><b>Lidia Mare</b></div></div>
+    <div class="bd">
+      <div class="facts"><span>3 album</span><span>31 szám</span><span>2 videó</span><span>dream pop</span><span>2014–</span></div>
+      <p>Portugál–magyar énekesnő és dalszerző; lebegő, tengerparti hangulatú dream pop lemezek, élő koncertfelvételek.</p>
+      <div class="src">Leírás: Wikipédia (CC BY-SA)</div>
+      <div class="lbl" style="font:600 10.5px var(--mono);letter-spacing:1px;color:var(--t3);margin-top:12px">ALBUMOK A ZENETÁRBAN</div>
+      <div class="mini"><div class="c1"></div><div class="c2"></div><div class="c3"></div></div>
+      <div class="row"><span class="btn">Ugrás az előadóhoz</span><span class="btn g">Rádió</span></div>
+    </div>
+  </div>
+  <div class="pop" id="pb" style="left:190px">
+    <div class="img c1"><div class="cap"><div class="k">Album · 2021</div><b>Fekete tenger</b></div></div>
+    <div class="bd">
+      <div class="facts"><span>Lidia Mare</span><span>10 szám</span><span>42 perc</span><span class="q" style="background:none">FLAC 24/96</span></div>
+      <div class="trk"><span><b>3.</b> Partvonal</span><span>4:12</span></div>
+      <div class="trk"><span style="color:var(--amber)"><b style="color:var(--amber)">4.</b> Sós szél · most szól</span><span>3:48</span></div>
+      <div class="trk"><span><b>5.</b> Apály</span><span>6:01</span></div>
+      <div class="src" style="margin-top:6px">Kiadó: Partvonal Records · 2021. március</div>
+      <div class="row"><span class="btn">Album megnyitása</span><span class="btn g">Keverve</span></div>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="cv c1"></div>
+    <div class="meta"><b>Sós szél</b><div class="sub"><span class="lk" data-p="pa">Lidia Mare</span> · <span class="lk" data-p="pb">Fekete tenger</span></div></div>
+    <div class="ctl"><span>⤨</span><span>⏮</span><span class="pp">❚❚</span><span>⏭</span><span>↻</span></div>
+  </div>
+</div>
+<div class="hint">A kártya a sáv fölé nyílik, a név fölé igazítva; kicsi ablakban az ablak széléhez tolódik. A Most szól nézetben a cím alatti előadó és album ugyanígy működik.</div>
+</section>
+
+<section id="adat">
+<h2><span class="n">2</span>Honnan jön az előadó leírása és képe?</h2>
+<p class="lead">A zenetárban csak az van, ami a fájlokban: név, albumok, számok, borítók. Előadóképet és rövid leírást csak az internetről lehet szerezni. Ezt a szerver tenné meg egyszer előadónként, és eltárolná, így az app gyorsan kapja és nem a te gépedről megy ki a kérés.</p>
+<div class="grid">
+  <div class="card"><h4>A · Csak a saját zenetár</h4><ul>
+    <li>Nincs internet, nincs leírás.</li>
+    <li>Az előadó „képe” az első albumának borítója.</li>
+    <li>A kártyán: albumok, számok, videók száma, műfaj, évek, az albumok borítói.</li>
+  </ul></div>
+  <div class="card"><h4>B · A szerver letölti (Wikipédia + MusicBrainz)</h4><ul>
+    <li>MusicBrainz (szabad zenei adatbázis): ország, alakulás éve, műfajok, a pontos előadó.</li>
+    <li>Wikipédia: 2–3 mondatos leírás (magyarul, ha van, különben angolul) és a cikk képe, forrásmegjelöléssel (CC BY-SA).</li>
+    <li>Ha nincs találat: úgy, mint A-ban. A beállításokban kikapcsolható.</li>
+  </ul></div>
+</div>
+</section>
+
+<section id="valasztas">
+<h2><span class="n">3</span>Választás</h2>
+<p class="lead">Az aláhúzás, a kártya és az album a sávban mindegyikkel jön; csak az előadó adatainak forrása más.</p>
+<div class="picks">
+  <button class="pick" data-v="A"><span class="let">A</span><b>Csak a saját zenetár</b><span class="w">Kép: az első album borítója, leírás nincs.</span></button>
+  <button class="pick" data-v="B"><span class="let">B</span><b>Szerver letölti</b><span class="w">Wikipédia-kép és leírás, MusicBrainz-adatok; kikapcsolható.</span></button>
+  <button class="pick" data-v="C"><span class="let">C</span><b>Most A, később B</b><span class="w">Előbb a kártya saját adatokkal, a letöltés külön lépésben.</span></button>
+</div>
+<div class="hint">Válassz egyet, és írd meg a chatben is.</div>
+</section>
+</main>
+<script>
+let timer;
+document.querySelectorAll('.lk').forEach(el => {
+  const pop = document.getElementById(el.dataset.p);
+  const show = () => { clearTimeout(timer); el.classList.add('on'); timer = setTimeout(() => pop.classList.add('show'), 400); };
+  const hide = () => { clearTimeout(timer); timer = setTimeout(() => { el.classList.remove('on'); pop.classList.remove('show'); }, 150); };
+  el.addEventListener('mouseenter', () => { document.querySelectorAll('.pop').forEach(p => p !== pop && p.classList.remove('show')); document.querySelectorAll('.lk').forEach(l => l !== el && l.classList.remove('on')); show(); });
+  el.addEventListener('mouseleave', hide);
+  pop.addEventListener('mouseenter', () => { clearTimeout(timer); pop.style.pointerEvents = 'auto'; });
+  pop.addEventListener('mouseleave', () => { pop.style.pointerEvents = ''; hide(); });
+});
+const picks = document.querySelectorAll('.pick');
+const saved = localStorage.getItem('vela-kartya-pick');
+picks.forEach(p => { if (p.dataset.v === saved) p.classList.add('on'); p.onclick = () => { picks.forEach(q => q.classList.remove('on')); p.classList.add('on'); localStorage.setItem('vela-kartya-pick', p.dataset.v); }; });
+</script>
+</body>
+</html>

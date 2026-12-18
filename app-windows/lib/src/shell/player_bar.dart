@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:vela_api/vela_api.dart' show AlbumVersion, Video, VideoChapter;
+import 'package:vela_api/vela_api.dart' show AlbumVersion, Track, Video, VideoChapter;
 import 'package:vela_core/vela_core.dart';
 import 'package:vela_engine/vela_engine.dart';
 import 'package:vela_ui/vela_ui.dart';
@@ -12,6 +12,7 @@ import '../lyrics/lyrics_page.dart';
 import '../now_playing/signal_popup.dart';
 import 'automix_pill.dart';
 import 'connect_pill.dart';
+import 'hover_card.dart';
 import 'nav.dart';
 import 'output_picker.dart';
 import 'queue_panel.dart';
@@ -125,7 +126,9 @@ class _Playing extends ConsumerWidget {
                         Flexible(child: Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary))),
                         if (view.explicit) ...[const SizedBox(width: VelaSpace.s2), const ExplicitMark(size: 14)],
                       ]),
-                      if (view.artist != null)
+                      if (track != null)
+                        _ArtistAlbum(track: track)
+                      else if (view.artist != null)
                         Text(view.artist!, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textSecondary)),
                     ],
                   ),
@@ -254,6 +257,44 @@ class _Playing extends ConsumerWidget {
 
 /// A lejátszósáv formátumcímkéje kattintható: a most szóló szám verziói (összevont albumnál),
 /// és választásra ugyanonnan folytatódik a másik verzióból.
+/// „Előadó · album” a cím alatt: rámutatva aláhúzás és kártya, kattintásra az oldaluk.
+class _ArtistAlbum extends ConsumerWidget {
+  const _ArtistAlbum({required this.track});
+  final Track track;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final style = VelaTypography.meta.copyWith(color: c.textSecondary);
+    final artist = track.shownArtist;
+    final artistId = track.artistId;
+    void go(Dest d) {
+      ref.read(nowPlayingOpenProvider.notifier).close();
+      ref.read(navProvider.notifier).go(d);
+    }
+
+    return Row(children: [
+      if (artist.isNotEmpty)
+        Flexible(
+          child: artistId == null
+              ? Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)
+              : HoverLink(text: artist, style: style, card: () => ArtistHoverCard(artistId: artistId, name: artist), onTap: () => go(ArtistDest(artistId))),
+        ),
+      if (track.albumTitle.isNotEmpty) ...[
+        if (artist.isNotEmpty) Text(' · ', style: style),
+        Flexible(
+          child: HoverLink(
+            text: track.albumTitle,
+            style: style,
+            card: () => AlbumHoverCard(albumId: track.albumId, title: track.albumTitle, currentTrackId: track.id),
+            onTap: () => go(AlbumDest(track.albumId)),
+          ),
+        ),
+      ],
+    ]);
+  }
+}
+
 class VersionChip extends ConsumerStatefulWidget {
   const VersionChip({super.key, required this.child});
   final Widget child;

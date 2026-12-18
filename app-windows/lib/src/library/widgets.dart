@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_api/vela_api.dart';
@@ -250,6 +252,21 @@ final playingTrackIdProvider = Provider<(int?, bool)>((ref) {
 
 /// Egy dal sora (R4): sorszám (vagy borító), cím és előadó, album, formátum, idő.
 /// Dupla kattintásra lejátszás innen.
+/// A sorszám oszlopa (nagyobb szám, a helyén a lejátszás gomb).
+const _numberWidth = 44.0;
+
+/// A kijelölt számsor (egyszerre egy): kattintásra kijelöl, másikra kattintva az lesz kijelölve.
+final selectedRowProvider = NotifierProvider<SelectedRow, Object?>(SelectedRow.new);
+
+class SelectedRow extends Notifier<Object?> {
+  @override
+  Object? build() => null;
+  void select(Object row) => state = row;
+  void clear([Object? row]) {
+    if (row == null || state == row) state = null;
+  }
+}
+
 class TrackRow extends ConsumerStatefulWidget {
   const TrackRow({
     super.key,
@@ -288,6 +305,34 @@ class TrackRow extends ConsumerStatefulWidget {
 
 class _TrackRowState extends ConsumerState<TrackRow> {
   bool _hover = false;
+  final _focus = FocusNode(debugLabel: 'számsor');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Billentyűk a kijelölt soron: Enter lejátszás, Q a sorhoz, L kedvenc, I fájlinformáció, Esc vissza.
+  KeyEventResult _key(FocusNode _, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    final t = widget.track;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.escape) {
+      ref.read(selectedRowProvider.notifier).clear(this);
+    } else if (k == LogicalKeyboardKey.enter) {
+      widget.onPlay();
+    } else if (k == LogicalKeyboardKey.keyQ) {
+      ref.read(playerProvider.notifier).appendTracks([t]);
+    } else if (k == LogicalKeyboardKey.keyL) {
+      unawaited(ref.read(favoritesProvider.notifier).toggleTrack(t.id).catchError((Object _) {}));
+    } else if (k == LogicalKeyboardKey.keyI) {
+      unawaited(showTrackInfo(context, t));
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +361,22 @@ class _TrackRowState extends ConsumerState<TrackRow> {
 
   Widget _row(BuildContext context, Track t, bool current, bool playing, Color titleColor) {
     final c = context.vela;
-    return ContextMenuArea(
+    final selected = ref.watch(selectedRowProvider) == this;
+    return TapRegion(
+      // Máshová kattintva a kijelölés eltűnik (a jobb klikkes menüben tett kattintás nem számít).
+      onTapOutside: (_) {
+        if (!selected || openContextMenus.value > 0) return;
+        ref.read(selectedRowProvider.notifier).clear(this);
+      },
+      child: Focus(
+      focusNode: _focus,
+      onKeyEvent: selected ? _key : null,
+      child: Listener(
+      onPointerDown: (_) {
+        ref.read(selectedRowProvider.notifier).select(this);
+        _focus.requestFocus();
+      },
+      child: ContextMenuArea(
       target: widget.menu ?? () => MenuTarget.track(t, play: widget.onPlay),
       child: MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -333,20 +393,32 @@ class _TrackRowState extends ConsumerState<TrackRow> {
             height: 56,
             padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s3),
             decoration: BoxDecoration(
-              color: current ? const Color(0x1FFFFFFF) : (_hover ? const Color(0x0FFFFFFF) : Colors.transparent),
+              color: selected
+                  ? c.brandAmber.withValues(alpha: _hover ? 0.16 : 0.12)
+                  : current
+                      ? const Color(0x1FFFFFFF)
+                      : (_hover ? const Color(0x0FFFFFFF) : Colors.transparent),
+              border: Border.all(color: selected ? c.brandAmber.withValues(alpha: 0.35) : Colors.transparent),
               borderRadius: BorderRadius.circular(VelaRadius.control),
             ),
             child: Row(
               children: [
                 ?widget.leading,
                 SizedBox(
-                  width: 36,
-                  // Borítós sorban a lejátszás gomb a borítón jelenik meg; borító nélkül itt.
-                  child: _hover && !current && !widget.showCover
-                      ? GestureDetector(onTap: widget.onPlay, child: VelaSvgIcon(VelaIcons.play, size: 14, color: c.textPrimary))
-                      : current
-                          ? Align(alignment: Alignment.centerLeft, child: PlayingBars(playing: playing))
-                          : Text('${widget.number}', style: VelaTypography.mono.copyWith(color: c.textMuted)),
+                  width: _numberWidth,
+                  // Borítós sorban a lejátszás gomb a borítón jelenik meg; borító nélkül pontosan a
+                  // sorszám helyén.
+                  child: Center(
+                    child: _hover && !current && !widget.showCover
+                        ? GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: widget.onPlay,
+                            child: SizedBox.square(dimension: 32, child: Center(child: VelaSvgIcon(VelaIcons.play, size: 22, color: c.textPrimary))),
+                          )
+                        : current
+                            ? PlayingBars(playing: playing)
+                            : Text('${widget.number}', style: VelaTypography.mono.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                  ),
                 ),
                 if (widget.showCover) ...[
                   _CoverPlay(
@@ -396,6 +468,9 @@ class _TrackRowState extends ConsumerState<TrackRow> {
         ),
       ),
       ),
+    ),
+    ),
+    ),
     );
   }
 }
@@ -513,7 +588,7 @@ class TrackHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(VelaSpace.s3, VelaSpace.s2, VelaSpace.s3, VelaSpace.s2),
       child: Row(children: [
         if (leading > 0) SizedBox(width: leading),
-        SizedBox(width: 36, child: label('#', null)),
+        SizedBox(width: _numberWidth, child: Center(child: label('#', null))),
         if (showCover) const SizedBox(width: 52),
         Expanded(flex: 5, child: Align(alignment: Alignment.centerLeft, child: label('Cím', TrackColumn.title))),
         if (middle != null) Expanded(flex: 4, child: Align(alignment: Alignment.centerLeft, child: label(middle!, middleColumn))),

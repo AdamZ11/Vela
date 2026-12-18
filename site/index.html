@@ -70,38 +70,10 @@
     </ul>
   </div>
 
-  <!-- A lejátszó látványterve (kitalált előadó és album) -->
-  <div class="nyito-kep reveal" aria-label="A Vela lejátszója">
-    <div class="borito-feny" aria-hidden="true"></div>
-    <div class="lejatszo" id="lejatszo">
-      <div class="lejatszo-borito">
-        <img src="assets/boritok/esti-1000.png" alt="" width="280" height="280">
-        <span class="lemez" aria-hidden="true"></span>
-      </div>
-      <div class="lejatszo-adat">
-        <div class="lejatszo-cim">
-          <div>
-            <p class="dal">Só és szél</p>
-            <p class="eloado">Lidia Mare · Fekete tenger</p>
-          </div>
-          <span class="minoseg">24 / 96</span>
-        </div>
-        <div class="hullam" id="hullam" aria-hidden="true"></div>
-        <div class="ido"><span id="ido-most">1:42</span><span>4:18</span></div>
-        <div class="vezerlok" aria-hidden="true">
-          <span class="v-kicsi">⤨</span>
-          <span class="v-ugras">⏮</span>
-          <span class="v-lejatszas"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></span>
-          <span class="v-ugras">⏭</span>
-          <span class="v-kicsi">↻</span>
-        </div>
-        <div class="bitperfect">
-          <span class="pont"></span>
-          <span>Bit-perfect</span>
-          <span class="halvany">FLAC 24/96 → WASAPI kizárólagos → USB DAC</span>
-        </div>
-      </div>
-    </div>
+  <!-- A: Spektrum – élő hangkép a háttérben, alul valódi lemezek a pontos formátumukkal -->
+  <canvas class="spektrum-hatter" id="nyito-spektrum" aria-hidden="true"></canvas>
+  <div class="futoszalag" aria-label="Lemezek, ahogy a Vela szólaltatja meg őket">
+    <div class="futoszalag-sav" id="futoszalag"></div>
   </div>
 
   <a class="gorgess" href="#jelut" aria-label="Tovább">
