@@ -16,7 +16,11 @@ class VelaSeekBar extends StatefulWidget {
     this.highlight,
     this.highlightStrong = false,
     this.peaks,
+    this.timesBeside = false,
   });
+
+  /// Az idők a sáv két oldalán (a Most szól W5 terve szerint), nem alatta.
+  final bool timesBeside;
 
   final Duration position;
 
@@ -67,11 +71,7 @@ class _VelaSeekBarState extends State<VelaSeekBar> {
     final c = context.vela;
     final shown = _drag != null && widget.duration != null ? widget.duration! * _drag! : widget.position;
     final active = _enabled && (_hover || _drag != null);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        LayoutBuilder(
+    final bar = LayoutBuilder(
           builder: (context, box) => MouseRegion(
             cursor: _enabled ? SystemMouseCursors.click : MouseCursor.defer,
             onEnter: (_) => setState(() => _hover = true),
@@ -112,18 +112,26 @@ class _VelaSeekBarState extends State<VelaSeekBar> {
               ),
             ),
           ),
-        ),
+        );
+    final style = VelaTypography.mono.copyWith(color: c.textSecondary);
+    final now = Text(widget.timeLabel(shown), style: style);
+    final total = Text(widget.duration == null ? '–:––' : widget.timeLabel(widget.duration!), style: style);
+    if (widget.timesBeside) {
+      return Row(children: [
+        SizedBox(width: 52, child: Align(alignment: Alignment.centerRight, child: now)),
+        const SizedBox(width: 12),
+        Expanded(child: bar),
+        const SizedBox(width: 12),
+        SizedBox(width: 52, child: total),
+      ]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        bar,
         const SizedBox(height: 4),
-        DefaultTextStyle(
-          style: VelaTypography.mono.copyWith(color: c.textSecondary),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(widget.timeLabel(shown)),
-              Text(widget.duration == null ? '–:––' : widget.timeLabel(widget.duration!)),
-            ],
-          ),
-        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [now, total]),
       ],
     );
   }

@@ -212,7 +212,13 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
     Widget item(VelaIcons i, String label, VoidCallback onPressed, {SingleActivator? key}) =>
         MenuItemButton(style: style, leadingIcon: icon(i), shortcut: key, onPressed: onPressed, child: Text(label));
     const divider = Divider(height: 11, thickness: 1, indent: 4, endIndent: 4, color: Color(0x14FFFFFF));
+    final poster = switch (target) {
+      MenuTarget(track: final t?) => _Poster(cover: t.cover, title: t.title, subtitle: [t.shownArtist, if (t.albumTitle.isNotEmpty) t.albumTitle].join(' · ')),
+      MenuTarget(album: final a?) => _Poster(cover: a.cover, title: a.title, subtitle: [a.artist.name, if (a.year != null) '${a.year}'].join(' · ')),
+      _ => null,
+    };
     return [
+      ?poster,
       item(VelaIcons.play, 'Lejátszás', () => _play(target), key: const SingleActivator(LogicalKeyboardKey.enter)),
       item(VelaIcons.queue, 'Lejátszás következőként', () => _playNext(target)),
       item(VelaIcons.list, 'Hozzáadás a sorhoz', () => _queue(target), key: const SingleActivator(LogicalKeyboardKey.keyQ)),
@@ -276,11 +282,19 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
 
   @override
   Widget build(BuildContext context) {
+    final t = _target;
+    final withPoster = t != null && (t.track != null || t.album != null);
     return CallbackShortcuts(
-      bindings: _target == null ? const {} : _keys(_target!),
+      bindings: t == null ? const {} : _keys(t),
       child: MenuAnchor(
         controller: _controller,
-        style: velaMenuStyle(context),
+        // Poszteres menü: rögzített szélesség, a borító pontosan kitölti (A · cím a borítón).
+        style: withPoster
+            ? velaMenuStyle(context).copyWith(
+                minimumSize: const WidgetStatePropertyAll(Size(_menuWidth, 0)),
+                maximumSize: const WidgetStatePropertyAll(Size(_menuWidth, double.infinity)),
+              )
+            : velaMenuStyle(context),
         consumeOutsideTap: true,
         onOpen: () => openContextMenus.value++,
         onClose: () {
@@ -292,6 +306,48 @@ class ContextMenuAreaState extends ConsumerState<ContextMenuArea> {
           behavior: HitTestBehavior.translucent,
           onSecondaryTapUp: (d) => open(d.localPosition),
           child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+const _menuWidth = 300.0;
+
+/// A menü tetején a borító a menü szélességében, alján a cím és az előadó.
+class _Poster extends ConsumerWidget {
+  const _Poster({required this.cover, required this.title, required this.subtitle});
+  final String? cover;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const size = _menuWidth - 12;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox.square(
+          dimension: size,
+          child: Stack(fit: StackFit.expand, children: [
+            CoverBox(image: ref.watch(coverImageProvider((cover, 512))), size: size, radius: 0),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xD9000000)], stops: [0.55, 1]),
+              ),
+            ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 10,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
+                if (subtitle.isNotEmpty)
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(fontSize: 12, color: const Color(0xFFD4D4D8))),
+              ]),
+            ),
+          ]),
         ),
       ),
     );

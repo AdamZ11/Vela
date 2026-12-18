@@ -76,42 +76,52 @@
     requestAnimationFrame(hurok);
   }
 
-  // ---------- lejátszó: hullámforma, idő, döntés ----------
-  const hullam = document.getElementById('hullam');
-  const savok = 64;
-  let mag = 7;
-  const veletlen = () => { mag = (mag * 9301 + 49297) % 233280; return mag / 233280; };
-  for (let i = 0; i < savok; i++) {
-    const u = i / savok;
-    const burkolo = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, u * 1.15));
-    const h = Math.max(8, (0.3 + veletlen() * 0.7) * burkolo * 100);
-    const s = document.createElement('i');
-    s.style.height = `${h}%`;
-    s.style.backgroundPosition = `${(i / savok) * 100}% 0`;
-    hullam.appendChild(s);
+  // ---------- nyitókép: futószalag valódi lemezekkel (csak név és formátum, borító nem) ----------
+  const LEMEZEK = [
+    ['Muse', 'The Resistance', 'FLAC 24/96'],
+    ['Pink Floyd', 'The Dark Side of the Moon', 'DSD64', 'dsd'],
+    ['Miles Davis', 'Kind of Blue', 'FLAC 24/192'],
+    ['Daft Punk', 'Random Access Memories', 'FLAC 24/88,2'],
+    ['Radiohead', 'OK Computer', 'FLAC 16/44,1'],
+    ['Fleetwood Mac', 'Rumours', 'FLAC 24/192'],
+    ['Massive Attack', 'Mezzanine', 'FLAC 24/96'],
+    ['Muse', 'Simulation Theory', 'FLAC 24/48'],
+  ];
+  const szalag = document.getElementById('futoszalag');
+  if (szalag) {
+    const egy = LEMEZEK.map(([e, a, f, t]) => `<span><b>${e}</b> – ${a}<em class="${t || ''}">${f}</em></span>`).join('');
+    szalag.innerHTML = egy + egy;
   }
-  const savElemek = [...hullam.children];
-  const ido = document.getElementById('ido-most');
-  const hossz = 258; // 4:18
-  let pozicio = 102;
-  const frissit = () => {
-    const resz = pozicio / hossz;
-    savElemek.forEach((s, i) => s.classList.toggle('elhangzott', i / savok < resz));
-    ido.textContent = `${Math.floor(pozicio / 60)}:${String(Math.floor(pozicio % 60)).padStart(2, '0')}`;
-  };
-  frissit();
-  if (!nyugodt) setInterval(() => { pozicio = pozicio >= hossz ? 0 : pozicio + 1; frissit(); }, 1000);
 
-  const lejatszo = document.getElementById('lejatszo');
-  if (!nyugodt && matchMedia('(pointer: fine)').matches) {
-    const kep = lejatszo.parentElement;
-    kep.addEventListener('pointermove', (e) => {
-      const r = kep.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5;
-      const y = (e.clientY - r.top) / r.height - 0.5;
-      lejatszo.style.transform = `perspective(1000px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg)`;
-    });
-    kep.addEventListener('pointerleave', () => { lejatszo.style.transform = ''; });
+  // ---------- nyitókép: élő spektrum a háttérben ----------
+  const spVaszon = document.getElementById('nyito-spektrum');
+  if (spVaszon) {
+    const spCx = spVaszon.getContext('2d');
+    const spRajzol = (t) => {
+      const dpr = Math.min(2, devicePixelRatio || 1);
+      const w = spVaszon.width = Math.round(spVaszon.clientWidth * dpr);
+      const h = spVaszon.height = Math.round(spVaszon.clientHeight * dpr);
+      const n = Math.max(48, Math.round(spVaszon.clientWidth / 14));
+      const bw = w / n;
+      const g = spCx.createLinearGradient(0, 0, w, 0);
+      [['#F0C46A', 0], ['#F5906B', .35], ['#EC6F9B', .7], ['#A78BFA', 1]].forEach(([c, o]) => g.addColorStop(o, c));
+      spCx.fillStyle = g;
+      for (let i = 0; i < n; i++) {
+        const x = i / n;
+        const v = .28 + .34 * Math.sin(x * 9 + t / 900) * Math.sin(x * 3.3 - t / 1400) + .22 * Math.sin(x * 23 + t / 500);
+        const bh = Math.max(.03, Math.abs(v)) * h * (1 - x * .3);
+        spCx.fillRect(i * bw + 1, h - bh, Math.max(1, bw - 3 * dpr), bh);
+      }
+    };
+    let spLatszik = true;
+    new IntersectionObserver(([e]) => {
+      const spElotte = spLatszik;
+      spLatszik = e.isIntersecting;
+      if (spLatszik && !spElotte && !nyugodt) requestAnimationFrame(spHurok);
+    }).observe(spVaszon);
+    const spHurok = (t) => { spRajzol(t); if (spLatszik && !nyugodt) requestAnimationFrame(spHurok); };
+    requestAnimationFrame(spHurok);
+    addEventListener('resize', () => nyugodt && spRajzol(0));
   }
 
   // ---------- kártyák: a kurzort követő fény ----------

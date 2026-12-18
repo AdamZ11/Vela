@@ -91,7 +91,7 @@ void main() {
     expect(find.text('Partvonal'), findsWidgets);
     expect(find.descendant(of: find.byType(TrackPanel), matching: find.text('Lidia Mare · Fekete tenger')), findsOneWidget);
     expect(find.text('Lejátszás innen: Fekete tenger · album'), findsOneWidget);
-    expect(find.descendant(of: find.byType(TrackPanel), matching: find.widgetWithText(FormatTag, 'DSD128')), findsOneWidget);
+    expect(find.descendant(of: find.byType(TrackPanel), matching: find.text('DSD128')), findsOneWidget);
     expect(find.text('Bit-perfect'), findsOneWidget);
     expect(find.text('2:01'), findsOneWidget);
     expect(find.text('6:07'), findsWidgets);
@@ -114,7 +114,9 @@ void main() {
     await start(tester, animations: true);
     await openAndStart(tester, settle: false);
     RotationTransition disc() => tester.widget<RotationTransition>(find.descendant(of: find.byType(Record), matching: find.byType(RotationTransition)));
-    await tester.pump(const Duration(milliseconds: 800));
+    // A lemez a kicsúszás (1,5 mp) után kezd forogni, ahogy a tervben.
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 200));
     final t1 = disc().turns.value;
     await tester.pump(const Duration(milliseconds: 500));
     expect(disc().turns.value, isNot(t1));

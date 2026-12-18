@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – számlista és jobb klikkes menü (ötletek)</title>
+<style>
+:root{--bg:#0A0A0C;--panel:#121216;--pop:#18181E;--b1:rgba(255,255,255,.08);--t1:#F4F4F5;--t2:#A1A1AA;--t3:#71717A;--amber:#F0C46A;--violet:#A78BFA;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.5 Inter,'Segoe UI',system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(10,10,12,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--b1);padding:12px 32px;display:flex;gap:24px;align-items:center}
+header b{font-size:15px}header a{color:var(--t2);text-decoration:none;font-size:13px}header a:hover{color:var(--t1)}
+main{max-width:1180px;margin:0 auto;padding:24px 32px 80px}
+h2{font-size:24px;letter-spacing:-.4px;margin:40px 0 6px}h2 .n{color:var(--amber);font:600 14px var(--mono);margin-right:10px}
+p.lead{color:var(--t2);max-width:760px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.card{background:var(--panel);border:1px solid var(--b1);border-radius:18px;padding:22px;position:relative}
+.card h4{margin:0 0 4px;font-size:15px}.card .w{color:var(--t2);font-size:13px;margin-bottom:16px}
+.tag{display:inline-block;font:600 11px var(--mono);color:var(--amber);border:1px solid rgba(240,196,106,.35);border-radius:6px;padding:1px 6px}
+/* menü */
+.menu{width:260px;background:rgba(24,24,30,.95);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:6px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.menu .it{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:#E4E4E7;font-size:13.5px}
+.menu .it:hover{background:rgba(255,255,255,.08)}.menu .it .k{margin-left:auto;color:var(--t3);font:500 11px var(--mono)}
+.menu .sep{height:1px;background:var(--b1);margin:5px 4px}
+.ic{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--t2)}
+.poster{width:248px;height:248px;border-radius:10px;position:relative;overflow:hidden;margin-bottom:6px}
+.poster .cap{position:absolute;left:0;right:0;bottom:0;padding:40px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.85))}
+.poster .cap b{display:block;font-size:15px}.poster .cap span{color:#D4D4D8;font-size:12px}
+.under{padding:2px 8px 8px}.under b{display:block;font-size:14px}.under span{color:var(--t2);font-size:12px}
+.cov1{background:radial-gradient(circle at 35% 40%,#F0C46A,#B4531F 40%,#3a1407 75%)}
+.cov2{background:linear-gradient(135deg,#1E1B4B,#7C3AED 55%,#F5906B)}
+/* számlista */
+.list{background:rgba(255,255,255,.02);border:1px solid var(--b1);border-radius:14px;padding:6px}
+.row{display:flex;align-items:center;height:56px;padding:0 12px;border-radius:10px;gap:12px;cursor:pointer;user-select:none}
+.row:hover{background:rgba(255,255,255,.06)}
+.row.sel{background:rgba(240,196,106,.12);box-shadow:inset 0 0 0 1px rgba(240,196,106,.35)}
+.row.sel:hover{background:rgba(240,196,106,.16)}
+.num{width:36px;display:grid;place-items:center;position:relative;height:36px}
+.num .d{font:500 13px var(--mono);color:var(--t3)}
+.num .p{position:absolute;inset:0;display:grid;place-items:center;opacity:0}
+.row:hover .num .d{opacity:0}.row:hover .num .p{opacity:1}
+.big .num{width:44px}.big .num .d{font:600 16px var(--mono);color:var(--t2)}
+.big .num .p svg{width:22px;height:22px}
+.p svg{width:14px;height:14px;fill:var(--t1);stroke:none}
+.ttl{flex:1;min-width:0;line-height:1.3}.ttl b{display:block;font-weight:600}.ttl span{color:var(--t2);font-size:12.5px}
+.q{font:600 11px var(--mono);color:var(--amber);border:1px solid rgba(240,196,106,.35);border-radius:6px;padding:1px 6px}
+.dur{width:48px;text-align:right;font:500 12.5px var(--mono);color:var(--t2)}
+.old .num{justify-items:start}.old .num .p{justify-items:start}
+.hint{color:var(--t3);font-size:12px;margin-top:10px}
+.lbl{font:600 11px var(--mono);letter-spacing:1px;color:var(--t3);text-transform:uppercase;margin-bottom:8px}
+/* választás */
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.pick{background:var(--panel);border:1px solid var(--b1);border-radius:14px;padding:16px;color:var(--t1);text-align:left;cursor:pointer;font:inherit}
+.pick.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+.pick .let{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:rgba(240,196,106,.15);color:var(--amber);font:700 12px var(--mono);margin-right:8px}
+.pick .w{display:block;color:var(--t2);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><b>Vela · számlista és menü</b><a href="#menu">1 · Menü poszterrel</a><a href="#kijeloles">2 · Kijelölés</a><a href="#szam">3 · Szám és lejátszás</a><a href="#valasztas">Választás</a></header>
+<main>
+
+<section id="menu">
+<h2><span class="n">1</span>Jobb klikkes menü nagy poszterrel</h2>
+<p class="lead">A menü tetején a borító akkora, amilyen széles a menü (négyzet), alatta a megszokott menüpontok. Számnál és albumnál is így. Két változat: a cím a borítón (A) vagy a borító alatt (B).</p>
+<div class="grid">
+<div class="card"><h4>A · cím a borítón</h4><div class="w">A borító alján sötét átmenet, rajta a cím és az előadó.</div>
+<div class="menu">
+  <div class="poster cov1"><div class="cap"><b>Sós szél</b><span>Lidia Mare · Partvonal</span></div></div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Lejátszás</div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h12M4 12h12M4 18h7M19 15v6M16 18h6"/></svg>Következőként</div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>A sor végére<span class="k">Q</span></div>
+  <div class="sep"></div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>Kedvenc<span class="k">L</span></div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0M12 8v4l3 2"/></svg>Rádió ebből</div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Listához adás</div>
+  <div class="sep"></div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Az előadó</div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Fájlinformáció<span class="k">I</span></div>
+</div></div>
+<div class="card"><h4>B · cím a borító alatt</h4><div class="w">Tiszta borító, alatta a cím és az előadó; albumnál a minőségcímke is.</div>
+<div class="menu">
+  <div class="poster cov2"></div>
+  <div class="under"><b>Ébredés a parton</b><span>Lidia Mare · 2021 · 10 szám</span> <span class="tag">FLAC · 24/96</span></div>
+  <div class="sep"></div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Lejátszás</div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h12M4 12h12M4 18h7M19 15v6M16 18h6"/></svg>Következőként</div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>A sor végére<span class="k">Q</span></div>
+  <div class="sep"></div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>Kedvenc<span class="k">L</span></div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0M12 8v4l3 2"/></svg>Rádió ebből</div>
+  <div class="it"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Listához adás</div>
+</div></div>
+</div>
+</section>
+
+<section id="kijeloles">
+<h2><span class="n">2</span>Kattintásra kijelölés</h2>
+<p class="lead">Egy kattintás kijelöli a sort (halvány borostyán háttér és keret), egy másik sorra kattintva a kijelölés átkerül oda. A lejátszás marad dupla kattintás (vagy a sor elején a lejátszás gomb). Próbáld ki: kattints a sorokra.</p>
+<div class="card"><div class="lbl">Kattints egy sorra</div>
+<div class="list big" id="sel">
+  <div class="row"><div class="num"><span class="d">1</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Partvonal</b><span>Lidia Mare</span></div><span class="q">24/96</span><span class="dur">4:12</span></div>
+  <div class="row sel"><div class="num"><span class="d">2</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Sós szél</b><span>Lidia Mare</span></div><span class="q">24/96</span><span class="dur">3:48</span></div>
+  <div class="row"><div class="num"><span class="d">3</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Világítótorony</b><span>Lidia Mare</span></div><span class="q">24/96</span><span class="dur">5:21</span></div>
+  <div class="row"><div class="num"><span class="d">4</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Hullámtörő</b><span>Lidia Mare</span></div><span class="q">24/96</span><span class="dur">4:03</span></div>
+</div>
+<div class="hint">Esc vagy kattintás a listán kívül: a kijelölés eltűnik. A kijelölt soron a jobb klikk és a billentyűk (Q, L, I) erre a számra vonatkoznak.</div>
+</div>
+</section>
+
+<section id="szam">
+<h2><span class="n">3</span>Nagyobb sorszám, a lejátszás gomb pontosan a helyén</h2>
+<p class="lead">A sorszám nagyobb (16 px, félkövér mono), középre igazítva; ha az egér a sor fölé ér, pontosan a szám helyén jelenik meg a nagyobb lejátszás gomb (22 px). Húzd az egeret a sorok fölé.</p>
+<div class="grid">
+<div class="card"><div class="lbl">Most</div>
+<div class="list old">
+  <div class="row"><div class="num"><span class="d">1</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Partvonal</b><span>Lidia Mare</span></div><span class="dur">4:12</span></div>
+  <div class="row"><div class="num"><span class="d">2</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Sós szél</b><span>Lidia Mare</span></div><span class="dur">3:48</span></div>
+  <div class="row"><div class="num"><span class="d">10</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Apály</b><span>Lidia Mare</span></div><span class="dur">6:01</span></div>
+</div></div>
+<div class="card"><div class="lbl">Új</div>
+<div class="list big">
+  <div class="row"><div class="num"><span class="d">1</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Partvonal</b><span>Lidia Mare</span></div><span class="dur">4:12</span></div>
+  <div class="row"><div class="num"><span class="d">2</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Sós szél</b><span>Lidia Mare</span></div><span class="dur">3:48</span></div>
+  <div class="row"><div class="num"><span class="d">10</span><span class="p"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div><div class="ttl"><b>Apály</b><span>Lidia Mare</span></div><span class="dur">6:01</span></div>
+</div></div>
+</div>
+</section>
+
+<section id="valasztas">
+<h2><span class="n">4</span>Választás</h2>
+<p class="lead">A menü poszterének változata; a 2. és a 3. pont mindkettővel jár.</p>
+<div class="picks" id="picks"></div>
+<p class="hint" id="pickNote"></p>
+</section>
+</main>
+<script>
+document.querySelectorAll('#sel .row').forEach(r => r.onclick = () => { document.querySelectorAll('#sel .row').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); });
+const PICKS = { A: ['Cím a borítón', 'Négyzetes borító a menü szélességében, alján a cím és az előadó.'], B: ['Cím a borító alatt', 'Tiszta borító, alatta a cím, az előadó és (albumnál) a minőség.'], C: ['Marad a mostani menü', 'Csak a kijelölés és a nagyobb sorszám jön.'] };
+let cur = localStorage.getItem('vela-menu-pick') || '';
+const draw = () => {
+  document.getElementById('picks').innerHTML = Object.entries(PICKS).map(([k, [t, w]]) => `<button class="pick ${k === cur ? 'on' : ''}" data-k="${k}"><span class="let">${k}</span><b>${t}</b><span class="w">${w}</span></button>`).join('');
+  document.getElementById('pickNote').textContent = cur ? `Kiválasztva: ${cur} · ${PICKS[cur][0]}. Írd meg a chatben is.` : 'Válassz egyet, és írd meg a chatben is.';
+  document.querySelectorAll('.pick').forEach(b => b.onclick = () => { cur = b.dataset.k; localStorage.setItem('vela-menu-pick', cur); draw(); });
+};
+draw();
+</script>
+</body>
+</html>

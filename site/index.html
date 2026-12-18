@@ -70,38 +70,10 @@
     </ul>
   </div>
 
-  <!-- A lejátszó látványterve (kitalált előadó és album) -->
-  <div class="nyito-kep reveal" aria-label="A Vela lejátszója">
-    <div class="borito-feny" aria-hidden="true"></div>
-    <div class="lejatszo" id="lejatszo">
-      <div class="lejatszo-borito">
-        <img src="assets/boritok/esti-1000.png" alt="" width="280" height="280">
-        <span class="lemez" aria-hidden="true"></span>
-      </div>
-      <div class="lejatszo-adat">
-        <div class="lejatszo-cim">
-          <div>
-            <p class="dal">Só és szél</p>
-            <p class="eloado">Lidia Mare · Fekete tenger</p>
-          </div>
-          <span class="minoseg">24 / 96</span>
-        </div>
-        <div class="hullam" id="hullam" aria-hidden="true"></div>
-        <div class="ido"><span id="ido-most">1:42</span><span>4:18</span></div>
-        <div class="vezerlok" aria-hidden="true">
-          <span class="v-kicsi">⤨</span>
-          <span class="v-ugras">⏮</span>
-          <span class="v-lejatszas"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></span>
-          <span class="v-ugras">⏭</span>
-          <span class="v-kicsi">↻</span>
-        </div>
-        <div class="bitperfect">
-          <span class="pont"></span>
-          <span>Bit-perfect</span>
-          <span class="halvany">FLAC 24/96 → WASAPI kizárólagos → USB DAC</span>
-        </div>
-      </div>
-    </div>
+  <!-- A: Spektrum – élő hangkép a háttérben, alul valódi lemezek a pontos formátumukkal -->
+  <canvas class="spektrum-hatter" id="nyito-spektrum" aria-hidden="true"></canvas>
+  <div class="futoszalag" aria-label="Lemezek, ahogy a Vela szólaltatja meg őket">
+    <div class="futoszalag-sav" id="futoszalag"></div>
   </div>
 
   <a class="gorgess" href="#jelut" aria-label="Tovább">
@@ -205,54 +177,17 @@
     <p class="leiras">A Windows-app az íróasztalon, az Android-app a zsebedben. Ugyanaz a zenetár, ugyanaz a sor, egy mozdulattal átadva.</p>
   </div>
 
-  <div class="eszkozok">
-    <!-- Windows-ablak -->
-    <div class="ablak reveal" aria-label="A Windows-app látványterve">
-      <div class="ablak-fej"><span></span><span></span><span></span><p>Vela</p></div>
-      <div class="ablak-test">
-        <aside class="ablak-oldal" aria-hidden="true">
-          <img src="assets/vela-mark-dark.svg" alt="" width="26" height="26">
-          <i class="aktiv"></i><i></i><i></i><i></i>
-        </aside>
-        <div class="ablak-tartalom">
-          <p class="ablak-cim">Jó estét</p>
-          <div class="ablak-racs">
-            <figure><img src="assets/boritok/nyugalom-1000.png" alt="" loading="lazy"><figcaption>Partvonal<small>Kovács Trió</small></figcaption></figure>
-            <figure><img src="assets/boritok/energia-1000.png" alt="" loading="lazy"><figcaption>Delelő<small>Lidia Mare</small></figcaption></figure>
-            <figure><img src="assets/boritok/fokusz-1000.png" alt="" loading="lazy"><figcaption>Csillagtérkép<small>Argo Kvartett</small></figcaption></figure>
-            <figure><img src="assets/boritok/esti-1000.png" alt="" loading="lazy"><figcaption>Fekete tenger<small>Lidia Mare</small></figcaption></figure>
-          </div>
-          <p class="ablak-alcim">Automix sor</p>
-          <ol class="ablak-sor">
-            <li><b>Só és szél</b><span>Lidia Mare</span><em class="j-hires">24/96</em><span class="bpm">104 BPM · A-moll</span></li>
-            <li><b>Dagály</b><span>Kovács Trió</span><em class="j-dsd">DSD128</em><span class="bpm">106 BPM · C-dúr</span></li>
-            <li><b>Világítótorony</b><span>Argo Kvartett</span><em>16/44</em><span class="bpm">108 BPM · E-moll</span></li>
-          </ol>
-        </div>
-      </div>
-      <div class="ablak-sav">
-        <img src="assets/boritok/esti-1000.png" alt="" width="34" height="34">
-        <div><b>Só és szél</b><span>Lidia Mare</span></div>
-        <div class="sav-folyam"><span></span></div>
-        <em class="j-hires">24/96</em>
-      </div>
-    </div>
-
-    <!-- Telefon -->
-    <div class="telefon reveal" aria-label="Az Android-app látványterve">
-      <div class="telefon-keret">
-        <div class="telefon-kijelzo">
-          <div class="t-fej"><span>21:40</span><span class="t-usb">USB DAC ●</span></div>
-          <div class="t-borito"><img src="assets/boritok/esti-1000.png" alt="" loading="lazy"></div>
-          <p class="t-dal">Só és szél</p>
-          <p class="t-eloado">Lidia Mare</p>
-          <div class="t-folyam"><span></span></div>
-          <div class="t-vezerlok" aria-hidden="true"><span>⏮</span><span class="t-play">❚❚</span><span>⏭</span></div>
-          <div class="t-jelut"><span class="pont"></span> Bit-perfect · saját USB-meghajtó</div>
-        </div>
-      </div>
-      <div class="connect-iv" aria-hidden="true"><span></span><span></span><span></span></div>
-    </div>
+  <div class="kartyak kartyak-ketto">
+    <article class="kartya reveal">
+      <img src="assets/ikonok/helyi-elemzes.svg" alt="" width="48" height="48">
+      <h3>Windows</h3>
+      <p>Az íróasztalra: WASAPI kizárólagos mód és ASIO, natív DSD és DoP, Automix, dalszöveg, videók. A borítókból színezett, üveges felület, a zenetár a saját szerveredről.</p>
+    </article>
+    <article class="kartya reveal">
+      <img src="assets/ikonok/bit-perfect-dac.svg" alt="" width="48" height="48">
+      <h3>Android</h3>
+      <p>A zsebedbe: saját USB-DAC-meghajtó, így bármelyik telefonon bit-perfect. Letöltés offline hallgatáshoz, és Connecttel a gépen szóló zene távirányítója.</p>
+    </article>
   </div>
 </section>
 

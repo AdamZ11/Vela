@@ -14,9 +14,12 @@ import 'package:vela/src/library/discover_page.dart';
 import 'package:vela/src/library/lists_page.dart';
 import 'package:vela/src/library/search_page.dart';
 import 'package:vela/src/library/videos_page.dart';
+import 'package:vela/src/library/widgets.dart';
 import 'package:vela/src/lyrics/lyrics_page.dart';
 import 'package:vela/src/now_playing/now_playing_page.dart';
+import 'package:vela/src/now_playing/track_panel.dart';
 import 'package:vela/src/shell/collection_tabs.dart';
+import 'package:vela/src/shell/hover_card.dart';
 import 'package:vela/src/shell/nav.dart';
 import 'package:vela/src/shell/player_bar.dart';
 import 'package:vela/src/shell/shell.dart';
@@ -625,6 +628,82 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('számlista: kattintásra kijelöl, másikra kattintva átkerül; Esc törli, dupla kattintás játszik', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.text('Album megnyitása'));
+    await settle(tester);
+    Finder row(String title) => find.ancestor(of: find.descendant(of: find.byType(AlbumPage), matching: find.text(title)).first, matching: find.byType(TrackRow));
+    State<StatefulWidget> stateOf(String title) => tester.state(row(title));
+
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.text('Partvonal')).first);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(selectedRowProvider), stateOf('Partvonal'));
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.text('Só és szél')).first);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(selectedRowProvider), stateOf('Só és szél'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(container.read(selectedRowProvider), isNull);
+    expect(engine.loaded, isEmpty, reason: 'egy kattintás nem játszik');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Most szól: a lemez címkéje a mostani borító, akkor is, ha a borító a kicsúszás közben érkezik', (tester) async {
+    await pumpShell(tester);
+    final a = MemoryImage(_png);
+    final b = MemoryImage(Uint8List.fromList([..._png]));
+    final first = QueueItem.server('/api/tracks/11/stream', api.Track.fromJson(trackJson(11, title: 'Partvonal')));
+    final second = QueueItem.server('/api/tracks/21/stream', api.Track.fromJson(trackJson(21, title: 'Sós szél', albumId: 2)));
+    Widget record(QueueItem item, ImageProvider? cover) => UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(home: Scaffold(body: Center(child: Record(item: item, cover: cover, size: 300)))),
+        );
+    Finder labelImage() => find.descendant(of: find.byType(RotationTransition), matching: find.byType(Image));
+
+    await tester.pumpWidget(record(first, a));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<Image>(labelImage()).image, a);
+    // Számváltás: a felület még az előző borítót adja; a lemez visszacsúszik, majd kifelé indul.
+    await tester.pumpWidget(record(second, a));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+    // A borító a kicsúszás közben érkezik: a címke ezt mutassa, ne az előzőt.
+    await tester.pumpWidget(record(second, b));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<Image>(labelImage()).image, b);
+  });
+
+  testWidgets('lejátszósáv: az albumra mutatva aláhúzás és kártya, elmozdulva eltűnik, kattintásra az album', (tester) async {
+    await pumpShell(tester);
+    await tapAndSettle(tester, find.text('Album megnyitása'));
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)).first);
+    await tester.pump();
+    engine.emit(const StateChanged(PlaybackState.playing));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final link = find.descendant(of: find.byType(PlayerBar), matching: find.text('Fekete tenger'));
+    expect(link, findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(link));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(AlbumHoverCard), findsOneWidget);
+    expect(find.text('Partvonal · most szól'), findsOneWidget);
+    expect(find.text('Album megnyitása'), findsWidgets);
+
+    await mouse.moveTo(Offset.zero);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AlbumHoverCard), findsNothing);
+
+    await tester.tap(link);
+    await settle(tester);
+    expect(container.read(navProvider).current, const AlbumDest(1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('jobb klikkes menü: következőként, a sorhoz (Q), listához', (tester) async {
     await pumpShell(tester);
     await tapAndSettle(tester, find.text('Album megnyitása'));
@@ -642,6 +721,10 @@ void main() {
 
     await menuOn('Só és szél');
     expect(find.text('Lejátszás következőként'), findsOneWidget);
+    // A menü tetején a borító a menü szélességében, rajta a cím és az előadó.
+    final poster = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Poster');
+    expect(poster, findsOneWidget);
+    expect(find.descendant(of: poster, matching: find.text('Lidia Mare · Fekete tenger')), findsOneWidget);
     expect(find.descendant(of: find.byType(MenuItemButton), matching: find.text('Fájlinformáció')), findsOneWidget);
     await tapAndSettle(tester, find.text('Lejátszás következőként'));
     expect(engine.calls.last, 'setUpcoming 0 2');
@@ -812,3 +895,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+/// 1×1-es PNG (a lemezcímke tesztjéhez).
+final _png = Uint8List.fromList(const [
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, //
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, //
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+]);

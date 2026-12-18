@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vela – weboldal, új stílusok (ötletek)</title>
+<style>
+:root{--bg:#0A0A0C;--panel:#121216;--b1:rgba(255,255,255,.08);--t1:#F4F4F5;--t2:#A1A1AA;--t3:#71717A;--amber:#F0C46A;--coral:#F5906B;--pink:#E879A6;--violet:#A78BFA;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.5 Inter,'Segoe UI',system-ui,sans-serif}
+header{position:sticky;top:0;z-index:50;background:rgba(10,10,12,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--b1);padding:12px 32px;display:flex;gap:22px;align-items:center}
+header b{font-size:15px}header a{color:var(--t2);text-decoration:none;font-size:13px}header a:hover{color:var(--t1)}
+main{max-width:1240px;margin:0 auto;padding:24px 32px 80px}
+h2{font-size:24px;letter-spacing:-.4px;margin:44px 0 6px}h2 .n{color:var(--amber);font:600 14px var(--mono);margin-right:10px}
+p.lead{color:var(--t2);max-width:820px;margin:0 0 16px}
+.frame{border:1px solid var(--b1);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.chrome{height:34px;background:#16161A;display:flex;align-items:center;gap:7px;padding:0 14px;border-bottom:1px solid var(--b1)}
+.chrome i{width:10px;height:10px;border-radius:50%;background:#3F3F46}.chrome span{margin-left:12px;font:12px var(--mono);color:var(--t3)}
+.vp{height:640px;overflow:hidden;position:relative}
+/* albumtile: valódi lemezek, a borító helyett a színeikből készült folt */
+.al{border-radius:8px;position:relative;overflow:hidden}
+.al .t{position:absolute;left:10px;right:10px;bottom:8px;font-size:11px;line-height:1.3;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.al .t b{display:block;font-size:12.5px}
+.a1{background:radial-gradient(circle at 50% 55%,#F59E0B 0 10%,#DB2777 28%,#4338CA 52%,#C7C7CC 78%)}
+.a2{background:radial-gradient(circle at 50% 50%,#fff 0 2%,transparent 3%),linear-gradient(115deg,#000 0 44%,#ef4444 45%,#f59e0b 47%,#facc15 49%,#22c55e 51%,#3b82f6 53%,#8b5cf6 55%,#000 57%)}
+.a3{background:radial-gradient(circle at 30% 30%,#fde68a,#d97706 30%,#451a03 75%)}
+.a4{background:linear-gradient(160deg,#1e3a8a,#0f172a 60%,#020617)}
+.a5{background:linear-gradient(135deg,#e5e7eb,#9ca3af 50%,#111827)}
+.a6{background:linear-gradient(140deg,#ec4899,#7c3aed 45%,#0ea5e9 80%)}
+.a7{background:radial-gradient(circle at 70% 30%,#fca5a5,#b91c1c 40%,#1c1917 80%)}
+.a8{background:linear-gradient(180deg,#14532d,#052e16 70%,#000)}
+.hint{color:var(--t3);font-size:12px;margin-top:10px}
+/* ---------- A · Spektrum ---------- */
+.sA{background:#07070A;height:100%;position:relative}
+.sA canvas{position:absolute;inset:0;width:100%;height:100%}
+.sA .nav{position:absolute;top:22px;left:40px;right:40px;display:flex;align-items:center;gap:26px;font-size:13px;color:var(--t2);z-index:2}
+.sA .nav b{color:var(--t1);font-size:16px;margin-right:auto;letter-spacing:.3px}
+.sA .hero{position:absolute;left:40px;right:40px;top:130px;z-index:2}
+.sA h1{font-size:76px;line-height:.98;letter-spacing:-2.6px;margin:0;font-weight:800}
+.sA h1 em{font-style:normal;background:linear-gradient(90deg,var(--amber),var(--coral),var(--pink),var(--violet));-webkit-background-clip:text;color:transparent}
+.sA p{color:var(--t2);font-size:17px;max-width:540px;margin:18px 0 26px}
+.btnA{display:inline-flex;gap:8px;align-items:center;padding:12px 20px;border-radius:999px;background:var(--t1);color:#0A0A0C;font-weight:700;font-size:14px;margin-right:10px}
+.btnA.g{background:none;color:var(--t1);border:1px solid rgba(255,255,255,.2)}
+.ticker{position:absolute;left:0;right:0;bottom:0;z-index:2;border-top:1px solid var(--b1);background:rgba(7,7,10,.7);backdrop-filter:blur(8px);height:56px;overflow:hidden}
+.ticker div{display:flex;gap:44px;white-space:nowrap;padding:17px 0;animation:tick 38s linear infinite;font-size:14px;color:var(--t2)}
+.ticker b{color:var(--t1);font-weight:600}.ticker .q{font:600 11px var(--mono);color:var(--amber);border:1px solid rgba(240,196,106,.35);border-radius:5px;padding:1px 5px;margin-left:6px}
+.ticker .q.d{color:var(--violet);border-color:rgba(167,139,250,.4)}
+@keyframes tick{to{transform:translateX(-50%)}}
+/* ---------- B · Lemezfal ---------- */
+.sB{background:#0B0B0E;height:100%;position:relative;display:grid;grid-template-columns:1fr 1.05fr}
+.sB .l{padding:44px 40px;position:relative;z-index:2;display:flex;flex-direction:column}
+.sB .nav{display:flex;gap:22px;font-size:13px;color:var(--t2);align-items:center}.sB .nav b{color:var(--t1);font-size:16px;margin-right:auto}
+.sB h1{font-size:58px;line-height:1.02;letter-spacing:-2px;margin:auto 0 0;font-weight:800}
+.sB p{color:var(--t2);font-size:16px;max-width:460px;margin:16px 0 24px}
+.sB .stat{display:flex;gap:28px;margin-top:28px;font:500 12px var(--mono);color:var(--t3)}.sB .stat b{display:block;font:700 22px Inter,sans-serif;color:var(--t1)}
+.wall{position:relative;overflow:hidden;transform:perspective(1100px) rotateY(-16deg) rotateX(6deg);transform-origin:left center;margin:-40px -60px -40px 0}
+.wall .col{position:absolute;top:0;display:flex;flex-direction:column;gap:14px;animation:up 30s linear infinite}
+.wall .col:nth-child(2){animation-duration:36s;animation-direction:reverse}.wall .col:nth-child(3){animation-duration:42s}
+.wall .al{width:170px;height:170px;flex:none;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+@keyframes up{to{transform:translateY(-50%)}}
+.sB .fade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0B0B0E 0,transparent 18%),linear-gradient(0deg,#0B0B0E 0,transparent 15%,transparent 85%,#0B0B0E)}
+/* ---------- C · Lemezbolt (szerkesztett, papír) ---------- */
+.sC{background:#F3EEE6;color:#18140F;height:100%;padding:34px 48px;font-family:Georgia,'Times New Roman',serif;position:relative}
+.sC .nav{display:flex;gap:24px;align-items:center;font:500 13px Inter,sans-serif;color:#5B5348;border-bottom:1px solid #D9CFC0;padding-bottom:14px}.sC .nav b{font:700 17px Inter,sans-serif;color:#18140F;margin-right:auto}
+.sC .grid{display:grid;grid-template-columns:1.25fr 1fr;gap:44px;margin-top:40px}
+.sC .k{font:600 11px var(--mono);letter-spacing:1.6px;color:#9A3412;text-transform:uppercase}
+.sC h1{font-size:70px;line-height:.98;letter-spacing:-2px;margin:12px 0 0;font-weight:400}
+.sC h1 i{color:#9A3412}
+.sC p{font:16px/1.6 Inter,sans-serif;color:#5B5348;margin:20px 0 26px;max-width:520px}
+.btnC{display:inline-block;padding:12px 20px;background:#18140F;color:#F3EEE6;font:600 14px Inter,sans-serif;border-radius:4px;margin-right:10px}.btnC.g{background:none;color:#18140F;border:1px solid #18140F}
+.crate{border-top:2px solid #18140F}
+.crate .r{display:grid;grid-template-columns:54px 1fr auto;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid #D9CFC0;font-family:Inter,sans-serif}
+.crate .r .al{width:54px;height:54px;border-radius:2px}
+.crate .r b{display:block;font-size:14.5px}.crate .r span{font-size:12.5px;color:#7A6F62}
+.crate .r .f{font:600 11px var(--mono);color:#9A3412;border:1px solid #E2B8A0;border-radius:3px;padding:2px 6px}
+/* ---------- D · Mérnöki (svájci, mono) ---------- */
+.sD{background:#0A0A0A;height:100%;padding:30px 40px;font-family:var(--mono);color:#E5E5E5;position:relative}
+.sD .nav{display:flex;gap:24px;font-size:12px;color:#737373;border-bottom:1px solid #262626;padding-bottom:12px}.sD .nav b{color:#fff;margin-right:auto}
+.sD .big{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #262626}
+.sD .big div{padding:26px 0 18px;border-right:1px solid #262626;padding-left:16px}.sD .big div:first-child{padding-left:0}.sD .big div:last-child{border-right:0}
+.sD .big b{display:block;font:800 64px Inter,sans-serif;letter-spacing:-3px;color:#fff;line-height:1}.sD .big span{font-size:11px;color:#737373;letter-spacing:1px;text-transform:uppercase}
+.sD h1{font:800 46px/1.05 Inter,sans-serif;letter-spacing:-1.6px;margin:30px 0 10px;max-width:780px}
+.sD h1 span{color:var(--amber)}
+.sD p{font:15px/1.6 Inter,sans-serif;color:#A3A3A3;max-width:600px;margin:0 0 22px}
+.path{display:flex;align-items:center;gap:0;margin-top:18px;font-size:12px}
+.path div{border:1px solid #333;padding:10px 14px;background:#111}.path i{flex:none;width:34px;height:1px;background:#555}
+.path div b{display:block;color:#fff;font-size:13px}.path div span{color:#737373}
+.path .ok{border-color:rgba(74,222,128,.5)}.path .ok b{color:#4ADE80}
+.log{margin-top:22px;font-size:12px;color:#737373;line-height:1.8}.log b{color:#E5E5E5;font-weight:500}.log em{font-style:normal;color:#4ADE80}
+/* választás */
+.picks{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.pick{background:var(--panel);border:1px solid var(--b1);border-radius:14px;padding:16px;color:var(--t1);text-align:left;cursor:pointer;font:inherit}
+.pick.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+.pick .let{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:rgba(240,196,106,.15);color:var(--amber);font:700 12px var(--mono);margin-right:8px}
+.pick .w{display:block;color:var(--t2);font-size:13px;margin-top:8px}
+@media (prefers-reduced-motion:reduce){.ticker div,.wall .col{animation:none}}
+</style>
+</head>
+<body>
+<header><b>Vela · weboldal stílusok</b><a href="#a">A · Spektrum</a><a href="#b">B · Lemezfal</a><a href="#c">C · Lemezbolt</a><a href="#d">D · Mérnöki</a><a href="#valasztas">Választás</a></header>
+<main>
+<p class="lead" style="margin-top:28px">A mostani oldal nyitóképén egy lejátszó-minta van; ezek a változatok anélkül mutatják a Velát. Mindegyikben valódi lemezek szerepelnek (előadó, album, formátum). A borítóképek helyén a lemezek színeiből készült folt áll: a valódi borítók jogvédettek, nyilvános oldalra nem tehetjük ki őket. Alatta a többi rész (Jelút, Tudás, Appok, Szerver, Letöltés) a választott stílusban folytatódik.</p>
+
+<section id="a">
+<h2><span class="n">A</span>Spektrum: élő hangkép a háttérben</h2>
+<p class="lead">Teljes szélességű, lassan mozgó spektrum a márka színeivel, rajta nagy cím. Alul futószalag valódi lemezekkel és a pontos formátumukkal, mintha épp a gyűjteményből szólnának.</p>
+<div class="frame"><div class="chrome"><i></i><i></i><i></i><span>adamz11.github.io/Vela</span></div><div class="vp"><div class="sA">
+  <canvas id="spec"></canvas>
+  <div class="nav"><b>VELA</b><span>Jelút</span><span>Appok</span><span>Szerver</span><span>GitHub</span></div>
+  <div class="hero"><h1>Minden bit,<br><em>ahogy a stúdió</em><br>elengedte.</h1><p>Saját szerver, saját veszteségmentes gyűjtemény, bit-perfect lejátszás Windowson és Androidon.</p><span class="btnA">Letöltés</span><span class="btnA g">Forráskód</span></div>
+  <div class="ticker"><div id="tk"></div></div>
+</div></div></div>
+</section>
+
+<section id="b">
+<h2><span class="n">B</span>Lemezfal: a gyűjtemény mint kép</h2>
+<p class="lead">Bal oldalt a szöveg, jobbra döntött, lassan úszó lemezfal valódi albumokkal, mintha egy polcot néznél. A gyűjtemény a főszereplő, nem az app.</p>
+<div class="frame"><div class="chrome"><i></i><i></i><i></i><span>adamz11.github.io/Vela</span></div><div class="vp"><div class="sB">
+  <div class="l"><div class="nav"><b>VELA</b><span>Jelút</span><span>Appok</span><span>GitHub</span></div>
+    <h1>A teljes lemezpolcod,<br>érintetlen hangon.</h1>
+    <p>A Vela a saját gépedről szolgálja ki a FLAC, ALAC, DSD gyűjteményed, és keverő meg újramintavételezés nélkül juttatja el a DAC-ig.</p>
+    <div><span class="btnA">Letöltés</span><span class="btnA g">Forráskód</span></div>
+    <div class="stat"><div><b>24/192</b>PCM</div><div><b>DSD256</b>natív / DoP</div><div><b>0</b>felhő</div></div>
+  </div>
+  <div class="wall" id="wall"></div>
+  <div class="fade"></div>
+</div></div></div>
+</section>
+
+<section id="c">
+<h2><span class="n">C</span>Lemezbolt: szerkesztett, világos, papír</h2>
+<p class="lead">Mint egy jó lemezbolt vagy zenei magazin: meleg papírszín, talpas cím, mellette egy „láda” valódi lemezekkel és a formátumukkal. Egyedi, nagyon nem „app-oldal”.</p>
+<div class="frame"><div class="chrome"><i></i><i></i><i></i><span>adamz11.github.io/Vela</span></div><div class="vp"><div class="sC">
+  <div class="nav"><b>Vela</b><span>Jelút</span><span>Appok</span><span>Szerver</span><span>GitHub</span></div>
+  <div class="grid">
+    <div><div class="k">Saját szerver · saját gyűjtemény</div><h1>Minden bit, <i>ahogy</i> a stúdió elengedte.</h1><p>A Vela a saját, veszteségmentes zenetáradat szolgálja ki, és érintetlenül juttatja el a DAC-ig. Windowson, Androidon, otthon és úton.</p><span class="btnC">Letöltés</span><span class="btnC g">Forráskód</span></div>
+    <div class="crate" id="crate"><div class="k" style="padding:10px 0">A ládában most</div></div>
+  </div>
+</div></div></div>
+</section>
+
+<section id="d">
+<h2><span class="n">D</span>Mérnöki: számok és jelút</h2>
+<p class="lead">Fekete-fehér, monospace, svájci rács. A nagy számok és a valódi jelút (egy valódi lemezzel) adják a látványt: az audiofil, aki a részleteket szereti.</p>
+<div class="frame"><div class="chrome"><i></i><i></i><i></i><span>adamz11.github.io/Vela</span></div><div class="vp"><div class="sD">
+  <div class="nav"><b>VELA/</b><span>jelút</span><span>appok</span><span>szerver</span><span>github</span></div>
+  <div class="big"><div><b>32</b><span>bit / PCM</span></div><div><b>384</b><span>kHz</span></div><div><b>256</b><span>DSD, natív</span></div><div><b>0</b><span>keverő a jelúton</span></div></div>
+  <h1>Minden bit, <span>ahogy a stúdió elengedte.</span></h1>
+  <p>Saját szerver, saját gyűjtemény. A Vela pontosan megmutatja, mi történik a hanggal a fájltól a DAC-ig.</p>
+  <span class="btnA">Letöltés</span><span class="btnA g">Forráskód</span>
+  <div class="path"><div><b>Miles Davis – So What</b><span>Kind of Blue · FLAC 24/192</span></div><i></i><div><b>Vela-motor</b><span>nincs újramintavételezés</span></div><i></i><div><b>WASAPI</b><span>kizárólagos mód</span></div><i></i><div class="ok"><b>DAC · bit-perfect</b><span>24 bit / 192 kHz</span></div></div>
+  <div class="log"><b>12:04:51</b> Pink Floyd – Time · DSF DSD64 → DoP 24/176,4 · <em>bit-perfect</em><br><b>12:11:39</b> Daft Punk – Giorgio by Moroder · FLAC 24/88,2 · <em>bit-perfect</em><br><b>12:20:46</b> Radiohead – Airbag · FLAC 16/44,1 · <em>bit-perfect</em></div>
+</div></div></div>
+</section>
+
+<section id="valasztas">
+<h2><span class="n">✓</span>Választás</h2>
+<p class="lead">Melyik irányba vigyem a weboldalt? Keverni is lehet (pl. „B nyitókép, a többi D”).</p>
+<div class="picks">
+  <button class="pick" data-v="A"><span class="let">A</span><b>Spektrum</b><span class="w">Élő spektrum, futószalag valódi lemezekkel.</span></button>
+  <button class="pick" data-v="B"><span class="let">B</span><b>Lemezfal</b><span class="w">Úszó, döntött lemezfal a gyűjteményből.</span></button>
+  <button class="pick" data-v="C"><span class="let">C</span><b>Lemezbolt</b><span class="w">Világos papír, talpas betű, láda lemezekkel.</span></button>
+  <button class="pick" data-v="D"><span class="let">D</span><b>Mérnöki</b><span class="w">Mono, rács, nagy számok, valódi jelút.</span></button>
+</div>
+<div class="hint">Válassz, és írd meg a chatben is.</div>
+</section>
+</main>
+<script>
+const AL = [
+  ['a1','Muse','The Resistance','2009','FLAC 24/96'],
+  ['a2','Pink Floyd','The Dark Side of the Moon','1973','DSD64','d'],
+  ['a3','Miles Davis','Kind of Blue','1959','FLAC 24/192'],
+  ['a4','Daft Punk','Random Access Memories','2013','FLAC 24/88,2'],
+  ['a5','Radiohead','OK Computer','1997','FLAC 16/44,1'],
+  ['a6','Muse','Simulation Theory','2018','FLAC 24/48'],
+  ['a7','Fleetwood Mac','Rumours','1977','FLAC 24/192'],
+  ['a8','Massive Attack','Mezzanine','1998','FLAC 24/96'],
+];
+const tile = (a, s) => `<div class="al ${a[0]}" style="width:${s}px;height:${s}px"><div class="t"><b>${a[2]}</b>${a[1]}</div></div>`;
+// A: futószalag
+const tk = AL.map(a => `<span><b>${a[1]}</b> – ${a[2]}<span class="q ${a[5]||''}">${a[4]}</span></span>`).join('');
+document.getElementById('tk').innerHTML = tk + tk;
+// B: lemezfal
+const wall = document.getElementById('wall');
+[0, 1, 2].forEach(c => { const order = AL.slice(c * 3).concat(AL.slice(0, c * 3)); const col = document.createElement('div'); col.className = 'col'; col.style.left = (c * 186 + 40) + 'px'; col.innerHTML = order.concat(order).map(a => tile(a, 170)).join(''); wall.appendChild(col); });
+// C: láda
+document.getElementById('crate').insertAdjacentHTML('beforeend', AL.slice(0, 7).map(a => `<div class="r"><div class="al ${a[0]}"></div><div><b>${a[2]}</b><span>${a[1]} · ${a[3]}</span></div><span class="f">${a[4]}</span></div>`).join(''));
+// A: spektrum
+const cv = document.getElementById('spec'), cx = cv.getContext('2d');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(t) {
+  const w = cv.width = cv.clientWidth * devicePixelRatio, h = cv.height = cv.clientHeight * devicePixelRatio;
+  const n = 96, bw = w / n;
+  const g = cx.createLinearGradient(0, 0, w, 0);
+  [['#F0C46A', 0], ['#F5906B', .35], ['#E879A6', .65], ['#A78BFA', 1]].forEach(([c, o]) => g.addColorStop(o, c));
+  cx.fillStyle = g; cx.globalAlpha = .55;
+  for (let i = 0; i < n; i++) {
+    const x = i / n, v = .25 + .35 * Math.sin(x * 9 + t / 900) * Math.sin(x * 3.3 - t / 1400) + .25 * Math.sin(x * 23 + t / 500);
+    const bh = Math.max(.04, Math.abs(v)) * h * .55 * (1 - x * .35);
+    cx.fillRect(i * bw + 1, h - bh - 56 * devicePixelRatio, bw - 3, bh);
+  }
+  if (!reduce) requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+const picks = document.querySelectorAll('.pick'); const saved = localStorage.getItem('vela-web-pick');
+picks.forEach(p => { if (p.dataset.v === saved) p.classList.add('on'); p.onclick = () => { picks.forEach(q => q.classList.remove('on')); p.classList.add('on'); localStorage.setItem('vela-web-pick', p.dataset.v); }; });
+</script>
+</body>
+</html>
