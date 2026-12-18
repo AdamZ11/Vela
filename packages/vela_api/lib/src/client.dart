@@ -219,6 +219,17 @@ class VelaClient {
 
   Future<ArtistDetail> artist(int id) async => ArtistDetail.fromJson(await _json('GET', '/api/artists/$id'));
 
+  /// Az előadó adatai az internetről (leírás, kép, ország, alakulás éve); `null`, ha nincs (az
+  /// admin nem kapcsolta be, vagy nincs találat). Az első kérésnél a szerver letölti (pár mp).
+  Future<ArtistInfo?> artistInfo(int id) async {
+    try {
+      return ArtistInfo.fromJson(await _json('GET', '/api/artists/$id/info'));
+    } on ApiException catch (e) {
+      if (e.status == 404 && e.code == 'no_artist_info') return null;
+      rethrow;
+    }
+  }
+
   /// A videoklipek és koncertek (előadó és év szerint).
   Future<List<Video>> videos() async => [for (final v in await _jsonList('/api/videos')) Video.fromJson(v as Json)];
 

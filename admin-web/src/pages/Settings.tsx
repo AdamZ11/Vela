@@ -1,4 +1,5 @@
-// Beállítások: ami minden felhasználóra érvényes: az online források (dalszövegek, metaadatok) és a
+// Beállítások: ami minden felhasználóra érvényes: az online források (dalszövegek, metaadatok,
+// előadói adatok) és a
 // Vela Connect (az appok vezérlik egymást), a most csatlakozott eszközökkel.
 
 import { errorText } from '../api/client';
@@ -28,6 +29,14 @@ function OnlineSources() {
       { onlineMetadata: on },
       {
         onSuccess: (s) => toast({ text: s.onlineMetadata ? t.settings.metadataOn : t.settings.metadataOff }),
+        onError: (e) => errorToast.show(errorText(e)),
+      },
+    );
+  const setArtistInfo = (on: boolean) =>
+    update.mutate(
+      { onlineArtistInfo: on },
+      {
+        onSuccess: (s) => toast({ text: s.onlineArtistInfo ? t.settings.artistInfoOn : t.settings.artistInfoOff }),
         onError: (e) => errorToast.show(errorText(e)),
       },
     );
@@ -68,6 +77,19 @@ function OnlineSources() {
           </div>
           <span className="r">
             <Toggle on={settings.data.onlineMetadata} disabled={update.isPending} label={t.settings.metadata} onChange={setMetadata} />
+          </span>
+        </div>
+      )}
+      {settings.data && (
+        <div className="row">
+          <div className="grow">
+            <div>{t.settings.artistInfo}</div>
+            <div className="m mt" style={{ marginTop: 2, whiteSpace: 'normal' }}>
+              {t.settings.artistInfoHelp}
+            </div>
+          </div>
+          <span className="r">
+            <Toggle on={settings.data.onlineArtistInfo} disabled={update.isPending} label={t.settings.artistInfo} onChange={setArtistInfo} />
           </span>
         </div>
       )}

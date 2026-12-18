@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT found, musicbrainz_id, kind, country, area, begin_year, end_year, genres, description, description_lang,\n                  wikipedia_url, image, fetched_at > now() - make_interval(days => $2) AS \"recent!\"\n           FROM artist_info WHERE artist_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "found",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "musicbrainz_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "country",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "area",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "begin_year",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "end_year",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "genres",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 8,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "description_lang",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "wikipedia_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "image",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "recent!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "d6e9be4db01074c567ecb3bdf53287d57eb14f737ef6f22fea6450c2e5cec016"
+}

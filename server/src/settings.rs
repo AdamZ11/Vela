@@ -20,6 +20,10 @@ pub struct Settings {
     /// „Online egyeztetés” gombra a szerver elküldi az album címét, előadóját és a számok számát.
     /// Alapból ki van kapcsolva.
     pub online_metadata: bool,
+    /// Előadói adatok az internetről: ország, alakulás éve, műfajok a MusicBrainzről, rövid
+    /// leírás és kép a Wikipédiából. Előadónként egyszer; a szerver elküldi az előadó nevét és
+    /// egy-két albumának címét. Alapból ki van kapcsolva.
+    pub online_artist_info: bool,
     /// A zeneelemzés szüneteltetve (az admin „Szüneteltetés” gombja).
     pub analysis_paused: bool,
     /// A zeneelemzés csak éjszaka fusson (01:00 és 06:00 között).
@@ -58,6 +62,7 @@ impl Default for Settings {
         Self {
             online_lyrics: false,
             online_metadata: false,
+            online_artist_info: false,
             analysis_paused: false,
             analysis_night_only: false,
             analysis_during_playback: false,

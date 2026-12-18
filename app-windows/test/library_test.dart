@@ -35,6 +35,9 @@ late ProviderContainer container;
 late List<FakeEngine> engines;
 late FakeServer server;
 
+/// Van-e a szerveren letöltött előadói adat (Wikipédia-leírás, kép); alapból nincs.
+var artistInfoOn = false;
+
 /// A Connect: be van-e kapcsolva a szerveren (alapból nem), és a hamis kapcsolat.
 var connectOn = false;
 late FakeConnectChannel channel;
@@ -98,6 +101,19 @@ FakeServer library() => FakeServer({
             'appearsOn': [],
           },
       '/api/artists/31/top': (_) => [tracks.first],
+      '/api/artists/31/info': (_) => artistInfoOn
+          ? {
+              'musicbrainzId': 'aaaaaaaa-1111-4111-8111-111111111111',
+              'kind': 'person',
+              'country': 'HU',
+              'beginYear': 1990,
+              'genres': ['Dzsessz'],
+              'description': 'Lidia Mare magyar dzsesszénekesnő. Első lemeze 2021-ben jelent meg.',
+              'descriptionLang': 'hu',
+              'image': 'wiki1',
+              'attribution': 'Leírás: Wikipédia (CC BY-SA) · Kép: Wikimedia Commons',
+            }
+          : jsonResponse({'error': {'code': 'no_artist_info', 'message': 'Ehhez az előadóhoz nincs online adat.'}}, 404),
       '/api/tracks': (_) => {'items': tracks, 'total': tracks.length},
       '/api/browse': (r) => switch (r.url.queryParameters['path']) {
             null => {'breadcrumbs': [], 'folders': [folderJson('zene', '/zene')], 'tracks': []},
@@ -703,6 +719,62 @@ void main() {
     expect(container.read(navProvider).current, const AlbumDest(1));
     expect(tester.takeException(), isNull);
   });
+
+  for (final online in [false, true]) {
+    testWidgets('lejátszósáv: előadókártya ${online ? 'a Wikipédia leírásával és képével' : 'online adat nélkül a zenetárból'}', (tester) async {
+      artistInfoOn = online;
+      for (final t in tracks) {
+        t['artistId'] = 31;
+      }
+      addTearDown(() {
+        artistInfoOn = false;
+        for (final t in tracks) {
+          t.remove('artistId');
+        }
+      });
+      await pumpShell(tester);
+      await tapAndSettle(tester, find.text('Album megnyitása'));
+      await settle(tester);
+      await tester.tap(find.descendant(of: find.byType(AlbumPage), matching: find.byType(VelaPlayButton)).first);
+      await tester.pump();
+      engine.emit(const StateChanged(PlaybackState.playing));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final link = find.descendant(of: find.byType(PlayerBar), matching: find.text('Lidia Mare'));
+      expect(link, findsOneWidget);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(link));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 100));
+      final card = find.byType(ArtistHoverCard);
+      expect(card, findsOneWidget);
+      Finder inCard(String text) => find.descendant(of: card, matching: find.text(text));
+      expect(inCard('3 album'), findsOneWidget);
+      expect(inCard('Ugrás az előadóhoz'), findsOneWidget);
+      // A kártya fejléce: a Wikipédia képe, ha van, különben az előadó (első album) borítója.
+      final detail = container.read(artistDetailProvider(31)).value;
+      final info = container.read(artistInfoProvider(31)).value;
+      expect(ArtistHoverCard.coverOf(detail, info), online ? 'wiki1' : 'c1');
+      if (online) {
+        expect(inCard('Lidia Mare magyar dzsesszénekesnő. Első lemeze 2021-ben jelent meg.'), findsOneWidget);
+        expect(inCard('Leírás: Wikipédia (CC BY-SA) · Kép: Wikimedia Commons'), findsOneWidget);
+        for (final fact in ['Magyarország', 'sz. 1990', 'Dzsessz']) {
+          expect(inCard(fact), findsOneWidget);
+        }
+        expect(inCard('2021'), findsNothing, reason: 'az alakulás éve az albumok évei helyett');
+      } else {
+        expect(find.descendant(of: card, matching: find.textContaining('Wikipédia')), findsNothing);
+        expect(inCard('2021'), findsOneWidget, reason: 'az albumok évei');
+      }
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(ArtistHoverCard), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('jobb klikkes menü: következőként, a sorhoz (Q), listához', (tester) async {
     await pumpShell(tester);

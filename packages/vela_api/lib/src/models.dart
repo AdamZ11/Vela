@@ -499,6 +499,66 @@ final class ArtistDetail {
   final List<AlbumSummary> appearsOn;
 }
 
+/// Az előadó adatai az internetről (MusicBrainz, Wikipédia); csak ha az admin bekapcsolta.
+final class ArtistInfo {
+  const ArtistInfo({
+    required this.musicbrainzId,
+    this.kind,
+    this.country,
+    this.area,
+    this.beginYear,
+    this.endYear,
+    this.genres = const [],
+    this.description,
+    this.descriptionLang,
+    this.wikipediaUrl,
+    this.image,
+    this.attribution,
+  });
+  factory ArtistInfo.fromJson(Json j) => ArtistInfo(
+        musicbrainzId: j['musicbrainzId'] as String? ?? '',
+        kind: j['kind'] as String?,
+        country: j['country'] as String?,
+        area: j['area'] as String?,
+        beginYear: _int(j['beginYear']),
+        endYear: _int(j['endYear']),
+        genres: [for (final g in j['genres'] as List? ?? const []) g as String],
+        description: j['description'] as String?,
+        descriptionLang: j['descriptionLang'] as String?,
+        wikipediaUrl: j['wikipediaUrl'] as String?,
+        image: j['image'] as String?,
+        attribution: j['attribution'] as String?,
+      );
+  final String musicbrainzId;
+
+  /// group | person | orchestra | choir | character | other
+  final String? kind;
+
+  /// ISO 3166-1 országkód (`HU`, `GB`).
+  final String? country;
+
+  /// A terület neve angolul, ha nincs országkód (pl. `Europe`).
+  final String? area;
+
+  /// Az alakulás (személynél a születés) éve.
+  final int? beginYear;
+  final int? endYear;
+  final List<String> genres;
+
+  /// 2–3 mondatos leírás a Wikipédiából.
+  final String? description;
+
+  /// `hu` vagy `en`.
+  final String? descriptionLang;
+  final String? wikipediaUrl;
+
+  /// A Wikipédia-cikk képe (borítóazonosító, mint az albumoknál).
+  final String? image;
+
+  /// A forrásmegjelölés: „Leírás: Wikipédia (CC BY-SA)”.
+  final String? attribution;
+}
+
 final class SearchResult {
   const SearchResult({required this.artists, required this.albums, required this.tracks});
   factory SearchResult.fromJson(Json j) => SearchResult(

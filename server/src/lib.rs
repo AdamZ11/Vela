@@ -6,6 +6,7 @@
 //! - [`covers`] – borítóképek és bélyegképek
 //! - [`lyrics`] – dalszövegek: `.lrc`, beágyazott címke, LRCLIB
 //! - [`metadata`] – online metaadatok: MusicBrainz, Cover Art Archive
+//! - [`artist_info`] – előadói adatok: MusicBrainz, Wikipédia-leírás és -kép
 //! - [`edits`] – az adminban javított album- és számadatok
 //! - [`settings`] – a webes adminban állítható szerverbeállítások
 //! - [`pair`] – párosítás: belépés egy bejelentkezett eszköz kódjával
@@ -18,6 +19,7 @@
 
 pub mod analysis;
 pub mod api;
+pub mod artist_info;
 pub mod automix;
 pub mod auth;
 pub mod config;
@@ -85,6 +87,10 @@ pub struct Options {
     pub musicbrainz_url: String,
     /// A Cover Art Archive címe a borítókhoz (`VELA_COVERART_URL`).
     pub coverart_url: String,
+    /// A Wikidata címe az előadói adatokhoz (`VELA_WIKIDATA_URL`).
+    pub wikidata_url: String,
+    /// A Wikipédia címe `{lang}` helyőrzővel (`VELA_WIKIPEDIA_URL`).
+    pub wikipedia_url: String,
     /// Az elemző tokenje ([`analysis::prepare_token`]); `None`: az elemző végpontjai zárva.
     pub analyzer_token: Option<String>,
     /// A szerver frissítése ([`update::Updater`]); alapból kikapcsolva.
@@ -110,6 +116,8 @@ impl Default for Options {
             lrclib_url: config::DEFAULT_LRCLIB_URL.into(),
             musicbrainz_url: config::DEFAULT_MUSICBRAINZ_URL.into(),
             coverart_url: config::DEFAULT_COVERART_URL.into(),
+            wikidata_url: config::DEFAULT_WIKIDATA_URL.into(),
+            wikipedia_url: config::DEFAULT_WIKIPEDIA_URL.into(),
             analyzer_token: None,
             updater: Arc::new(update::Updater::default()),
             ffmpeg: None,
@@ -137,6 +145,8 @@ pub fn app(pool: PgPool, covers: Arc<covers::CoverStore>, opts: Options) -> (axu
         transcoder: opts.transcoder,
         lrclib: Arc::new(lyrics::Lrclib::new(&opts.lrclib_url)),
         musicbrainz: musicbrainz.clone(),
+        wiki: Arc::new(artist_info::Wiki::new(&opts.wikidata_url, &opts.wikipedia_url)),
+        artist_info_lock: Arc::new(tokio::sync::Mutex::new(())),
         analyzer: Arc::new(analysis::Analyzer::new(opts.analyzer_token)),
         mixes: Arc::new(recommend::MixCache::default()),
         connect: Arc::new(remote::Hub::default()),

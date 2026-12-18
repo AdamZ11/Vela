@@ -12,6 +12,7 @@
 
 pub mod account;
 pub mod analysis;
+pub mod artist_info;
 pub mod automix;
 pub mod browse;
 pub mod connect;
@@ -76,6 +77,10 @@ pub struct AppState {
     pub lrclib: Arc<crate::lyrics::Lrclib>,
     /// Az online metaadatok forrása (csak az admin kérésére, ha be van kapcsolva).
     pub musicbrainz: Arc<crate::metadata::MusicBrainz>,
+    /// Wikidata és Wikipédia az előadói adatokhoz.
+    pub wiki: Arc<crate::artist_info::Wiki>,
+    /// Egyszerre egy előadó adatait tölti le a szerver (a rátakorlát és a dupla letöltés miatt).
+    pub artist_info_lock: Arc<tokio::sync::Mutex<()>>,
     /// A zeneelemzés: az elemző tokenje, az elemzők és a lejátszás figyelése.
     pub analyzer: Arc<crate::analysis::Analyzer>,
     /// A napi mixek felhasználónként (egy napig).
@@ -105,6 +110,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/artists", get(library::artists))
         .route("/api/artists/letters", get(library::artist_letters))
         .route("/api/artists/{id}", get(library::artist))
+        .route("/api/artists/{id}/info", get(artist_info::artist_info))
         .route("/api/artists/{id}/similar", get(library::similar_artists))
         .route("/api/artists/{id}/top", get(library::artist_top_tracks))
         .route("/api/tracks", get(library::tracks))
@@ -237,6 +243,7 @@ async fn fallback(State(s): State<AppState>, req: Request) -> Response {
         pairing::create_request, pairing::claim, pairing::request_info, pairing::approve, pairing::reject,
         history::home,
         library::albums, library::album, library::artists, library::artist_letters, library::artist, library::similar_artists, library::artist_top_tracks,
+        artist_info::artist_info,
         library::tracks, library::track, library::search, lyrics::track_lyrics, media::waveform,
         browse::browse, browse::folder_tracks,
         playlists::list, playlists::create, playlists::detail, playlists::update, playlists::delete,

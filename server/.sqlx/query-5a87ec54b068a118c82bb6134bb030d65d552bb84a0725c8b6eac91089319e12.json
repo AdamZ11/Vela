@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT musicbrainz_release_id AS \"id!\" FROM album_versions WHERE artist_id = $1 AND musicbrainz_release_id IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "5a87ec54b068a118c82bb6134bb030d65d552bb84a0725c8b6eac91089319e12"
+}
