@@ -331,24 +331,39 @@ void main() {
 
     await tester.tap(find.text('Lejátszás'));
     await settle(tester);
-    expect(find.byType(VideoPage), findsOneWidget);
+    // A videó a Most szólban szól (nem külön oldalon).
+    expect(container.read(nowPlayingOpenProvider), isTrue);
+    final now = find.byType(VideoNowPlaying);
+    expect(now, findsOneWidget);
     expect(engine.loaded, ['http://vela.local:8080/api/videos/3/audio']);
     expect(container.read(playerProvider).current?.video?.id, 3);
-    // Egyetlen idősáv: lent a lejátszósávban, számonként felosztva; a videó oldalán nincs.
+    // Egyetlen idősáv: lent a lejátszósávban, számonként felosztva; a Most szólban nincs.
     expect(find.descendant(of: find.byType(PlayerBar), matching: find.byType(VelaChapterSeekBar)), findsOneWidget);
-    expect(find.descendant(of: find.byType(VideoPage), matching: find.byType(VelaChapterSeekBar)), findsNothing);
-    expect(find.text('1080p · SDR'), findsOneWidget);
-    expect(find.text('FLAC 5.1 · 24/48'), findsOneWidget);
-    expect(find.descendant(of: find.byType(VideoPage), matching: find.text('Számok')), findsOneWidget);
-    expect(find.text('24/96'), findsOneWidget, reason: 'a zenetárbeli szám minősége');
+    expect(find.descendant(of: now, matching: find.byType(VelaChapterSeekBar)), findsNothing);
+    expect(find.descendant(of: now, matching: find.text('1080p · SDR')), findsOneWidget);
+    expect(find.descendant(of: now, matching: find.text('FLAC 5.1 · 24/48')), findsOneWidget);
+    for (final t in ['Következik', 'Számok', 'Közreműködők']) {
+      expect(find.descendant(of: now, matching: find.text(t)), findsWidgets, reason: 'a jobb panel fülei');
+    }
+    expect(find.descendant(of: now, matching: find.text('24/96')), findsOneWidget, reason: 'a zenetárbeli szám minősége');
+    expect(find.descendant(of: now, matching: find.text('Lekicsinyítés')), findsOneWidget);
 
     // A koncert második számára ugrik; a cím a most szóló szám.
-    await tester.tap(find.text('Világítótorony'));
+    await tester.tap(find.descendant(of: now, matching: find.text('Világítótorony')));
     await settle(tester);
     expect(engine.calls.last, 'seek 300');
     engine.emit(const PositionChanged(index: 0, secs: 301));
     await settle(tester);
-    expect(find.text('2/2 · Élő a Partvonalon'), findsOneWidget);
+    expect(find.descendant(of: now, matching: find.text('2/2 · Élő a Partvonalon')), findsOneWidget);
+
+    // Közreműködők fül, majd lekicsinyítés: a videó a lejátszósávban szól tovább.
+    await tester.tap(find.descendant(of: now, matching: find.text('Közreműködők')));
+    await settle(tester);
+    expect(find.descendant(of: now, matching: find.text('Koncertfelvétel')), findsOneWidget);
+    await tester.tap(find.descendant(of: now, matching: find.text('Lekicsinyítés')));
+    await settle(tester);
+    expect(container.read(nowPlayingOpenProvider), isFalse);
+    expect(container.read(playerProvider).current?.video?.id, 3);
 
     // A videó hangja nem „meghallgatott szám”.
     engine.emit(const PositionChanged(index: 0, secs: 400));

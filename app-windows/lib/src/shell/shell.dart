@@ -160,6 +160,7 @@ class _NowPlayingLayerState extends ConsumerState<_NowPlayingLayer> {
   Widget build(BuildContext context) {
     final open = ref.watch(nowPlayingOpenProvider);
     final hasTrack = ref.watch(playerProvider.select((s) => s.current != null));
+    final videoId = ref.watch(playerProvider.select((s) => s.current?.video?.id));
     ref.listen(nowPlayingOpenProvider, (was, now) {
       if (was == true && !now) setState(() => _closing = true);
     });
@@ -179,7 +180,11 @@ class _NowPlayingLayerState extends ConsumerState<_NowPlayingLayer> {
             opacity: open ? 1 : 0,
             child: TickerMode(
               enabled: open || _closing,
-              child: open || hasTrack ? NowPlayingPage(onClose: ref.read(nowPlayingOpenProvider.notifier).close) : const SizedBox(),
+              child: switch ((open || hasTrack, videoId)) {
+                (false, _) => const SizedBox(),
+                (true, final int id) => VideoNowPlaying(videoId: id),
+                _ => NowPlayingPage(onClose: ref.read(nowPlayingOpenProvider.notifier).close),
+              },
             ),
           ),
         ),

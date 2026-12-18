@@ -74,14 +74,9 @@ class _Playing extends ConsumerWidget {
     final view = ref.watch(trackViewProvider(item));
     final s = ref.watch(playerProvider);
     final player = ref.read(playerProvider.notifier);
-    // Videónál a sáv a videó lejátszóját nyitja (a kép ott van), nem a Most szólt.
+    // Videónál is a Most szól nyílik: ott a kép.
     final video = item.video;
-    final openNow = video != null
-        ? () {
-            ref.read(nowPlayingOpenProvider.notifier).close();
-            ref.read(navProvider.notifier).go(VideoDest(video.id));
-          }
-        : ref.read(nowPlayingOpenProvider.notifier).open;
+    final openNow = ref.read(nowPlayingOpenProvider.notifier).open;
     final track = item.isVideo ? null : item.track;
     final favs = ref.watch(favoritesProvider).value;
     final fav = track != null && (favs?.tracks.contains(track.id) ?? false);
