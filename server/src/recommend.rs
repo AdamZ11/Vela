@@ -568,7 +568,9 @@ pub async fn near(pool: &PgPool, user_id: i64, direction: &str, limit: i64, excl
     sqlx::query("SET LOCAL hnsw.ef_search = 400").execute(&mut *tx).await?;
     sqlx::query("SET LOCAL hnsw.iterative_scan = relaxed_order").execute(&mut *tx).await?;
     let rows = sqlx::query!(
-        r#"WITH n AS (
+        // MATERIALIZED: különben a tervező albumonként újra lefuttatja a közelségi keresést
+        // (élő zenetáron 5 mp helyett 35 ms).
+        r#"WITH n AS MATERIALIZED (
                SELECT track_id, (1 - (embedding <=> $2::text::vector))::real AS sim
                FROM track_analysis WHERE embedding IS NOT NULL
                ORDER BY embedding <=> $2::text::vector LIMIT $3

@@ -217,7 +217,7 @@ class MixCardState extends ConsumerState<MixCard> {
                   boxShadow: [BoxShadow(color: _hover ? art.top.withValues(alpha: 0.5) : const Color(0x73000000), blurRadius: _hover ? 36 : 20, offset: Offset(0, _hover ? 14 : 8))],
                 ),
                 child: Stack(children: [
-                  MixCover(art: art, kicker: 'NAPI MIX', label: m.name),
+                  if (m.covers.isEmpty) MixCover(art: art, kicker: 'NAPI MIX', label: m.name) else _Mosaic(covers: m.covers, art: art, label: m.name),
                   Positioned(
                     right: 10,
                     bottom: 10,
@@ -230,10 +230,52 @@ class MixCardState extends ConsumerState<MixCard> {
                 ]),
               ),
               const SizedBox(height: VelaSpace.s3),
-              Text(mixArtists(m.artists), maxLines: 2, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textSecondary)),
+              if (m.covers.isNotEmpty)
+                Text('Napi mix · ${m.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+              Text(mixArtists(m.artists), maxLines: m.covers.isEmpty ? 2 : 1, overflow: TextOverflow.ellipsis, style: VelaTypography.meta.copyWith(color: c.textSecondary)),
             ]),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A mix borítómozaikja (2×2 albumborító), bal alul a mix neve a hangulat színével.
+class _Mosaic extends ConsumerWidget {
+  const _Mosaic({required this.covers, required this.art, required this.label});
+  final List<String> covers;
+  final MixArt art;
+  final String label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final four = [for (var i = 0; i < 4; i++) covers[i % covers.length]];
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(VelaRadius.card),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: LayoutBuilder(builder: (context, box) {
+          final half = box.maxWidth / 2;
+          return Stack(children: [
+            Column(children: [
+              for (final row in [0, 2])
+                Row(children: [
+                  for (final k in [row, row + 1])
+                    SizedBox.square(dimension: half, child: CoverBox(image: ref.watch(coverImageProvider((four[k], 256))), size: half, radius: 0)),
+                ]),
+            ]),
+            Positioned(
+              left: 8,
+              bottom: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                decoration: BoxDecoration(color: art.top, borderRadius: BorderRadius.circular(999)),
+                child: Text(label, style: VelaTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: const Color(0xFF0A0A0C))),
+              ),
+            ),
+          ]);
+        }),
       ),
     );
   }

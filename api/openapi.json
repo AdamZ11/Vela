@@ -8296,7 +8296,8 @@
           "mood",
           "name",
           "artists",
-          "trackCount"
+          "trackCount",
+          "covers"
         ],
         "properties": {
           "artists": {
@@ -8305,6 +8306,13 @@
               "type": "string"
             },
             "description": "A leggyakoribb előadók (legfeljebb 3)."
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A mix első albumainak borítói (legfeljebb 4, a borítómozaikhoz)."
           },
           "mood": {
             "$ref": "#/components/schemas/Mood"

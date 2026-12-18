@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vela_ui/vela_ui.dart';
 
+import '../library/widgets.dart' show InCollection;
 import 'nav.dart';
 
 /// A Gyűjteményem fülei, a sorrend az ötletoldal szerint. A Videók az oldalsáv tetején külön
@@ -44,7 +45,7 @@ class CollectionFrame extends ConsumerWidget {
         ]),
       ),
       const SizedBox(height: VelaSpace.s6),
-      Expanded(child: child),
+      Expanded(child: InCollection(child: child)),
     ]);
   }
 }

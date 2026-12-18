@@ -2571,6 +2571,8 @@ export interface components {
         MixSummary: {
             /** @description A leggyakoribb előadók (legfeljebb 3). */
             artists: string[];
+            /** @description A mix első albumainak borítói (legfeljebb 4, a borítómozaikhoz). */
+            covers: string[];
             mood: components["schemas"]["Mood"];
             name: string;
             /** Format: int32 */

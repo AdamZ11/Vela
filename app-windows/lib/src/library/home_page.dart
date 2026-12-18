@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -53,7 +55,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (empty) return const _EmptyLibrary();
     final added = _filtered(home.recentlyAdded, _quality);
     final played = _filtered(home.recentlyPlayed, _quality);
-    final mixes = ref.watch(discoverProvider).value?.mixes ?? const <MixSummary>[];
+    final discover = ref.watch(discoverProvider).value;
+    final mixes = discover?.mixes ?? const <MixSummary>[];
     final videos = ref.watch(videosProvider).value ?? const <Video>[];
     void open(AlbumSummary a) => nav.go(AlbumDest(a.id));
     void play(AlbumSummary a) => playAlbum(ref, a.id);
@@ -77,8 +80,13 @@ class _HomePageState extends ConsumerState<HomePage> {
         ],
         if (videos.isNotEmpty) ...[
           const SizedBox(height: VelaSpace.s10),
-          SectionHeader('Videók', onAll: () => nav.go(const VideosDest())),
+          SectionHeader('Videók neked', onAll: () => nav.go(const VideosDest())),
           _OneRow(itemWidth: 260, count: videos.length, builder: (i, w) => VideoCard(video: videos[i], width: w)),
+        ],
+        if (discover case Discover(becauseAlbum: final AlbumSummary album, :final because) when because.isNotEmpty) ...[
+          const SizedBox(height: VelaSpace.s10),
+          SectionHeader('Mert ezt hallgattad: ${album.title}', onAll: () => nav.go(const DiscoverDest())),
+          AlbumRow(albums: because, onOpen: open, onPlay: play),
         ],
       ],
     );
@@ -94,11 +102,13 @@ class _OneRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        // A kártyák szélessége a sor szélességéből jön (mint az albumsorban), nem a darabszámból:
+        // kevés elemnél sem nőnek óriásira.
         const gap = VelaSpace.s5;
-        final n = ((box.maxWidth + gap) / (itemWidth + gap)).floor().clamp(1, count);
+        final n = math.max(2, ((box.maxWidth + gap) / (itemWidth + gap)).floor());
         final w = (box.maxWidth - gap * (n - 1)) / n;
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < n; i++) ...[if (i > 0) const SizedBox(width: gap), SizedBox(width: w, child: builder(i, w))],
+          for (var i = 0; i < math.min(n, count); i++) ...[if (i > 0) const SizedBox(width: gap), SizedBox(width: w, child: builder(i, w))],
         ]);
       });
 }

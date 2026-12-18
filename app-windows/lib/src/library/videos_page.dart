@@ -1,4 +1,4 @@
-/// Videók (L3, W1): a lista fent a legutóbbi koncerttel, alatta Klipek és Koncertek; a
+/// Videók (L3, W1): a lista fent a legutóbbi koncerttel, alatta szűrhető rács (Mind, Klipek, Koncertek); a
 /// lejátszó ablakban (videó, alatta a cím és a címkék, jobbra a számok bélyegképekkel), T3
 /// idősávval; F vagy dupla kattintás: teljes képernyő. A hangot a Vela-motor adja (a videó
 /// kivont hangsávja), a kép némítva fut és ahhoz igazodik.
@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
@@ -125,24 +126,9 @@ class _List extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.vela;
     final concerts = [for (final v in videos) if (v.isConcert) v]..sort((a, b) => b.id.compareTo(a.id));
-    final clips = [for (final v in videos) if (!v.isConcert) v];
     final featured = concerts.firstOrNull ?? ([...videos]..sort((a, b) => b.id.compareTo(a.id))).first;
     final image = ref.watch(coverImageProvider((featured.poster, 1024)));
     final nav = ref.read(navProvider.notifier);
-
-    Widget shelf(String title, List<Video> list) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: VelaTypography.title.copyWith(color: c.textPrimary)),
-          const SizedBox(height: VelaSpace.s4),
-          SizedBox(
-            height: 220,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(width: VelaSpace.s5),
-              itemBuilder: (_, i) => VideoCard(video: list[i], width: 260),
-            ),
-          ),
-        ]);
 
     final kicker = [
       featured.isConcert ? 'KONCERT' : 'KLIP',
@@ -185,7 +171,7 @@ class _List extends ConsumerWidget {
                 const SizedBox(height: VelaSpace.s4),
                 Row(children: [
                   FilledButton.icon(
-                    onPressed: featured.audioReady ? () => nav.go(VideoDest(featured.id, autoplay: true)) : null,
+                    onPressed: featured.audioReady ? () => playVideoNow(ref, featured) : null,
                     icon: const VelaSvgIcon(VelaIcons.play, size: 16, color: Color(0xFF0A0A0C)),
                     label: const Text('Lejátszás'),
                     style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0A0A0C), minimumSize: const Size(0, 42)),
@@ -208,8 +194,56 @@ class _List extends ConsumerWidget {
           ]),
         ),
       ),
-      if (clips.isNotEmpty) ...[const SizedBox(height: VelaSpace.s8), shelf('Klipek', clips)],
-      if (concerts.isNotEmpty) ...[const SizedBox(height: VelaSpace.s8), shelf('Koncertek', concerts)],
+      const SizedBox(height: VelaSpace.s6),
+      _Grid(videos: videos),
+    ]);
+  }
+}
+
+enum _Filter { all, clips, concerts }
+
+/// Mind · Klipek · Koncertek szűrő, alatta a 16:9-es kártyák rácsa (a legújabb elöl).
+class _Grid extends StatefulWidget {
+  const _Grid({required this.videos});
+  final List<Video> videos;
+
+  @override
+  State<_Grid> createState() => _GridState();
+}
+
+class _GridState extends State<_Grid> {
+  _Filter _filter = _Filter.all;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final list = [
+      for (final v in widget.videos)
+        if (_filter == _Filter.all || (_filter == _Filter.concerts) == v.isConcert) v,
+    ]..sort((a, b) => b.id.compareTo(a.id));
+    final hasClips = widget.videos.any((v) => !v.isConcert);
+    final hasConcerts = widget.videos.any((v) => v.isConcert);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        FilterChips<_Filter>(
+          options: [
+            (_Filter.all, 'Mind'),
+            if (hasClips) (_Filter.clips, 'Klipek'),
+            if (hasConcerts) (_Filter.concerts, 'Koncertek'),
+          ],
+          selected: _filter,
+          onSelected: (f) => setState(() => _filter = f),
+        ),
+        const Spacer(),
+        Text('Legújabb', style: VelaTypography.meta.copyWith(color: c.textSecondary)),
+      ]),
+      const SizedBox(height: VelaSpace.s5),
+      LayoutBuilder(builder: (context, box) {
+        const gap = VelaSpace.s5;
+        final n = math.max(2, ((box.maxWidth + gap) / (260 + gap)).floor());
+        final w = (box.maxWidth - gap * (n - 1)) / n;
+        return Wrap(spacing: gap, runSpacing: VelaSpace.s6, children: [for (final v in list) VideoCard(video: v, width: w)]);
+      }),
     ]);
   }
 }
@@ -239,7 +273,7 @@ class _VideoCardState extends ConsumerState<VideoCard> {
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
-          onTap: () => ref.read(navProvider.notifier).go(VideoDest(v.id, autoplay: v.audioReady)),
+          onTap: () => v.audioReady ? playVideoNow(ref, v) : ref.read(navProvider.notifier).go(VideoDest(v.id)),
           child: SizedBox(
             width: widget.width,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -262,7 +296,38 @@ class _VideoCardState extends ConsumerState<VideoCard> {
   }
 }
 
-/// A videó lejátszója (W1).
+/// A videó indítása: a kép a Most szól nézetben látszik (az ötletoldal szerint).
+bool playVideoNow(WidgetRef ref, Video v, {Duration start = Duration.zero}) {
+  final ok = ref.read(playerProvider.notifier).playVideo(v, start: start);
+  if (ok) ref.read(nowPlayingOpenProvider.notifier).open();
+  return ok;
+}
+
+/// Videó a Most szólban: nagyban a kép, bal felül a lekicsinyítés, jobbra a Következik ·
+/// Számok · Közreműködők panel; az idősáv lent, a lejátszósávban.
+class VideoNowPlaying extends ConsumerWidget {
+  const VideoNowPlaying({super.key, required this.videoId});
+  final int videoId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vela;
+    final async = ref.watch(videoDetailsProvider(videoId));
+    return ColoredBox(
+      color: c.backgroundBase,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(VelaSpace.s6, VelaSpace.s5, VelaSpace.s6, VelaSpace.s4),
+        child: switch (async) {
+          AsyncData(:final value) => _Player(key: ValueKey(('most', videoId)), details: value, autoplay: false, overlay: true),
+          AsyncError(:final error) => LoadError(error: error, onRetry: () => ref.invalidate(videoDetailsProvider(videoId))),
+          _ => const Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+        },
+      ),
+    );
+  }
+}
+
+/// A videó adatlapja: poszter, adatok, számok; a lejátszás a Most szólban nyílik.
 class VideoPage extends ConsumerWidget {
   const VideoPage({super.key, required this.dest});
   final VideoDest dest;
@@ -282,9 +347,12 @@ class VideoPage extends ConsumerWidget {
 enum _Picture { loading, ready, failed }
 
 class _Player extends ConsumerStatefulWidget {
-  const _Player({super.key, required this.details, required this.autoplay});
+  const _Player({super.key, required this.details, required this.autoplay, this.overlay = false});
   final VideoDetails details;
   final bool autoplay;
+
+  /// A Most szól rétegben fut (élő kép); különben adatlap (poszter, a lejátszás a Most szólt nyitja).
+  final bool overlay;
 
   @override
   ConsumerState<_Player> createState() => _PlayerState();
@@ -305,7 +373,7 @@ class _PlayerState extends ConsumerState<_Player> {
   @override
   void initState() {
     super.initState();
-    unawaited(_open());
+    if (widget.overlay) unawaited(_open());
     if (widget.autoplay) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && ref.read(playerProvider).current?.video?.id != _video.id) _play();
@@ -346,7 +414,7 @@ class _PlayerState extends ConsumerState<_Player> {
   bool get _isMine => ref.read(playerProvider).current?.video?.id == _video.id;
 
   void _play([Duration start = Duration.zero]) {
-    final ok = ref.read(playerProvider.notifier).playVideo(_video, start: start);
+    final ok = playVideoNow(ref, _video, start: start);
     if (!ok && mounted) {
       ref.read(toastProvider.notifier).show(
             _video.audioReady ? 'A videó most nem indítható' : 'A hangsáv még készül',
@@ -356,14 +424,20 @@ class _PlayerState extends ConsumerState<_Player> {
   }
 
   void _toggle() {
-    if (_isMine) {
+    if (_isMine && !widget.overlay) {
+      ref.read(nowPlayingOpenProvider.notifier).open();
+    } else if (_isMine) {
       ref.read(playerProvider.notifier).togglePlay();
     } else {
       _play();
     }
   }
 
-  void _seek(Duration to) => _isMine ? ref.read(playerProvider.notifier).seek(to) : _play(to);
+  void _seek(Duration to) {
+    if (!_isMine) return _play(to);
+    ref.read(playerProvider.notifier).seek(to);
+    if (!widget.overlay) ref.read(nowPlayingOpenProvider.notifier).open();
+  }
 
   void _chapterStep(int delta) {
     final s = ref.read(playerProvider);
@@ -458,7 +532,7 @@ class _PlayerState extends ConsumerState<_Player> {
               _Surface(video: v, controller: _controller, picture: _picture, state: widget.details.audioState, error: widget.details.audioError),
               // A kattintásokat a gombok mögötti réteg kapja: a gombok nem várnak a dupla kattintásra.
               if (_picture == _Picture.ready || _picture == _Picture.loading)
-                GestureDetector(behavior: HitTestBehavior.opaque, onTap: _toggle, onDoubleTap: _fullscreen),
+                GestureDetector(behavior: HitTestBehavior.opaque, onTap: _toggle, onDoubleTap: widget.overlay ? _fullscreen : null),
               if (_picture == _Picture.ready || _picture == _Picture.loading)
                 AnimatedOpacity(
                   duration: VelaMotion.base,
@@ -466,14 +540,14 @@ class _PlayerState extends ConsumerState<_Player> {
                   child: _Controls(playing: mine && s.playing, loading: mine && s.loading, onToggle: _toggle, onStep: _chapters.isEmpty ? null : _chapterStep, onFullscreen: _fullscreen),
                 ),
               // Bal felül a lekicsinyítés: vissza az előző oldalra, a hang a lejátszósávban szól tovább.
-              if (mine && ref.watch(navProvider.select((n) => n.canBack)))
+              if (widget.overlay)
                 Positioned(
                   left: VelaSpace.s3,
                   top: VelaSpace.s3,
                   child: AnimatedOpacity(
                     duration: VelaMotion.base,
                     opacity: _hover || !s.playing ? 1 : 0,
-                    child: _GlassButton(icon: VelaIcons.chevronDown, label: 'Lekicsinyítés', onPressed: ref.read(navProvider.notifier).back),
+                    child: _GlassButton(icon: VelaIcons.chevronDown, label: 'Lekicsinyítés', onPressed: ref.read(nowPlayingOpenProvider.notifier).close),
                   ),
                 ),
             ]),
@@ -490,17 +564,6 @@ class _PlayerState extends ConsumerState<_Player> {
       const SizedBox(height: VelaSpace.s3),
       Row(children: [
         Expanded(child: Wrap(spacing: 6, runSpacing: 6, children: [for (final (t, tone) in badges) FormatTag(t, tone: tone)])),
-        _GlassButton(
-          icon: VelaIcons.music,
-          label: 'Csak a hang',
-          onPressed: v.audioReady
-              ? () {
-                  if (!mine) _play();
-                  ref.read(nowPlayingOpenProvider.notifier).open();
-                }
-              : null,
-        ),
-        const SizedBox(width: VelaSpace.s2),
         _GlassButton(
           icon: VelaIcons.file,
           label: _download == null ? 'Letöltés' : 'Letöltés… ${(_download! * 100).round()}%',
@@ -541,11 +604,12 @@ class _PlayerState extends ConsumerState<_Player> {
       },
       child: LayoutBuilder(builder: (context, box) {
         final side = box.maxWidth >= 980;
-        final list = _SongList(details: widget.details, current: current, onTap: (ch) => _seek(ch.start));
+        final songs = _SongList(details: widget.details, current: current, onTap: (ch) => _seek(ch.start));
+        final list = widget.overlay ? _SidePanel(details: widget.details, songs: songs) : songs;
         final main = ListView(padding: const EdgeInsets.only(bottom: VelaSpace.s6), children: [
           surface,
           // Az idősáv csak egy van: lent a lejátszósávban, számonként felosztva.
-          if (!mine) ...[const SizedBox(height: VelaSpace.s4), timeline],
+          if (!mine && !widget.overlay) ...[const SizedBox(height: VelaSpace.s4), timeline],
           const SizedBox(height: VelaSpace.s4),
           info,
           if (!side) ...[const SizedBox(height: VelaSpace.s6), SizedBox(height: 420, child: list)],
@@ -554,7 +618,7 @@ class _PlayerState extends ConsumerState<_Player> {
         return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: main),
           const SizedBox(width: VelaSpace.s5),
-          SizedBox(width: 340, child: list),
+          SizedBox(width: widget.overlay ? 380 : 340, child: list),
         ]);
       }),
     );
@@ -684,6 +748,96 @@ class _GlassButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A Most szól jobb panelje: Következik · Számok · Közreműködők.
+class _SidePanel extends ConsumerStatefulWidget {
+  const _SidePanel({required this.details, required this.songs});
+  final VideoDetails details;
+  final Widget songs;
+
+  @override
+  ConsumerState<_SidePanel> createState() => _SidePanelState();
+}
+
+class _SidePanelState extends ConsumerState<_SidePanel> {
+  int _tab = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vela;
+    final v = widget.details.video;
+    const labels = ['Következik', 'Számok', 'Közreműködők'];
+    Widget body;
+    switch (_tab) {
+      case 0:
+        final s = ref.watch(playerProvider);
+        final next = s.upcoming;
+        body = next.isEmpty
+            ? Padding(padding: const EdgeInsets.all(VelaSpace.s4), child: Text('A sorban nincs több elem.', style: VelaTypography.bodySm.copyWith(color: c.textMuted)))
+            : ListView.builder(
+                itemCount: next.length,
+                itemBuilder: (_, i) {
+                  final view = ref.watch(trackViewProvider(next[i]));
+                  return ListTile(
+                    dense: true,
+                    leading: CoverBox(image: view.cover, size: 40, radius: 6),
+                    title: Text(view.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                    subtitle: Text(view.artist ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.bodySm.copyWith(color: c.textSecondary)),
+                    onTap: () => ref.read(playerProvider.notifier).jump(s.upcomingStart + i),
+                  );
+                },
+              );
+      case 2:
+        Widget row(String k, String val) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: VelaSpace.s4, vertical: VelaSpace.s2),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 110, child: Text(k, style: VelaTypography.bodySm.copyWith(color: c.textMuted))),
+                Expanded(child: Text(val, style: VelaTypography.body.copyWith(color: c.textPrimary))),
+              ]),
+            );
+        body = ListView(children: [
+          if (v.artist != null)
+            InkWell(
+              onTap: v.artistId == null
+                  ? null
+                  : () {
+                      ref.read(nowPlayingOpenProvider.notifier).close();
+                      ref.read(navProvider.notifier).go(ArtistDest(v.artistId!));
+                    },
+              child: row('Előadó', v.artist!),
+            ),
+          row('Típus', v.isConcert ? 'Koncertfelvétel' : 'Videóklip'),
+          if (v.year != null) row('Év', '${v.year}'),
+          if (v.resolution != null) row('Kép', [v.resolution!, ?v.codecLabel].join(' · ')),
+          if (v.audioLabel != null) row('Hang', v.audioLabel!),
+        ]);
+      default:
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_tabs(c, labels), const SizedBox(height: VelaSpace.s2), Expanded(child: widget.songs)]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _tabs(c, labels),
+      const SizedBox(height: VelaSpace.s2),
+      Expanded(child: GlassPanel(padding: const EdgeInsets.symmetric(vertical: VelaSpace.s3), child: body)),
+    ]);
+  }
+
+  Widget _tabs(VelaColorScheme c, List<String> labels) => Row(children: [
+        for (final (i, t) in labels.indexed)
+          Flexible(
+            child: Padding(
+            padding: const EdgeInsets.only(right: VelaSpace.s4),
+            child: InkWell(
+              onTap: () => setState(() => _tab = i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: i == _tab ? c.brandAmber : Colors.transparent, width: 2))),
+                child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: VelaTypography.body.copyWith(fontWeight: FontWeight.w600, color: i == _tab ? c.textPrimary : c.textSecondary)),
+              ),
+            ),
+          ),
+          ),
+      ]);
 }
 
 /// A koncert számai bélyegképekkel (S2); klipnél az előadó többi videója.

@@ -283,6 +283,24 @@ pub async fn mood_mix(State(s): State<AppState>, Extension(me): Extension<Curren
     Ok(Json(SuggestionList { tracks: to_suggestions(&s.pool, items).await? }))
 }
 
+/// A számok albumainak borítói a számok sorrendjében, albumonként egyszer, legfeljebb 4.
+async fn mix_covers(pool: &sqlx::PgPool, track_ids: &[i64]) -> sqlx::Result<Vec<String>> {
+    sqlx::query_scalar(
+        "SELECT cover FROM (
+             SELECT DISTINCT ON (o.id) o.cover, u.ord
+             FROM unnest($1::bigint[]) WITH ORDINALITY AS u(id, ord)
+             JOIN tracks t ON t.id = u.id
+             JOIN album_versions v ON v.id = t.version_id
+             JOIN album_overview o ON o.id = v.album_id
+             WHERE o.cover IS NOT NULL
+             ORDER BY o.id, u.ord) x
+         ORDER BY ord LIMIT 4",
+    )
+    .bind(track_ids)
+    .fetch_all(pool)
+    .await
+}
+
 async fn analyzed_count(pool: &sqlx::PgPool) -> sqlx::Result<(i64, i64)> {
     let r = sqlx::query!(
         r#"SELECT (SELECT count(*) FROM track_analysis WHERE embedding IS NOT NULL AND energy IS NOT NULL) AS "analyzed!",
@@ -315,6 +333,8 @@ pub struct MixSummary {
     /// A leggyakoribb előadók (legfeljebb 3).
     pub artists: Vec<String>,
     pub track_count: u32,
+    /// A mix első albumainak borítói (legfeljebb 4, a borítómozaikhoz).
+    pub covers: Vec<String>,
 }
 
 /// „Mert sokat hallgattad: …”
@@ -385,11 +405,16 @@ pub struct DiscoverQuery {
 pub async fn discover(State(s): State<AppState>, Extension(me): Extension<CurrentUser>, Query(q): Query<DiscoverQuery>) -> ApiResult<Json<Discover>> {
     let n = limit(q.limit, 12, 30);
     let (analyzed, tracks) = analyzed_count(&s.pool).await?;
-    let mixes = daily(&s, me.id, analyzed)
-        .await?
-        .iter()
-        .map(|m| MixSummary { mood: m.mood, name: m.mood.mix_name().to_owned(), artists: m.artists.clone(), track_count: m.track_ids.len() as u32 })
-        .collect();
+    let mut mixes = Vec::new();
+    for m in daily(&s, me.id, analyzed).await?.iter() {
+        mixes.push(MixSummary {
+            mood: m.mood,
+            name: m.mood.mix_name().to_owned(),
+            artists: m.artists.clone(),
+            track_count: m.track_ids.len() as u32,
+            covers: mix_covers(&s.pool, &m.track_ids).await?,
+        });
+    }
 
     let top = sqlx::query_scalar!(
         r#"SELECT v.album_id AS "id!" FROM plays p JOIN tracks t ON t.id = p.track_id JOIN album_versions v ON v.id = t.version_id

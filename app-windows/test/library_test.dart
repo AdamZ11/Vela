@@ -322,7 +322,7 @@ void main() {
 
   testWidgets('videók: kiemelt koncert, klipek; a lejátszó a hangot a motorral játssza, a számokra ugrik', (tester) async {
     await pumpShell(tester);
-    await tester.tap(find.descendant(of: find.byType(Sidebar), matching: find.text('Videók')));
+    await tester.tap(find.descendant(of: find.byType(Sidebar), matching: find.text('Videók')).first);
     await settle(tester);
     expect(find.byType(VideosPage), findsOneWidget);
     expect(find.text('KONCERT · 2 SZÁM · 1080p'), findsOneWidget);
@@ -331,24 +331,39 @@ void main() {
 
     await tester.tap(find.text('Lejátszás'));
     await settle(tester);
-    expect(find.byType(VideoPage), findsOneWidget);
+    // A videó a Most szólban szól (nem külön oldalon).
+    expect(container.read(nowPlayingOpenProvider), isTrue);
+    final now = find.byType(VideoNowPlaying);
+    expect(now, findsOneWidget);
     expect(engine.loaded, ['http://vela.local:8080/api/videos/3/audio']);
     expect(container.read(playerProvider).current?.video?.id, 3);
-    // Egyetlen idősáv: lent a lejátszósávban, számonként felosztva; a videó oldalán nincs.
+    // Egyetlen idősáv: lent a lejátszósávban, számonként felosztva; a Most szólban nincs.
     expect(find.descendant(of: find.byType(PlayerBar), matching: find.byType(VelaChapterSeekBar)), findsOneWidget);
-    expect(find.descendant(of: find.byType(VideoPage), matching: find.byType(VelaChapterSeekBar)), findsNothing);
-    expect(find.text('1080p · SDR'), findsOneWidget);
-    expect(find.text('FLAC 5.1 · 24/48'), findsOneWidget);
-    expect(find.descendant(of: find.byType(VideoPage), matching: find.text('Számok')), findsOneWidget);
-    expect(find.text('24/96'), findsOneWidget, reason: 'a zenetárbeli szám minősége');
+    expect(find.descendant(of: now, matching: find.byType(VelaChapterSeekBar)), findsNothing);
+    expect(find.descendant(of: now, matching: find.text('1080p · SDR')), findsOneWidget);
+    expect(find.descendant(of: now, matching: find.text('FLAC 5.1 · 24/48')), findsOneWidget);
+    for (final t in ['Következik', 'Számok', 'Közreműködők']) {
+      expect(find.descendant(of: now, matching: find.text(t)), findsWidgets, reason: 'a jobb panel fülei');
+    }
+    expect(find.descendant(of: now, matching: find.text('24/96')), findsOneWidget, reason: 'a zenetárbeli szám minősége');
+    expect(find.descendant(of: now, matching: find.text('Lekicsinyítés')), findsOneWidget);
 
     // A koncert második számára ugrik; a cím a most szóló szám.
-    await tester.tap(find.text('Világítótorony'));
+    await tester.tap(find.descendant(of: now, matching: find.text('Világítótorony')));
     await settle(tester);
     expect(engine.calls.last, 'seek 300');
     engine.emit(const PositionChanged(index: 0, secs: 301));
     await settle(tester);
-    expect(find.text('2/2 · Élő a Partvonalon'), findsOneWidget);
+    expect(find.descendant(of: now, matching: find.text('2/2 · Élő a Partvonalon')), findsOneWidget);
+
+    // Közreműködők fül, majd lekicsinyítés: a videó a lejátszósávban szól tovább.
+    await tester.tap(find.descendant(of: now, matching: find.text('Közreműködők')));
+    await settle(tester);
+    expect(find.descendant(of: now, matching: find.text('Koncertfelvétel')), findsOneWidget);
+    await tester.tap(find.descendant(of: now, matching: find.text('Lekicsinyítés')));
+    await settle(tester);
+    expect(container.read(nowPlayingOpenProvider), isFalse);
+    expect(container.read(playerProvider).current?.video?.id, 3);
 
     // A videó hangja nem „meghallgatott szám”.
     engine.emit(const PositionChanged(index: 0, secs: 400));
@@ -467,7 +482,7 @@ void main() {
     await tester.tap(find.text('Lidia Mare'));
     await settle(tester);
     expect(find.byType(ArtistPage), findsOneWidget);
-    expect(find.text('ELŐADÓ'), findsOneWidget);
+    expect(find.textContaining('ELŐADÓ ·'), findsOneWidget);
     expect(find.descendant(of: find.byType(ArtistPage), matching: find.text('Top 5')), findsOneWidget);
     expect(find.text('az előadó legnépszerűbb számai'), findsOneWidget);
     expect(find.text('Rádió'), findsOneWidget);
@@ -484,17 +499,17 @@ void main() {
     expect(find.text('EP-k és kislemezek'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Koncertalbumok')).dy, lessThan(tester.getTopLeft(find.text('EP-k és kislemezek')).dy));
     expect(tester.getTopLeft(find.text('Élő a Müpában')).dy, greaterThan(tester.getTopLeft(find.text('Koncertalbumok')).dy));
-    for (var i = 0; i < 30 && find.text('ELŐADÓ').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 30 && find.textContaining('ELŐADÓ ·').evaluate().isEmpty; i++) {
       await tester.sendEventToBinding(PointerScrollEvent(position: tester.getCenter(find.byType(ArtistPage)), scrollDelta: const Offset(0, -300)));
       await tester.pump();
     }
-    await tester.ensureVisible(find.text('ELŐADÓ'));
+    await tester.ensureVisible(find.textContaining('ELŐADÓ ·'));
     await settle(tester);
-    await tester.tap(find.descendant(of: find.byType(ArtistPage), matching: find.byType(VelaPlayButton)).first);
+    await tester.tap(find.descendant(of: find.byType(ArtistPage), matching: find.text('Lejátszás')));
     await tester.pump();
     expect(engine.loaded, hasLength(2));
     expect(container.read(playerProvider).from?.name, 'Lidia Mare');
-    await tester.tap(find.byTooltip('Keverve'));
+    await tester.tap(find.descendant(of: find.byType(ArtistPage), matching: find.text('Keverve')));
     await tester.pump();
     expect(container.read(playerProvider).shuffle, isTrue);
     expect(tester.takeException(), isNull);
